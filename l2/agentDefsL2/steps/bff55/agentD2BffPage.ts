@@ -5,7 +5,7 @@ import { readJson, writeJson, type Ns5FileInfo } from '/_102035_/l2/solution/fs.
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
 import { d2LlmModelOf, d2LlmResponseInfo, recordD2LlmResponse, recordD2LlmVerdict, type D2LlmResponseRecord } from '/_102020_/l2/helpers/llmResponses.js';
 import { readD2Input } from '/_102020_/l2/helpers/defsInput/io.js';
-import { D2_BFF_PAGE_AGENT_NAME, markD2StepApproved, moduleTokenOk, readD2Pipeline, type D2PipelineState } from '/_102020_/l2/agentDefsL2/helpers/d2Core.js';
+import { D2_BFF_PAGE_AGENT_NAME, markD2StepApproved, moduleTokenOk, readD2Pipeline } from '/_102020_/l2/agentDefsL2/helpers/d2Core.js';
 import { addD2Step, d2Result, updateD2Status } from '/_102020_/l2/agentDefsL2/helpers/d2Intents.js';
 import { d2PagesRefusedMessage, d2ToolPayload, settleD2Pages, type D2PageSettlePort } from '/_102020_/l2/agentDefsL2/helpers/d2PageSettle.js';
 import {
@@ -53,39 +53,31 @@ export async function reusableD2Bff(identity: Identity, pageId: string, port: D2
 
 export interface D2BffReplayPort {
   read(info: Ns5FileInfo): Promise<unknown>;
-  pipeline(identity: Identity): Promise<D2PipelineState | null>;
   approve(data: D2BffContext, response: unknown, promptChars: number): Promise<unknown>;
   verdict(info: Ns5FileInfo, record: D2LlmResponseRecord, verdict: string): Promise<unknown>;
 }
 const replayPort: D2BffReplayPort = {
   read: readJson,
-  pipeline: readD2Pipeline,
   approve: (data, response, promptChars) => approveD2BffUnit(data, response, promptChars, 0),
   verdict: recordD2LlmVerdict,
 };
 
-/** Same inputs: the record carries the input snapshot hash, or (older records) it is newer than the input20 and pages50 steps approved on this snapshot. */
-async function recordedOnSameInput(record: D2LlmResponseRecord, data: D2BffContext, identity: Identity, port: D2BffReplayPort): Promise<boolean> {
-  if (record.inputHash) return record.inputHash === data.inputHash;
-  const pipeline = await port.pipeline(identity);
-  const received = Date.parse(record.receivedAt);
-  if (!pipeline || Number.isNaN(received)) return false;
-  return (['input20', 'pages50'] as const).every(stepId => {
-    const step = pipeline.steps[stepId];
-    return step?.status === 'approved' && step.snapshotHash === data.inputHash && received > Date.parse(step.updatedAt);
-  });
+/** Same input only when the record says so: it carries the input snapshot hash and it equals the current one. No hash (older records): not proven, the model is asked. */
+function recordedOnSameInput(record: D2LlmResponseRecord, data: D2BffContext): boolean {
+  return typeof record.inputHash === 'string' && record.inputHash !== '' && record.inputHash === data.inputHash;
 }
 
 /**
  * d2_229: the answer the model already gave for this page (attempt 1, recorded, maybe refused by an older gate) is judged again
- * by the current gate when it was made on the same inputs. Accepted: the design and receipt are written and the model is not called.
- * Refused, unreadable or older than the inputs: false, and the model is asked as before.
+ * by the current gate only when the record proves it was made on the current input (its `inputHash` equals the current one; d2_231: no timestamp guess).
+ * Accepted: the design and receipt (with that same hash) are written and the model is not called.
+ * Refused, unreadable, without a hash or of another input: false, and the model is asked as before.
  */
 export async function replayRecordedD2Bff(identity: Identity, pageId: string, data: D2BffContext, port: D2BffReplayPort = replayPort): Promise<boolean> {
   const info = d2LlmResponseInfo(identity.project, `${identity.module}/pipeline/agentDefsL2/bff55/responses`, pageId, '1');
   try {
     const record = await port.read(info) as D2LlmResponseRecord | null;
-    if (!record || record.attempt !== '1' || !record.raw || !await recordedOnSameInput(record, data, identity, port)) return false;
+    if (!record || record.attempt !== '1' || !record.raw || !recordedOnSameInput(record, data)) return false;
     const response = d2ToolPayload(record.raw, 'submitD2Bff', 'D2_BFF');
     await port.approve(data, response, record.promptChars);
     await port.verdict(info, record, 'accepted');

@@ -9,43 +9,37 @@ import type { D2BffContext } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
 const identity = { project: 102047, module: 'telegram' };
 const data = { identity, inputHash: 'sha256:now', pageId: 'bots', prompt: 'p' } as unknown as D2BffContext;
 const raw = { type: 'flexible', result: { toolName: 'submitD2Bff', arguments: { types: [], endpoints: [], bindings: {} } } };
-const record = (over: Partial<D2LlmResponseRecord> = {}): D2LlmResponseRecord => ({ attempt: '1', model: 'm', promptChars: 123, receivedAt: '2026-11-27T23:23:46.000Z', raw, verdict: 'D2_BFF_COMMAND_INPUT: old gate', ...over });
-const pipeline = (input20 = '2026-11-27T23:21:40.000Z', pages50 = '2026-11-27T23:22:32.000Z') => ({
-  steps: {
-    input20: { status: 'approved', snapshotHash: 'sha256:now', updatedAt: input20 },
-    pages50: { status: 'approved', snapshotHash: 'sha256:now', updatedAt: pages50 },
-  },
-}) as never;
-
+const record = (over: Partial<D2LlmResponseRecord> = {}): D2LlmResponseRecord => ({ attempt: '1', model: 'm', promptChars: 123, receivedAt: '2026-11-27T23:23:46.000Z', inputHash: 'sha256:now', raw, verdict: 'D2_BFF_COMMAND_INPUT: old gate', ...over });
 function port(stored: unknown, over: Partial<D2BffReplayPort> = {}): D2BffReplayPort & { approved: unknown[]; verdicts: string[] } {
   const approved: unknown[] = [];
   const verdicts: string[] = [];
   return {
     approved, verdicts,
     read: async () => stored,
-    pipeline: async () => pipeline(),
     approve: async (_data, response, chars) => { approved.push([response, chars]); },
     verdict: async (_info, _record, verdict) => { verdicts.push(verdict); },
     ...over,
   };
 }
 
-void test('d2_229: a recorded answer made on the same input is judged again and approved without a model', async () => {
+void test('d2_229: a recorded answer proven to be of the same input is judged again and approved without a model', async () => {
   const stored = port(record());
   assert.equal(await replayRecordedD2Bff(identity, 'bots', data, stored), true);
   assert.deepEqual(stored.approved, [[raw.result.arguments, 123]]);
   assert.deepEqual(stored.verdicts, ['accepted']);
 });
 
-void test('d2_229: a record with the input hash is compared by hash; without it, by the time of the approved input20 and pages50', async () => {
-  assert.equal(await replayRecordedD2Bff(identity, 'bots', data, port(record({ inputHash: 'sha256:now' }), { pipeline: async () => null })), true);
-  assert.equal(await replayRecordedD2Bff(identity, 'bots', data, port(record({ inputHash: 'sha256:before' }))), false);
-  // no hash: older than input20 or than pages50 goes to the model
-  assert.equal(await replayRecordedD2Bff(identity, 'bots', data, port(record(), { pipeline: async () => pipeline('2026-11-27T23:30:00.000Z') })), false);
-  assert.equal(await replayRecordedD2Bff(identity, 'bots', data, port(record(), { pipeline: async () => pipeline(undefined, '2026-11-27T23:30:00.000Z') })), false);
-  // inputs approved on another snapshot
-  const other = { steps: { input20: { status: 'approved', snapshotHash: 'sha256:old', updatedAt: '2026-11-27T20:00:00.000Z' }, pages50: { status: 'approved', snapshotHash: 'sha256:old', updatedAt: '2026-11-27T20:00:00.000Z' } } } as never;
-  assert.equal(await replayRecordedD2Bff(identity, 'bots', data, port(record(), { pipeline: async () => other })), false);
+void test('d2_231: only a record with the same input hash is judged again; no hash or another hash goes to the model', async () => {
+  const same = port(record());
+  assert.equal(await replayRecordedD2Bff(identity, 'bots', data, same), true);
+  const other = port(record({ inputHash: 'sha256:before' }));
+  assert.equal(await replayRecordedD2Bff(identity, 'bots', data, other), false);
+  assert.deepEqual([other.approved.length, other.verdicts.length], [0, 0]);
+  // an older record has no hash: even when it is newer than the approved inputs it is not proven
+  const noHash = port(record({ inputHash: undefined, receivedAt: '2099-01-01T00:00:00.000Z' }));
+  assert.equal(await replayRecordedD2Bff(identity, 'bots', data, noHash), false);
+  assert.deepEqual([noHash.approved.length, noHash.verdicts.length], [0, 0]);
+  assert.equal(await replayRecordedD2Bff(identity, 'bots', data, port(record({ inputHash: '' }))), false);
 });
 
 void test('d2_229: a record the gate refuses, an unreadable one, a repair or a missing one goes to the model', async () => {
