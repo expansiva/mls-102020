@@ -130,8 +130,8 @@ void test('d2_226/d2_230: an index changes nothing by itself when only entries w
     for (const table of INDEXES) {
       const item = input({ changeId: `artifact:${table.path}`, kind: 'artifact', op: 'changed', entity: '' });
       const file = (ids: string[], other: Record<string, unknown> = table.other) => defsFile({ ...other, [table.list]: ids.map(table.row) });
-      const own = (ids: string[]) => ids.map(table.own);
-      const run = (before: string | undefined, after: string | undefined, filesBefore: string[], filesAfter: string[]) =>
+      const own = (ids: string[]) => Object.fromEntries(ids.map(id => [table.own(id), `v1 ${id}`]));
+      const run = (before: string | undefined, after: string | undefined, filesBefore: Record<string, string>, filesAfter: Record<string, string>) =>
         describeEffortFrom(item, {}, { index: { before, after, files: { before: filesBefore, after: filesAfter } } });
       // added entry with its own file
       const added = run(file(['a']), file(['a', 'b']), own(['a']), own(['a', 'b']));
@@ -143,13 +143,15 @@ void test('d2_226/d2_230: an index changes nothing by itself when only entries w
       // added entry without its own file, removed entry whose file is still there
       assert.equal(run(file(['a']), file(['a', 'b']), own(['a']), own(['a'])).status, 'abend', table.path);
       assert.equal(run(file(['a', 'b']), file(['a']), own(['a', 'b']), own(['a', 'b'])).status, 'abend', table.path);
-      // an existing entry changed
+      // an existing entry changed: accepted only when its own file changed too
       const changed = file(['a']).replace(`"${table.id}": "a"`, `"${table.id}": "a",\n "extra": true`);
       assert.equal(run(file(['a']), changed, own(['a']), own(['a'])).status, 'abend', table.path);
+      assert.equal(run(file(['a']), changed, own(['a']), { [table.own('a')]: 'v2 a' }).status, 'computed', table.path);
+      assert.equal(run(file(['a']), changed, {}, { [table.own('a')]: 'v2 a' }).status, 'abend', table.path);
       // another key of the file changed
       assert.equal(run(file(['a']), file(['a', 'b'], { [Object.keys(table.other)[0]]: ['changed'] }), own(['a']), own(['a', 'b'])).abend?.reason, `l4 file ${table.path} is not a known kind; Apply cannot plan it`);
       // nothing to compare
-      assert.equal(run(undefined, file(['a']), [], own(['a'])).status, 'abend', table.path);
+      assert.equal(run(undefined, file(['a']), {}, own(['a'])).status, 'abend', table.path);
       assert.equal(run(file(['a']), 'not a defs file', own(['a']), own(['a'])).status, 'abend', table.path);
     }
     assert.ok(seen.every(row => row[1] === 'index follows its own items'));

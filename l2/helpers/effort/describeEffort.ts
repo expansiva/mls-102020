@@ -18,8 +18,8 @@ const INDEX_FILES: Record<string, { list: string; id: string; own: (id: string) 
 const INDEX_REASON = 'index follows its own items';
 
 export interface DescribeEffortSources {
-  /** The index file of an `artifact:` item in the base and in the candidate, and the L4 defs files each side has. */
-  index?: { before?: string; after?: string; files?: { before: string[]; after: string[] } };
+  /** The index file of an `artifact:` item in the base and in the candidate, and the L4 defs files each side has, by path with their text. */
+  index?: { before?: string; after?: string; files?: { before: Record<string, string>; after: Record<string, string> } };
   /** `l4/<module>/module.defs.ts` body. Absent is the same as a file with no languages. */
   moduleSource?: string;
   /** `l5/config.json` body. Absent means the module has no `userLanguage` there. */
@@ -666,14 +666,17 @@ function indexFollowsItsItems(path: string, index: DescribeEffortSources['index'
   const was = rows(before[table.list]);
   const is = rows(after[table.list]);
   if (!was || !is) return false;
-  const filesBefore = new Set(index.files.before);
-  const filesAfter = new Set(index.files.after);
+  const filesBefore = index.files.before;
+  const filesAfter = index.files.after;
   for (const [id, row] of is) {
-    if (was.has(id)) { if (!sameJson(was.get(id), row)) return false; continue; }
-    if (!filesAfter.has(table.own(id))) return false;
+    const own = table.own(id);
+    if (!was.has(id)) { if (!(own in filesAfter)) return false; continue; }
+    // an existing entry that changed is followed by its own file, which has to have changed too
+    if (!sameJson(was.get(id), row) && !(own in filesAfter && own in filesBefore && filesAfter[own] !== filesBefore[own])) return false;
   }
   for (const id of was.keys()) {
-    if (!is.has(id) && !(filesBefore.has(table.own(id)) && !filesAfter.has(table.own(id)))) return false;
+    const own = table.own(id);
+    if (!is.has(id) && !(own in filesBefore && !(own in filesAfter))) return false;
   }
   return true;
 }
@@ -1062,7 +1065,7 @@ export async function describeEffort(input: EffortInput): Promise<EffortAnswer> 
     const path = input.item.changeId.slice('artifact:'.length);
     const beforeRoot = `${input.module}/pipeline/releases/${input.base.baseId}/l4`;
     const afterSuffix = `/revisions/${input.base.revisionId}/l4`;
-    const index: NonNullable<DescribeEffortSources['index']> = { files: { before: [], after: [] } };
+    const index: NonNullable<DescribeEffortSources['index']> = { files: { before: {}, after: {} } };
     const relOf = (file: StorFile, root: string): string => `${file.folder === root ? '' : `${file.folder.slice(root.length + 1)}/`}${file.shortName}${file.extension}`;
     for (const file of Object.values(mls.stor.files) as StorFile[]) {
       if (!file || file.project !== project || file.level !== 4 || file.status === 'deleted' || file.extension !== '.defs.ts') continue;
@@ -1071,8 +1074,9 @@ export async function describeEffort(input: EffortInput): Promise<EffortAnswer> 
       if (!isBefore && !isAfter) continue;
       const root = isBefore ? beforeRoot : file.folder.slice(0, file.folder.indexOf(afterSuffix) + afterSuffix.length);
       const rel = relOf(file, root);
-      (isBefore ? index.files!.before : index.files!.after).push(rel);
-      if (rel === path) { if (isBefore) index.before = await fileBody(file); else index.after = await fileBody(file); }
+      const body = await fileBody(file);
+      (isBefore ? index.files!.before : index.files!.after)[rel] = body ?? '';
+      if (rel === path) { if (isBefore) index.before = body; else index.after = body; }
     }
     return describeEffortFrom(input, loaded.contracts, { index, shared: loaded.shared, moduleHasL2: loaded.hasL2 });
   }
