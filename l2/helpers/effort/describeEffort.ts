@@ -6,16 +6,20 @@ import { isTextOnlyChange, L4_TEXT_ATTRIBUTES, type EffortAgentRef, type EffortA
 
 const MASTER = { project: '102020', kind: 'l2', device: 'web' } as const;
 const NO_LANGUAGES = 'module has no declared languages';
-const JOURNEY_INDEX_PATH = 'journeys/index.defs.ts';
-const JOURNEY_INDEX_REASON = 'journeys index follows its journey items';
-const WORKFLOWS_PATH = 'workflows.defs.ts';
-/** The list of journeys inside `workflows.defs.ts`; every other key (processes, tasks, transitions) has items of its own. */
-const WORKFLOWS_JOURNEY_LIST = 'journeyDecisions';
-const WORKFLOWS_JOURNEYS_REASON = 'workflows journey list follows its journey items';
+/**
+ * L4 files that list entries which have items of their own (d2_226, d2_230). An `artifact:` item of one of them has no work of its own when
+ * the diff is only entries added or removed whose own file appeared or went away: the item of that file (entity, journey) does the work.
+ */
+const INDEX_FILES: Record<string, { list: string; id: string; own: (id: string) => string }> = {
+  'ontology/index.defs.ts': { list: 'entities', id: 'entityId', own: id => `ontology/${id}.defs.ts` },
+  'journeys/index.defs.ts': { list: 'journeys', id: 'journeyId', own: id => `journeys/${id}.defs.ts` },
+  'workflows.defs.ts': { list: 'journeyDecisions', id: 'journeyId', own: id => `journeys/${id}.defs.ts` },
+};
+const INDEX_REASON = 'index follows its own items';
 
 export interface DescribeEffortSources {
-  /** `l4/<module>/workflows.defs.ts` of the base and of the candidate, for an `artifact:workflows.defs.ts` item. */
-  workflows?: { before?: string; after?: string };
+  /** The index file of an `artifact:` item in the base and in the candidate, and the L4 defs files each side has. */
+  index?: { before?: string; after?: string; files?: { before: string[]; after: string[] } };
   /** `l4/<module>/module.defs.ts` body. Absent is the same as a file with no languages. */
   moduleSource?: string;
   /** `l5/config.json` body. Absent means the module has no `userLanguage` there. */
@@ -639,28 +643,45 @@ function parseDefsLiteral(source: string): Record<string, unknown> | null {
   }
 }
 
-/** True when both bodies parse and differ in `journeyDecisions` only. A file that cannot be compared stays refused. */
-function onlyJourneyListChanged(workflows: { before?: string; after?: string } | undefined): boolean {
-  if (!workflows?.before || !workflows.after) return false;
-  const before = parseDefsLiteral(workflows.before);
-  const after = parseDefsLiteral(workflows.after);
+/** True when the index differs only in entries added or removed whose own file appeared or went away. A file that cannot be compared stays refused. */
+function indexFollowsItsItems(path: string, index: DescribeEffortSources['index']): boolean {
+  const table = INDEX_FILES[path];
+  if (!table || !index?.before || !index.after || !index.files) return false;
+  const before = parseDefsLiteral(index.before);
+  const after = parseDefsLiteral(index.after);
   if (!before || !after) return false;
-  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
-  for (const key of keys) {
-    if (key === WORKFLOWS_JOURNEY_LIST) continue;
-    if (!sameJson(before[key], after[key])) return false;
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    if (key !== table.list && !sameJson(before[key], after[key])) return false;
+  }
+  const rows = (value: unknown): Map<string, unknown> | undefined => {
+    if (!Array.isArray(value)) return undefined;
+    const out = new Map<string, unknown>();
+    for (const row of value) {
+      const id = row && typeof row === 'object' ? (row as Record<string, unknown>)[table.id] : undefined;
+      if (typeof id !== 'string' || !id || out.has(id)) return undefined;
+      out.set(id, row);
+    }
+    return out;
+  };
+  const was = rows(before[table.list]);
+  const is = rows(after[table.list]);
+  if (!was || !is) return false;
+  const filesBefore = new Set(index.files.before);
+  const filesAfter = new Set(index.files.after);
+  for (const [id, row] of is) {
+    if (was.has(id)) { if (!sameJson(was.get(id), row)) return false; continue; }
+    if (!filesAfter.has(table.own(id))) return false;
+  }
+  for (const id of was.keys()) {
+    if (!is.has(id) && !(filesBefore.has(table.own(id)) && !filesAfter.has(table.own(id)))) return false;
   }
   return true;
 }
 
 export function describeEffortFrom(input: EffortInput, contracts: Record<string, string>, sources?: DescribeEffortSources): EffortAnswer {
   if (sources?.moduleHasL2 === false) return notedEmpty(input, `module ${input.module} ${NO_L2_LAYER}`);
-  if (input.item.kind === 'artifact' && input.item.changeId === `artifact:${JOURNEY_INDEX_PATH}`) {
-    console.info(input.item.changeId, JOURNEY_INDEX_REASON);
-    return answer(input, []);
-  }
-  if (input.item.kind === 'artifact' && input.item.changeId === `artifact:${WORKFLOWS_PATH}` && onlyJourneyListChanged(sources?.workflows)) {
-    return notedEmpty(input, WORKFLOWS_JOURNEYS_REASON);
+  if (input.item.kind === 'artifact' && input.item.changeId.startsWith('artifact:') && indexFollowsItsItems(input.item.changeId.slice('artifact:'.length), sources?.index)) {
+    return notedEmpty(input, INDEX_REASON);
   }
   if (input.item.kind === 'artifact') {
     const path = input.item.changeId.startsWith('artifact:') ? input.item.changeId.slice('artifact:'.length) : input.item.changeId;
@@ -1037,17 +1058,23 @@ export async function describeEffort(input: EffortInput): Promise<EffortAnswer> 
   const project = projectId(input);
   if (project === undefined) return answer(input, [], `cannot resolve the project of base ${input.base.baseId}`);
   const loaded = await moduleWebDefs(input);
-  if (input.item.kind === 'artifact' && input.item.changeId === `artifact:${WORKFLOWS_PATH}`) {
-    const beforeFolder = `${input.module}/pipeline/releases/${input.base.baseId}/l4`;
+  if (input.item.kind === 'artifact' && input.item.changeId.startsWith('artifact:') && INDEX_FILES[input.item.changeId.slice('artifact:'.length)]) {
+    const path = input.item.changeId.slice('artifact:'.length);
+    const beforeRoot = `${input.module}/pipeline/releases/${input.base.baseId}/l4`;
     const afterSuffix = `/revisions/${input.base.revisionId}/l4`;
-    const workflows: { before?: string; after?: string } = {};
+    const index: NonNullable<DescribeEffortSources['index']> = { files: { before: [], after: [] } };
+    const relOf = (file: StorFile, root: string): string => `${file.folder === root ? '' : `${file.folder.slice(root.length + 1)}/`}${file.shortName}${file.extension}`;
     for (const file of Object.values(mls.stor.files) as StorFile[]) {
-      if (!file || file.project !== project || file.level !== 4 || file.status === 'deleted') continue;
-      if (file.shortName !== 'workflows' || file.extension !== '.defs.ts') continue;
-      if (file.folder === beforeFolder) workflows.before = await fileBody(file);
-      else if (file.folder.startsWith(`${input.module}/pipeline/changes/`) && file.folder.endsWith(afterSuffix)) workflows.after = await fileBody(file);
+      if (!file || file.project !== project || file.level !== 4 || file.status === 'deleted' || file.extension !== '.defs.ts') continue;
+      const isBefore = file.folder === beforeRoot || file.folder.startsWith(`${beforeRoot}/`);
+      const isAfter = !isBefore && file.folder.startsWith(`${input.module}/pipeline/changes/`) && (file.folder.endsWith(afterSuffix) || file.folder.includes(`${afterSuffix}/`));
+      if (!isBefore && !isAfter) continue;
+      const root = isBefore ? beforeRoot : file.folder.slice(0, file.folder.indexOf(afterSuffix) + afterSuffix.length);
+      const rel = relOf(file, root);
+      (isBefore ? index.files!.before : index.files!.after).push(rel);
+      if (rel === path) { if (isBefore) index.before = await fileBody(file); else index.after = await fileBody(file); }
     }
-    return describeEffortFrom(input, loaded.contracts, { workflows, shared: loaded.shared, moduleHasL2: loaded.hasL2 });
+    return describeEffortFrom(input, loaded.contracts, { index, shared: loaded.shared, moduleHasL2: loaded.hasL2 });
   }
   if (input.item.kind === 'field' && isTextOnlyChange(input.item)) {
     let moduleSource: string | undefined;

@@ -101,61 +101,59 @@ void test('rule changed cites only the pages whose routes list the id', () => {
   assert.deepEqual(conflict.materialize.map(unit => unit.id), ['consultas']);
 });
 
-void test('the journeys index artifact is an empty computed answer; any other artifact abends', () => {
-  const seen: unknown[][] = [];
-  const original = console.info;
-  console.info = (...args: unknown[]) => { seen.push(args); };
-  try {
-    const index = describeEffortFrom(input({
-      changeId: 'artifact:journeys/index.defs.ts', kind: 'artifact', op: 'changed', entity: '',
-    }), {});
-    assert.equal(index.status, 'computed');
-    assert.equal(index.abend, undefined);
-    assert.deepEqual(index.materialize, []);
-    assert.deepEqual(index.regenerateDefs, []);
-    assert.deepEqual(index.create, []);
-    assert.deepEqual(index.remove, []);
-    assert.equal(index.contract, 'keep');
-    assert.deepEqual(seen, [['artifact:journeys/index.defs.ts', 'journeys index follows its journey items']]);
-  } finally {
-    console.info = original;
-  }
-
+void test('an artifact that is no known index abends with its name', () => {
   const other = describeEffortFrom(input({
     changeId: 'artifact:rules.defs.ts', kind: 'artifact', op: 'changed', entity: '',
   }), contracts());
   assert.equal(other.status, 'abend');
   assert.equal(other.abend?.reason, 'l4 file rules.defs.ts is not a known kind; Apply cannot plan it');
   assert.deepEqual(other.materialize, []);
+  const moduleFile = describeEffortFrom(input({ changeId: 'artifact:module.defs.ts', kind: 'artifact', op: 'changed', entity: '' }), {});
+  assert.equal(moduleFile.abend?.reason, 'l4 file module.defs.ts is not a known kind; Apply cannot plan it');
 });
 
 const WORKFLOWS_ITEM = { changeId: 'artifact:workflows.defs.ts', kind: 'artifact', op: 'changed', entity: '' } as const;
 const workflowsFile = (processes: unknown[], journeys: unknown[]) => `/// <mls fileReference="_102047_/l4/telegram/workflows.defs.ts" enhancement="_blank"/>\n\nexport const w = ${JSON.stringify({ schemaVersion: 'x', moduleName: 'telegram', processes, journeyDecisions: journeys }, null, 2)} as const satisfies W;\n`;
 
-void test('workflows.defs.ts: a change only in the journey list is an empty computed answer; any other difference abends', () => {
+const defsFile = (extra: Record<string, unknown>) => `/// <mls fileReference="_102047_/l4/telegram/x.defs.ts" enhancement="_blank"/>\n\nexport const x = ${JSON.stringify({ schemaVersion: 'x', moduleName: 'telegram', ...extra }, null, 2)} as const satisfies W;\n`;
+const INDEXES = [
+  { path: 'ontology/index.defs.ts', list: 'entities', id: 'entityId', own: (id: string) => `ontology/${id}.defs.ts`, row: (id: string) => ({ entityId: id, kind: 'entity' }), other: { relationships: [] } },
+  { path: 'journeys/index.defs.ts', list: 'journeys', id: 'journeyId', own: (id: string) => `journeys/${id}.defs.ts`, row: (id: string) => ({ journeyId: id, actorRef: 'a', title: 't' }), other: { systemDecisions: [] } },
+  { path: 'workflows.defs.ts', list: 'journeyDecisions', id: 'journeyId', own: (id: string) => `journeys/${id}.defs.ts`, row: (id: string) => ({ journeyId: id, inProcess: false }), other: { processes: [{ processId: 'p1' }] } },
+] as const;
+
+void test('d2_226/d2_230: an index changes nothing by itself when only entries with their own file were added or removed; any other difference abends', () => {
   const seen: unknown[][] = [];
   const original = console.info;
   console.info = (...args: unknown[]) => { seen.push(args); };
   try {
-    const before = workflowsFile([{ processId: 'p1' }], [{ journeyId: 'a', inProcess: false }]);
-    const grown = workflowsFile([{ processId: 'p1' }], [{ journeyId: 'a', inProcess: false }, { journeyId: 'b', inProcess: false }]);
-    const listOnly = describeEffortFrom(input({ ...WORKFLOWS_ITEM }), {}, { workflows: { before, after: grown } });
-    assert.equal(listOnly.status, 'computed');
-    assert.equal(listOnly.abend, undefined);
-    assert.deepEqual([listOnly.materialize, listOnly.regenerateDefs, listOnly.create, listOnly.remove], [[], [], [], []]);
-    assert.equal(listOnly.contract, 'keep');
-    assert.deepEqual(seen, [['artifact:workflows.defs.ts', 'workflows journey list follows its journey items']]);
-
-    const process = describeEffortFrom(input({ ...WORKFLOWS_ITEM }), {}, { workflows: { before, after: workflowsFile([{ processId: 'p2' }], [{ journeyId: 'a', inProcess: false }, { journeyId: 'b', inProcess: false }]) } });
-    assert.equal(process.status, 'abend');
-    assert.equal(process.abend?.reason, 'l4 file workflows.defs.ts is not a known kind; Apply cannot plan it');
-
-    const noSources = describeEffortFrom(input({ ...WORKFLOWS_ITEM }), {});
-    assert.equal(noSources.status, 'abend');
-    const unreadable = describeEffortFrom(input({ ...WORKFLOWS_ITEM }), {}, { workflows: { before, after: 'not a defs file' } });
-    assert.equal(unreadable.status, 'abend');
-    const missingBefore = describeEffortFrom(input({ ...WORKFLOWS_ITEM }), {}, { workflows: { after: grown } });
-    assert.equal(missingBefore.status, 'abend');
+    for (const table of INDEXES) {
+      const item = input({ changeId: `artifact:${table.path}`, kind: 'artifact', op: 'changed', entity: '' });
+      const file = (ids: string[], other: Record<string, unknown> = table.other) => defsFile({ ...other, [table.list]: ids.map(table.row) });
+      const own = (ids: string[]) => ids.map(table.own);
+      const run = (before: string | undefined, after: string | undefined, filesBefore: string[], filesAfter: string[]) =>
+        describeEffortFrom(item, {}, { index: { before, after, files: { before: filesBefore, after: filesAfter } } });
+      // added entry with its own file
+      const added = run(file(['a']), file(['a', 'b']), own(['a']), own(['a', 'b']));
+      assert.equal(added.status, 'computed', table.path);
+      assert.deepEqual([added.materialize, added.regenerateDefs, added.create, added.remove], [[], [], [], []]);
+      assert.equal(added.contract, 'keep');
+      // removed entry whose own file went away
+      assert.equal(run(file(['a', 'b']), file(['a']), own(['a', 'b']), own(['a'])).status, 'computed', table.path);
+      // added entry without its own file, removed entry whose file is still there
+      assert.equal(run(file(['a']), file(['a', 'b']), own(['a']), own(['a'])).status, 'abend', table.path);
+      assert.equal(run(file(['a', 'b']), file(['a']), own(['a', 'b']), own(['a', 'b'])).status, 'abend', table.path);
+      // an existing entry changed
+      const changed = file(['a']).replace(`"${table.id}": "a"`, `"${table.id}": "a",\n "extra": true`);
+      assert.equal(run(file(['a']), changed, own(['a']), own(['a'])).status, 'abend', table.path);
+      // another key of the file changed
+      assert.equal(run(file(['a']), file(['a', 'b'], { [Object.keys(table.other)[0]]: ['changed'] }), own(['a']), own(['a', 'b'])).abend?.reason, `l4 file ${table.path} is not a known kind; Apply cannot plan it`);
+      // nothing to compare
+      assert.equal(run(undefined, file(['a']), [], own(['a'])).status, 'abend', table.path);
+      assert.equal(run(file(['a']), 'not a defs file', own(['a']), own(['a'])).status, 'abend', table.path);
+    }
+    assert.ok(seen.every(row => row[1] === 'index follows its own items'));
+    assert.equal(describeEffortFrom(input({ changeId: 'artifact:journeys/index.defs.ts', kind: 'artifact', op: 'changed', entity: '' }), {}).status, 'abend', 'no sources: no longer unconditional');
   } finally {
     console.info = original;
   }
