@@ -6,7 +6,7 @@ import test from 'node:test';
 import {
   applyTranslatedI18nBlock, collectPending, constDeclarations, declaredTypeNames, decideQueue, dropRepeatedTypeLines, duplicateDeclarations, extractI18nBlock, isBrokenBlock, missingTypeDeclarations, restoreMissingTypeDeclarations, hasPageCatalogue, isFlattenedBlock, isPlanActionable,
   I18N_UNTRANSLATED_MARKER, isPageCatalogueFileName, isPageCatalogueFolder, planModuleLanguages, repairI18nBlock, stepFileReference, stripUntranslatedMarkers, unflattenBlock,
-  TranslatedBlockError,
+  TranslatedBlockError, rewriteLocaleForms, unreadableLocaleKey,
 } from '/_102020_/l2/aura/agentManageLanguages/helpers/addLanguageCore.js';
 
 /** A page catalogue as the skeleton emits it: every runtime locale from birth, default first. */
@@ -411,3 +411,73 @@ test('a module not registered in config.json is never stale', () => {
   const plan = planModuleLanguages({ moduleName: 'm', defsLanguages: ['en', 'pt'], requested: ['pt'], pages: [translated], runtimeLanguages: null });
   assert.equal(plan.runtimeStale, false);
 });
+
+// ── d2_233: the key written is the one the readers find ──────────────────────
+
+/** The block of the telegram screens (39932eab): the language as it was typed, 'pt-BR' / pageMessage_pt_BR. */
+function typedCaseBlock(): string {
+  return [
+    '/// **collab_i18n_start**',
+    'const pageMessage_en = {',
+    "  title: 'Bots', back: 'Back',",
+    '};',
+    'type PageMessageType = typeof pageMessage_en;',
+    'const pageMessage_pt_BR: PageMessageType = {',
+    "  title: 'Bots', back: 'Voltar',",
+    '};',
+    "const pageMessages: Record<string, PageMessageType> = { 'en': pageMessage_en, 'pt-BR': pageMessage_pt_BR };",
+    '/// **collab_i18n_end**',
+  ].join('\n');
+}
+
+/** The choice of `getMessageKey` (_102029_/l2/collabLitElement.ts) for a page `lang`, on the keys of the map. */
+function appKey(keys: string[], htmlLang: string): string {
+  const lang = htmlLang.toLowerCase();
+  if (keys.includes(lang)) return lang;
+  return keys.find(key => lang.substring(0, 2) === key) ?? keys[0];
+}
+
+test('d2_233: the telegram block is written as pt-br / pageMessage_pt_br, and the readers find it', () => {
+  const source = `import x from 'y';\n${typedCaseBlock()}\nexport class Page {}`;
+  const result = applyTranslatedI18nBlock(source, typedCaseBlock());
+  const block = extractI18nBlock(result)!;
+
+  assert.ok(block.includes('const pageMessage_pt_br: PageMessageType = {'));
+  assert.ok(block.includes("'pt-br': pageMessage_pt_br"));
+  assert.ok(!/pt_BR|pt-BR/u.test(block), 'no typed-case form is left');
+  assert.ok(hasLocaleInBlockOf(result, 'pt-BR'), 'hasLocaleInBlock finds it for the requested pt-BR');
+  assert.deepEqual(decideQueue(result, ['pt-BR']).languages, [], 'decideQueue: complete');
+  assert.equal(appKey(['en', 'pt-br'], 'pt-BR'), 'pt-br', 'getMessageKey picks the pt-br catalogue');
+  assert.equal(appKey(['en', 'pt-BR'], 'pt-BR'), 'en', 'the old form fell back to en');
+});
+
+test('d2_233: the previous block already in the typed form is replaced by the normalized one', () => {
+  const source = `${typedCaseBlock()}\nexport class Page {}`;
+  const translated = typedCaseBlock().replace("back: 'Voltar'", "back: 'Voltar (revisado)'");
+  const result = applyTranslatedI18nBlock(source, translated);
+  assert.ok(result.includes('Voltar (revisado)'));
+  assert.ok(result.includes('const pageMessage_pt_br: PageMessageType'));
+  assert.deepEqual(decideQueue(source, ['pt-BR']).languages, ['pt-BR'], 'the old file is still found missing');
+});
+
+test('d2_233: a block already in the right form is unchanged (idempotent), organism prefix included', () => {
+  const source = pageCatalogue({ prefix: 'o2Message', type: 'O2Msg', ptTranslated: true, marked: false });
+  const block = extractI18nBlock(source)!;
+  assert.equal(rewriteLocaleForms(block), block);
+  assert.equal(rewriteLocaleForms("const o1Message_zh_Hans = {}; { 'zh_Hans': o1Message_zh_Hans }"), "const o1Message_zh_hans = {}; { 'zh-hans': o1Message_zh_hans }");
+});
+
+test('d2_233: a language the readers could not find even after the rewrite is refused without writing', () => {
+  const source = `${typedCaseBlock()}\nexport class Page {}`;
+  // key and const that name different languages
+  const mismatched = typedCaseBlock().replace("'pt-BR': pageMessage_pt_BR", "'pt-BR': pageMessage_pt_PT");
+  assert.equal(unreadableLocaleKey(rewriteLocaleForms(mismatched)), 'pt-br');
+  assert.throws(() => applyTranslatedI18nBlock(source, mismatched), /cannot find/u);
+  // a key with a space
+  const spaced = typedCaseBlock().replace("'pt-BR': pageMessage_pt_BR", "'pt BR': pageMessage_pt_BR");
+  assert.throws(() => applyTranslatedI18nBlock(source, spaced), /cannot find/u);
+});
+
+function hasLocaleInBlockOf(source: string, locale: string): boolean {
+  return decideQueue(source, [locale]).reason === 'complete';
+}

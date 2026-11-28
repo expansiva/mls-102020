@@ -12,6 +12,7 @@
  */
 
 import { I18N_UNTRANSLATED_MARKER, untranslatedLocales } from '/_102020_/l2/agentMaterializeL2/helpers/cfePageSkeleton.js';
+import { m4LocaleConst, m4LocaleKey } from '/_102020_/l2/agentMaterializeL2/helpers/locale.js';
 
 export { I18N_UNTRANSLATED_MARKER };
 
@@ -230,12 +231,21 @@ export function applyTranslatedI18nBlock(source: string, translatedBlock: string
   const extracted = extractI18nBlock(translatedBlock);
   if (!extracted) throw new TranslatedBlockError('the translated block is not delimited by the i18n markers');
   // The model has been seen escaping the line breaks twice: the JSON string then decodes to `\` `n`.
-  const next = unflattenBlock(extracted);
+  let next = unflattenBlock(extracted);
   if (!next.includes('\n')) {
     throw new TranslatedBlockError('the translated block has no line breaks: written on one line it would be a comment');
   }
 
-  for (const declaration of constDeclarations(previous)) {
+  // The readers (hasLocaleInBlock here, getMessageKey in the app) compare the catalogue key exactly, in the
+  // form of m4LocaleKey: the model writes 'pt-BR' / pageMessage_pt_BR as the language was typed, which no
+  // reader finds. The file is what changes, so the key and const are rewritten before the block is checked.
+  next = rewriteLocaleForms(next);
+  const unreadable = unreadableLocaleKey(next);
+  if (unreadable !== null) {
+    throw new TranslatedBlockError(`the language \`${unreadable}\` is written in a form the catalogue readers cannot find`);
+  }
+
+  for (const declaration of constDeclarations(rewriteLocaleForms(previous))) {
     if (!next.includes(declaration)) {
       throw new TranslatedBlockError(`the translated block dropped or renamed \`${declaration}\``);
     }
@@ -260,6 +270,34 @@ export function applyTranslatedI18nBlock(source: string, translatedBlock: string
 
   const cleaned = stripUntranslatedMarkers(deduped);
   return source.replace(/\/\/\/\s\*\*collab_i18n_start\*\*[\s\S]*?\/\/\/\s\*\*collab_i18n_end\*\*/gu, cleaned);
+}
+
+const LOCALE_CONST_RE = /\b((?:pageMessage|o\d+Message)_)([A-Za-z0-9_]+)/gu;
+const LOCALE_MAP_ENTRY_RE = /(['"])([^'"\n]+)\1(\s*:\s*)((?:pageMessage|o\d+Message)_[A-Za-z0-9_]+)/gu;
+
+/**
+ * The block with every language in the form the readers find: the const suffix in lower case
+ * (`pageMessage_pt_BR` → `pageMessage_pt_br`, declaration and references alike) and the key of the catalogue
+ * map as `m4LocaleKey` ('pt-BR' / 'pt_BR' → 'pt-br'). Idempotent: a block already in that form is unchanged.
+ */
+export function rewriteLocaleForms(block: string): string {
+  return block
+    .replace(LOCALE_CONST_RE, (_all, prefix: string, suffix: string) => `${prefix}${suffix.toLowerCase()}`)
+    .replace(LOCALE_MAP_ENTRY_RE, (_all, quote: string, key: string, colon: string, value: string) =>
+      `${quote}${m4LocaleKey(key)}${quote}${colon}${value}`);
+}
+
+/**
+ * The first catalogue map key that `hasLocaleInBlock` and the app would still not find after the rewrite
+ * (not a plain `a-b` key, or its const is not the one `m4LocaleConst` names), or `null` when all are readable.
+ */
+export function unreadableLocaleKey(block: string): string | null {
+  for (const match of block.matchAll(LOCALE_MAP_ENTRY_RE)) {
+    const key = match[2];
+    const constName = match[4].replace(/^(?:pageMessage|o\d+Message)_/u, '');
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(key) || constName !== m4LocaleConst(key)) return key;
+  }
+  return null;
 }
 
 /** `const pageMessage_pt_br: PageMessageType =` — the name AND the annotation that enforces parity. */
