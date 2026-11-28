@@ -5,7 +5,7 @@ import { readJson, writeJson, type Ns5FileInfo } from '/_102035_/l2/solution/fs.
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
 import { d2LlmModelOf, d2LlmResponseInfo, recordD2LlmResponse, recordD2LlmVerdict, type D2LlmResponseRecord } from '/_102020_/l2/helpers/llmResponses.js';
 import { readD2Input } from '/_102020_/l2/helpers/defsInput/io.js';
-import { D2_BFF_PAGE_AGENT_NAME, markD2StepApproved, moduleTokenOk, readD2Pipeline } from '/_102020_/l2/agentDefsL2/helpers/d2Core.js';
+import { D2_BFF_PAGE_AGENT_NAME, markD2StepApproved, moduleTokenOk, readD2Pipeline, type D2PipelineState } from '/_102020_/l2/agentDefsL2/helpers/d2Core.js';
 import { addD2Step, d2Result, updateD2Status } from '/_102020_/l2/agentDefsL2/helpers/d2Intents.js';
 import { d2PagesRefusedMessage, d2ToolPayload, settleD2Pages, type D2PageSettlePort } from '/_102020_/l2/agentDefsL2/helpers/d2PageSettle.js';
 import {
@@ -51,10 +51,57 @@ export async function reusableD2Bff(identity: Identity, pageId: string, port: D2
   }
 }
 
+export interface D2BffReplayPort {
+  read(info: Ns5FileInfo): Promise<unknown>;
+  pipeline(identity: Identity): Promise<D2PipelineState | null>;
+  approve(data: D2BffContext, response: unknown, promptChars: number): Promise<unknown>;
+  verdict(info: Ns5FileInfo, record: D2LlmResponseRecord, verdict: string): Promise<unknown>;
+}
+const replayPort: D2BffReplayPort = {
+  read: readJson,
+  pipeline: readD2Pipeline,
+  approve: (data, response, promptChars) => approveD2BffUnit(data, response, promptChars, 0),
+  verdict: recordD2LlmVerdict,
+};
+
+/** Same inputs: the record carries the input snapshot hash, or (older records) it is newer than the input20 and pages50 steps approved on this snapshot. */
+async function recordedOnSameInput(record: D2LlmResponseRecord, data: D2BffContext, identity: Identity, port: D2BffReplayPort): Promise<boolean> {
+  if (record.inputHash) return record.inputHash === data.inputHash;
+  const pipeline = await port.pipeline(identity);
+  const received = Date.parse(record.receivedAt);
+  if (!pipeline || Number.isNaN(received)) return false;
+  return (['input20', 'pages50'] as const).every(stepId => {
+    const step = pipeline.steps[stepId];
+    return step?.status === 'approved' && step.snapshotHash === data.inputHash && received > Date.parse(step.updatedAt);
+  });
+}
+
+/**
+ * d2_229: the answer the model already gave for this page (attempt 1, recorded, maybe refused by an older gate) is judged again
+ * by the current gate when it was made on the same inputs. Accepted: the design and receipt are written and the model is not called.
+ * Refused, unreadable or older than the inputs: false, and the model is asked as before.
+ */
+export async function replayRecordedD2Bff(identity: Identity, pageId: string, data: D2BffContext, port: D2BffReplayPort = replayPort): Promise<boolean> {
+  const info = d2LlmResponseInfo(identity.project, `${identity.module}/pipeline/agentDefsL2/bff55/responses`, pageId, '1');
+  try {
+    const record = await port.read(info) as D2LlmResponseRecord | null;
+    if (!record || record.attempt !== '1' || !record.raw || !await recordedOnSameInput(record, data, identity, port)) return false;
+    const response = d2ToolPayload(record.raw, 'submitD2Bff', 'D2_BFF');
+    await port.approve(data, response, record.promptChars);
+    await port.verdict(info, record, 'accepted');
+    return true;
+  } catch (error) {
+    console.info(`agentDefsL2 bff55: ${pageId} recorded answer not replayed: ${error instanceof Error ? error.message : String(error)}`);
+    return false;
+  }
+}
+
 export interface D2BffPromptPort {
   reusable(identity: Identity, pageId: string): Promise<boolean>;
   context(identity: Identity, pageId: string): Promise<D2BffContext>;
   settle(identity: Identity): D2PageSettlePort;
+  /** Absent in a port that never replays; the production port judges the recorded answer of attempt 1. */
+  replay?(identity: Identity, pageId: string, data: D2BffContext): Promise<boolean>;
 }
 function settlePort(identity: Identity): D2PageSettlePort {
   return {
@@ -63,7 +110,7 @@ function settlePort(identity: Identity): D2PageSettlePort {
     refusal: pageId => readD2BffRefusal(identity, pageId),
   };
 }
-const promptPort: D2BffPromptPort = { reusable: reusableD2Bff, context: loadD2BffContext, settle: settlePort };
+const promptPort: D2BffPromptPort = { reusable: reusableD2Bff, context: loadD2BffContext, settle: settlePort, replay: (identity, pageId, data) => replayRecordedD2Bff(identity, pageId, data) };
 
 export async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, step: mls.msg.AIAgentStep, hookSequential: number, argsOrPort?: string | D2BffPromptPort): Promise<mls.msg.AgentIntent[]> {
   let args: Args;
@@ -72,6 +119,9 @@ export async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.Exec
   try {
     if (await port.reusable(args, args.pageId)) return finish(context, parentStep, step, hookSequential, args, `BFF ${args.pageId} reused without an LLM call or write.`, port.settle(args));
     const data = await port.context(args, args.pageId);
+    if (args.attempt === 1 && !args.diagnostic && port.replay && await port.replay(args, args.pageId, data)) {
+      return finish(context, parentStep, step, hookSequential, args, `BFF ${args.pageId} approved from the recorded answer, without an LLM call.`, port.settle(args));
+    }
     const built = buildD2BffPrompt(data, args.diagnostic ? { diagnostic: args.diagnostic, previous: args.previous } : undefined);
     return [{ type: 'prompt_ready', args: step.prompt || '', messageId: context.message.orderAt, threadId: context.message.threadId,
       taskId: context.task?.PK || '', hookSequential, parentStepId: parentStep.stepId, systemPrompt: built.systemPrompt, humanPrompt: built.humanPrompt,
@@ -98,7 +148,7 @@ export async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.Execu
     const built = buildD2BffPrompt(data, args.diagnostic ? { diagnostic: args.diagnostic, previous: args.previous } : undefined);
     // The raw answer is kept before anything reads it (d2_69).
     const info = d2LlmResponseInfo(args.project, `${args.module}/pipeline/agentDefsL2/bff55/responses`, args.pageId, String(args.attempt));
-    recorded = { info, record: await recordD2LlmResponse(info, { attempt: String(args.attempt), model: d2LlmModelOf(step), promptChars: built.chars, receivedAt: new Date().toISOString(), raw: step.interaction?.payload?.[0] ?? null }) };
+    recorded = { info, record: await recordD2LlmResponse(info, { attempt: String(args.attempt), model: d2LlmModelOf(step), promptChars: built.chars, receivedAt: new Date().toISOString(), inputHash: data.inputHash, raw: step.interaction?.payload?.[0] ?? null }) };
     response = d2ToolPayload(step.interaction?.payload?.[0], 'submitD2Bff', 'D2_BFF');
     await approveD2BffUnit(data, response, built.chars, args.diagnostic ? built.chars : 0);
     await recordD2LlmVerdict(recorded.info, recorded.record, 'accepted');

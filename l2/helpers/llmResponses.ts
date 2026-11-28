@@ -11,6 +11,8 @@ export interface D2LlmResponseRecord {
   model: string;
   promptChars: number;
   receivedAt: string;
+  /** `snapshotHash` of the input the prompt was built from (d2_229); older records lack it. */
+  inputHash?: string;
   raw: unknown;
   /** `accepted`, or the refusal text of the gate; absent until validation ran. */
   verdict?: string;
