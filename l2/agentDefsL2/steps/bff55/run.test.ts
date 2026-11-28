@@ -62,6 +62,38 @@ void test('d2_153: bffPages skips pages whose contract stays and still designs a
   assert.match(traceOf(today), /^Dispatched 2 BFF worker\(s\); 0 reused\.$/u);
 });
 
+void test('d2_231: a kept contract is judged by the current gate; one that no longer serves goes to its worker', async () => {
+  const serves = new Map<string, boolean>([['a', true], ['b', true]]);
+  const port = {
+    readInput: async () => ({ selection: { writePageIds: ['a', 'b'] }, snapshotHash: 'h' }),
+    reusable: async () => false,
+    readApproved: async () => ({ types: [], endpoints: [] }),
+    readPipeline: async () => null,
+    markApproved: async () => undefined,
+    markFailed: async () => undefined,
+    stillServes: async (_identity: { project: number; module: string }, pageId: string) => serves.get(pageId) ?? false,
+  } as unknown as D2BffDispatchPort;
+  const stepOf = (prompt: string) => ({
+    type: 'agent', stepId: 4, interaction: null, stepTitle: 'bff', status: 'waiting_human_input', nextSteps: [],
+    agentName: 'agentD2Bff', prompt, rags: [], planning: { planId: 'bff55', dependsOn: [], executionMode: 'sequential', executionHost: 'client' },
+  }) as mls.msg.AIAgentStep;
+  const parent = { ...stepOf(''), stepId: 1 } as mls.msg.AIAgentStep;
+  const execution = { message: { orderAt: 'm', threadId: 't' }, task: { PK: 'task' }, isTest: true } as mls.msg.ExecutionContext;
+  const agent = { agentName: 'agentD2Bff' } as Parameters<typeof beforePromptStep>[0];
+  const prompt = JSON.stringify({ project: 102020, module: 'mod', scope: 'all', bffPages: [] });
+  const workersOf = (intents: mls.msg.AgentIntent[]) => intents.filter(item => item.type === 'add-step' && (item as { step: { agentName?: string } }).step.agentName === 'agentD2BffPage').map(item => JSON.parse((item as { step: { prompt: string } }).step.prompt).pageId as string);
+  const traceOf = (intents: mls.msg.AgentIntent[]) => (intents.find(item => item.type === 'update-status') as { traceMsg: string }).traceMsg;
+
+  // both designs still pass: kept, no worker
+  const kept = await beforePromptStep(agent, execution, parent, stepOf(prompt), 1, port);
+  assert.deepEqual(workersOf(kept), []);
+  // one no longer passes (or its context cannot be read): that page goes to its worker, the other is kept
+  serves.set('b', false);
+  const refused = await beforePromptStep(agent, execution, parent, stepOf(prompt), 1, port);
+  assert.deepEqual(workersOf(refused), ['b']);
+  assert.match(traceOf(refused), /1 skipped, contract kept\. Ran because the kept design no longer passes the gate: b\./u);
+});
+
 /** The subset of JSON Schema this tool uses: object, array, string, boolean, null, anyOf. */
 function schemaMiss(schema: Record<string, unknown>, value: unknown, path: string): string | undefined {
   const branches = schema.anyOf;

@@ -5,7 +5,8 @@ import { readD2Input } from '/_102020_/l2/helpers/defsInput/io.js';
 import { D2_BFF_AGENT_NAME, D2_BFF_PAGE_AGENT_NAME, markD2StepApproved, markD2StepFailed, parseD2StepInvocation, readD2Pipeline } from '/_102020_/l2/agentDefsL2/helpers/d2Core.js';
 import { addD2Step, d2Result, updateD2Status } from '/_102020_/l2/agentDefsL2/helpers/d2Intents.js';
 import { reusableD2Bff } from '/_102020_/l2/agentDefsL2/steps/bff55/agentD2BffPage.js';
-import { readApprovedD2Bff } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
+import { loadD2BffContext, readApprovedD2Bff } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
+import { checkD2Bff, type D2BffDesign } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
 
 export interface D2BffDispatchPort {
   readInput: typeof readD2Input;
@@ -14,6 +15,18 @@ export interface D2BffDispatchPort {
   readPipeline: typeof readD2Pipeline;
   markApproved: typeof markD2StepApproved;
   markFailed: typeof markD2StepFailed;
+  /** d2_231: whether the kept design still passes the current gate on the current context. Absent: kept as before. */
+  stillServes?(identity: { project: number; module: string }, pageId: string, design: unknown): Promise<boolean>;
+}
+
+/** A context that cannot be read counts as not serving: the page goes to its worker, which says why. */
+async function approvedStillServes(identity: { project: number; module: string }, pageId: string, design: unknown): Promise<boolean> {
+  try {
+    const context = await loadD2BffContext(identity, pageId);
+    return checkD2Bff(design as D2BffDesign, context).length === 0;
+  } catch {
+    return false;
+  }
 }
 
 const dispatchPort: D2BffDispatchPort = {
@@ -23,6 +36,7 @@ const dispatchPort: D2BffDispatchPort = {
   readPipeline: readD2Pipeline,
   markApproved: markD2StepApproved,
   markFailed: markD2StepFailed,
+  stillServes: approvedStillServes,
 };
 
 export function createAgent(): IAgentAsync {
@@ -37,10 +51,11 @@ export function bffWorkerSteps(identity: { project: number; module: string }, pe
   } as mls.msg.AIAgentStep));
 }
 
-function bffDispatchTrace(workers: number, reused: number, contractKept: string[], missingDesign: string[], listed: boolean): string {
+function bffDispatchTrace(workers: number, reused: number, contractKept: string[], missingDesign: string[], listed: boolean, notServing: string[] = []): string {
   if (!listed) return `Dispatched ${workers} BFF worker(s); ${reused} reused.`;
   const missing = missingDesign.length ? ` Ran for missing approved design: ${missingDesign.join(', ')}.` : '';
-  return `Dispatched ${workers} BFF worker(s); ${reused} reused; ${contractKept.length} skipped, contract kept.${missing}`;
+  const refused = notServing.length ? ` Ran because the kept design no longer passes the gate: ${notServing.join(', ')}.` : '';
+  return `Dispatched ${workers} BFF worker(s); ${reused} reused; ${contractKept.length} skipped, contract kept.${missing}${refused}`;
 }
 
 export async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, step: mls.msg.AIAgentStep, hookSequential: number, argsOrPort?: string | D2BffDispatchPort): Promise<mls.msg.AgentIntent[]> {
@@ -56,13 +71,14 @@ export async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.Exec
     const reusable = new Set<string>();
     const contractKept: string[] = [];
     const missingDesign: string[] = [];
+    const notServing: string[] = [];
     const pending: string[] = [];
     for (const pageId of ids) {
       if (await port.reusable(identity, pageId)) { reusable.add(pageId); continue; }
       if (listed && !listed.has(pageId)) {
         const approved = await port.readApproved(identity, pageId);
-        if (approved) { reusable.add(pageId); contractKept.push(pageId); continue; }
-        missingDesign.push(pageId);
+        if (approved && (!port.stillServes || await port.stillServes(identity, pageId, approved))) { reusable.add(pageId); contractKept.push(pageId); continue; }
+        if (!approved) missingDesign.push(pageId); else notServing.push(pageId);
       }
       pending.push(pageId);
     }
@@ -73,7 +89,7 @@ export async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.Exec
         updateD2Status(context, parentStep, step, hookSequential, 'completed', `bff55 reused ${ids.length} page design(s)${kept}.`)];
     }
     const workers = bffWorkerSteps(identity, pending).map(worker => addD2Step(context, parentStep.stepId, worker));
-    return [...workers, updateD2Status(context, parentStep, step, hookSequential, 'completed', bffDispatchTrace(workers.length, reusable.size, contractKept, missingDesign, listed !== null))];
+    return [...workers, updateD2Status(context, parentStep, step, hookSequential, 'completed', bffDispatchTrace(workers.length, reusable.size, contractKept, missingDesign, listed !== null, notServing))];
   } catch (error) {
     const diagnostic = error instanceof Error ? error.message : String(error);
     await port.markFailed(identity, 'bff55', diagnostic);
