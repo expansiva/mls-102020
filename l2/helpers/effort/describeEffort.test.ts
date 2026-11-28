@@ -161,6 +161,40 @@ void test('d2_226/d2_230: an index changes nothing by itself when only entries w
   }
 });
 
+void test('d2_232: a call connection whose usedBy gained or lost a step regenerates the defs of the pages that host the step; anything else stays empty', () => {
+  const shared = { bots: 'steps: ["changeBotAccessKey/changeKey", "checkAndActivateBot/checkBot"]', audit: 'steps: ["reviewAudit/open"]' };
+  const row = (usedBy: string[], over: Record<string, unknown> = {}) => ({ connectionId: 'telegram', operationId: 'checkBotIdentity', direction: 'call', usedBy, description: 'd', ...over });
+  const item = (before: unknown, after: unknown, op: 'changed' | 'added' | 'removed' = 'changed') => input({ changeId: 'connection:telegram.checkBotIdentity', kind: 'connection', op, entity: '', before: before as never, after: after as never });
+  const units = (answer: ReturnType<typeof describeEffortFrom>) => answer.regenerateDefs.map(unit => `${unit.kind}:${unit.id}`);
+  const original = console.info;
+  console.info = () => undefined;
+  try {
+    // a step entered usedBy and the page cites it
+    const added = describeEffortFrom(item(row(['checkAndActivateBot.checkBot']), row(['checkAndActivateBot.checkBot', 'changeBotAccessKey.changeKey'])), {}, { shared });
+    assert.equal(added.status, 'computed');
+    assert.deepEqual(units(added), ['page:bots', 'contract:bots', 'shared:bots']);
+    assert.deepEqual(added.materialize.map(unit => `${unit.kind}:${unit.id}`), ['page:bots']);
+    assert.equal(added.contract, 'change');
+    // a step left usedBy
+    assert.deepEqual(units(describeEffortFrom(item(row(['checkAndActivateBot.checkBot', 'changeBotAccessKey.changeKey']), row(['checkAndActivateBot.checkBot'])), {}, { shared })), ['page:bots', 'contract:bots', 'shared:bots']);
+    // a new line
+    assert.deepEqual(units(describeEffortFrom(item(undefined, row(['changeBotAccessKey.changeKey']), 'added'), {}, { shared })), ['page:bots', 'contract:bots', 'shared:bots']);
+    // no page cites the step (L1 only): empty as before
+    const l1 = describeEffortFrom(item(row([]), row(['deliverIncomingMessage.deliverToCm'])), {}, { shared });
+    assert.deepEqual([l1.regenerateDefs, l1.materialize, l1.contract], [[], [], 'keep']);
+    // usedBy unchanged (text or another field changed): empty
+    const same = describeEffortFrom(item(row(['changeBotAccessKey.changeKey']), row(['changeBotAccessKey.changeKey'], { description: 'other' })), {}, { shared });
+    assert.deepEqual([same.regenerateDefs, same.materialize, same.contract], [[], [], 'keep']);
+    // not a call line, or no sources: empty
+    const inbound = describeEffortFrom(item(row([]), row(['changeBotAccessKey.changeKey'], { direction: 'inbound' })), {}, { shared });
+    assert.deepEqual(inbound.regenerateDefs, []);
+    assert.deepEqual(describeEffortFrom(item(row([]), row(['changeBotAccessKey.changeKey'])), {}).regenerateDefs, []);
+    assert.deepEqual(describeEffortFrom(input({ changeId: 'connection:telegram.x', kind: 'connection', op: 'changed', entity: '' }), {}, { shared }).regenerateDefs, []);
+  } finally {
+    console.info = original;
+  }
+});
+
 void test('a rule no route cites, other kinds, and a module without contracts abend', () => {
   const pages = contracts();
   const missing = describeEffortFrom(input({

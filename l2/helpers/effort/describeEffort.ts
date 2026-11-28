@@ -681,6 +681,23 @@ function indexFollowsItsItems(path: string, index: DescribeEffortSources['index'
   return true;
 }
 
+/** Steps (`journey/step`) that entered or left the `usedBy` of a `call` connection line; the pages whose shared cites one of them. */
+function pagesOfChangedUsedBy(item: EffortInput['item'], shared: Record<string, string>): string[] {
+  const rowOf = (value: unknown): Record<string, unknown> | undefined => (value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined);
+  const before = rowOf(item.before);
+  const after = rowOf(item.after);
+  if ((after?.direction ?? before?.direction) !== 'call') return [];
+  const steps = (row: Record<string, unknown> | undefined): Set<string> => new Set(
+    (Array.isArray(row?.usedBy) ? row.usedBy as unknown[] : []).filter((entry): entry is string => typeof entry === 'string' && /^\w+\.\w+$/u.test(entry)).map(entry => entry.replace('.', '/')),
+  );
+  const was = steps(before);
+  const is = steps(after);
+  const changed = [...is].filter(step => !was.has(step)).concat([...was].filter(step => !is.has(step)));
+  const pages = new Set<string>();
+  for (const step of changed) for (const pageId of sharedPageIds(shared, text => citesDoubleQuoted(text, step))) pages.add(pageId);
+  return [...pages].sort();
+}
+
 export function describeEffortFrom(input: EffortInput, contracts: Record<string, string>, sources?: DescribeEffortSources): EffortAnswer {
   if (sources?.moduleHasL2 === false) return notedEmpty(input, `module ${input.module} ${NO_L2_LAYER}`);
   if (input.item.kind === 'artifact' && input.item.changeId.startsWith('artifact:') && indexFollowsItsItems(input.item.changeId.slice('artifact:'.length), sources?.index)) {
@@ -694,6 +711,17 @@ export function describeEffortFrom(input: EffortInput, contracts: Record<string,
     return notedEmpty(input, 'an arrival writes the entities through the use case and the route, which are L1');
   }
   if (input.item.kind === 'connection') {
+    // d2_232: the call lines a route writes come from `usedBy`; a step that entered or left it changes the contract of the pages that host the step.
+    const pages = pagesOfChangedUsedBy(input.item, sources?.shared ?? {});
+    if (pages.length) {
+      const regenerateDefs: EffortUnitRef[] = [];
+      for (const pageId of pages) {
+        regenerateDefs.push(pageUnit(input.module, pageId));
+        regenerateDefs.push({ kind: 'contract', id: pageId, path: contractPath(input.module, pageId) });
+        regenerateDefs.push({ kind: 'shared', id: pageId, path: sharedPath(input.module, pageId) });
+      }
+      return answer(input, pages.map(pageId => pageUnit(input.module, pageId)), undefined, [], regenerateDefs, [], 'change');
+    }
     return notedEmpty(input, 'a connection reaches the screen through the use case and the route, which are L1');
   }
   if (input.item.kind === 'plugin') {
