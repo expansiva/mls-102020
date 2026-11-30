@@ -91,9 +91,9 @@ import {
 } from '/_102020_/l2/aura/plugins/helpers/headerPluginCore.js';
 import { designSystemNames } from '/_102020_/l2/aura/plugins/helpers/dsConfigList.js';
 import { readThemes } from '/_102020_/l2/aura/helpers/dsMatch/buildDesignSystemTs.js';
-import { continueTour, startTour } from '/_102020_/l2/aura/studio/studioTour.js';
-import { HEADER_EDITOR_TOUR, HEADER_TOUR } from '/_102020_/l2/aura/studio/studioTours.js';
-import { t as tStudio } from '/_102020_/l2/aura/studio/studioMessages.js';
+import { continueTour } from '/_102027_/l2/tour/tour.js';
+import '/_102027_/l2/tour/tourHelp.js';
+import { HEADER_EDITOR_TOUR, HEADER_TOUR } from '/_102020_/l2/aura/tour/tours.js';
 
 /// **collab_i18n_start**
 const message_en = {
@@ -1518,11 +1518,7 @@ export class PluginHeaderEditor extends PluginBaseModule {
           <span class="ml-auto"></span>
           <span class="inline-flex items-center gap-2 flex-wrap" data-tour="header-editor-preview-as">${this._renderPreviewModulePicker()}</span>
           <span class="text-xs font-mono text-gray-400 dark:text-gray-500">#${this._projectId}</span>
-          <button type="button"
-          class="shrink-0 w-6 h-6 rounded-full border border-gray-300 dark:border-gray-700 text-xs font-semibold text-gray-500 dark:text-gray-400 hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-300 cursor-pointer"
-          title=${tStudio('tour.help')}
-          aria-label=${tStudio('tour.help')}
-          @click=${() => startTour(HEADER_EDITOR_TOUR)}>?</button>
+          <collab-tour-help-102027 .tour=${HEADER_EDITOR_TOUR}></collab-tour-help-102027>
         </div>
         ${this._renderApplied()}
         ${this._renderMark()}

@@ -1,13 +1,16 @@
-/// <mls fileReference="_102020_/l2/aura/studio/studioTours.ts" enhancement="_blank" />
-// The Studio's guided tours, as data (studioTourCore). Each step points at an element by a `data-tour` mark the
-// panels carry, so the tour follows the layout instead of positions; the words live in studioMessages.
+/// <mls fileReference="_102020_/l2/aura/tour/tours.ts" enhancement="_blank" />
+// The guided tours of this project's Studio panels, as data for the common engine (102027 l2/tour). Each step points
+// at an element by a `data-tour` mark the panels carry, so the tour follows the layout instead of positions; the
+// words live in tourMessages.ts, next to this file.
 
-import type { TourDef } from '/_102020_/l2/aura/studio/studioTourCore.js';
+import type { TourDef } from '/_102027_/l2/tour/tourCore.js';
+import { TOUR_MESSAGES } from '/_102020_/l2/aura/tour/tourMessages.js';
 
 /** The Genome (l3): choose the page, select, inspect, the tree, the AI, the versions. */
 export const GENOME_TOUR: TourDef = {
-  id: 'genome',
+  id: '102020-genome',
   version: 2,
+  messages: TOUR_MESSAGES,
   welcome: {
     kickerKey: 'tour.genome.kicker',
     titleKey: 'tour.genome.welcomeTitle',
@@ -38,8 +41,9 @@ export const GENOME_TOUR: TourDef = {
  * system, and a new one — the steps of the view not on screen are skipped.
  */
 export const DESIGN_SYSTEM_TOUR: TourDef = {
-  id: 'designSystem',
+  id: '102020-designSystem',
   version: 1,
+  messages: TOUR_MESSAGES,
   welcome: {
     kickerKey: 'tour.ds.kicker',
     titleKey: 'tour.ds.welcomeTitle',
@@ -64,8 +68,9 @@ export const DESIGN_SYSTEM_TOUR: TourDef = {
 
 /** Assets (l5), the Media panel: the sections, uploading, finding, the files. */
 export const ASSETS_TOUR: TourDef = {
-  id: 'assets',
+  id: '102020-assets',
   version: 1,
+  messages: TOUR_MESSAGES,
   welcome: {
     kickerKey: 'tour.assets.kicker',
     titleKey: 'tour.assets.welcomeTitle',
@@ -82,8 +87,9 @@ export const ASSETS_TOUR: TourDef = {
 
 /** The Header knob (l5): the headers of the app, the default one, and the way into the editor. */
 export const HEADER_TOUR: TourDef = {
-  id: 'header',
+  id: '102020-header',
   version: 1,
+  messages: TOUR_MESSAGES,
   welcome: {
     kickerKey: 'tour.header.kicker',
     titleKey: 'tour.header.welcomeTitle',
@@ -103,8 +109,9 @@ export const HEADER_TOUR: TourDef = {
 
 /** The header editor, in the details panel on the right: applied, preview as, brand, generate, the draft. */
 export const HEADER_EDITOR_TOUR: TourDef = {
-  id: 'headerEditor',
+  id: '102020-headerEditor',
   version: 1,
+  messages: TOUR_MESSAGES,
   welcome: {
     kickerKey: 'tour.headerEditor.kicker',
     titleKey: 'tour.headerEditor.welcomeTitle',
@@ -121,8 +128,9 @@ export const HEADER_EDITOR_TOUR: TourDef = {
 
 /** The UX knob (l3): the UX of the app, using molecules, and the template of the page open. */
 export const UX_TOUR: TourDef = {
-  id: 'ux',
+  id: '102020-ux',
   version: 1,
+  messages: TOUR_MESSAGES,
   welcome: {
     kickerKey: 'tour.ux.kicker',
     titleKey: 'tour.ux.welcomeTitle',
@@ -139,8 +147,9 @@ export const UX_TOUR: TourDef = {
 
 /** The Molecules knob (l3): the variants of the molecule selected on the page, the preview, the swap. */
 export const MOLECULES_TOUR: TourDef = {
-  id: 'molecules',
+  id: '102020-molecules',
   version: 1,
+  messages: TOUR_MESSAGES,
   welcome: {
     kickerKey: 'tour.molecules.kicker',
     titleKey: 'tour.molecules.welcomeTitle',
@@ -153,5 +162,48 @@ export const MOLECULES_TOUR: TourDef = {
     { anchor: '[data-tour="mol-all"]', titleKey: 'tour.molecules.allTitle', textKey: 'tour.molecules.allText' },
     { anchor: '[data-tour="mol-variants"]', titleKey: 'tour.molecules.variantsTitle', textKey: 'tour.molecules.variantsText' },
     { anchor: '[data-tour="mol-module-swap"]', titleKey: 'tour.molecules.moduleSwapTitle', textKey: 'tour.molecules.moduleSwapText' },
+  ],
+};
+
+/** The Module knob (l5): the modules of the project, the module the Studio edits, its variations and its menu. */
+export const MODULE_TOUR: TourDef = {
+  id: '102020-module',
+  version: 1,
+  messages: TOUR_MESSAGES,
+  welcome: {
+    kickerKey: 'tour.module.kicker',
+    titleKey: 'tour.module.welcomeTitle',
+    lineKeys: ['tour.module.welcome1', 'tour.module.welcome2', 'tour.module.welcome3'],
+  },
+  steps: [
+    { anchor: '[data-tour="module-nav"]', titleKey: 'tour.module.navTitle', textKey: 'tour.module.navText' },
+    { anchor: '[data-tour="module-search"]', titleKey: 'tour.module.searchTitle', textKey: 'tour.module.searchText' },
+    { anchor: '[data-tour="module-list"]', titleKey: 'tour.module.listTitle', textKey: 'tour.module.listText' },
+    { anchor: '[data-tour="module-select"]', titleKey: 'tour.module.selectTitle', textKey: 'tour.module.selectText' },
+    { anchor: '[data-tour="module-detail"]', titleKey: 'tour.module.detailTitle', textKey: 'tour.module.detailText' },
+    { anchor: '[data-tour="module-variations"]', titleKey: 'tour.module.variationsTitle', textKey: 'tour.module.variationsText' },
+    // Opening the menu editor hands the tour over to the editor's own (continueTour in pluginMenuEditor).
+    { anchor: '[data-tour="module-menu"]', titleKey: 'tour.module.menuTitle', textKey: 'tour.module.menuText', tryKey: 'tour.module.menuTry' },
+  ],
+};
+
+/** The menu editor of a module, in the details panel on the right. */
+export const MENU_EDITOR_TOUR: TourDef = {
+  id: '102020-menuEditor',
+  version: 1,
+  messages: TOUR_MESSAGES,
+  welcome: {
+    kickerKey: 'tour.menuEditor.kicker',
+    titleKey: 'tour.menuEditor.welcomeTitle',
+    lineKeys: ['tour.menuEditor.welcome1', 'tour.menuEditor.welcome2', 'tour.menuEditor.welcome3'],
+  },
+  steps: [
+    { anchor: '[data-tour="menu-editor-issues"]', titleKey: 'tour.menuEditor.issuesTitle', textKey: 'tour.menuEditor.issuesText' },
+    { anchor: '[data-tour="menu-editor-table"]', titleKey: 'tour.menuEditor.tableTitle', textKey: 'tour.menuEditor.tableText' },
+    { anchor: '[data-tour="menu-editor-hidden"]', titleKey: 'tour.menuEditor.hiddenTitle', textKey: 'tour.menuEditor.hiddenText' },
+    { anchor: '[data-tour="menu-editor-home"]', titleKey: 'tour.menuEditor.homeTitle', textKey: 'tour.menuEditor.homeText' },
+    { anchor: '[data-tour="menu-editor-landings"]', titleKey: 'tour.menuEditor.landingsTitle', textKey: 'tour.menuEditor.landingsText' },
+    { anchor: '[data-tour="menu-editor-preview"]', titleKey: 'tour.menuEditor.previewTitle', textKey: 'tour.menuEditor.previewText' },
+    { anchor: '[data-tour="menu-editor-bar"]', titleKey: 'tour.menuEditor.barTitle', textKey: 'tour.menuEditor.barText' },
   ],
 };

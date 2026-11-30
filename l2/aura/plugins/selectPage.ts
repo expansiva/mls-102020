@@ -31,9 +31,9 @@ import {
     type BatchAdjustState, type BatchRow, type BatchRowState, type EditScopeKind,
 } from '/_102020_/l2/aura/plugins/editBatchCore.js';
 import { isPageInReview, setPageAiUndo, setPageInReview } from '/_102020_/l2/aura/studio/studioPageReview.js';
-import { offerTour, startTour } from '/_102020_/l2/aura/studio/studioTour.js';
-import { GENOME_TOUR } from '/_102020_/l2/aura/studio/studioTours.js';
-import { t as tStudio } from '/_102020_/l2/aura/studio/studioMessages.js';
+import { offerTour, TOUR_OPEN_TAB_EVENT } from '/_102027_/l2/tour/tour.js';
+import '/_102027_/l2/tour/tourHelp.js';
+import { GENOME_TOUR } from '/_102020_/l2/aura/tour/tours.js';
 import { PAGE_VERSION_DIFF_TAG, type IPageVersionSide } from '/_102020_/l2/aura/studio/pageVersionDiff.js';
 import {
     ensurePageVersion, listPageVersions, pageVersionsAvailable, recordPageVersion, restorePageVersion, versionedPage,
@@ -839,7 +839,7 @@ export class PluginSelectPage extends StateLitElement {
         this._selection = getAuraEdit()?.selection ?? null;
         subscribe('aura.edit.selection', this);
         subscribe('aura.actualDevice', this);
-        window.addEventListener('studio-tour-open-tab', this._onTourOpenTab);
+        window.addEventListener(TOUR_OPEN_TAB_EVENT, this._onTourOpenTab);
         this._loadPages();
         void this._readStudioTheme();
     }
@@ -914,7 +914,7 @@ export class PluginSelectPage extends StateLitElement {
         this._unsubAnnot = null;
         unsubscribe('aura.edit.selection', this);
         unsubscribe('aura.actualDevice', this);
-        window.removeEventListener('studio-tour-open-tab', this._onTourOpenTab);
+        window.removeEventListener(TOUR_OPEN_TAB_EVENT, this._onTourOpenTab);
     }
 
     // The guided tour asks for the tab its step points into.
@@ -1252,11 +1252,7 @@ export class PluginSelectPage extends StateLitElement {
                         @nav-change=${(e: CustomEvent) => this._dispatchSelect(e.detail.value)}
                     ></aura--plugins--nav-header-102020>
                     ${page?.exists ? html`
-                        <button type="button"
-                            class="shrink-0 mt-0.5 w-6 h-6 rounded-full border border-gray-300 dark:border-gray-700 text-xs font-semibold text-gray-500 dark:text-gray-400 hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-300 cursor-pointer"
-                            title=${tStudio('tour.help')}
-                            aria-label=${tStudio('tour.help')}
-                            @click=${() => startTour(GENOME_TOUR)}>?</button>` : nothing}
+                        <collab-tour-help-102027 .tour=${GENOME_TOUR}></collab-tour-help-102027>` : nothing}
                 </div>
                 ${page ? this._renderPageDetail(page) : nothing}
             </div>

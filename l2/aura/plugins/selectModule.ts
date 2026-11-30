@@ -17,6 +17,9 @@ import { getThreadByName } from '/_102025_/l2/collabMessagesIndexedDB.js';
 import { getTemporaryContext } from '/_102027_/l2/aiAgentHelper.js';
 import '/_102020_/l2/aura/plugins/navHeader.js';
 import '/_102020_/l2/aura/plugins/pluginMenuEditor.js';
+import { offerTour } from '/_102027_/l2/tour/tour.js';
+import '/_102027_/l2/tour/tourHelp.js';
+import { MODULE_TOUR } from '/_102020_/l2/aura/tour/tours.js';
 import { tryReadConfig } from '/_102020_/l2/aura/plugins/helpers/configIo.js';
 import { findModuleEntry, readModuleMenu } from '/_102020_/l2/aura/plugins/helpers/menuConfigCore.js';
 
@@ -261,6 +264,16 @@ export class PluginSelectModule extends StateLitElement {
 
     createRenderRoot() { return this; }
 
+    // The first time the modules are on screen, their tour is offered (once per version: studioTour remembers).
+    private _tourOffered = false;
+
+    updated(changed: Map<string, unknown>) {
+        super.updated(changed);
+        if (this._tourOffered || !this.modules.length) return;
+        this._tourOffered = true;
+        setTimeout(() => offerTour(MODULE_TOUR, { busy: false }), 800);
+    }
+
     render() {
         if (this._isAll) return this._renderAll();
         if (this._isCustom) return this._renderCustom();
@@ -275,23 +288,16 @@ export class PluginSelectModule extends StateLitElement {
         const isActual = module !== null && getAuraState().actualModule === module.name;
         return html`
             <div class="flex flex-col gap-3">
-                <aura--plugins--nav-header-102020
-                    .fixedLabel=${this.msg.title}
-                    .itemName=${module?.name ?? ''}
-                    .desc=${this.msg.desc}
-                    .value=${this.value ?? 0}
-                    .min=${0}
-                    .max=${max}
-                    @nav-change=${(e: CustomEvent) => this._dispatchSelect(e.detail.value)}
-                ></aura--plugins--nav-header-102020>
+                ${this._renderNav(module?.name ?? '', this.msg.desc, this.value ?? 0, max)}
                 ${module
                     ? isActual
-                        ? html`<span class="
+                        ? html`<span data-tour="module-select" class="
                             self-end text-sm px-2 py-0.5 rounded-full font-medium
                             bg-emerald-100 dark:bg-emerald-900/30
                             text-emerald-600 dark:text-emerald-400
                         ">${this.msg.actualModule}</span>`
                         : html`<button
+                            data-tour="module-select"
                             class="
                                 self-end text-sm px-2.5 py-1 rounded
                                 bg-indigo-500 dark:bg-indigo-600 text-white
@@ -367,7 +373,7 @@ export class PluginSelectModule extends StateLitElement {
             ? { noEntry: this.msg.menuNoEntry, noPages: this.msg.menuNoPages, error: this.msg.menuError }[menu.reason]
             : '';
         return html`
-            <div class="flex flex-col gap-1.5">
+            <div class="flex flex-col gap-1.5" data-tour="module-menu">
                 <span class="text-xs font-semibold text-gray-600 dark:text-gray-300">${this.msg.menuTitle}</span>
                 ${menu?.kind === 'ready'
                     ? html`
@@ -461,7 +467,7 @@ export class PluginSelectModule extends StateLitElement {
 
     private _renderVariationsPanel(module: IModule) {
         return html`
-            <div class="flex flex-col gap-1.5">
+            <div class="flex flex-col gap-1.5" data-tour="module-variations">
                 <span class="text-xs font-semibold text-gray-600 dark:text-gray-300">${this.msg.variationsTitle}</span>
                 ${this._varsLoading
                     ? html`<span class="text-xs text-gray-400 dark:text-gray-500 italic">${this.msg.variationsLoading}</span>`
@@ -689,7 +695,7 @@ export class PluginSelectModule extends StateLitElement {
 
     private _renderModuleDetail(module: IModule) {
         return html`
-            <div class="
+            <div data-tour="module-detail" class="
                 rounded-lg border border-gray-200 dark:border-gray-800
                 bg-gray-50 dark:bg-gray-900/50
                 px-3 py-2.5
@@ -720,15 +726,7 @@ export class PluginSelectModule extends StateLitElement {
 
         return html`
             <div class="flex flex-col gap-3">
-                <aura--plugins--nav-header-102020
-                    .fixedLabel=${this.msg.title}
-                    .itemName=${this.msg.allTitle}
-                    .desc=${this.msg.allDesc}
-                    .value=${0}
-                    .min=${0}
-                    .max=${max}
-                    @nav-change=${(e: CustomEvent) => this._dispatchSelect(e.detail.value)}
-                ></aura--plugins--nav-header-102020>
+                ${this._renderNav(this.msg.allTitle, this.msg.allDesc, 0, max)}
                 <button
                     class="
                         self-end text-sm px-2.5 py-1 rounded
@@ -741,6 +739,7 @@ export class PluginSelectModule extends StateLitElement {
 
                 <input
                     type="text"
+                    data-tour="module-search"
                     .value=${this._search}
                     placeholder=${this.msg.searchPlaceholder}
                     class="
@@ -759,7 +758,7 @@ export class PluginSelectModule extends StateLitElement {
                     : filtered.length === 0
                         ? html`<span class="text-sm text-gray-400 dark:text-gray-600 italic">${this.msg.noResults}</span>`
                         : html`
-                            <div class="flex flex-col gap-1.5">
+                            <div class="flex flex-col gap-1.5" data-tour="module-list">
                                 ${filtered.map(({ m, selectValue }) => this._renderModuleCard(m, selectValue))}
                             </div>
                         `}
@@ -771,15 +770,7 @@ export class PluginSelectModule extends StateLitElement {
         const max = this.modules.length + 1;
         return html`
             <div class="flex flex-col gap-3">
-                <aura--plugins--nav-header-102020
-                    .fixedLabel=${this.msg.title}
-                    .itemName=${this.msg.customTitle}
-                    .desc=${this.msg.customDesc}
-                    .value=${max}
-                    .min=${0}
-                    .max=${max}
-                    @nav-change=${(e: CustomEvent) => this._dispatchSelect(e.detail.value)}
-                ></aura--plugins--nav-header-102020>
+                ${this._renderNav(this.msg.customTitle, this.msg.customDesc, max, max)}
                 <div class="
                     rounded-lg border border-amber-200 dark:border-amber-800/40
                     bg-amber-50 dark:bg-amber-900/10
@@ -792,6 +783,26 @@ export class PluginSelectModule extends StateLitElement {
     }
 
     // ─── Shared helpers ───────────────────────────────────────────────
+
+    /** The navigator of every view, with the "?" that reopens the tour. */
+    private _renderNav(itemName: string, desc: string, value: number, max: number) {
+        return html`
+            <div class="flex items-start gap-1.5">
+                <aura--plugins--nav-header-102020
+                    class="flex-1 min-w-0"
+                    data-tour="module-nav"
+                    .fixedLabel=${this.msg.title}
+                    .itemName=${itemName}
+                    .desc=${desc}
+                    .value=${value}
+                    .min=${0}
+                    .max=${max}
+                    @nav-change=${(e: CustomEvent) => this._dispatchSelect(e.detail.value)}
+                ></aura--plugins--nav-header-102020>
+                <collab-tour-help-102027 .tour=${MODULE_TOUR}></collab-tour-help-102027>
+            </div>
+        `;
+    }
 
     private _renderModuleCard(module: IModule, selectValue: number) {
         const isActive = getAuraState().actualModule === module.name;

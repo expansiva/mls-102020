@@ -4,9 +4,9 @@ import { html, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { StateLitElement } from '/_102029_/l2/stateLitElement.js';
 import '/_102020_/l2/aura/plugins/navHeader.js';
-import { offerTour, startTour } from '/_102020_/l2/aura/studio/studioTour.js';
-import { MOLECULES_TOUR } from '/_102020_/l2/aura/studio/studioTours.js';
-import { t as tStudio } from '/_102020_/l2/aura/studio/studioMessages.js';
+import { offerTour } from '/_102027_/l2/tour/tour.js';
+import '/_102027_/l2/tour/tourHelp.js';
+import { MOLECULES_TOUR } from '/_102020_/l2/aura/tour/tours.js';
 import { getGroupLabel, groupLabels } from '/_102020_/l2/aura/molecules/skills/groupLabels.js';
 
 // ─── i18n ─────────────────────────────────────────────────────────────
@@ -259,11 +259,7 @@ export class PluginSelectMolecule extends StateLitElement {
                     .max=${max}
                     @nav-change=${(e: CustomEvent) => this._dispatchSelect(e.detail.value)}
                 ></aura--plugins--nav-header-102020>
-                <button type="button"
-                    class="shrink-0 mt-0.5 w-6 h-6 rounded-full border border-gray-300 dark:border-gray-700 text-xs font-semibold text-gray-500 dark:text-gray-400 hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-300 cursor-pointer"
-                    title=${tStudio('tour.help')}
-                    aria-label=${tStudio('tour.help')}
-                    @click=${() => startTour(MOLECULES_TOUR)}>?</button>
+                <collab-tour-help-102027 .tour=${MOLECULES_TOUR}></collab-tour-help-102027>
             </div>
         `;
     }

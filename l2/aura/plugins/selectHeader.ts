@@ -45,9 +45,9 @@ import { designSystemNames } from '/_102020_/l2/aura/plugins/helpers/dsConfigLis
 import { readThemes } from '/_102020_/l2/aura/helpers/dsMatch/buildDesignSystemTs.js';
 import '/_102020_/l2/aura/plugins/navHeader.js';
 import '/_102020_/l2/aura/plugins/pluginHeaderEditor.js';
-import { offerTour, startTour } from '/_102020_/l2/aura/studio/studioTour.js';
-import { HEADER_TOUR } from '/_102020_/l2/aura/studio/studioTours.js';
-import { t as tStudio } from '/_102020_/l2/aura/studio/studioMessages.js';
+import { offerTour } from '/_102027_/l2/tour/tour.js';
+import '/_102027_/l2/tour/tourHelp.js';
+import { HEADER_TOUR } from '/_102020_/l2/aura/tour/tours.js';
 
 /** Tag of the editor this panel opens in the details area (it defines itself on import). */
 const HEADER_EDITOR_TAG = 'aura--plugins--plugin-header-editor-102020';
@@ -298,11 +298,7 @@ export class PluginSelectHeader extends StateLitElement {
           .max=${this._entries.length + 1}
           @nav-change=${(e: CustomEvent) => this._select(e.detail.value)}
         ></aura--plugins--nav-header-102020>
-        <button type="button"
-          class="shrink-0 mt-0.5 w-6 h-6 rounded-full border border-gray-300 dark:border-gray-700 text-xs font-semibold text-gray-500 dark:text-gray-400 hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-300 cursor-pointer"
-          title=${tStudio('tour.help')}
-          aria-label=${tStudio('tour.help')}
-          @click=${() => startTour(HEADER_TOUR)}>?</button>
+        <collab-tour-help-102027 .tour=${HEADER_TOUR}></collab-tour-help-102027>
       </div>
     `;
   }

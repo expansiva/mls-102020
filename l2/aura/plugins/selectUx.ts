@@ -22,9 +22,9 @@ import {
 } from '/_102020_/l2/aura/helpers/uxTemplates.js';
 import '/_102020_/l2/aura/plugins/navHeader.js';
 import '/_102020_/l2/aura/plugins/infoTip.js';
-import { offerTour, startTour } from '/_102020_/l2/aura/studio/studioTour.js';
-import { UX_TOUR } from '/_102020_/l2/aura/studio/studioTours.js';
-import { t as tStudio } from '/_102020_/l2/aura/studio/studioMessages.js';
+import { offerTour } from '/_102027_/l2/tour/tour.js';
+import '/_102027_/l2/tour/tourHelp.js';
+import { UX_TOUR } from '/_102020_/l2/aura/tour/tours.js';
 
 // ─── i18n ─────────────────────────────────────────────────────────────
 /// **collab_i18n_start**
@@ -330,11 +330,7 @@ export class PluginSelectUx extends StateLitElement {
                     @nav-change=${(e: CustomEvent) => this._dispatchSelect(e.detail.value)}
                     @name-change=${(e: CustomEvent) => { if (renameable) this._onRename(renameable, e.detail.name); }}
                 ></aura--plugins--nav-header-102020>
-                <button type="button"
-                    class="shrink-0 mt-0.5 w-6 h-6 rounded-full border border-gray-300 dark:border-gray-700 text-xs font-semibold text-gray-500 dark:text-gray-400 hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-300 cursor-pointer"
-                    title=${tStudio('tour.help')}
-                    aria-label=${tStudio('tour.help')}
-                    @click=${() => startTour(UX_TOUR)}>?</button>
+                <collab-tour-help-102027 .tour=${UX_TOUR}></collab-tour-help-102027>
             </div>
         `;
     }

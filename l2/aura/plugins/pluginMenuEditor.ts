@@ -52,6 +52,9 @@ import { executeBeforePromptStream, loadAgent } from '/_102027_/l2/aiAgentOrches
 import { getTemporaryContext } from '/_102027_/l2/aiAgentHelper.js';
 import { createThread, getUserId } from '/_102025_/l2/collabMessagesHelper.js';
 import { getThreadByName } from '/_102025_/l2/collabMessagesIndexedDB.js';
+import { continueTour } from '/_102027_/l2/tour/tour.js';
+import '/_102027_/l2/tour/tourHelp.js';
+import { MENU_EDITOR_TOUR, MODULE_TOUR } from '/_102020_/l2/aura/tour/tours.js';
 
 /** Thread the icon generations run in (one per editor, like the header editor's). */
 const THREAD_NAME = '_102020_/l2/aura/plugins/pluginMenuEditor';
@@ -285,6 +288,17 @@ export class PluginMenuEditor extends PluginBaseModule {
 
   firstUpdated() {
     if (this.autoPrepare) void this.prepare();
+  }
+
+  // The first time the editor shows a menu its tour is offered — or, when the Module knob's tour led here through
+  // "Edit menu", it simply goes on (continueTour).
+  private _tourOffered = false;
+
+  updated(changed: Map<string, unknown>) {
+    super.updated(changed);
+    if (this._tourOffered || !this._entry) return;
+    this._tourOffered = true;
+    setTimeout(() => continueTour(MODULE_TOUR, MENU_EDITOR_TOUR, { busy: this._busy }), 600);
   }
 
   /** The selectModule section reuses this element when another module is picked: load that one. */
@@ -530,7 +544,7 @@ export class PluginMenuEditor extends PluginBaseModule {
   private _renderIssues(issues: MenuIssue[]): TemplateResult | typeof nothing {
     if (!issues.length) return nothing;
     return html`
-      <div class="rounded-md border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 p-2.5 flex flex-col gap-1.5">
+      <div data-tour="menu-editor-issues" class="rounded-md border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 p-2.5 flex flex-col gap-1.5">
         <div class="flex items-center gap-2">
           <span class="text-xs font-semibold text-amber-800 dark:text-amber-300">${this.msg.issues} (${issues.length})</span>
           <button type="button" class="ml-auto text-xs underline text-amber-800 dark:text-amber-300" @click=${() => this._fixAll(issues)}>
@@ -552,7 +566,7 @@ export class PluginMenuEditor extends PluginBaseModule {
     const view = readModuleMenu(this._entry!);
     const last = view.rows.length - 1;
     return html`
-      <div class=${CARD}>
+      <div class=${CARD} data-tour="menu-editor-table">
         <span class="text-xs font-semibold text-gray-600 dark:text-gray-300">${this.msg.menu}</span>
         <div class="overflow-x-auto">
           <table class="w-full text-sm border-collapse">
@@ -633,7 +647,7 @@ export class PluginMenuEditor extends PluginBaseModule {
           </table>
         </div>
       </div>
-      <div class=${`${CARD} ${this._dimFor()}`} @click=${this._focusGuard}>
+      <div class=${`${CARD} ${this._dimFor()}`} data-tour="menu-editor-hidden" @click=${this._focusGuard}>
         <span class="text-xs font-semibold text-gray-600 dark:text-gray-300">${this.msg.hidden}</span>
         ${view.hidden.length ? view.hidden.map(page => html`
           <div class="flex items-center gap-2 text-sm">
@@ -653,7 +667,7 @@ export class PluginMenuEditor extends PluginBaseModule {
     const routed = [...view.rows.map(row => ({ pageId: row.pageId, title: row.label })), ...view.hidden];
     const landingOf = (actor: string) => view.rows.find(row => row.landingOf.includes(actor))?.pageId ?? '';
     return html`
-      <div class=${CARD}>
+      <div class=${CARD} data-tour="menu-editor-home">
         <label class="flex flex-col gap-1">
           <span class="text-xs font-semibold text-gray-600 dark:text-gray-300">${this.msg.home.replace('{module}', this.moduleId)}</span>
           <select class=${INPUT} @change=${(event: Event) => this._edit(current => setHomePage(current, (event.target as HTMLSelectElement).value))}>
@@ -662,7 +676,7 @@ export class PluginMenuEditor extends PluginBaseModule {
           <span class="text-[11px] text-gray-500 dark:text-gray-400">${this.msg.homeHint}</span>
         </label>
       </div>
-      <div class=${CARD}>
+      <div class=${CARD} data-tour="menu-editor-landings">
         <span class="text-xs font-semibold text-gray-600 dark:text-gray-300">${this.msg.landings}</span>
         ${view.actors.map(actor => html`
           <label class="flex items-center gap-2 text-sm">
@@ -687,7 +701,7 @@ export class PluginMenuEditor extends PluginBaseModule {
     if (!view.actors.length) return nothing;
     const items = previewForActor(this._entry!, this.moduleId, this._previewActor);
     return html`
-      <div class=${CARD}>
+      <div class=${CARD} data-tour="menu-editor-preview">
         <div class="flex items-center gap-2">
           <span class="text-xs font-semibold text-gray-600 dark:text-gray-300">${this.msg.preview}</span>
           <select class="ml-auto rounded-md border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-2 py-0.5 text-sm"
@@ -710,7 +724,7 @@ export class PluginMenuEditor extends PluginBaseModule {
 
   private _renderActionBar(): TemplateResult {
     return html`
-      <div class="sticky bottom-0 flex flex-col gap-2 border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 pt-2">
+      <div data-tour="menu-editor-bar" class="sticky bottom-0 flex flex-col gap-2 border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 pt-2">
         ${this._error ? html`
           <p class="rounded-md border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 px-2.5 py-1.5 text-sm text-red-700 dark:text-red-300">
             ${this._error}
@@ -740,6 +754,7 @@ export class PluginMenuEditor extends PluginBaseModule {
         <h2 class="text-sm font-semibold">${this.msg.title}</h2>
         <span class="text-sm text-gray-500 dark:text-gray-400">${this.moduleId}</span>
         <span class="ml-auto text-xs font-mono text-gray-400 dark:text-gray-500">#${this._projectId}</span>
+        <collab-tour-help-102027 .tour=${MENU_EDITOR_TOUR}></collab-tour-help-102027>
       </div>
     `;
     let body: TemplateResult;
