@@ -718,3 +718,45 @@ test('a module entity command keeps version and expectVersion as number', () => 
   seen.fields = [...seen.fields, versionLeaf];
   assert.equal(addD2RecordVersion(saved, { Agent: stored }, facts), saved);
 });
+
+// ── d2_239: a create in an organism shared with other submits asks only for its own input ──
+
+const sharedBot = {
+  record: { fields: {
+    id: { type: 'uuid', required: true, derived: true },
+    details: { type: 'object', required: true, fields: {
+      name: { type: 'string', required: true },
+      pause: { type: 'object', fields: { reason: { type: 'text', required: true } } },
+    } },
+  } },
+} as unknown as Ns5OntologyAnyEntity;
+const createWrite: D2Write = { entity: 'Bot', operation: 'create' };
+const pauseWrite: D2Write = { entity: 'Bot', operation: 'transition', transitionRef: 'pause' };
+
+function sharedOrganism(withPause: boolean): D2BffCheckContext {
+  const submits = [{ intentId: 'registerBot', write: 'Bot.create' }, ...(withPause ? [{ intentId: 'pauseBot', write: d2WriteKey(pauseWrite) }] : [])];
+  return {
+    ...base,
+    entities: { Bot: sharedBot },
+    page11: { desktop: page(Object.fromEntries(submits.map(item => [item.intentId, organism(item.intentId)]))), mobile: page({}) },
+    drafts: { desktop: needs({ botForms: { reads: [], edits: ['Bot.details.name', 'Bot.details.pause.reason'], selects: '', submits } }), mobile: needs({}) },
+    need: { pageId: 'bots', actors: [], reads: [], writes: [createWrite, ...(withPause ? [pauseWrite] : [])] },
+  };
+}
+const registerCommand = (input: string[]) => ({ id: 'registerBot', when: 'registerBot', writes: 'Bot.create', input });
+const pauseCommand = { id: 'pauseBot', when: 'pauseBot', writes: d2WriteKey(pauseWrite), input: ['Bot.id', 'Bot.version', 'Bot.details.pause.reason'] };
+
+test('d2_239: a create that shares its organism with a pause does not ask for the pause reason, and still asks for its own fields', () => {
+  assert.deepEqual(issues(sharedOrganism(true), design([registerCommand(['Bot.details.name']), pauseCommand])), []);
+  const missing = issues(sharedOrganism(true), design([registerCommand([]), pauseCommand]));
+  assert.equal(missing.length, 1);
+  assert.match(missing[0], /Bot\.details\.name/);
+  assert.doesNotMatch(missing[0], /pause\.reason/);
+});
+
+test('d2_239: a create alone in its organism asks for the edits as before', () => {
+  const found = issues(sharedOrganism(false), design([registerCommand(['Bot.details.name'])]));
+  assert.equal(found.length, 1);
+  assert.match(found[0], /Bot\.details\.pause\.reason/);
+  assert.deepEqual(issues(sharedOrganism(false), design([registerCommand(['Bot.details.name', 'Bot.details.pause.reason'])])), []);
+});

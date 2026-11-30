@@ -9,7 +9,7 @@ import { grantShowsPath } from '/_102020_/l2/helpers/defsInput/grantDisclosure.j
 import { d2ExternalCallAsk, explainD2ExternalCall, type D2ExternalCallGap, type D2ExternalCallSources } from '/_102020_/l2/helpers/defsInput/operationSemantics.js';
 import { externalConnectionId } from '/_102020_/l2/helpers/connections/catalogPath.js';
 import { d2WriteByKey, d2WriteKey } from '/_102020_/l2/helpers/defsInput/writeKey.js';
-import { d2RequiredRelationTargets, d2TransitionPayload } from '/_102020_/l2/agentDefsL2/helpers/d2WriteInput.js';
+import { d2CreateRequiredInput, d2RequiredRelationTargets, d2TransitionPayload } from '/_102020_/l2/agentDefsL2/helpers/d2WriteInput.js';
 
 /**
  * d2_73: the BFF of one page, designed by the LLM (bff55 A) and checked by code (bff55 B). The code checks facts only:
@@ -879,7 +879,14 @@ export function checkD2Bff(design: D2BffDesign, context: D2BffCheckContext): D2B
     const pageWrite = d2WriteByKey(context.need.writes, command.writes ?? '');
     if (!pageWrite) continue; // reported by B.4
     const owned = editsOfSubmit(intentId);
-    const edits = owned.some(path => entityOf(path) === pageWrite.entity) ? owned : pageEdits;
+    const ownedOrPage = owned.some(path => entityOf(path) === pageWrite.entity) ? owned : pageEdits;
+    // d2_239: a create in an organism that also submits other writes of the entity asks for the edits that are its own required input,
+    // not for every edit of the organism (a pause reason belongs to the pause).
+    const sharesOrganism = pageWrite.operation === 'create' && (['desktop', 'mobile'] as const).some(device =>
+      Object.values(context.drafts[device].organisms).some(row => row.submits.some(submit => submit.intentId === intentId)
+        && row.submits.some(other => other.intentId !== intentId && d2WriteByKey(context.need.writes, submits.get(other.intentId) || other.write)?.entity === pageWrite.entity)));
+    const createInput = sharesOrganism ? d2CreateRequiredInput(context.entities[pageWrite.entity], pageWrite.entity) : [];
+    const edits = sharesOrganism ? ownedOrPage.filter(path => createInput.some(required => required === path || required.startsWith(`${path}.`))) : ownedOrPage;
     const leaves = d2BffValueLeaves(command.input, design);
     const carried = leaves.filter(item => item.leaf.origin?.kind === 'field').flatMap(item => item.leaf.origin!.paths);
     const relatedCover = (path: string): boolean => d2RequiredRelationTargets(context.entities[pageWrite.entity], pageWrite.entity).some(rel =>

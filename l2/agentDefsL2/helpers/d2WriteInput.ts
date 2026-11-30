@@ -11,7 +11,7 @@ import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
  * - update: whatever the page edits of the entity (decided by the page, not here).
  * Paths are entity-qualified (`Entity.path`).
  */
-interface Field { type?: string; required?: boolean; derived?: boolean; unique?: boolean; values?: Array<{ value?: string }>; fields?: Record<string, Field> }
+interface Field { type?: string; required?: boolean; owner?: string; derived?: boolean; unique?: boolean; values?: Array<{ value?: string }>; fields?: Record<string, Field> }
 interface EntityView {
   record?: { fields?: Record<string, Field> };
   transitions?: Array<{ transitionId?: string; payload?: string[] }>;
@@ -50,7 +50,9 @@ export function d2CreateRequiredInput(entity: Ns5OntologyAnyEntity | undefined, 
   const walk = (fields: Record<string, Field>, prefix: string): void => {
     for (const [key, field] of Object.entries(fields)) {
       const path = `${prefix}.${key}`;
-      if (field.fields) { walk(field.fields, path); continue; }
+      // The children of an optional object are asked only when the object exists (d2_239): they do not make the create ask for them.
+      // A group that has an owner (platform or module: identification, base, contactChannel...) is the entity's own block, not an optional object.
+      if (field.fields) { if (field.required || field.owner) walk(field.fields, path); continue; }
       if (!field.required || field.derived) continue;
       if (field.type === 'enum' && states.size && [...states].every(state => (field.values ?? []).some(item => (typeof item === 'string' ? item : item.value) === state))) continue;
       if (sequence && field.unique && field.type === 'integer') continue;

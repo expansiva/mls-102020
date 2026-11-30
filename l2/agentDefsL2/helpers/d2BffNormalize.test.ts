@@ -6,6 +6,7 @@ import test from 'node:test';
 
 import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 import { buildD2BffDesign, d2OntologyLeafType, normalizeD2BffDesign, type D2BffDesign, type D2BffEndpoint, type D2BffLeaf, type D2BffType } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
+import { d2CreateRequiredInput } from '/_102020_/l2/agentDefsL2/helpers/d2WriteInput.js';
 import { buildD2ContractFromBff } from '/_102020_/l2/agentDefsL2/helpers/d2ContractV2.js';
 import { renderD2ContractV2 } from '/_102020_/l2/helpers/contractV2/render.js';
 
@@ -319,4 +320,18 @@ void test('d2_238: one undeclared type keeps the message as it was; a declared t
     { ...rawEndpoint('read', []), output: [rawLeaf('shown', 'AlsoMissing')] },
   ]));
   assert.match(inType, /types\.Outer\.fields\.inner\.type: named type Missing .*; endpoints\.read\.output\.shown\.type: named type AlsoMissing /u);
+});
+
+void test('d2_239: d2CreateRequiredInput does not go down into an object that is not required', () => {
+  const entity = (required: boolean) => ({
+    record: { fields: { details: { type: 'object', required, fields: { name: { type: 'string', required: true },
+      pause: { type: 'object', fields: { reason: { type: 'text', required: true } } } } } } },
+  }) as unknown as Ns5OntologyAnyEntity;
+  assert.deepEqual(d2CreateRequiredInput(entity(true), 'Bot'), ['Bot.details.name']);
+  assert.deepEqual(d2CreateRequiredInput(entity(false), 'Bot'), [], 'the children of an optional object are asked only when it exists');
+  // a group that has an owner (platform identification block) is the entity's own: its required children stay asked
+  const owned = { record: { fields: { details: { type: 'object', required: true, fields: { identification: { type: 'object', owner: 'platform', fields: { name: { type: 'string', required: true } } } } } } } } as unknown as Ns5OntologyAnyEntity;
+  assert.deepEqual(d2CreateRequiredInput(owned, 'Person'), ['Person.details.identification.name']);
+  const nested = { record: { fields: { pause: { type: 'object', required: true, fields: { reason: { type: 'text', required: true } } } } } } as unknown as Ns5OntologyAnyEntity;
+  assert.deepEqual(d2CreateRequiredInput(nested, 'Bot'), ['Bot.pause.reason']);
 });
