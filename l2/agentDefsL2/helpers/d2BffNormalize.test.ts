@@ -286,3 +286,37 @@ void test('d2_155: origin null is absent; a value leaf with it is refused', () =
   assert.equal(parsed.endpoints[0].output[0].origin, undefined);
   assert.equal(parsed.types[0].fields[0].origin?.paths[0], 'Tarefa.id');
 });
+
+// ── d2_238: every named type that is cited and not declared is refused at once ──
+
+const rawBindings = { organisms: [], commands: [], selections: [], journeys: [], updates: [] };
+const rawEndpoint = (id: string, input: unknown[]) => ({
+  id, kind: 'cmd', when: 'interaction', writes: 'Tarefa.update',
+  jsdoc: { purpose: 'p', input: 'i', processing: 'x', output: 'o' }, rules: [], input, output: [],
+});
+const rawLeaf = (name: string, type: string) => ({ name, type, origin: { kind: 'context', paths: [] } });
+const rawDesign = (types: unknown[], endpoints: unknown[]) => ({ types, endpoints, bindings: rawBindings });
+const refusal = (value: unknown): string => {
+  try { buildD2BffDesign(value); } catch (error) { return error instanceof Error ? error.message : String(error); }
+  return '';
+};
+
+void test('d2_238: two undeclared named types are refused in one message, each with its path', () => {
+  const message = refusal(rawDesign([], [
+    rawEndpoint('registerBot', [rawLeaf('details', 'SlackBotRegistrationDetailsInput')]),
+    rawEndpoint('pauseBot', [rawLeaf('details', 'SlackBotPauseDetailsInput')]),
+  ]));
+  assert.equal(message, 'D2_BFF_FORMAT: endpoints.registerBot.input.details.type: named type SlackBotRegistrationDetailsInput is not declared in types; endpoints.pauseBot.input.details.type: named type SlackBotPauseDetailsInput is not declared in types');
+});
+
+void test('d2_238: one undeclared type keeps the message as it was; a declared type is not refused', () => {
+  const one = refusal(rawDesign([], [rawEndpoint('registerBot', [rawLeaf('details', 'SlackBotRegistrationDetailsInput')])]));
+  assert.equal(one, 'D2_BFF_FORMAT: endpoints.registerBot.input.details.type: named type SlackBotRegistrationDetailsInput is not declared in types');
+  const declared = { name: 'SlackBotRegistrationDetailsInput', description: '', fields: [rawLeaf('label', 'string')] };
+  assert.equal(refusal(rawDesign([declared], [rawEndpoint('registerBot', [rawLeaf('details', 'SlackBotRegistrationDetailsInput')])])), '');
+  // a type cited by a field of another type and by an output is found too
+  const inType = refusal(rawDesign([{ name: 'Outer', description: '', fields: [rawLeaf('inner', 'Missing')] }], [
+    { ...rawEndpoint('read', []), output: [rawLeaf('shown', 'AlsoMissing')] },
+  ]));
+  assert.match(inType, /types\.Outer\.fields\.inner\.type: named type Missing .*; endpoints\.read\.output\.shown\.type: named type AlsoMissing /u);
+});

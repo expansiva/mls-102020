@@ -181,6 +181,29 @@ export function buildD2BffDesign(value: unknown, collected?: D2BffIssue[]): D2Bf
     });
     return out;
   };
+  // Every named type the answer cites and does not declare is refused at once (d2_238): a repair that names only the first
+  // leaves the others to the next answer, and the single repair round runs out. One of them keeps the message as it was.
+  const undeclared: string[] = [];
+  const scan = (rows: unknown, path: string): void => {
+    if (!Array.isArray(rows)) return;
+    rows.forEach((raw, index) => {
+      const row = record(raw);
+      if (!row) return;
+      const parsed = parseD2BffType(typeof row.type === 'string' ? row.type : '');
+      if (parsed?.base !== 'ref' || typeOf(parsed.ref)) return;
+      const name = d2LowerCamel(typeof row.name === 'string' ? row.name : '', `field${index + 1}`);
+      undeclared.push(`${path}.${name}.type: named type ${parsed.ref} is not declared in types`);
+    });
+  };
+  for (const type of rawTypes) scan(type.fields, `types.${type.name}.fields`);
+  (root.endpoints as unknown[]).forEach((raw, index) => {
+    const row = record(raw);
+    if (!row) return;
+    const id = d2LowerCamel(typeof row.id === 'string' ? row.id : '', `endpoint${index + 1}`);
+    scan(row.input, `endpoints.${id}.input`);
+    scan(row.output, `endpoints.${id}.output`);
+  });
+  if (undeclared.length) throw new Error(`D2_BFF_FORMAT: ${undeclared.join('; ')}`);
   const types: D2BffType[] = rawTypes.map(type => ({ name: type.name, description: type.description, fields: leaves(type.fields, `types.${type.name}.fields`) }));
 
   const endpointIds = new Map<string, string>();
