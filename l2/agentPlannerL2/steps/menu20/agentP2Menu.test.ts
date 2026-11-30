@@ -1382,3 +1382,20 @@ void test('a recorded pt-BR menu answer with the external_systems group passes t
   const gate = validateP2Menu(draft, loaded);
   assert.equal(gate.ok, true, gate.issues.map(issue => `${issue.code}: ${issue.message}`).join('\n'));
 });
+
+void test('d2_237: the tool schema has no oneOf, allOf or not at any level (the strict converter refuses them)', () => {
+  const loaded = loadSources();
+  const parameters = buildP2MenuTool(withP2MenuEnums(loadSchema(), loaded.sources, loaded.grants, loaded.processes)).function.parameters;
+  const found: string[] = [];
+  const walk = (value: unknown, path: string): void => {
+    if (Array.isArray(value)) { value.forEach((item, index) => walk(item, `${path}[${index}]`)); return; }
+    if (!isRecord(value)) return;
+    for (const [key, child] of Object.entries(value)) {
+      if (key === 'oneOf' || key === 'allOf' || key === 'not') found.push(`${path}.${key}`);
+      walk(child, `${path}.${key}`);
+    }
+  };
+  walk(parameters, '$');
+  assert.deepEqual(found, []);
+  assert.equal(((parameters as { $defs: Record<string, { anyOf?: unknown[] }> }).$defs.node.anyOf ?? []).length, 3, 'hub, page and group stay the three branches');
+});

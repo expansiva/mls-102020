@@ -21,7 +21,7 @@
   },
   "$defs": {
     "node": {
-      "oneOf": [
+      "anyOf": [
         { "$ref": "#/$defs/hubNode" },
         { "$ref": "#/$defs/pageNode" },
         { "$ref": "#/$defs/groupNode" }

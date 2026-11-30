@@ -1,5 +1,9 @@
 # menu20
 
+## 2026-11-30 (d2_237)
+
+- `menu.schema.json`: `$defs.node` is `anyOf` (hub, page, group), not `oneOf`, so the provider's strict converter accepts `submitP2Menu`; the branches are exclusive by `kind`, so what the tool accepts is the same.
+
 ## 2026-11-01 (d2_161)
 
 - Each page answer carries `icon`: a Lucide name, or `""` when none fits. A name outside the catalog is replaced with `""` and recorded as `icon dropped: <pageId> <name>`. No extra model call and no icon list in the prompt. `menu.json` omits an empty icon. `MENU_SCHEMA_VERSION` is unchanged.
