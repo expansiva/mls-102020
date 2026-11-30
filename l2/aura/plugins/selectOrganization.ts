@@ -5,6 +5,9 @@ import { customElement, property, state } from 'lit/decorators.js';
 import { StateLitElement } from '/_102029_/l2/stateLitElement.js';
 import '/_102020_/l2/aura/widgets/markdownViewer.js';
 import '/_102020_/l2/aura/plugins/navHeader.js';
+import { offerTour } from '/_102027_/l2/tour/tour.js';
+import '/_102027_/l2/tour/tourHelp.js';
+import { ORGANIZATIONS_TOUR } from '/_102020_/l2/aura/tour/tours.js';
 
 // ─── i18n ─────────────────────────────────────────────────────────────
 /// **collab_i18n_start**
@@ -111,6 +114,16 @@ export class PluginSelectOrganization extends StateLitElement {
 
     createRenderRoot() { return this; }
 
+    // The first time the organizations are on screen, their tour is offered (once per version: the engine remembers).
+    private _tourOffered = false;
+
+    updated(changed: Map<string, unknown>) {
+        super.updated(changed);
+        if (this._tourOffered || !this.orgs.length) return;
+        this._tourOffered = true;
+        setTimeout(() => offerTour(ORGANIZATIONS_TOUR, { busy: false }), 800);
+    }
+
     render() {
         // Locked: the All and Custom scenarios are switching paths, so they are unreachable.
         if (this.locked) return this._renderSelected();
@@ -125,16 +138,28 @@ export class PluginSelectOrganization extends StateLitElement {
         const max = this.locked ? (this.value ?? 0) : this.orgs.length + 1;
         return html`
             <div class="flex flex-col gap-3">
+                ${this._renderNav(org?.name ?? '', this.msg.desc, this.value ?? 0, this.locked ? (this.value ?? 0) : 0, max)}
+                ${org ? this._renderSelectedOrgDetail(org) : nothing}
+            </div>
+        `;
+    }
+
+    /** The navigator of every view, with the "?" that reopens the tour. */
+    private _renderNav(itemName: string, desc: string, value: number, min: number, max: number) {
+        return html`
+            <div class="flex items-start gap-1.5">
                 <aura--plugins--nav-header-102020
+                    class="flex-1 min-w-0"
+                    data-tour="org-nav"
                     .fixedLabel=${this.msg.title}
-                    .itemName=${org?.name ?? ''}
-                    .desc=${this.msg.desc}
-                    .value=${this.value ?? 0}
-                    .min=${this.locked ? (this.value ?? 0) : 0}
+                    .itemName=${itemName}
+                    .desc=${desc}
+                    .value=${value}
+                    .min=${min}
                     .max=${max}
                     @nav-change=${(e: CustomEvent) => this._dispatchSelect(e.detail.value)}
                 ></aura--plugins--nav-header-102020>
-                ${org ? this._renderSelectedOrgDetail(org) : nothing}
+                <collab-tour-help-102027 .tour=${ORGANIZATIONS_TOUR}></collab-tour-help-102027>
             </div>
         `;
     }
@@ -145,7 +170,7 @@ export class PluginSelectOrganization extends StateLitElement {
             : null;
         const description = this._descriptions.get(org.key) ?? org.description ?? '';
         return html`
-            <div class="
+            <div data-tour="org-summary" class="
                 rounded-lg border border-gray-200 dark:border-gray-800
                 bg-gray-50 dark:bg-gray-900/50
                 px-3 py-2.5
@@ -162,7 +187,7 @@ export class PluginSelectOrganization extends StateLitElement {
                 </div>
             </div>
 
-            <div class="
+            <div data-tour="org-description" class="
                 rounded-lg border border-gray-200 dark:border-gray-800
                 bg-gray-50 dark:bg-gray-900/50
                 px-3 py-3
@@ -194,15 +219,7 @@ export class PluginSelectOrganization extends StateLitElement {
 
         return html`
             <div class="flex flex-col gap-3">
-                <aura--plugins--nav-header-102020
-                    .fixedLabel=${this.msg.title}
-                    .itemName=${this.msg.allTitle}
-                    .desc=${this.msg.allDesc}
-                    .value=${0}
-                    .min=${0}
-                    .max=${max}
-                    @nav-change=${(e: CustomEvent) => this._dispatchSelect(e.detail.value)}
-                ></aura--plugins--nav-header-102020>
+                ${this._renderNav(this.msg.allTitle, this.msg.allDesc, 0, 0, max)}
                 <button
                     class="
                         self-end text-sm px-2.5 py-1 rounded
@@ -215,6 +232,7 @@ export class PluginSelectOrganization extends StateLitElement {
 
                 <input
                     type="text"
+                    data-tour="org-search"
                     .value=${this._search}
                     placeholder=${this.msg.searchPlaceholder}
                     class="
@@ -233,7 +251,7 @@ export class PluginSelectOrganization extends StateLitElement {
                     : filtered.length === 0
                         ? html`<span class="text-sm text-gray-400 dark:text-gray-600 italic">${this.msg.noResults}</span>`
                         : html`
-                            <div class="flex flex-col gap-1.5">
+                            <div class="flex flex-col gap-1.5" data-tour="org-list">
                                 ${filtered.map(({ org, selectValue }) => this._renderOrgCard(org, selectValue))}
                             </div>
                         `}
@@ -245,15 +263,7 @@ export class PluginSelectOrganization extends StateLitElement {
         const max = this.orgs.length + 1;
         return html`
             <div class="flex flex-col gap-3">
-                <aura--plugins--nav-header-102020
-                    .fixedLabel=${this.msg.title}
-                    .itemName=${this.msg.customTitle}
-                    .desc=${this.msg.customDesc}
-                    .value=${max}
-                    .min=${0}
-                    .max=${max}
-                    @nav-change=${(e: CustomEvent) => this._dispatchSelect(e.detail.value)}
-                ></aura--plugins--nav-header-102020>
+                ${this._renderNav(this.msg.customTitle, this.msg.customDesc, max, 0, max)}
                 <div class="
                     rounded-lg border border-amber-200 dark:border-amber-800/40
                     bg-amber-50 dark:bg-amber-900/10

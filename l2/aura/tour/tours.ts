@@ -207,3 +207,22 @@ export const MENU_EDITOR_TOUR: TourDef = {
     { anchor: '[data-tour="menu-editor-bar"]', titleKey: 'tour.menuEditor.barTitle', textKey: 'tour.menuEditor.barText' },
   ],
 };
+
+/** The Organizations knob of Explore Projects (l6): the organizations, the one in use, its summary and description. */
+export const ORGANIZATIONS_TOUR: TourDef = {
+  id: '102020-organizations',
+  version: 1,
+  messages: TOUR_MESSAGES,
+  welcome: {
+    kickerKey: 'tour.org.kicker',
+    titleKey: 'tour.org.welcomeTitle',
+    lineKeys: ['tour.org.welcome1', 'tour.org.welcome2', 'tour.org.welcome3'],
+  },
+  steps: [
+    { anchor: '[data-tour="org-nav"]', titleKey: 'tour.org.navTitle', textKey: 'tour.org.navText' },
+    { anchor: '[data-tour="org-search"]', titleKey: 'tour.org.searchTitle', textKey: 'tour.org.searchText' },
+    { anchor: '[data-tour="org-list"]', titleKey: 'tour.org.listTitle', textKey: 'tour.org.listText' },
+    { anchor: '[data-tour="org-summary"]', titleKey: 'tour.org.summaryTitle', textKey: 'tour.org.summaryText' },
+    { anchor: '[data-tour="org-description"]', titleKey: 'tour.org.descriptionTitle', textKey: 'tour.org.descriptionText' },
+  ],
+};
