@@ -267,3 +267,30 @@ test('a rewritten page11 keeps the history of the one it replaces, and only when
 export const history = [oops] as const;
 `), next, 'a history that does not parse is not carried');
 });
+
+void test('d2_236: a navigate covers the write of the same step even when only one side carries calls', () => {
+  const STEP = 'journey:registrarMovimentacaoEstoque/registrarMovimentacao';
+  const withTarget = (write: Record<string, unknown>, pageWrite?: Record<string, unknown>): D2Page11GateSources => {
+    const context = clone(sources());
+    context.needsPages = context.needsPages.map(page => {
+      if (page.pageId === 'movimentacoes') return { ...page, writes: [write as never] };
+      if (page.pageId === 'produtos' && pageWrite) return { ...page, writes: page.writes.map(item => item.entity === 'MovimentacaoEstoque' ? pageWrite as never : item) };
+      return page;
+    });
+    return context;
+  };
+  const base = { entity: 'MovimentacaoEstoque', operation: 'create', transitionRef: '', from: [STEP] };
+  // (c) the exact key, as before
+  assert.ok(!issues(product(), productDraft(), withTarget(base)).includes('D2_PAGE11_WRITE_UNCOVERED'));
+  // (a) the target carries calls, the page does not
+  assert.ok(!issues(product(), productDraft(), withTarget({ ...base, calls: ['listAgents'] })).includes('D2_PAGE11_WRITE_UNCOVERED'));
+  // (a') the page carries calls, the target does not
+  assert.ok(!issues(product(), productDraft(), withTarget(base, { ...base, calls: ['listAgents'] })).includes('D2_PAGE11_WRITE_UNCOVERED'));
+  // (b) the target writes it for another step: not covered
+  const other = { ...base, calls: ['checkBotIdentity'], from: ['journey:outraJornada/outroPasso'] };
+  assert.ok(issues(product(), productDraft(), withTarget(other)).includes('D2_PAGE11_WRITE_UNCOVERED'));
+  // another operation of the same entity and step: not covered
+  assert.ok(issues(product(), productDraft(), withTarget({ ...base, operation: 'update', calls: ['x'] })).includes('D2_PAGE11_WRITE_UNCOVERED'));
+  // no `from` on the target: only the exact key can cover
+  assert.ok(issues(product(), productDraft(), withTarget({ ...base, from: [], calls: ['x'] })).includes('D2_PAGE11_WRITE_UNCOVERED'));
+});

@@ -190,8 +190,11 @@ export function gateD2Page11(value: unknown, draftValue: unknown, sources: D2Pag
         if (!target) add('D2_PAGE11_NAVIGATE_PAGE', `organisms.${id}.intents.${intent.id}`, `Navigate target ${intent.to} is absent from the menu.`);
         else if (!pageActors.some(actor => actorsFor(sources.menu, target.path).has(actor))) add('D2_PAGE11_NAVIGATE_ACTOR', `organisms.${id}.intents.${intent.id}`, `No actor of the page (${pageActors.join(', ')}) can access target ${intent.to}.`);
         else {
-          const targetWrites = new Set(keysOf(sources.needsPages.find(item => item.pageId === intent.to)?.writes ?? [], `needs.${intent.to}.writes`));
-          const delegated = [...pageWrites].filter(write => targetWrites.has(write));
+          const targetRows = sources.needsPages.find(item => item.pageId === intent.to)?.writes ?? [];
+          const targetWrites = new Set(keysOf(targetRows, `needs.${intent.to}.writes`));
+          // The same key covers; so does the same write of the same step when only the `calls` differ (d2_236):
+          // needs/build.ts drops the calls of an update when the page has a single update of the entity.
+          const delegated = [...pageWrites].filter(write => targetWrites.has(write) || targetRows.some(row => sameWriteOfSameStep(pageWriteRows.get(write), row)));
           for (const write of delegated) coveredWrites.add(write);
         }
       }
@@ -222,6 +225,13 @@ export function gateD2Page11(value: unknown, draftValue: unknown, sources: D2Pag
   }
   if (sources.promptTokens !== undefined && (!Number.isSafeInteger(sources.promptTokens) || sources.promptTokens > 160000)) add('D2_PAGE11_PROMPT_LIMIT', 'promptTokens', `Decision prompt uses ${sources.promptTokens} tokens; maximum is 160000.`);
   return issues;
+}
+
+/** Same entity, operation and transition, and a `journey:<j>/<step>` in common; the `calls` of either side do not matter. */
+function sameWriteOfSameStep(page: D2Page11Write | undefined, target: D2Page11Write): boolean {
+  if (!page || page.entity !== target.entity || page.operation !== target.operation || (page.transitionRef ?? '') !== (target.transitionRef ?? '')) return false;
+  const steps = new Set(page.from ?? []);
+  return (target.from ?? []).some(step => steps.has(step));
 }
 
 /**
