@@ -335,3 +335,33 @@ void test('d2_239: d2CreateRequiredInput does not go down into an object that is
   const nested = { record: { fields: { pause: { type: 'object', required: true, fields: { reason: { type: 'text', required: true } } } } } } as unknown as Ns5OntologyAnyEntity;
   assert.deepEqual(d2CreateRequiredInput(nested, 'Bot'), ['Bot.pause.reason']);
 });
+
+// ── d2_240: money is an exact decimal text ──
+
+const ledger = { record: { fields: {
+  id: { type: 'uuid', required: true },
+  details: { type: 'object', required: true, fields: {
+    balance: { type: 'money', required: true },
+    openCount: { type: 'integer', required: true },
+    note: { type: 'text' },
+  } },
+} } } as unknown as Ns5OntologyAnyEntity;
+
+void test('d2_240: a field leaf and an aggregate of a money field are text; other aggregates keep their type', () => {
+  const aggregate = (name: string, type: string, paths: string[]): D2BffLeaf => ({ name, type, origin: { kind: 'aggregate', paths } });
+  const design: D2BffDesign = {
+    types: [{ name: 'LedgerSummary', description: 'd', fields: [
+      { name: 'id', type: 'string', origin: { kind: 'field', paths: ['Ledger.id'] } },
+      { name: 'balance', type: 'number', origin: { kind: 'field', paths: ['Ledger.details.balance'] } },
+      aggregate('totalBalance', 'number', ['Ledger.details.balance']),
+      aggregate('balances', 'number[]', ['Ledger.details.balance']),
+      aggregate('openTotal', 'number', ['Ledger.details.openCount']),
+    ] }],
+    endpoints: [], bindings,
+  };
+  const fields = Object.fromEntries(normalizeD2BffDesign(design, { Ledger: ledger }).types[0].fields.map(item => [item.name, item.type]));
+  assert.equal(fields['details.balance'], 'string', 'a field leaf of a money field (named by its path)');
+  assert.equal(fields.totalBalance, 'string', 'an aggregate of a money field');
+  assert.equal(fields.balances, 'string[]', 'a list stays a list');
+  assert.equal(fields.openTotal, 'number', 'an aggregate of a count stays a number');
+});

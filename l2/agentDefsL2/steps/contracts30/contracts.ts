@@ -432,7 +432,9 @@ function mapFieldType(type: string, field: Record<string, unknown>, path: string
   if (values.length) return { scalar: 'string', tsType: values.map(value => JSON.stringify(value)).join(' | ') };
   if (type === 'object') return { scalar: 'object', tsType: 'object' };
   if (type === 'uuid' || type === 'string' || type === 'text' || type === 'timestamp' || type === 'datetime' || type === 'date' || type === 'record') return { scalar: 'string', tsType: 'string' };
-  if (type === 'integer' || type === 'number' || type === 'money' || type === 'decimal') return { scalar: 'number', tsType: 'number' };
+  // money is an exact decimal text, never a number (d2_240): the platform types it `string`.
+  if (type === 'money') return { scalar: 'string', tsType: 'string' };
+  if (type === 'integer' || type === 'number' || type === 'decimal') return { scalar: 'number', tsType: 'number' };
   if (type === 'boolean') return { scalar: 'boolean', tsType: 'boolean' };
   if (type === 'array' && children.length) return { scalar: 'object', tsType: 'object' };
   throw issueError('D2_CONTRACT_TYPE_UNSUPPORTED', path, `unsupported ontology type '${type}'`);

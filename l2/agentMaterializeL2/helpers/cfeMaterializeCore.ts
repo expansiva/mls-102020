@@ -2802,8 +2802,9 @@ function itemFieldsOf(field: Record<string, unknown>): Record<string, unknown>[]
 }
 
 function primitiveType(type: string): string {
-  if (['string', 'uuid', 'guid', 'email', 'url', 'uri', 'date', 'datetime', 'date-time', 'time', 'timestamp', 'timestamptz'].includes(type)) return 'string';
-  if (['number', 'integer', 'int', 'int32', 'int64', 'float', 'double', 'decimal', 'money', 'currency'].includes(type)) return 'number';
+  // money is an exact decimal text, never a number (d2_240).
+  if (['string', 'uuid', 'guid', 'email', 'url', 'uri', 'date', 'datetime', 'date-time', 'time', 'timestamp', 'timestamptz', 'money'].includes(type)) return 'string';
+  if (['number', 'integer', 'int', 'int32', 'int64', 'float', 'double', 'decimal', 'currency'].includes(type)) return 'number';
   if (type === 'boolean' || type === 'bool') return 'boolean';
   if (type === 'json' || type === 'object' || type === 'any' || type === 'unknown') return 'unknown';
   return 'unknown';

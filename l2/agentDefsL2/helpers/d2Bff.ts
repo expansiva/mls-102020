@@ -456,9 +456,16 @@ export function normalizeD2BffDesign(raw: D2BffDesign, entitiesOf: Record<string
     const counts = new Map<string, number>();
     for (const leaf of rows) counts.set(derivedName(leaf), (counts.get(derivedName(leaf)) ?? 0) + 1);
     const renamed = new Map<string, string>();
+    // An aggregate of a money field is an exact decimal text, as the field itself (d2_240): the answer wrote the type of a number.
+    const exactMoney = (leaf: D2BffLeaf): D2BffLeaf => {
+      const first = leaf.origin?.kind === 'aggregate' ? leaf.origin.paths[0] : undefined;
+      if (!first || fieldAt(entitiesOf[entityOf(first)], first)?.type !== 'money') return leaf;
+      const ref = parseD2BffType(leaf.type);
+      return ref?.base === 'number' ? { ...leaf, type: renderD2BffType({ ...ref, base: 'string' }) } : leaf;
+    };
     const out = rows.map(leaf => {
       const path = field(leaf);
-      if (!path) return leaf;
+      if (!path) return exactMoney(leaf);
       const entity = entityOf(path);
       let name = keepsName(leaf) || underField(leaf) ? leaf.name : derivedName(leaf);
       if (!nested && (counts.get(name) ?? 0) > 1 && entity !== root) name = `${lowerFirst(entity)}${name[0].toUpperCase()}${name.slice(1)}`;
@@ -650,6 +657,7 @@ export function d2OntologyLeafType(entity: Ns5OntologyAnyEntity | undefined, pat
   if (field.type === 'enum' && field.values?.length) return { base: 'enum', values: field.values.map(d2EnumValue), ref: '', list: false };
   if (field.type === 'boolean') return { base: 'boolean', values: [], ref: '', list: false };
   if (field.type === 'integer' || field.type === 'number' || field.type === 'decimal') return { base: 'number', values: [], ref: '', list: false };
+  // money is an exact decimal text (the platform's `ScalarOf<'money'> = string`), like every other type left here (d2_240).
   return { base: 'string', values: [], ref: '', list: false };
 }
 
