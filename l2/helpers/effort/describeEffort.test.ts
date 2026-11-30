@@ -1544,3 +1544,70 @@ void test('an L2 file and no contracts still abends', async () => {
     mls.stor.files = previous;
   }
 });
+
+// ── d2_235: a journey file that differs only in its businessHash line ────────
+
+const JOURNEY_ITEM = { changeId: 'artifact:journeys/checkAndActivateBot.defs.ts', kind: 'artifact', op: 'changed', entity: '' } as const;
+
+function journeyText(hash: string, sentence = 'The admin checks the bot.'): string {
+  return [
+    'export const checkAndActivateBot = {',
+    '  "id": "checkAndActivateBot",',
+    `  "business": { "goal": "${sentence}" },`,
+    `  "businessHash": "sha256:${hash}"`,
+    '} as const;',
+  ].join('\n');
+}
+
+void test('d2_235: a journey that differs only in the businessHash line has nothing to do, with a note', () => {
+  const answer = describeEffortFrom(input(JOURNEY_ITEM), {}, { index: { before: journeyText('aaa'), after: journeyText('bbb') } });
+  assert.equal(answer.status, 'computed');
+  assert.deepEqual([answer.create, answer.regenerateDefs, answer.materialize, answer.remove, answer.runAgents], [[], [], [], [], []]);
+  // with or without the trailing comma on the hash line
+  const comma = journeyText('bbb').replace('"businessHash": "sha256:bbb"', '"businessHash": "sha256:bbb",');
+  assert.equal(describeEffortFrom(input(JOURNEY_ITEM), {}, { index: { before: journeyText('aaa'), after: comma } }).status, 'computed');
+});
+
+void test('d2_235: the same journey with a sentence changed besides the hash stays an abend', () => {
+  const answer = describeEffortFrom(input(JOURNEY_ITEM), {}, { index: { before: journeyText('aaa'), after: journeyText('bbb', 'The admin checks and activates the bot.') } });
+  assert.equal(answer.status, 'abend');
+  assert.equal(answer.abend?.reason, 'l4 file journeys/checkAndActivateBot.defs.ts is not a known kind; Apply cannot plan it');
+});
+
+void test('d2_235: a text missing on one side, or another file, stays an abend', () => {
+  assert.equal(describeEffortFrom(input(JOURNEY_ITEM), {}, { index: { before: journeyText('aaa') } }).status, 'abend');
+  assert.equal(describeEffortFrom(input(JOURNEY_ITEM), {}, { index: { after: journeyText('bbb') } }).status, 'abend');
+  assert.equal(describeEffortFrom(input(JOURNEY_ITEM), {}).status, 'abend');
+  const other = { changeId: 'artifact:rules.defs.ts', kind: 'artifact', op: 'changed', entity: '' } as const;
+  assert.equal(describeEffortFrom(input(other), {}, { index: { before: journeyText('aaa'), after: journeyText('bbb') } }).status, 'abend');
+});
+
+void test('d2_235: describeEffort reads the journey text of the base and of the revision, and only that file', async () => {
+  const previous = mls.stor.files;
+  const file = (folder: string, shortName: string, text: string) => ({
+    project: 102047, level: 4, status: 'active', folder, extension: '.defs.ts', shortName, getContent: async () => text,
+  });
+  const baseRoot = 'telegram/pipeline/releases/mls-102047/l4/journeys';
+  const revRoot = 'telegram/pipeline/changes/change-1/revisions/rev-1/l4/journeys';
+  mls.stor.files = {
+    b1: file(baseRoot, 'checkAndActivateBot', journeyText('aaa')),
+    a1: file(revRoot, 'checkAndActivateBot', journeyText('bbb')),
+    b2: file(baseRoot, 'registerBot', 'only on the base side, never read'),
+    l2: { project: 102047, level: 2, status: 'active', folder: 'telegram/web/shared', extension: '.defs.ts', shortName: 'bots', getContent: async () => '{}' },
+  } as unknown as typeof mls.stor.files;
+  const item = { ...JOURNEY_ITEM, source: 'journeys/checkAndActivateBot.defs.ts' };
+  try {
+    const row = await describeEffort({ module: 'telegram', base: { baseId: 'mls-102047', revisionId: 'rev-1' }, item });
+    assert.equal(row.status, 'computed');
+    assert.deepEqual(row.regenerateDefs, []);
+    mls.stor.files = {
+      b1: file(baseRoot, 'checkAndActivateBot', journeyText('aaa')),
+      a1: file(revRoot, 'checkAndActivateBot', journeyText('bbb', 'Another sentence.')),
+    l2: { project: 102047, level: 2, status: 'active', folder: 'telegram/web/shared', extension: '.defs.ts', shortName: 'bots', getContent: async () => '{}' },
+    } as unknown as typeof mls.stor.files;
+    const second = await describeEffort({ module: 'telegram', base: { baseId: 'mls-102047', revisionId: 'rev-1' }, item });
+    assert.equal(second.status, 'abend');
+  } finally {
+    mls.stor.files = previous;
+  }
+});

@@ -16,6 +16,13 @@ const INDEX_FILES: Record<string, { list: string; id: string; own: (id: string) 
   'workflows.defs.ts': { list: 'journeyDecisions', id: 'journeyId', own: id => `journeys/${id}.defs.ts` },
 };
 const INDEX_REASON = 'index follows its own items';
+const HASH_ONLY_REASON = 'only the businessHash was rewritten; the text of the journey is the same';
+const JOURNEY_FILE_RE = /^journeys\/[^/]+\.defs\.ts$/u;
+
+/** The text of a defs file without its `businessHash` line (the New Release rewrites it in every journey). */
+function withoutBusinessHash(text: string): string {
+  return text.split('\n').filter(line => !/^\s*["']?businessHash["']?\s*:/u.test(line)).join('\n');
+}
 
 export interface DescribeEffortSources {
   /** The index file of an `artifact:` item in the base and in the candidate, and the L4 defs files each side has, by path with their text. */
@@ -705,6 +712,12 @@ export function describeEffortFrom(input: EffortInput, contracts: Record<string,
   }
   if (input.item.kind === 'artifact') {
     const path = input.item.changeId.startsWith('artifact:') ? input.item.changeId.slice('artifact:'.length) : input.item.changeId;
+    const before = sources?.index?.before;
+    const after = sources?.index?.after;
+    // a journey file that differs only in its businessHash line has no work: the text is the same (d2_235)
+    if (JOURNEY_FILE_RE.test(path) && typeof before === 'string' && typeof after === 'string' && withoutBusinessHash(before) === withoutBusinessHash(after)) {
+      return notedEmpty(input, HASH_ONLY_REASON);
+    }
     return answer(input, [], `l4 file ${path} is not a known kind; Apply cannot plan it`);
   }
   if (input.item.kind === 'inbound') {
@@ -1089,8 +1102,10 @@ export async function describeEffort(input: EffortInput): Promise<EffortAnswer> 
   const project = projectId(input);
   if (project === undefined) return answer(input, [], `cannot resolve the project of base ${input.base.baseId}`);
   const loaded = await moduleWebDefs(input);
-  if (input.item.kind === 'artifact' && input.item.changeId.startsWith('artifact:') && INDEX_FILES[input.item.changeId.slice('artifact:'.length)]) {
-    const path = input.item.changeId.slice('artifact:'.length);
+  const artifactPath = input.item.kind === 'artifact' && input.item.changeId.startsWith('artifact:') ? input.item.changeId.slice('artifact:'.length) : '';
+  const isIndexFile = artifactPath !== '' && INDEX_FILES[artifactPath] !== undefined;
+  if (isIndexFile || JOURNEY_FILE_RE.test(artifactPath)) {
+    const path = artifactPath;
     const beforeRoot = `${input.module}/pipeline/releases/${input.base.baseId}/l4`;
     const afterSuffix = `/revisions/${input.base.revisionId}/l4`;
     const index: NonNullable<DescribeEffortSources['index']> = { files: { before: {}, after: {} } };
@@ -1102,6 +1117,7 @@ export async function describeEffort(input: EffortInput): Promise<EffortAnswer> 
       if (!isBefore && !isAfter) continue;
       const root = isBefore ? beforeRoot : file.folder.slice(0, file.folder.indexOf(afterSuffix) + afterSuffix.length);
       const rel = relOf(file, root);
+      if (!isIndexFile && rel !== path) continue; // a journey file needs only its own text on each side
       const body = await fileBody(file);
       (isBefore ? index.files!.before : index.files!.after)[rel] = body ?? '';
       if (rel === path) { if (isBefore) index.before = body; else index.after = body; }
