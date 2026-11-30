@@ -79,6 +79,9 @@ import {
 } from '/_102020_/l2/aura/studio/studioEditTool.js';
 import { lockedDraftWrite } from '/_102020_/l2/aura/studio/studioModuleLock.js';
 import { deleteFile } from '/_102027_/l2/libStor.js';
+import { offerTour } from '/_102027_/l2/tour/tour.js';
+import '/_102027_/l2/tour/tourHelp.js';
+import { DRAFT_TOUR } from '/_102020_/l2/aura/tour/tours.js';
 
 /// **collab_i18n_start**
 const message_en = {
@@ -638,6 +641,20 @@ export class ServiceDraft102020 extends ServiceBase {
         void this._load();
     }
 
+    // The first time the draft panel is on screen and ready, its tour is offered (once per version: the engine
+    // remembers). A service can render while hidden: the offer waits until the panel is really visible.
+    private _tourOffered = false;
+
+    updated(changed: Map<string | number | symbol, unknown>) {
+        super.updated(changed);
+        if (this._tourOffered || !this._driverChecked || !isVmDriver(this._driver) || this._phase !== 'idle') return;
+        this._tourOffered = true;
+        setTimeout(() => {
+            if (!this.getClientRects().length) { this._tourOffered = false; return; }
+            offerTour(DRAFT_TOUR, { busy: this._phase !== 'idle' });
+        }, 800);
+    }
+
     render() {
         this.msg = messages[this.getMessageKey(messages)] || messages.en;
         if (this._phase === 'error' && !this._driverChecked) {
@@ -736,18 +753,19 @@ export class ServiceDraft102020 extends ServiceBase {
         const discard = this.msg.discardAll.replace('{count}', String(counts.discard));
         return html`
             <div class="draft-actions flex flex-wrap gap-3 px-4 py-3 bg-white dark:bg-gray-950 border-b border-gray-200 dark:border-gray-800">
-                <button class=${BUTTON} ?disabled=${busy} @click=${() => { void this._onSave(); }}>${save}</button>
-                <button class=${BUTTON_PRIMARY} ?disabled=${busy} @click=${() => { void this._onPublish(); }}>${publish}</button>
-                <button class=${BUTTON} ?disabled=${busy} @click=${() => { void this._onDiscard(); }}>${discard}</button>
-                <button class=${BUTTON} ?disabled=${busy} @click=${() => { void this._onResetDatabase(); }}>${this.msg.resetDatabase}</button>
-                <button class=${BUTTON} ?disabled=${busy} @click=${() => { this._dataOpen = true; }}>${this.msg.data}</button>
+                <button class=${BUTTON} data-tour="draft-save" ?disabled=${busy} @click=${() => { void this._onSave(); }}>${save}</button>
+                <button class=${BUTTON_PRIMARY} data-tour="draft-publish" ?disabled=${busy} @click=${() => { void this._onPublish(); }}>${publish}</button>
+                <button class=${BUTTON} data-tour="draft-discard" ?disabled=${busy} @click=${() => { void this._onDiscard(); }}>${discard}</button>
+                <button class=${BUTTON} data-tour="draft-reset-db" ?disabled=${busy} @click=${() => { void this._onResetDatabase(); }}>${this.msg.resetDatabase}</button>
+                <button class=${BUTTON} data-tour="draft-data" ?disabled=${busy} @click=${() => { this._dataOpen = true; }}>${this.msg.data}</button>
+                <collab-tour-help-102027 class="ml-auto" .tour=${DRAFT_TOUR}></collab-tour-help-102027>
             </div>
         `;
     }
 
     private _renderTree(rows: readonly IVisibleTreeRow[]) {
         return html`
-            <div class="draft-tree px-4 py-3">
+            <div class="draft-tree px-4 py-3" data-tour="draft-tree">
                 ${rows.map((row) => this._renderTreeRow(row))}
             </div>
         `;
@@ -812,7 +830,7 @@ export class ServiceDraft102020 extends ServiceBase {
         const fileError = node.kind === 'file' && node.withError > 0;
         if (actions.length === 0 && !info && !fileError) return nothing;
         return html`
-            <div class="draft-node-box px-4 py-3 border-t border-gray-200 dark:border-gray-800">
+            <div class="draft-node-box px-4 py-3 border-t border-gray-200 dark:border-gray-800" data-tour="draft-node">
                 ${info ? html`
                     <div class="flex items-center gap-3"><span class="text-gray-400 dark:text-gray-600">${this.msg.branch}</span><span>${node.branch}</span></div>
                     <div class="flex items-center gap-3"><span class="text-gray-400 dark:text-gray-600">${this.msg.ahead}</span><span>${node.ahead}</span></div>
@@ -1491,8 +1509,11 @@ export class ServiceDraft102020 extends ServiceBase {
             : this.msg.dataWhenUnknown;
         const choices = draftDataChoices(this._dataDenied);
         return html`
-            <div class="draft-data">
-                <button class=${BUTTON} @click=${() => { this._dataOpen = false; }}>${this.msg.dataBack}</button>
+            <div class="draft-data" data-tour="draft-data-view">
+                <div class="flex items-center gap-2">
+                    <button class=${BUTTON} @click=${() => { this._dataOpen = false; }}>${this.msg.dataBack}</button>
+                    <collab-tour-help-102027 class="ml-auto" .tour=${DRAFT_TOUR}></collab-tour-help-102027>
+                </div>
                 <p class="draft-data-title">${this.msg.dataCurrent.replace('{source}', source)}</p>
                 <p>${when}</p>
                 ${this._phase === 'error' ? html`<p class="text-amber-700 dark:text-amber-300">${this._error}</p>` : nothing}

@@ -136,7 +136,7 @@ test('the menu editor tour: every anchor marked; the Module tour ends on the men
 
 test('every tour id carries the project prefix (one browser record is shared by the tours of every project)', () => {
   const ids = [...read('tours.ts').matchAll(/^ {2}id: '([^']+)',$/gmu)].map(m => m[1]);
-  assert.equal(ids.length, 10);
+  assert.equal(ids.length, 11);
   for (const id of ids) assert.match(id, /^102020-[A-Za-z]+$/u, id);
   assert.equal(new Set(ids).size, ids.length, 'no two tours share an id');
 });
@@ -150,4 +150,16 @@ test('the Organizations tour (l6): every anchor marked, the "?" on every view, o
   for (const anchor of anchors) assert.ok(panel.includes(`data-tour="${anchor}"`), anchor);
   assert.equal(panel.split('this._renderNav(').length - 1, 3, 'every view has the "?"');
   assert.ok(panel.includes('offerTour(ORGANIZATIONS_TOUR, { busy: false })') && panel.includes('.tour=${ORGANIZATIONS_TOUR}'));
+});
+
+test('the Draft tour (l5 service): every anchor marked, the "?" in the actions and in the data view, offered only when visible', () => {
+  const tours = read('tours.ts');
+  const start = tours.indexOf('export const DRAFT_TOUR');
+  const anchors = [...tours.slice(start, tours.indexOf('\n};', start)).matchAll(/data-tour="([\w-]+)"/gu)].map(m => m[1]);
+  assert.equal(anchors.length, 8);
+  const service = read('../services/serviceDraft.ts');
+  for (const anchor of anchors) assert.ok(service.includes(`data-tour="${anchor}"`), anchor);
+  assert.equal(service.split('.tour=${DRAFT_TOUR}').length - 1, 2, 'the "?" in the main view and in the data view');
+  assert.ok(service.includes('if (!this.getClientRects().length) { this._tourOffered = false; return; }'), 'a hidden service does not offer');
+  assert.ok(service.includes("offerTour(DRAFT_TOUR, { busy: this._phase !== 'idle' })"));
 });

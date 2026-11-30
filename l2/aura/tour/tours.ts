@@ -226,3 +226,25 @@ export const ORGANIZATIONS_TOUR: TourDef = {
     { anchor: '[data-tour="org-description"]', titleKey: 'tour.org.descriptionTitle', textKey: 'tour.org.descriptionText' },
   ],
 };
+
+/** The Draft service (l5): saving, publishing and discarding the work, the test data, and the tree of drafts. */
+export const DRAFT_TOUR: TourDef = {
+  id: '102020-draft',
+  version: 1,
+  messages: TOUR_MESSAGES,
+  welcome: {
+    kickerKey: 'tour.draft.kicker',
+    titleKey: 'tour.draft.welcomeTitle',
+    lineKeys: ['tour.draft.welcome1', 'tour.draft.welcome2', 'tour.draft.welcome3'],
+  },
+  steps: [
+    { anchor: '[data-tour="draft-save"]', titleKey: 'tour.draft.saveTitle', textKey: 'tour.draft.saveText' },
+    { anchor: '[data-tour="draft-publish"]', titleKey: 'tour.draft.publishTitle', textKey: 'tour.draft.publishText' },
+    { anchor: '[data-tour="draft-discard"]', titleKey: 'tour.draft.discardTitle', textKey: 'tour.draft.discardText' },
+    { anchor: '[data-tour="draft-reset-db"]', titleKey: 'tour.draft.resetDbTitle', textKey: 'tour.draft.resetDbText' },
+    { anchor: '[data-tour="draft-data"]', titleKey: 'tour.draft.dataTitle', textKey: 'tour.draft.dataText' },
+    { anchor: '[data-tour="draft-tree"]', titleKey: 'tour.draft.treeTitle', textKey: 'tour.draft.treeText' },
+    { anchor: '[data-tour="draft-node"]', titleKey: 'tour.draft.nodeTitle', textKey: 'tour.draft.nodeText' },
+    { anchor: '[data-tour="draft-data-view"]', titleKey: 'tour.draft.dataViewTitle', textKey: 'tour.draft.dataViewText' },
+  ],
+};
