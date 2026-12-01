@@ -27,6 +27,7 @@ import { getGroupLabel, groupLabels } from '/_102020_/l2/aura/molecules/skills/g
 import { getMessageKey } from '/_102029_/l2/libCommom.js';
 
 import '/_102020_/l2/aura/widgets/auraSelectKnob.js';
+import '/_102020_/l2/aura/widgets/auraServiceIntro.js';
 import '/_102020_/l2/aura/plugins/selectPage.js';
 // selectLayout / selectLayoutRules are kept in the repo but no longer mounted: a UX is now a set of
 // templates per page (selectUx), and the component rules come from the template.
@@ -43,6 +44,7 @@ import { commitPageSource, snapshotPageFile } from '/_102020_/l2/aura/agentEditP
 // (l6 · serviceExploreProjects) — the genome only READS the selected DS.
 const message_en = {
     svcTitle: 'Genome',
+    intro: 'Choose the page, UX and molecules to inspect.',
     page: 'Pages',
     layout: 'UX',
     layoutFull: 'User Experience (layout)',
@@ -62,6 +64,7 @@ const messages: Record<string, MessageType> = {
     en: message_en,
     pt: {
         svcTitle: 'Genome',
+        intro: 'Escolha a página, a UX e as moléculas para inspecionar.',
         page: 'Páginas',
         layout: 'UX',
         layoutFull: 'User Experience (layout)',
@@ -76,6 +79,7 @@ const messages: Record<string, MessageType> = {
     },
     es: {
         svcTitle: 'Genome',
+        intro: 'Elige la página, la UX y las moléculas para inspeccionar.',
         page: 'Páginas',
         layout: 'UX',
         layoutFull: 'User Experience (layout)',
@@ -1351,9 +1355,13 @@ export class ServiceGenome102020 extends ServiceBase {
 
     private _renderKnobRow() {
         return html`
+            <aura--widgets--aura-service-intro-102020
+                .heading=${this.msg.svcTitle}
+                .help=${this.msg.intro}
+            ></aura--widgets--aura-service-intro-102020>
             <div class="
                 flex items-center justify-center
-                px-2 py-3
+                px-2 pb-3 svc-knobs
                 border-b border-gray-200 dark:border-gray-800
                 gap-0
             " style="--knob-scale: 0.5">

@@ -13,6 +13,7 @@ import { siteProjectFromBoot } from '/_102033_/l2/shared/siteProject.js';
 import { canPaintStudioDs } from '/_102020_/l2/aura/plugins/helpers/dsLivePreview.js';
 
 import '/_102020_/l2/aura/widgets/auraSelectKnob.js';
+import '/_102020_/l2/aura/widgets/auraServiceIntro.js';
 import '/_102020_/l2/aura/plugins/selectDesignSystem.js';
 import '/_102020_/l2/aura/plugins/selectModule.js';
 // Device is off the knob row for now (the value is kept: the Assets panels read it). The import
@@ -31,6 +32,7 @@ import '/_102020_/l2/aura/plugins/selectAssetsMedia.js';
 /// **collab_i18n_start**
 const message_en = {
     svcTitle: 'Project',
+    intro: 'Choose the interface, header, module and assets.',
     designSystem: 'UI',
     designSystemFull: 'User Interface (design system)',
     header: 'Header',
@@ -44,6 +46,7 @@ const messages: Record<string, MessageType> = {
     en: message_en,
     pt: {
         svcTitle: 'Projeto',
+        intro: 'Escolha a interface, o header, o módulo e os assets.',
         designSystem: 'UI',
         designSystemFull: 'User Interface (design system)',
         header: 'Header',
@@ -54,6 +57,7 @@ const messages: Record<string, MessageType> = {
     },
     es: {
         svcTitle: 'Proyecto',
+        intro: 'Elige la interfaz, el header, el módulo y los assets.',
         designSystem: 'UI',
         designSystemFull: 'User Interface (design system)',
         header: 'Header',
@@ -494,9 +498,13 @@ export class ServiceProject102020 extends ServiceBase {
 
     private _renderKnobRow() {
         return html`
+            <aura--widgets--aura-service-intro-102020
+                .heading=${this.msg.svcTitle}
+                .help=${this.msg.intro}
+            ></aura--widgets--aura-service-intro-102020>
             <div class="
                 flex items-center justify-center
-                px-2 py-3
+                px-2 pb-3 svc-knobs
                 border-b border-gray-200 dark:border-gray-800
                 gap-0
             " style="--knob-scale: 0.5">

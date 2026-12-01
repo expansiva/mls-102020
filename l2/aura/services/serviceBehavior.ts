@@ -20,6 +20,7 @@ import { listReleaseChoices, revisionsForKnob, selectedRevisionIndex, type Relea
 import { readActiveL4Change } from '/_102035_/l2/solution/candidate/moduleRevision.js';
 
 import '/_102020_/l2/aura/widgets/auraSelectKnob.js';
+import '/_102020_/l2/aura/widgets/auraServiceIntro.js';
 import '/_102020_/l2/aura/plugins/navHeader.js';
 
 /// **collab_i18n_start**
@@ -334,10 +335,10 @@ export class ServiceBehavior102020 extends ServiceBase {
         this.msg = messages[lang] ?? message_en;
         return html`
             <section class="nr-service">
-                <header class="nr-service__intro">
-                    <span>${this.msg.svcTitle}</span>
-                    <p>${this.msg.intro}</p>
-                </header>
+                <aura--widgets--aura-service-intro-102020
+                    .heading=${this.msg.svcTitle}
+                    .help=${this.msg.intro}
+                ></aura--widgets--aura-service-intro-102020>
                 ${this._loading ? html`<div class="nr-service__loading">${this.msg.loading}</div>` : html`
                     <div class="nr-service__knobs" style="--knob-scale: 0.48">
                         ${this._renderKnob('project')}
