@@ -96,6 +96,24 @@ aura--services--service-behavior-102020 {
         box-shadow: 0 .8rem 2rem rgba(0, 0, 0, .14);
     }
 
+    .nr-service__create {
+        display: grid;
+        gap: .8rem;
+        margin: .75rem 1rem 1rem;
+        padding: 1rem;
+        border: 1px solid var(--border-subtle, #262e3a);
+        border-radius: .9rem;
+        background: var(--surface-bg, #161b22);
+    }
+
+    .nr-service__create h2 { margin: 0; font-size: 1rem; }
+    .nr-service__actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+    .nr-service__create label { display: grid; gap: .4rem; }
+    .nr-service__create textarea { min-height: 7rem; width: 100%; padding: .6rem; resize: vertical; }
+    .nr-service__create button { width: fit-content; padding: .5rem .75rem; cursor: pointer; }
+    .nr-service__create button:disabled { cursor: default; opacity: .5; }
+    .nr-service__create p { margin: 0; color: var(--text-muted, #96a3b3); }
+
     .nr-service__compatibility {
         display: grid;
         gap: .55rem;
