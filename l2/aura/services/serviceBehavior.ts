@@ -28,6 +28,7 @@ import { modulePositionCount, hasNs5ControlToken, canSubmitNewModule, newModuleC
 import '/_102020_/l2/aura/widgets/auraSelectKnob.js';
 import '/_102020_/l2/aura/widgets/auraServiceIntro.js';
 import '/_102020_/l2/aura/plugins/navHeader.js';
+import '/_102035_/l2/newRelease/widgets/catalog/browser.js';
 
 /// **collab_i18n_start**
 const message_en = {
@@ -551,7 +552,7 @@ export class ServiceBehavior102020 extends ServiceBase {
                     ${hasNs5ControlToken(this._description) ? html`<p role="alert">${this.msg.controlToken}</p>` : nothing}
                     <p>${this.msg.credits}</p>
                     <button type="button" ?disabled=${!canSubmitNewModule(this._description, this._creating, this._isNewModule)} @click=${() => void this._createModule()}>${this.msg.send}</button>
-                ` : nothing}
+                ` : html`<new-release--catalog-browser-102035 .project=${this._project} .lang=${document.documentElement.lang || 'en'}></new-release--catalog-browser-102035>`}
             `}
             ${this._creationFeedback ? html`<p role="status">${this._creationFeedback}</p>` : nothing}
             ${this._taskId && this._taskThreadId ? html`<button type="button" @click=${() => dispatchThreadOpen(this._taskThreadId, threadTaskId(this._taskId))}>${this.msg.task}</button>` : nothing}
