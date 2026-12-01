@@ -49,6 +49,8 @@ jsdoc is written for the person and the model that implement the endpoint, in us
 - input: the meaning of each input;
 - processing: the filter, the composition, the computation and the rules it applies, by id and by what they demand;
   a derived field is computed, never stored or recorded by the endpoint;
+  text that the L4 says is shown as an outside system reports it passes as it is: the processing and the output never
+  add a filter, an allow-list of texts, a mask or a replacement by a generic message that the L4 does not ask for;
 - output: what comes back: which record, in which state, with what. Say what it is, never what the page does with it
   (insert, replace, reload, redraw): that is the page's decision.
 
