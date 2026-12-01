@@ -134,9 +134,20 @@ test('the menu editor tour: every anchor marked; the Module tour ends on the men
   assert.ok(moduleTour.includes("tryKey: 'tour.module.menuTry'"), 'the last Module step invites to open the editor');
 });
 
+test('the Marketplace tour (l6): every anchor marked in the service, offered once, reopened by the "?"', () => {
+  const tours = read('tours.ts');
+  const start = tours.indexOf('export const MARKETPLACE_TOUR');
+  const anchors = [...tours.slice(start, tours.indexOf('\n};', start)).matchAll(/data-tour="([\w-]+)"/gu)].map(m => m[1]);
+  assert.equal(anchors.length, 7);
+  const panel = read('../services/serviceMarketplace.ts');
+  // The job card's mark is an expression: the preview card of the new-job screen carries none.
+  for (const anchor of anchors) assert.ok(panel.includes(`data-tour="${anchor}"`) || panel.includes(`'${anchor}'`), anchor);
+  assert.ok(panel.includes('offerTour(MARKETPLACE_TOUR,') && panel.includes('.tour=${MARKETPLACE_TOUR}'));
+});
+
 test('every tour id carries the project prefix (one browser record is shared by the tours of every project)', () => {
   const ids = [...read('tours.ts').matchAll(/^ {2}id: '([^']+)',$/gmu)].map(m => m[1]);
-  assert.equal(ids.length, 11);
+  assert.equal(ids.length, 12);
   for (const id of ids) assert.match(id, /^102020-[A-Za-z]+$/u, id);
   assert.equal(new Set(ids).size, ids.length, 'no two tours share an id');
 });

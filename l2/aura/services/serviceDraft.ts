@@ -1,6 +1,6 @@
 /// <mls fileReference="_102020_/l2/aura/services/serviceDraft.ts" enhancement="_102027_/l2/enhancementLit"/>
 
-import { html, nothing } from 'lit';
+import { html, nothing, svg as svgPart } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { ServiceBase, IService, IToolbarContent, IServiceMenu } from '/_102027_/l2/serviceBase.js';
 import { saveL5File } from '/_102033_/l2/cbe/l5Save.js';
@@ -441,6 +441,28 @@ const BUTTON = 'rounded-md border border-gray-300 dark:border-gray-700 px-3 py-1
 const BUTTON_PRIMARY = 'rounded-md bg-indigo-600 hover:bg-indigo-500 px-3 py-1.5 text-sm text-white cursor-pointer'
   + ' disabled:opacity-50 disabled:cursor-not-allowed';
 
+const SPINNER = html`<span class="inline-block h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent"></span>`;
+const WARN_ICON = html`<svg viewBox="0 0 24 24" class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4"/><path d="M12 17.5h.01"/></svg>`;
+
+// Inner shapes use lit's svg tag so they land in the SVG namespace when nested.
+const svgPaths = {
+    root: svgPart`<path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M9 13h6"/>`,
+    person: svgPart`<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>`,
+    module: svgPart`<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5"/><path d="M12 12v9"/>`,
+    folder: svgPart`<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>`,
+    file: svgPart`<path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M14 3v5h5"/>`,
+};
+
+/** Small outline icon per tree level, same stroke as the rest of the studio icons. */
+function kindIcon(kind: IVisibleTreeRow['kind']) {
+    const svg = (body: unknown) => html`<svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+    if (kind === 'root') return svg(svgPaths.root);
+    if (kind === 'person') return svg(svgPaths.person);
+    if (kind === 'module') return svg(svgPaths.module);
+    if (kind === 'file') return svg(svgPaths.file);
+    return svg(svgPaths.folder);
+}
+
 function publishedStorageKey(project: number): string {
     return `collab-draft-published-${project}`;
 }
@@ -658,14 +680,14 @@ export class ServiceDraft102020 extends ServiceBase {
     render() {
         this.msg = messages[this.getMessageKey(messages)] || messages.en;
         if (this._phase === 'error' && !this._driverChecked) {
-            return html`<p class="error">${this._error}</p>`;
+            return html`<div class="p-4"><p class="error rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 px-3 py-2 text-sm text-red-700 dark:text-red-300">${this._error}</p></div>`;
         }
         if (!this._driverChecked) {
-            return html`<p class="loading">${this.msg.loading}</p>`;
+            return html`<p class="loading flex items-center gap-2 p-4 text-sm text-gray-500 dark:text-gray-400">${SPINNER}${this.msg.loading}</p>`;
         }
         if (!isVmDriver(this._driver)) {
             const driver = driverText(this._driver, this.msg.unknownDriver);
-            return html`<div class="flex flex-col min-h-full bg-white dark:bg-gray-950 text-gray-800 dark:text-gray-200"><p class="px-4 py-4">${this.msg.notVm.replace('{driver}', driver)}</p></div>`;
+            return html`<div class="flex flex-col min-h-full bg-white dark:bg-gray-950 text-gray-800 dark:text-gray-200 text-sm"><p class="m-4 rounded-lg border border-dashed border-gray-300 dark:border-gray-700 px-4 py-6 text-center text-gray-500 dark:text-gray-400">${this.msg.notVm.replace('{driver}', driver)}</p></div>`;
         }
         return this._renderPanel();
     }
@@ -717,34 +739,46 @@ export class ServiceDraft102020 extends ServiceBase {
         const uploadLine = this._upload ? draftUploadLine(this._upload, this.msg.uploadingPart) : '';
         if (this._dataOpen) {
             return html`
-                <div class="flex flex-col min-h-full bg-white dark:bg-gray-950 text-gray-800 dark:text-gray-200">
+                <div class="flex flex-col min-h-full bg-white dark:bg-gray-950 text-gray-800 dark:text-gray-200 text-sm">
                     ${this._renderData(busy)}
                 </div>
             `;
         }
         return html`
-            <div class="flex flex-col min-h-full bg-white dark:bg-gray-950 text-gray-800 dark:text-gray-200">
+            <div class="flex flex-col min-h-full bg-white dark:bg-gray-950 text-gray-800 dark:text-gray-200 text-sm">
                 ${this._renderDataWarning()}
                 ${this._renderActions(counts, busy)}
-                ${uploadLine ? html`<p class="px-4 py-2 text-amber-700 dark:text-amber-300">${uploadLine}</p>` : nothing}
-                ${this._phase === 'loading' ? html`<p class="px-4 py-4">${this.msg.loading}</p>` : nothing}
-                ${this._phase === 'publishing' ? html`<p class="px-4 py-4">${this._pingText()}</p>` : nothing}
-                ${this._phase === 'updating' ? html`<p class="px-4 py-4">${this.msg.siteUpdating.replace('{time}', siteUpdateClock(this._updateElapsed))}</p>` : nothing}
-                ${this._phase === 'error' ? html`<p class="px-4 py-4 text-amber-700 dark:text-amber-300">${this._error}</p>` : nothing}
-                ${this._errorFiles.length
-                    ? html`<div class="flex flex-col gap-0.5 px-4">${this._errorFiles.map((file) => html`<div>${file}</div>`)}</div>`
-                    : nothing}
-                ${this._blocked.length
-                    ? html`<div class="flex flex-col gap-0.5 px-4 py-3">
-                        <p class="text-amber-700 dark:text-amber-300">${this.msg.blocked}</p>
-                        ${this._blocked.map((file) => html`<div>${this._blockedLine(file)}</div>`)}
-                    </div>`
-                    : nothing}
+                <div class="flex flex-col gap-2 px-4 empty:hidden [&:not(:empty)]:pt-3">
+                    ${uploadLine ? this._notice('warn', html`${SPINNER}${uploadLine}`) : nothing}
+                    ${this._phase === 'loading' ? this._notice('info', html`${SPINNER}${this.msg.loading}`) : nothing}
+                    ${this._phase === 'publishing' ? this._notice('info', html`${SPINNER}${this._pingText()}`) : nothing}
+                    ${this._phase === 'updating' ? this._notice('info', html`${SPINNER}${this.msg.siteUpdating.replace('{time}', siteUpdateClock(this._updateElapsed))}`) : nothing}
+                    ${this._phase === 'error' ? this._notice('warn', this._error) : nothing}
+                    ${this._errorFiles.length
+                        ? html`<div class="flex flex-col gap-0.5 font-mono text-xs text-gray-600 dark:text-gray-400">${this._errorFiles.map((file) => html`<div class="truncate">${file}</div>`)}</div>`
+                        : nothing}
+                    ${this._blocked.length
+                        ? this._notice('warn', html`<div class="flex flex-col gap-1">
+                            <p class="font-medium">${this.msg.blocked}</p>
+                            ${this._blocked.map((file) => html`<div class="text-xs">${this._blockedLine(file)}</div>`)}
+                        </div>`)
+                        : nothing}
+                    ${this._note ? this._notice('ok', this._note) : nothing}
+                </div>
                 ${this._renderTree(rows)}
                 ${this._renderNodeBox(findDraftNode([tree], this._selected), busy, byPath)}
-                ${this._note ? html`<p class="px-4 py-4">${this._note}</p>` : nothing}
             </div>
         `;
+    }
+
+    /** One status line of the panel: info (blue), warn (amber) or ok (green), in light and dark. */
+    private _notice(kind: 'info' | 'warn' | 'ok', content: unknown) {
+        const tone = kind === 'warn'
+            ? 'border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300'
+            : kind === 'ok'
+                ? 'border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
+                : 'border-indigo-200 dark:border-indigo-900 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-300';
+        return html`<div class="flex items-center gap-2 rounded-lg border px-3 py-2 ${tone}">${content}</div>`;
     }
 
     private _renderActions(counts: IActionCounts, busy: boolean) {
@@ -752,33 +786,50 @@ export class ServiceDraft102020 extends ServiceBase {
         const publish = this.msg.publishAll.replace('{count}', String(counts.publish));
         const discard = this.msg.discardAll.replace('{count}', String(counts.discard));
         return html`
-            <div class="draft-actions flex flex-wrap gap-3 px-4 py-3 bg-white dark:bg-gray-950 border-b border-gray-200 dark:border-gray-800">
-                <button class=${BUTTON} data-tour="draft-save" ?disabled=${busy} @click=${() => { void this._onSave(); }}>${save}</button>
-                <button class=${BUTTON_PRIMARY} data-tour="draft-publish" ?disabled=${busy} @click=${() => { void this._onPublish(); }}>${publish}</button>
-                <button class=${BUTTON} data-tour="draft-discard" ?disabled=${busy} @click=${() => { void this._onDiscard(); }}>${discard}</button>
-                <button class=${BUTTON} data-tour="draft-reset-db" ?disabled=${busy} @click=${() => { void this._onResetDatabase(); }}>${this.msg.resetDatabase}</button>
-                <button class=${BUTTON} data-tour="draft-data" ?disabled=${busy} @click=${() => { this._dataOpen = true; }}>${this.msg.data}</button>
-                <collab-tour-help-102027 class="ml-auto" .tour=${DRAFT_TOUR}></collab-tour-help-102027>
+            <div class="draft-actions flex flex-col gap-2 px-4 py-3 bg-white/95 dark:bg-gray-950/95 backdrop-blur border-b border-gray-200 dark:border-gray-800">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button class=${BUTTON} data-tour="draft-save" ?disabled=${busy} @click=${() => { void this._onSave(); }}>${save}</button>
+                    <button class=${BUTTON_PRIMARY} data-tour="draft-publish" ?disabled=${busy} @click=${() => { void this._onPublish(); }}>${publish}</button>
+                    <collab-tour-help-102027 class="ml-auto" .tour=${DRAFT_TOUR}></collab-tour-help-102027>
+                </div>
+                <div class="flex flex-wrap gap-2 [&>button]:text-xs [&>button]:py-1 [&>button]:text-gray-600 dark:[&>button]:text-gray-400">
+                    <button class=${BUTTON} data-tour="draft-discard" ?disabled=${busy} @click=${() => { void this._onDiscard(); }}>${discard}</button>
+                    <button class=${BUTTON} data-tour="draft-reset-db" ?disabled=${busy} @click=${() => { void this._onResetDatabase(); }}>${this.msg.resetDatabase}</button>
+                    <button class=${BUTTON} data-tour="draft-data" ?disabled=${busy} @click=${() => { this._dataOpen = true; }}>${this.msg.data}</button>
+                </div>
             </div>
         `;
     }
 
     private _renderTree(rows: readonly IVisibleTreeRow[]) {
         return html`
-            <div class="draft-tree px-4 py-3" data-tour="draft-tree">
+            <div class="draft-tree px-2 py-3" data-tour="draft-tree">
                 ${rows.map((row) => this._renderTreeRow(row))}
             </div>
         `;
     }
 
     private _renderTreeRow(row: IVisibleTreeRow) {
-        const selected = this._selected === row.id ? 'bg-indigo-50 dark:bg-indigo-950' : '';
+        const selected = this._selected === row.id;
+        const tone = selected
+            ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-900 dark:text-indigo-100'
+            : 'hover:bg-gray-100 dark:hover:bg-gray-900';
+        const strong = row.kind === 'root' || row.kind === 'person' ? 'font-semibold' : '';
+        const count = draftCountText(row).replace(/[()]/g, '');
         return html`
-            <div class="draft-tree-row ${selected}" style="padding-left: ${row.depth * 12}px">
+            <div class="draft-tree-row group min-h-7 rounded-md pr-2 ${tone}" style="padding-left: ${8 + row.depth * 14}px">
                 ${row.expandable
-                    ? html`<button type="button" class="cursor-pointer" @click=${() => { this._toggleNode(row.id); }}>${this._open.has(row.id) ? '▾' : '▸'}</button>`
-                    : nothing}
-                <button type="button" class="text-left cursor-pointer" @click=${() => { this._selectNode(row.id); }}>${row.name} ${draftCountText(row)}</button>
+                    ? html`<button type="button" class="flex h-5 w-5 shrink-0 items-center justify-center rounded text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 cursor-pointer" @click=${() => { this._toggleNode(row.id); }}>
+                        <svg viewBox="0 0 24 24" class="h-3.5 w-3.5 transition-transform ${this._open.has(row.id) ? 'rotate-90' : ''}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+                    </button>`
+                    : html`<span class="h-5 w-5 shrink-0"></span>`}
+                <span class="shrink-0 text-gray-400 dark:text-gray-500">${kindIcon(row.kind)}</span>
+                <button type="button" class="flex min-w-0 flex-1 items-center gap-2 py-1 text-left cursor-pointer" @click=${() => { this._selectNode(row.id); }}>
+                    <span class="truncate ${strong}">${row.name}</span>
+                    ${row.withError > 0 ? html`<span class="h-1.5 w-1.5 shrink-0 rounded-full bg-red-500" title=${this.msg.withError}></span>` : nothing}
+                    <span class="ml-auto shrink-0 rounded-full bg-gray-100 dark:bg-gray-800 px-1.5 text-[11px] tabular-nums text-gray-500 dark:text-gray-400"
+                        title=${row.showUnsaved ? `${row.inBrowser} ${this.msg.markBrowser} / ${row.count}` : nothing}>${count}</span>
+                </button>
             </div>
         `;
     }
@@ -829,18 +880,21 @@ export class ServiceDraft102020 extends ServiceBase {
         const info = node.kind === 'person' && node.showUnsaved;
         const fileError = node.kind === 'file' && node.withError > 0;
         if (actions.length === 0 && !info && !fileError) return nothing;
+        const label = 'text-xs text-gray-500 dark:text-gray-400';
         return html`
-            <div class="draft-node-box px-4 py-3 border-t border-gray-200 dark:border-gray-800" data-tour="draft-node">
+            <div class="draft-node-box mx-4 mb-4 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-900/40 p-3" data-tour="draft-node">
                 ${info ? html`
-                    <div class="flex items-center gap-3"><span class="text-gray-400 dark:text-gray-600">${this.msg.branch}</span><span>${node.branch}</span></div>
-                    <div class="flex items-center gap-3"><span class="text-gray-400 dark:text-gray-600">${this.msg.ahead}</span><span>${node.ahead}</span></div>
-                    <div class="flex items-center gap-3"><span class="text-gray-400 dark:text-gray-600">${this.msg.behind}</span><span>${node.behind}</span></div>
-                    <div class="flex items-center gap-3"><span class="text-gray-400 dark:text-gray-600">${this.msg.release}</span><span>${this._releaseId ?? ''}</span></div>
+                    <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+                        <dt class=${label}>${this.msg.branch}</dt><dd class="truncate font-mono text-xs">${node.branch}</dd>
+                        <dt class=${label}>${this.msg.ahead}</dt><dd class="tabular-nums">${node.ahead}</dd>
+                        <dt class=${label}>${this.msg.behind}</dt><dd class="tabular-nums ${node.behind > 0 ? 'text-amber-700 dark:text-amber-300' : ''}">${node.behind}</dd>
+                        <dt class=${label}>${this.msg.release}</dt><dd class="truncate font-mono text-xs">${this._releaseId ?? ''}</dd>
+                    </dl>
                 ` : nothing}
                 ${actions.length
-                    ? html`<div class="flex flex-wrap gap-3">${actions.map((action) => this._renderNodeAction(action, node, busy, byPath))}</div>`
+                    ? html`<div class="flex flex-wrap gap-2">${actions.map((action) => this._renderNodeAction(action, node, busy, byPath))}</div>`
                     : nothing}
-                ${fileError ? html`<p class="text-amber-700 dark:text-amber-300">${this._fileErrorLine(node)}</p>` : nothing}
+                ${fileError ? this._notice('warn', this._fileErrorLine(node)) : nothing}
                 ${node.kind === 'person' && !node.showUnsaved && this._diffBranch === node.branch && this._diffText !== null
                     ? html`<pre class="diff">${this._diffText || this.msg.noDiff}</pre>`
                     : nothing}
@@ -1476,7 +1530,7 @@ export class ServiceDraft102020 extends ServiceBase {
         const which = showsDraftDataWarning(this._data?.source);
         if (!which) return nothing;
         const text = which === 'readonly' ? this.msg.dataWarnReadonly : this.msg.dataWarnSame;
-        return html`<p class="draft-data-warn">${text}</p>`;
+        return html`<p class="draft-data-warn flex items-center gap-2 border-b border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 px-4 py-2 text-sm font-medium text-amber-800 dark:text-amber-300">${WARN_ICON}${text}</p>`;
     }
 
     private _sourceLabel(source: IDraftDataView['source']): string {
@@ -1511,13 +1565,15 @@ export class ServiceDraft102020 extends ServiceBase {
         return html`
             <div class="draft-data" data-tour="draft-data-view">
                 <div class="flex items-center gap-2">
-                    <button class=${BUTTON} @click=${() => { this._dataOpen = false; }}>${this.msg.dataBack}</button>
+                    <button class=${BUTTON} @click=${() => { this._dataOpen = false; }}>← ${this.msg.dataBack}</button>
                     <collab-tour-help-102027 class="ml-auto" .tour=${DRAFT_TOUR}></collab-tour-help-102027>
                 </div>
-                <p class="draft-data-title">${this.msg.dataCurrent.replace('{source}', source)}</p>
-                <p>${when}</p>
-                ${this._phase === 'error' ? html`<p class="text-amber-700 dark:text-amber-300">${this._error}</p>` : nothing}
-                ${this._note ? html`<p>${this._note}</p>` : nothing}
+                <div class="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-900/40 p-3">
+                    <p class="draft-data-title">${this.msg.dataCurrent.replace('{source}', source)}</p>
+                    <p class="text-xs text-gray-500 dark:text-gray-400">${when}</p>
+                </div>
+                ${this._phase === 'error' ? this._notice('warn', this._error) : nothing}
+                ${this._note ? this._notice('ok', this._note) : nothing}
                 ${choices.map((choice) => this._renderDataChoice(choice, busy))}
             </div>
         `;
@@ -1527,11 +1583,11 @@ export class ServiceDraft102020 extends ServiceBase {
         const copy = this._dataCopy(choice.id);
         const reason = choice.enabled ? '' : (choice.reason || this.msg.dataOptionUnavailable);
         return html`
-            <div class="draft-data-option">
+            <div class="draft-data-option rounded-xl border border-gray-200 dark:border-gray-800 p-3 ${choice.enabled ? '' : 'opacity-70'}">
                 <p class="draft-data-title">${copy.title}</p>
-                <p class="draft-data-desc">${copy.desc}</p>
-                ${reason ? html`<p class="draft-data-reason">${reason}</p>` : nothing}
-                <button class=${BUTTON} ?disabled=${busy || !choice.enabled} @click=${() => { void this._onDataChoice(choice.id); }}>${copy.title}</button>
+                <p class="draft-data-desc text-xs leading-relaxed text-gray-600 dark:text-gray-400">${copy.desc}</p>
+                ${reason ? html`<p class="draft-data-reason text-xs text-amber-700 dark:text-amber-300">${reason}</p>` : nothing}
+                <div class="pt-1"><button class=${BUTTON} ?disabled=${busy || !choice.enabled} @click=${() => { void this._onDataChoice(choice.id); }}>${copy.title}</button></div>
             </div>
         `;
     }

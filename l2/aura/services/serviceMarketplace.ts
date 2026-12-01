@@ -8,6 +8,9 @@ import { html, nothing, type TemplateResult } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { ServiceBase, IService, IToolbarContent, IServiceMenu } from '/_102027_/l2/serviceBase.js';
 import * as mk from '/_102020_/l2/aura/helpers/marketplaceMock.js';
+import { offerTour } from '/_102027_/l2/tour/tour.js';
+import '/_102027_/l2/tour/tourHelp.js';
+import { MARKETPLACE_TOUR } from '/_102020_/l2/aura/tour/tours.js';
 
 // ─── i18n ─────────────────────────────────────────────────────────────
 /// **collab_i18n_start**
@@ -402,6 +405,16 @@ export class ServiceMarketplace102020 extends ServiceBase {
         this._ro.observe(root);
     }
 
+    // The first time the service is on screen, its tour is offered (once per version: the engine remembers).
+    private _tourOffered = false;
+
+    updated(changed: Map<string | number | symbol, unknown>) {
+        super.updated(changed);
+        if (this._tourOffered || this.visible !== 'true' || this._screen !== 'explore') return;
+        this._tourOffered = true;
+        this._later(() => offerTour(MARKETPLACE_TOUR, { busy: this._pickerOpen }), 800);
+    }
+
     disconnectedCallback() {
         super.disconnectedCallback();
         this._ro?.disconnect();
@@ -570,18 +583,19 @@ export class ServiceMarketplace102020 extends ServiceBase {
                 <div class="flex items-baseline gap-2 mr-2 pb-1.5">
                     <span class="text-sm font-semibold">${this.msg.svcTitle}</span>
                     <span class="text-[10px] text-gray-400">${this.msg.prototype}</span>
+                    <collab-tour-help-102027 class="self-center" .tour=${MARKETPLACE_TOUR}></collab-tour-help-102027>
                 </div>
-                <div class="flex">
+                <div class="flex" data-tour="mk-tabs">
                     ${tab('explore', this.msg.tabExplore)}
                     ${tab('mine', this.msg.tabMine)}
                 </div>
                 <div class="flex-1"></div>
                 ${showSearch ? html`
-                    <input class="${INPUT} !w-48 mb-1.5" type="search" placeholder="🔍 ${this.msg.search}"
+                    <input class="${INPUT} !w-48 mb-1.5" data-tour="mk-search" type="search" placeholder="🔍 ${this.msg.search}"
                         .value=${this._search}
                         @input=${(e: Event) => { this._search = (e.target as HTMLInputElement).value; }}>
                 ` : nothing}
-                <button class="${BTN} mb-1.5" @click=${() => this._openNewJob()}>${this.msg.newJob}</button>
+                <button class="${BTN} mb-1.5" data-tour="mk-new-job" @click=${() => this._openNewJob()}>${this.msg.newJob}</button>
             </div>
         `;
     }
@@ -598,13 +612,13 @@ export class ServiceMarketplace102020 extends ServiceBase {
 
         return html`
             <div class="flex flex-col gap-2 mb-3">
-                <div class="flex flex-wrap items-center gap-1.5">
+                <div class="flex flex-wrap items-center gap-1.5" data-tour="mk-show">
                     <span class="${LABEL} mr-1">${this.msg.show}</span>
                     ${this._pill(`${this.msg.showAll} (${counts.jobs + counts.packs})`, this._show === 'all', () => { this._show = 'all'; })}
                     ${this._pill(`💼 ${this.msg.showJobs} (${counts.jobs})`, this._show === 'jobs', () => { this._show = 'jobs'; })}
                     ${this._pill(`🧩 ${this.msg.showPacks} (${counts.packs})`, this._show === 'packs', () => { this._show = 'packs'; })}
                     <div class="flex-1"></div>
-                    <button class="${BTN2}" @click=${() => this._openPicker()}>${this.msg.fromTask}</button>
+                    <button class="${BTN2}" data-tour="mk-from-task" @click=${() => this._openPicker()}>${this.msg.fromTask}</button>
                 </div>
                 ${this._show === 'jobs' ? html`
                     <div class="flex flex-wrap items-center gap-1.5">
@@ -645,7 +659,7 @@ export class ServiceMarketplace102020 extends ServiceBase {
         const highlight = this._highlightId === job.id;
         const open = opts.preview ? undefined : () => this._openJob(job.id);
         return html`
-            <div class="flex rounded-lg overflow-hidden border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 transition-shadow ${open ? 'cursor-pointer hover:shadow-md' : ''} ${highlight ? 'ring-2 ring-amber-400 shadow-md' : ''}"
+            <div data-tour=${opts.preview ? nothing : 'mk-job'} class="flex rounded-lg overflow-hidden border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 transition-shadow ${open ? 'cursor-pointer hover:shadow-md' : ''} ${highlight ? 'ring-2 ring-amber-400 shadow-md' : ''}"
                 @click=${open || nothing}>
                 <div class="w-1.5 shrink-0 bg-amber-500"></div>
                 <div class="flex-1 min-w-0 flex flex-col">
@@ -687,7 +701,7 @@ export class ServiceMarketplace102020 extends ServiceBase {
     private _renderPackCard(pack: mk.IPack) {
         const installed = this._project ? mk.isInstalled(pack.id, this._project) : false;
         return html`
-            <div class="flex rounded-lg overflow-hidden border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 cursor-pointer hover:shadow-md transition-shadow"
+            <div data-tour="mk-pack" class="flex rounded-lg overflow-hidden border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 cursor-pointer hover:shadow-md transition-shadow"
                 @click=${() => this._openPack(pack.id)}>
                 <div class="w-1.5 shrink-0 bg-sky-500"></div>
                 <div class="flex-1 min-w-0 flex flex-col">
@@ -1125,7 +1139,7 @@ export class ServiceMarketplace102020 extends ServiceBase {
         return html`
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <button class="${BTN2}" @click=${() => this._back()}>${this.msg.back}</button>
-                <button class="${BTN2}" @click=${() => this._openPicker()}>${this.msg.fromTask}</button>
+                <button class="${BTN2}" data-tour="mk-from-task" @click=${() => this._openPicker()}>${this.msg.fromTask}</button>
             </div>
             <div class="flex ${this._wide ? 'flex-row items-start' : 'flex-col'} gap-3">
                 <div class="flex-1 min-w-0 rounded-lg border border-gray-200 dark:border-gray-800 p-4 flex flex-col gap-5">

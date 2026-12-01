@@ -208,6 +208,30 @@ export const MENU_EDITOR_TOUR: TourDef = {
   ],
 };
 
+/**
+ * The Marketplace (l6, service on the right): jobs to take and packs to add. The steps of Explore — filters, the job
+ * and pack cards — are skipped on the other screens (Mine, a job, a pack, a new job).
+ */
+export const MARKETPLACE_TOUR: TourDef = {
+  id: '102020-marketplace',
+  version: 1,
+  messages: TOUR_MESSAGES,
+  welcome: {
+    kickerKey: 'tour.marketplace.kicker',
+    titleKey: 'tour.marketplace.welcomeTitle',
+    lineKeys: ['tour.marketplace.welcome1', 'tour.marketplace.welcome2', 'tour.marketplace.welcome3'],
+  },
+  steps: [
+    { anchor: '[data-tour="mk-tabs"]', titleKey: 'tour.marketplace.tabsTitle', textKey: 'tour.marketplace.tabsText' },
+    { anchor: '[data-tour="mk-search"]', titleKey: 'tour.marketplace.searchTitle', textKey: 'tour.marketplace.searchText' },
+    { anchor: '[data-tour="mk-show"]', titleKey: 'tour.marketplace.showTitle', textKey: 'tour.marketplace.showText' },
+    { anchor: '[data-tour="mk-job"]', titleKey: 'tour.marketplace.jobTitle', textKey: 'tour.marketplace.jobText' },
+    { anchor: '[data-tour="mk-pack"]', titleKey: 'tour.marketplace.packTitle', textKey: 'tour.marketplace.packText' },
+    { anchor: '[data-tour="mk-from-task"]', titleKey: 'tour.marketplace.fromTaskTitle', textKey: 'tour.marketplace.fromTaskText' },
+    { anchor: '[data-tour="mk-new-job"]', titleKey: 'tour.marketplace.newJobTitle', textKey: 'tour.marketplace.newJobText' },
+  ],
+};
+
 /** The Organizations knob of Explore Projects (l6): the organizations, the one in use, its summary and description. */
 export const ORGANIZATIONS_TOUR: TourDef = {
   id: '102020-organizations',
