@@ -341,9 +341,11 @@ export class WidgetDefsClarification102020 extends StateLitElement {
 
         <div class="dfc-fields">
           ${this.renderEditable(this.msg.fileReference, 'fileReference')}
-          ${this.renderReadonlyRow(this.msg.tagName, tag || '—')}
-          ${this.renderReadonlyRow(this.msg.group, this.data.group || '—')}
-          ${this.renderReadonlyRow(this.msg.theme, this.value.themeLabel || this.msg.noTheme)}
+          <div class="dfc-derived">
+            ${this.renderReadonlyRow(this.msg.tagName, tag || '—')}
+            ${this.renderReadonlyRow(this.msg.group, this.data.group || '—')}
+            ${this.renderReadonlyRow(this.msg.theme, this.value.themeLabel || this.msg.noTheme)}
+          </div>
           ${this.renderEditable(this.msg.description, 'description', true)}
           ${this.renderEditable(this.msg.prompt, 'prompt', true)}
         </div>
