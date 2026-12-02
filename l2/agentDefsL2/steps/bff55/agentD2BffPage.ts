@@ -62,14 +62,18 @@ const replayPort: D2BffReplayPort = {
   verdict: recordD2LlmVerdict,
 };
 
-/** Same input only when the record says so: it carries the input snapshot hash and it equals the current one. No hash (older records): not proven, the model is asked. */
-function recordedOnSameInput(record: D2LlmResponseRecord, data: D2BffContext): boolean {
-  return typeof record.inputHash === 'string' && record.inputHash !== '' && record.inputHash === data.inputHash;
+/**
+ * Same input and same prompt only when the record says so: it carries the input snapshot hash and the prompt hash, and both equal the current ones.
+ * No hash (older records): not proven, the model is asked. A prompt change must reach the model (d2_248).
+ */
+async function recordedOnSameInput(record: D2LlmResponseRecord, data: D2BffContext): Promise<boolean> {
+  if (typeof record.inputHash !== 'string' || record.inputHash === '' || record.inputHash !== data.inputHash) return false;
+  return typeof record.promptHash === 'string' && record.promptHash !== '' && record.promptHash === await sha256Text(data.prompt);
 }
 
 /**
  * d2_229: the answer the model already gave for this page (attempt 1, recorded, maybe refused by an older gate) is judged again
- * by the current gate only when the record proves it was made on the current input (its `inputHash` equals the current one; d2_231: no timestamp guess).
+ * by the current gate only when the record proves it was made on the current input and prompt (its `inputHash` and `promptHash` equal the current ones; d2_231: no timestamp guess; d2_248: a prompt change reaches the model).
  * Accepted: the design and receipt (with that same hash) are written and the model is not called.
  * Refused, unreadable, without a hash or of another input: false, and the model is asked as before.
  */
@@ -77,7 +81,7 @@ export async function replayRecordedD2Bff(identity: Identity, pageId: string, da
   const info = d2LlmResponseInfo(identity.project, `${identity.module}/pipeline/agentDefsL2/bff55/responses`, pageId, '1');
   try {
     const record = await port.read(info) as D2LlmResponseRecord | null;
-    if (!record || record.attempt !== '1' || !record.raw || !recordedOnSameInput(record, data)) return false;
+    if (!record || record.attempt !== '1' || !record.raw || !await recordedOnSameInput(record, data)) return false;
     const response = d2ToolPayload(record.raw, 'submitD2Bff', 'D2_BFF');
     await port.approve(data, response, record.promptChars);
     await port.verdict(info, record, 'accepted');
@@ -140,7 +144,7 @@ export async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.Execu
     const built = buildD2BffPrompt(data, args.diagnostic ? { diagnostic: args.diagnostic, previous: args.previous } : undefined);
     // The raw answer is kept before anything reads it (d2_69).
     const info = d2LlmResponseInfo(args.project, `${args.module}/pipeline/agentDefsL2/bff55/responses`, args.pageId, String(args.attempt));
-    recorded = { info, record: await recordD2LlmResponse(info, { attempt: String(args.attempt), model: d2LlmModelOf(step), promptChars: built.chars, receivedAt: new Date().toISOString(), inputHash: data.inputHash, raw: step.interaction?.payload?.[0] ?? null }) };
+    recorded = { info, record: await recordD2LlmResponse(info, { attempt: String(args.attempt), model: d2LlmModelOf(step), promptChars: built.chars, receivedAt: new Date().toISOString(), inputHash: data.inputHash, promptHash: await sha256Text(data.prompt), raw: step.interaction?.payload?.[0] ?? null }) };
     response = d2ToolPayload(step.interaction?.payload?.[0], 'submitD2Bff', 'D2_BFF');
     await approveD2BffUnit(data, response, built.chars, args.diagnostic ? built.chars : 0);
     await recordD2LlmVerdict(recorded.info, recorded.record, 'accepted');
