@@ -1,7 +1,7 @@
 /// <mls fileReference="_102020_/l2/agentMaterializeL2/steps/input20/agentM4Input.ts" enhancement="_blank"/>
 
 import type { IAgentAsync, IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
-import { M4_INPUT_AGENT_NAME, m4ScopeLabel, markM4Step, parseM4StepInvocation } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
+import { M4_INPUT_AGENT_NAME, m4DoneId, m4ScopeLabel, markM4Step, parseM4StepInvocation } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { addAgentStep, agentResult, updateAgentStatus } from '/_102020_/l2/agentMaterializeL2/helpers/intents.js';
 import { formatM4InputReport, runM4Input } from '/_102020_/l2/agentMaterializeL2/steps/input20/run.js';
 
@@ -26,7 +26,7 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
     await markM4Step(identity, 'input20', approved
       ? { status: 'approved', artifactPaths: [path], snapshotHash: snapshot.snapshotHash }
       : { status: 'failed', artifactPaths: [path], snapshotHash: snapshot.snapshotHash, diagnostic: report });
-    const intents: mls.msg.AgentIntent[] = [addAgentStep(context, parentStep.stepId, agentResult('Input report', report, approved ? 'input20-done' : 'input20-report'))];
+    const intents: mls.msg.AgentIntent[] = [addAgentStep(context, parentStep.stepId, agentResult('Input report', report, approved ? m4DoneId('input20') : 'input20-report'))];
     intents.push(updateAgentStatus(context, parentStep, step, hookSequential, approved ? 'completed' : 'failed', report));
     return intents;
   } catch (error) {
