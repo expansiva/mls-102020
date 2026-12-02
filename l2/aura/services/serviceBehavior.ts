@@ -24,6 +24,7 @@ import { getThreadByName } from '/_102025_/l2/collabMessagesIndexedDB.js';
 import { getTemporaryContext } from '/_102027_/l2/aiAgentHelper.js';
 import { dispatchThreadOpen } from '/_102025_/l2/collabMessagesEvents.js';
 import { modulePositionCount, hasNs5ControlToken, canSubmitNewModule, newModuleCommand, newModuleTaskFailure, threadTaskId } from './newModuleCore.js';
+import type { CatalogCopySelection } from '/_102035_/l2/newRelease/widgets/catalog/browser.js';
 
 import '/_102020_/l2/aura/widgets/auraSelectKnob.js';
 import '/_102020_/l2/aura/widgets/auraServiceIntro.js';
@@ -32,6 +33,8 @@ import '/_102035_/l2/newRelease/widgets/catalog/browser.js';
 
 /// **collab_i18n_start**
 const message_en = {
+    catalogMissing: 'Missing dependencies',
+    catalogNotGenerated: 'Not generated yet',
     svcTitle: 'New release',
     intro: 'Choose the project, module and version to review.',
     project: 'Project',
@@ -65,6 +68,8 @@ type MessageType = typeof message_en;
 const messages: Record<string, MessageType> = {
     en: message_en,
     pt: {
+        catalogMissing: 'Dependências faltantes',
+        catalogNotGenerated: 'Ainda não gerado',
         svcTitle: 'Nova versão',
         intro: 'Escolha o projeto, o módulo e a versão que deseja revisar.',
         project: 'Projeto',
@@ -95,6 +100,8 @@ const messages: Record<string, MessageType> = {
         newModule: 'Novo módulo', promptMode: 'Novo módulo com prompt', copyMode: 'Novo módulo por cópia', back: 'Voltar', promptLabel: 'Descreva o novo módulo', credits: 'Criar um módulo consome créditos.', send: 'Criar módulo', running: 'Criando módulo…', finished: 'Tarefa concluída. O novo módulo foi selecionado.', noNewModule: 'Tarefa concluída, mas não foi encontrado exatamente um módulo novo. Novo módulo continua selecionado.', wrongProject: 'Selecione este projeto no Studio antes de criar o módulo.', createError: 'Não foi possível criar o módulo.', task: 'Abrir tarefa', controlToken: 'Remova /rebuild all, /module ou /fast da descrição.', taskFailed: 'A criação do módulo não terminou.',
     },
     es: {
+        catalogMissing: 'Dependencias faltantes',
+        catalogNotGenerated: 'Aún sin generar',
         svcTitle: 'Nueva versión',
         intro: 'Elija el proyecto, el módulo y la versión que desea revisar.',
         project: 'Proyecto',
@@ -175,6 +182,8 @@ export class ServiceBehavior102020 extends ServiceBase {
     @state() private _creationMode: 'choices' | 'prompt' | 'search' = 'choices';
     @state() private _description = '';
     @state() private _creating = false;
+    @state() private _copying = false;
+    @state() private _catalogCopy: CatalogCopySelection | null = null;
     @state() private _creationFeedback = '';
     @state() private _taskId = '';
     private _taskThreadId = '';
@@ -230,7 +239,7 @@ export class ServiceBehavior102020 extends ServiceBase {
     };
 
     async onServiceClick(visible: boolean, _reinit: boolean, _el: IToolbarContent | null) {
-        if (!visible) return;
+        if (!visible || this._copying) return;
         await this._loadData();
         await this._openModuleBlueprint();
     }
@@ -286,11 +295,11 @@ export class ServiceBehavior102020 extends ServiceBase {
     private _knobConfig(key: ContextKey): IKnobConfig {
         const count = key === 'project' ? this._projects.length : key === 'module' ? modulePositionCount(this._modules.length, this._projectEligible) : this._versions.length;
         const value = key === 'project' ? this._projectValue : key === 'module' ? this._moduleValue : this._versionValue;
-        return { min: 1, max: Math.max(1, count), value, disabled: count <= 1 };
+        return { min: 1, max: Math.max(1, count), value, disabled: count <= 1 || this._copying };
     }
 
     private async _setKnobValue(key: ContextKey, value: number | null): Promise<void> {
-        if (value === null) return;
+        if (value === null || this._copying) return;
         const previousContext = this._context();
         this._selectedKnob = key;
         if (key === 'project' && value !== this._projectValue) {
@@ -361,6 +370,26 @@ export class ServiceBehavior102020 extends ServiceBase {
         this.menu.title = this._project && this._module ? `${this._project}-${this._module.name}` : this.msg.svcTitle;
         this.menu.updateTitle?.();
     }
+
+    private _selectCatalogCopy = async (copy: CatalogCopySelection): Promise<void> => {
+        if (copy.project !== this._project || !this._isNewModule) return;
+        const token = ++this._loadToken;
+        const modules = await listNs5ModuleSummaries(copy.project);
+        if (token !== this._loadToken || copy.project !== this._project) return;
+        const index = modules.findIndex(module => module.name === copy.module);
+        if (index < 0) throw new Error('Imported module missing from the selector');
+        this._modules = modules;
+        this._moduleValue = index + 1;
+        this._versionValue = 1;
+        this._selectedKnob = 'module';
+        this._creationMode = 'choices';
+        this._catalogCopy = copy;
+        this._preferredModules.set(copy.project, copy.module);
+        await this._loadVersions(token, 'asis');
+        if (token !== this._loadToken) return;
+        this._announceContext();
+        await this._openModuleBlueprint();
+    };
 
     private async _createModule(): Promise<void> {
         if (this._creating || !this._description.trim() || !this._isNewModule) return;
@@ -503,6 +532,9 @@ export class ServiceBehavior102020 extends ServiceBase {
 
     private _statusLabel(): string {
         const status = this._module?.status ?? 'unknown';
+        if (status === 'unknown' && this._catalogCopy?.project === this._project && this._catalogCopy.module === this._module?.name) {
+            return this.msg.catalogNotGenerated;
+        }
         return this.msg[status as keyof MessageType] || this.msg.unknown;
     }
 
@@ -525,6 +557,8 @@ export class ServiceBehavior102020 extends ServiceBase {
     private _renderContextCard() {
         const module = this._module?.module;
         if (!this._module || !module) return nothing;
+        const copy = this._catalogCopy;
+        const missing = copy?.project === this._project && copy.module === this._module.name ? copy.missing : [];
         return html`
             <article class="nr-service__context">
                 <div class="nr-service__context-heading">
@@ -535,6 +569,10 @@ export class ServiceBehavior102020 extends ServiceBase {
                     <strong class="nr-service__status nr-service__status--${this._module.status}">${this._statusLabel()}</strong>
                 </div>
                 <p>${this.msg.moduleMapDescription}</p>
+                ${missing.length ? html`<div role="status">
+                    <strong>${this.msg.catalogMissing}</strong>
+                    <ul>${missing.map(dependency => html`<li>${dependency}</li>`)}</ul>
+                </div>` : nothing}
             </article>
         `;
     }
@@ -546,13 +584,18 @@ export class ServiceBehavior102020 extends ServiceBase {
                 <button type="button" @click=${() => { this._creationMode = 'prompt'; }}>${this.msg.promptMode}</button>
                 <button type="button" @click=${() => { this._creationMode = 'search'; }}>${this.msg.copyMode}</button>
             </div>` : html`
-                <button type="button" ?disabled=${this._creating} @click=${() => { this._creationMode = 'choices'; }}>${this.msg.back}</button>
+                <button type="button" ?disabled=${this._creating || this._copying} @click=${() => { this._creationMode = 'choices'; }}>${this.msg.back}</button>
                 ${this._creationMode === 'prompt' ? html`
                     <label>${this.msg.promptLabel}<textarea .value=${this._description} @input=${(event: Event) => { this._description = (event.target as HTMLTextAreaElement).value; }}></textarea></label>
                     ${hasNs5ControlToken(this._description) ? html`<p role="alert">${this.msg.controlToken}</p>` : nothing}
                     <p>${this.msg.credits}</p>
                     <button type="button" ?disabled=${!canSubmitNewModule(this._description, this._creating, this._isNewModule)} @click=${() => void this._createModule()}>${this.msg.send}</button>
-                ` : html`<new-release--catalog-browser-102035 .project=${this._project} .lang=${document.documentElement.lang || 'en'}></new-release--catalog-browser-102035>`}
+                ` : html`<new-release--catalog-browser-102035
+                    .project=${this._project}
+                    .lang=${document.documentElement.lang || 'en'}
+                    .onCopyBusy=${(busy: boolean) => { this._copying = busy; }}
+                    .onCopyImported=${this._selectCatalogCopy}
+                ></new-release--catalog-browser-102035>`}
             `}
             ${this._creationFeedback ? html`<p role="status">${this._creationFeedback}</p>` : nothing}
             ${this._taskId && this._taskThreadId ? html`<button type="button" @click=${() => dispatchThreadOpen(this._taskThreadId, threadTaskId(this._taskId))}>${this.msg.task}</button>` : nothing}
