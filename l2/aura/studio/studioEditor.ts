@@ -961,6 +961,7 @@ export class StudioEditor {
       if (tag === this.lastPageTag) return;
       this.lastPageTag = tag;
       this.selectedEl = null;
+      this.selectedPath = null;
       this.lastHoveredEl = null;
       this.hideClassPanel();
       this.publishSelection(null);
@@ -996,7 +997,11 @@ export class StudioEditor {
    * the bug this guards against.
    */
   public setOverlayVisible(visible: boolean): void {
-    const hidden = !visible;
+    // Visible means the panel says so AND the region is on screen. The two arrive from different places (the
+    // edit slot sends the panel's state on every publish, the resize observer the region's): taking either alone,
+    // a publish while another tab hides the page "showed" the overlay over nothing, and coming back changed
+    // nothing, so the selection was never put back.
+    const hidden = !visible || !this.isHostVisible();
     if (hidden === this.overlayHidden) return;
     this.overlayHidden = hidden;
     this.layoutLines?.setVisible(!hidden);
@@ -1005,6 +1010,10 @@ export class StudioEditor {
       this.lastHoveredEl = null;
       this.clearOverlay();
       this.hideClassPanel();
+    } else if (this.selectedPath) {
+      // Back from another tab (the Detail tab, a service switch): select again whatever is at the position
+      // the selection had — the same restore a remount uses. Gone for real, it lets the selection go.
+      this.restoreSelection(this.selectedPath, 0);
     } else {
       this.drawSelection();
     }
@@ -5119,6 +5128,7 @@ export class StudioEditor {
 
     // Nothing is selected any more: the element the panel was describing is gone from the screen.
     this.selectedEl = null;
+    this.selectedPath = null;
     this.lastHoveredEl = null;
     this.hideClassPanel();
     this.clearOverlay();
@@ -5459,6 +5469,7 @@ export class StudioEditor {
     this.adoptChoice = null;
     this.adoptPreviewEl = null;
     this.selectedEl = null;
+    this.selectedPath = null;
     this.lastHoveredEl = null;
     this.hideClassPanel();
     this.clearOverlay();
@@ -5547,6 +5558,7 @@ export class StudioEditor {
     if (step.node.isConnected) step.node.remove();
     if (this.selectedEl === step.node) {
       this.selectedEl = null;
+      this.selectedPath = null;
       this.hideClassPanel();
       this.clearOverlay();
       this.publishSelection(null);

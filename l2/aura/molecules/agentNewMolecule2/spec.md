@@ -146,7 +146,15 @@ molecule that can never be themed, and we only find out one Studio run later.
   Migrating `v3-less` happens in the **same batch** (Q6): a shared skill with one consumer is a
   future divergence.
 - **`shared/mentionEntry`** parses the prose mention. `mls.common.safeParseArgs` is never called on
-  prose — it throws (lesson A2). Prose is the only accepted entry form (decision D6).
+  prose — it throws (lesson A2). Prose is the entry form people type (decision D6).
+- **Revision of D6 (2026-12-02): `{ group, prompt }`.** The Studio's "Nova molécula neste grupo" already
+  knows the group (the selected element's), and asking the classifier to guess it again can only add a
+  wrong guess. So one object form is accepted, through `mentionEntry.tryParseArgs`: it parses only text
+  that opens with `{` and catches the throw, so prose never reaches the parser and lesson A2 still
+  holds. The group is resolved case-insensitively to its canonical name (`groupviewmetric` →
+  `groupViewMetric`); an unknown group fails before the run starts. It is kept in task memory and wins
+  over the classifier's `group` in `normalizeNmRootPlan`, for the root and for every step that rereads
+  the plan.
 
 ## 9. Disk is the truth
 

@@ -8,13 +8,14 @@ import { AuraInitState, getAuraState, getAuraEdit, setAuraState, saveAuraProject
 import { sitesPageNumber, withUxFolder } from '/_102020_/l2/aura/helpers/pageCombination.js';
 import { skills as listOfGroups } from '/_102020_/l2/aura/molecules/skills/index.js';
 import { replaceComponentTag } from '/_102020_/l2/aura/helpers/moleculeTagSwap.js';
+import { appliedVariantIndex, groupMoleculeVariants, type IMoleculeVariant, type MoleculeOrigin } from '/_102020_/l2/aura/helpers/moleculeVariants.js';
 import { convertFileToTag, isPageFile } from '/_102020_/l2/utils.js';
-import { getLastOpenedFiles, saveOpenedFile } from '/_102027_/l2/libCommom.js';
+import { getLastOpenedFiles, saveOpenedFile, openElementInServiceDetails } from '/_102027_/l2/libCommom.js';
 import { createModel } from '/_102027_/l2/libModel.js';
 import { getConfigProject } from '/_102027_/l2/libProjectConfig.js';
 import { navigateAppToPage } from '/_102020_/l2/aura/helpers/pageNavigation.js';
-import { compileAndApplyLiveUpdate } from '/_102020_/l2/aura/studio/studioLiveUpdate.js';
-import { compileAfterEdit, findPageElement, persistLocalEdit, resolveEditTarget, targetForFile, type IStudioEditTarget } from '/_102020_/l2/aura/studio/studioEditTarget.js';
+import { compileAndApplyLiveUpdate, resetLiveUpdateDedup } from '/_102020_/l2/aura/studio/studioLiveUpdate.js';
+import { compileAfterEdit, deriveSharedFolder, findPageElement, persistLocalEdit, resolveEditTarget, targetForFile, type IStudioEditTarget } from '/_102020_/l2/aura/studio/studioEditTarget.js';
 import { recordEditInDefs } from '/_102020_/l2/aura/studio/studioDefsHistory.js';
 import { ensurePageVersion, notePageEdit, versionedPage } from '/_102020_/l2/aura/studio/pageVersions.js';
 import { isPageInReview } from '/_102020_/l2/aura/studio/studioPageReview.js';
@@ -32,7 +33,16 @@ import '/_102020_/l2/aura/plugins/selectPage.js';
 // templates per page (selectUx), and the component rules come from the template.
 import '/_102020_/l2/aura/plugins/selectUx.js';
 import '/_102020_/l2/aura/plugins/selectMolecule.js';
-import type { IModuleSwap } from '/_102020_/l2/aura/plugins/selectMolecule.js';
+import type { ICreate, ICustomize, IImprove, IModuleSwap, IStaleImport } from '/_102020_/l2/aura/plugins/selectMolecule.js';
+import { improvePrompt, routeOfRun, routeWrites } from '/_102020_/l2/aura/helpers/moleculeImprove.js';
+import { copyNameProblem, groupByModule, importsSpecifier, isProjectPageFile, moleculeImportSpecifier, repointImport, staleMoleculeImports, suggestCopyName, type IStaleMoleculeImport } from '/_102020_/l2/aura/helpers/moleculeLocalize.js';
+import { executeBeforePromptStream, loadAgent } from '/_102027_/l2/aiAgentOrchestration.js';
+import { createThread, getUserId } from '/_102025_/l2/collabMessagesHelper.js';
+import { addMessages, addOrUpdateTask, getMessage as getStoredMessage, getTask as getStoredTask, getThreadByName } from '/_102025_/l2/collabMessagesIndexedDB.js';
+import { msgGetMessage, msgGetTaskUpdate } from '/_102025_/l2/shared/api.js';
+import { prepareTaskCard } from '/_102020_/l2/aura/helpers/agentTaskCard.js';
+import { openTaskDetailsTab } from '/_102033_/l2/cbe/runtimeMessagesEnvironment.js';
+import { getTemporaryContext } from '/_102027_/l2/aiAgentHelper.js';
 import { moleculeTagsIn } from '/_102020_/l2/aura/plugins/editBatchCore.js';
 import { commitPageSource, snapshotPageFile } from '/_102020_/l2/aura/agentEditPage/editPageIo.js';
 
@@ -127,6 +137,10 @@ const DISABLED_CONFIG = (key: string, reason?: keyof MessageType): IKnobConfig =
  */
 const MOLECULES_PROJECT = 102040;
 
+/** How often "Nova molécula" looks for the new molecule, and for how long, after the agent's checkpoint. */
+const CREATE_WATCH_INTERVAL_MS = 3000;
+const CREATE_WATCH_MS = 20 * 60 * 1000;
+
 // ─── Service ─────────────────────────────────────────────────────────
 
 @customElement('aura--services--service-genome-102020')
@@ -201,11 +215,33 @@ export class ServiceGenome102020 extends ServiceBase {
     @state() private _selectedMoleculeGroup: string = '';
     @state() private _selectedMoleculeGroupDescription: string = '';
     @state() private _selectedMoleculeFiles: mls.stor.IFileInfo[] = [];
+    /** Where each of `_selectedMoleculeFiles` lives, index for index. */
+    @state() private _selectedMoleculeOrigins: MoleculeOrigin[] = [];
     @state() private _oldSelectedTag: string = '';
     @state() private _moleculeError: string = '';
     @state() private _moleculeReplaceMode: 'selected' | 'all' = 'selected';
     // After a swap: the other pages of the module still using the old molecule, offered to be swapped too.
     @state() private _moduleSwap: IModuleSwap | null = null;
+    /** "Personalizar" of the applied library variant, as the panel shows it (null = only the button). */
+    @state() private _customize: ICustomize | null = null;
+    /** "Alterar com IA" of the applied project variant (null = only the button). */
+    @state() private _improve: IImprove | null = null;
+    /** "Nova molécula" in the selected element's group (null = only the button). */
+    @state() private _create: ICreate | null = null;
+    private _createWatch: ReturnType<typeof setInterval> | null = null;
+    /**
+     * The task of the last agent run of the panel, from the moment the agent creates it (not when it
+     * ends: the runs take minutes and the user follows them in the task card), and which flow it is for.
+     */
+    @state() private _agentTask: { flow: 'customize' | 'improve' | 'create'; task: mls.msg.TaskData; message?: mls.msg.Message } | null = null;
+    /** What "Personalizar" needs that the panel does not: the library file and the files to rewrite. */
+    private _customizeRun: { base: { project: number; folder: string; shortName: string }; tag: string; files: Array<{ project: number; folder: string; shortName: string }> } | null = null;
+    /** The page on screen still imports the library version of the selected molecule, which the project has a copy of. */
+    @state() private _staleImport: IStaleImport | null = null;
+    private _staleImportRun: { files: Array<{ file: { project: number; folder: string; shortName: string }; items: IStaleMoleculeImport[] }> } | null = null;
+    private _agentThread: Promise<any> | null = null;
+    /** The tag "só nesta página" swapped the element to: its answer stays while that element is selected. */
+    private _customizeKeepTag = '';
     /** The variant shown on the page without being applied (hover/focus in the panel); null = none. */
     @state() private _moleculePreviewValue: number | null = null;
     /** The variant whose on-screen preview could not be shown, for the panel to say so. */
@@ -351,18 +387,23 @@ export class ServiceGenome102020 extends ServiceBase {
         }
     }
 
-    private _getMolecules(): Map<string, any[]> {
-        const files = Object.values(mls.stor.files) as any[];
-        const htmlFiles = files.filter(
-            (f) => f.extension === '.html' && f.folder.startsWith('molecules') && f.shortName !== 'index'
-        );
-        const folderMap = new Map<string, any[]>();
-        for (const f of htmlFiles) {
-            const key = f.folder.replace(/^molecules\//, '').toLowerCase();
-            if (!folderMap.has(key)) folderMap.set(key, []);
-            folderMap.get(key)!.push(f);
+    /**
+     * The molecule variants of every group, one per molecule (moleculeVariants.ts). A molecule the
+     * project copied or created wins over the library's, in the order tags resolve: the current
+     * project, its dependencies, then the molecules project this service loads on its own.
+     */
+    private _getMolecules(): Map<string, IMoleculeVariant<any>[]> {
+        const current = mls.actualProject ?? null;
+        let dependencies: number[] = [];
+        if (current) {
+            try {
+                dependencies = mls.l5.getProjectDependencies(current, false) ?? [];
+            } catch (error) {
+                console.warn(`[serviceGenome] could not read the dependencies of ${current}`, error);
+            }
         }
-        return folderMap;
+        const order = [...(current ? [current] : []), ...dependencies, MOLECULES_PROJECT];
+        return groupMoleculeVariants(Object.values(mls.stor.files) as any[], current, order);
     }
 
     private _isWebComponent(tag: string): boolean {
@@ -379,6 +420,17 @@ export class ServiceGenome102020 extends ServiceBase {
         this._clearMoleculePreview();
         // The offer to swap in the other pages was about the previous swap.
         if (this._moduleSwap && !this._moduleSwap.busy) this._moduleSwap = null;
+        // "Personalizar" belongs to the variant that was applied; a run in progress keeps going, and so
+        // does the answer of "só nesta página" while the element it swapped is the one selected (the
+        // swap remounts the page, and the editor publishes the selection again).
+        const keepPageDone = this._customize?.step === 'done' && this._customize.mode === 'page' && this._customizeKeepTag === tag;
+        // Losing the selection is not choosing something else: the panel goes away (the editor clears its
+        // selection when its region is hidden, or the user clicked off), and selecting the element again must
+        // find the run's answer still there. Only ANOTHER element resets them.
+        const deselected = !tag;
+        if (!deselected && this._customize?.step !== 'running' && !keepPageDone) { this._customize = null; this._customizeRun = null; this._customizeKeepTag = ''; }
+        if (!deselected && this._improve?.step !== 'running') this._improve = null;
+        if (!this._staleImport?.busy) { this._staleImport = null; this._staleImportRun = null; }
         // Its catalog belongs to the group that was selected.
         if (!tag || this._extractGroupFromTag(tag) !== this._selectedMoleculeGroup) this._moleculeCatalog.close();
         await this._ensureMoleculesLoaded();
@@ -401,15 +453,18 @@ export class ServiceGenome102020 extends ServiceBase {
             this._selectedMoleculeGroup = '';
             this._selectedMoleculeGroupDescription = '';
             this._selectedMoleculeFiles = [];
+            this._selectedMoleculeOrigins = [];
             this._moleculeError = '';
             if (this._selectedKnob === 'molecules') this._selectedKnob = 'layout';
             // @ts-ignore
             this.requestUpdate();
+            void this._checkStaleImports();
             void this._diagnose('selection changed (no molecule)');
             return;
         }
 
-        const widgetsFromGroup = groupsMolecules.get(actualGroup)!;
+        const variants = groupsMolecules.get(actualGroup)!;
+        const widgetsFromGroup = variants.map((variant) => variant.file);
         const groupDescription = (listOfGroups as any[]).find(
             (item: any) => item.name.toLowerCase() === actualGroup
         )?.description || '';
@@ -425,17 +480,8 @@ export class ServiceGenome102020 extends ServiceBase {
             disabled: false,
         };
 
-        const currentMoleculeName = tag.replace(`${actualGroup}-`, '');
-        let currentIndex = widgetsFromGroup.findIndex(
-            (item) => item.shortName.toLowerCase() === currentMoleculeName.toLowerCase()
-        );
-        if (currentIndex === -1) {
-            currentIndex = widgetsFromGroup.findIndex(
-                (item) =>
-                    currentMoleculeName.toLowerCase().includes(item.shortName.toLowerCase()) ||
-                    item.shortName.toLowerCase().includes(currentMoleculeName.toLowerCase())
-            );
-        }
+        // The whole name of the tag, not the first molecule whose name it contains (moleculeVariants).
+        const currentIndex = appliedVariantIndex(tag, actualGroup, widgetsFromGroup.map((item) => item.shortName));
         if (currentIndex !== -1) {
             this._moleculesValue = currentIndex + 1;
         } else if (this._moleculesValue === null || !labels[this._moleculesValue]) {
@@ -445,9 +491,11 @@ export class ServiceGenome102020 extends ServiceBase {
         this._selectedMoleculeGroup = actualGroup;
         this._selectedMoleculeGroupDescription = groupDescription;
         this._selectedMoleculeFiles = widgetsFromGroup;
+        this._selectedMoleculeOrigins = variants.map((variant) => variant.origin);
         this._moleculeError = '';
         // @ts-ignore
         this.requestUpdate();
+        void this._checkStaleImports();
         void this._diagnose('selection changed');
     }
 
@@ -642,6 +690,644 @@ export class ServiceGenome102020 extends ServiceBase {
 
         await this._applyToRunningPage(target);
 
+    }
+
+    // ─── Personalizar: the library molecule becomes the project's ───────
+    //
+    // The copy keeps the tag, so it replaces the library molecule in the WHOLE project: a tag has one
+    // definition per window, and the app of a project is one window. Three steps, in this order:
+    // the agent copies the files; every project file that imports the library module is rewritten
+    // to import the copy, page by page, through the same write the module swap uses (model + local
+    // copy + compile, a version before and after); then the LIVE UPDATE runs with the copy as the
+    // edited file, so the page on screen is rebuilt with the copy's class — the same
+    // `compileAndApplyLiveUpdate` a molecule swap and a class edit use. Measured in the test
+    // project: with the imports alone, nothing changed on screen until a reload.
+
+    private async _onCustomizeEvent(detail: { action: string; mode?: 'project' | 'page'; value?: string }): Promise<void> {
+        const c = this._customize;
+        switch (detail.action) {
+            case 'open': return this._openCustomize();
+            case 'mode':
+                if (c?.step === 'choose' && (detail.mode === 'project' || detail.mode === 'page')) this._customize = { ...c, mode: detail.mode };
+                return;
+            case 'next':
+                if (c?.step !== 'choose') return;
+                if (c.mode === 'page') {
+                    const page = this._studioSelection?.file?.shortName ?? this._currentPageFile?.shortName ?? '';
+                    const newName = c.newName || suggestCopyName(c.name, page);
+                    this._customize = { ...c, step: 'name', newName, nameProblem: this._copyNameProblem(newName) };
+                } else if (!c.loadingPages) {
+                    this._customize = { ...c, step: 'confirm' };
+                }
+                return;
+            case 'name':
+                if (c?.step === 'name') this._customize = { ...c, newName: detail.value ?? '', nameProblem: this._copyNameProblem(detail.value ?? '') };
+                return;
+            case 'back': if (c?.step === 'confirm' || c?.step === 'name') this._customize = { ...c, step: 'choose' }; return;
+            case 'confirm':
+                if (this._agentBusy()) return;
+                if (c?.step === 'name') return this._runCustomizePage();
+                return this._runCustomize();
+            case 'cancel':
+            case 'dismiss':
+                if (this._customize?.step !== 'running') { this._customize = null; this._customizeRun = null; }
+                return;
+            case 'use-project-version': return this._applyStaleImport();
+        }
+    }
+
+    /** A project file's source: the local copy (unsaved Studio edits) first, then the stor. */
+    private async _readProjectSource(file: { project: number; folder: string; shortName: string }, extension = '.ts'): Promise<string | null> {
+        const stor = mls.stor.files[mls.stor.getKeyToFiles(file.project, 2, file.shortName, file.folder, extension)] as
+            (mls.stor.IFileInfo & { getValueInfo?: () => Promise<{ content?: unknown } | undefined> }) | undefined;
+        if (!stor || stor.status === 'deleted') return null;
+        try {
+            const local = await stor.getValueInfo?.();
+            if (typeof local?.content === 'string') return local.content;
+        } catch { /* the stor next */ }
+        try {
+            const content = await stor.getContent();
+            return typeof content === 'string' ? content : null;
+        } catch {
+            return null;
+        }
+    }
+
+    /** The applied variant, when it is a library molecule the project could copy. */
+    private _appliedLibraryVariant(): mls.stor.IFileInfo | null {
+        const value = this._moleculesValue;
+        if (!value) return null;
+        const file = this._selectedMoleculeFiles[value - 1];
+        if (!file || this._selectedMoleculeOrigins[value - 1] === 'project') return null;
+        return file;
+    }
+
+    private async _openCustomize(): Promise<void> {
+        const file = this._appliedLibraryVariant();
+        const project = mls.actualProject;
+        if (!file || !project) return;
+        const base = { project: file.project, folder: file.folder, shortName: file.shortName };
+        this._customizeRun = { base, tag: convertFileToTag(file), files: [] };
+        this._customize = { name: file.shortName, step: 'choose', mode: 'project', pages: [], total: 0, loadingPages: true };
+
+        // Every project file that imports the library module moves to the copy.
+        const specifier = moleculeImportSpecifier(base);
+        const candidates = (Object.values(mls.stor.files) as mls.stor.IFileInfo[]).filter((f) => isProjectPageFile(f, project));
+        const files: Array<{ project: number; folder: string; shortName: string }> = [];
+        for (const f of candidates) {
+            const source = await this._readProjectSource(f);
+            if (source !== null && importsSpecifier(source, specifier)) files.push({ project: f.project, folder: f.folder, shortName: f.shortName });
+        }
+        // The user may have closed it, or selected something else, while the scan ran.
+        if (!this._customize || this._customize.name !== file.shortName || this._customizeRun?.base.shortName !== file.shortName) return;
+        this._customizeRun = { ...this._customizeRun, files };
+        this._customize = {
+            ...this._customize,
+            pages: groupByModule(files).map((g) => ({ module: g.module, files: g.files.map((f) => f.shortName) })),
+            total: files.length,
+            loadingPages: false,
+        };
+    }
+
+    private async _runCustomize(): Promise<void> {
+        const run = this._customizeRun;
+        const view = this._customize;
+        const project = mls.actualProject;
+        if (!run || !view || view.step !== 'confirm' || !project) return;
+        const copy = { project, folder: run.base.folder, shortName: run.base.shortName };
+
+        // 1. The copy, by the agent that owns copying (no LLM generation; only its summary).
+        this._customize = { ...view, step: 'running', phase: 'copy' };
+        const ref = `_${run.base.project}_/l2/${run.base.folder}/${run.base.shortName}`;
+        const result = await this._runAgent('agentCopyMolecule', `copie o componente ${ref}`, 'customize');
+        const copied = mls.stor.files[mls.stor.getKeyToFiles(copy.project, 2, copy.shortName, copy.folder, '.ts')];
+        if (!copied || copied.status === 'deleted') {
+            this._customize = { ...view, step: 'failed', errorCode: result.failure ? 'agent' : 'noCopy', error: result.failure };
+            return;
+        }
+
+        // 2. Every file that imported the library module imports the copy.
+        const copySpecifier = moleculeImportSpecifier(copy);
+        const fromSpecifier = moleculeImportSpecifier(run.base);
+        const failed: Array<{ name: string; reason: string }> = [];
+        let rewritten = 0;
+        for (let i = 0; i < run.files.length; i++) {
+            const f = run.files[i];
+            this._customize = { ...view, step: 'running', phase: 'pages', index: i + 1 };
+            const outcome = await this._repointFile(f, fromSpecifier, copySpecifier, run.base.shortName);
+            if (outcome === true) rewritten++;
+            else if (outcome) failed.push({ name: f.shortName, reason: outcome });
+        }
+
+        // 3. The live update, with the copy as the edited file: the page on screen is rebuilt with it.
+        this._customize = { ...view, step: 'running', phase: 'activate' };
+        const live = await this._liveUpdateMolecule(copy);
+
+        // The list now shows the copy, with the project badge.
+        this._customize = null;
+        await this._onPreviewSelectedElementChanged(this._oldSelectedTag);
+        this._customize = { ...view, step: 'done', done: { pages: rewritten, failed, reload: !live.ok, liveMessage: live.ok ? undefined : live.message } };
+        void this._checkStaleImports();
+    }
+
+    /**
+     * The live update with a MOLECULE as the edited file: compiles it (its `.less` goes into the JS),
+     * rebuilds the page on screen from the module graph and swaps the tag to the new class. The same
+     * `compileAndApplyLiveUpdate` the molecule swap and the class picker call — with the page they
+     * pass as the edited file, and the molecule here.
+     */
+    /** Why a name for "só nesta página" cannot be used (the copy agent refuses the same cases), or null. */
+    private _copyNameProblem(name: string): ICustomize['nameProblem'] {
+        const run = this._customizeRun;
+        const project = mls.actualProject;
+        if (!run || !project) return 'empty';
+        return copyNameProblem(name, run.base.shortName, (candidate) => {
+            const f = mls.stor.files[mls.stor.getKeyToFiles(project, 2, candidate, run.base.folder, '.ts')];
+            return !!f && f.status !== 'deleted';
+        });
+    }
+
+    /**
+     * "Só nesta página": the library molecule becomes the starting point of ANOTHER molecule, with its
+     * own name and tag, in the project. The copy agent writes it renamed (its object form `rename`);
+     * then the selected element — or every occurrence on this page, with "aplicar a todas" — is
+     * swapped to the new tag by the ordinary swap, which writes the project import, records the swap in
+     * the defs history and runs the live update. The other pages keep the library molecule.
+     */
+    private async _runCustomizePage(): Promise<void> {
+        const run = this._customizeRun;
+        const view = this._customize;
+        const project = mls.actualProject;
+        if (!run || !view || view.step !== 'name' || !project) return;
+        const name = (view.newName ?? '').trim();
+        const problem = this._copyNameProblem(name);
+        if (problem) { this._customize = { ...view, nameProblem: problem }; return; }
+        const copy = { project, folder: run.base.folder, shortName: name };
+
+        // 1. The renamed copy.
+        this._customize = { ...view, step: 'running', phase: 'copy' };
+        const ref = `_${run.base.project}_/l2/${run.base.folder}/${run.base.shortName}`;
+        const result = await this._runAgent('agentCopyMolecule', `{ page: '${ref}', rename: '${name}' }`, 'customize');
+        const copied = mls.stor.files[mls.stor.getKeyToFiles(copy.project, 2, copy.shortName, copy.folder, '.ts')];
+        if (!copied || copied.status === 'deleted') {
+            this._customize = { ...view, step: 'failed', errorCode: result.failure ? 'agent' : 'noCopy', error: result.failure };
+            return;
+        }
+
+        // 2. Its module is served before the page imports it.
+        this._customize = { ...view, step: 'running', phase: 'activate' };
+        const model = await this._syncModelWithFile(copy, '.ts');
+        await this._syncModelWithFile(copy, '.less');
+        if (model) await compileAfterEdit(targetForFile(copied, model));
+
+        // 3. The list now has the new molecule; the element is swapped to it.
+        this._customize = { ...view, step: 'running', phase: 'apply' };
+        await this._onPreviewSelectedElementChanged(this._oldSelectedTag);
+        const index = this._selectedMoleculeFiles.findIndex((f) => f.project === project && f.shortName === name);
+        if (index === -1) {
+            this._customize = { ...view, step: 'failed', errorCode: 'noCopy' };
+            return;
+        }
+        this._customizeKeepTag = convertFileToTag(this._selectedMoleculeFiles[index]);
+        this._moleculesValue = index + 1;
+        await this._onMoleculesChanged(index + 1);
+
+        this._customize = { ...view, name, step: 'done', done: { pages: 1, failed: [], reload: !!this._moleculeError, liveMessage: this._moleculeError || undefined } };
+    }
+
+    /**
+     * The editor model of a project file, holding what the file holds now (local copy first). An agent
+     * that wrote the file left the model behind; this brings it up to date. Null when there is no file.
+     */
+    private async _syncModelWithFile(file: { project: number; folder: string; shortName: string }, extension: string): Promise<mls.editor.IModelBase | null> {
+        const storFile = mls.stor.files[mls.stor.getKeyToFiles(file.project, 2, file.shortName, file.folder, extension)];
+        if (!storFile || storFile.status === 'deleted') return null;
+        const model = await createModel(storFile, false);
+        if (!model) return null;
+        const current = await this._readProjectSource(file, extension);
+        if (current !== null && model.model.getValue() !== current) {
+            model.model.pushEditOperations([], [{ range: model.model.getFullModelRange(), text: current }], () => null);
+        }
+        return model;
+    }
+
+    private async _liveUpdateMolecule(file: { project: number; folder: string; shortName: string }): Promise<{ ok: boolean; message: string }> {
+        const storFile = mls.stor.files[mls.stor.getKeyToFiles(file.project, 2, file.shortName, file.folder, '.ts')];
+        if (!storFile || storFile.status === 'deleted') return { ok: false, message: `${file.shortName}.ts not found` };
+        // The agent writes the files, not the editor models. `createModel` hands back a model that already
+        // exists as it is, so after a second run it still holds the FIRST version: the compile would build
+        // that, and the live update would answer "already applied". The style model (the `.less` the compile
+        // injects into the JS) goes stale the same way.
+        await this._syncModelWithFile(file, '.less');
+        const model = await this._syncModelWithFile(file, '.ts');
+        if (!model) return { ok: false, message: `${file.shortName}.ts has no model` };
+        const edited = targetForFile(storFile, model);
+
+        const host = currentEditHost()?.host;
+        const pageEl = host ? findPageElement(host) : null;
+        const resolved = host ? await resolveEditTarget(host) : null;
+        if (!pageEl || !resolved?.ok) {
+            // No page on screen to rebuild: compile, so the next page that loads gets the new build.
+            await compileAfterEdit(edited);
+            return { ok: true, message: '' };
+        }
+        // The live update skips a source it already applied, keyed on the `.ts` text alone. A molecule's
+        // CSS comes from its `.less`, injected at compile: a run that changed only the `.less` leaves the
+        // `.ts` as it was and was answered "already applied" — ok, with the old page still on screen. This
+        // is only called after a file of the molecule changed, so there is nothing to deduplicate.
+        resetLiveUpdateDedup();
+        const result = await compileAndApplyLiveUpdate({ edited, page: resolved.target, pageTag: pageEl.tagName.toLowerCase() });
+        if (!result.ok) console.warn(`[serviceGenome] live update of ${file.shortName}: ${result.message}`);
+        else console.debug(`[serviceGenome] live update of ${file.shortName}: ${result.message || 'applied'}`);
+        return result;
+    }
+
+    /**
+     * One file importing `from` now imports `to`: true when written, null when it had nothing to change,
+     * the reason when it could not. A file that does not compile goes back as it was.
+     */
+    private async _repointFile(f: { project: number; folder: string; shortName: string }, from: string, to: string, name: string): Promise<true | null | string> {
+        try {
+            if (isPageInReview(f)) return tStudio('reason.pageInReview');
+            const source = await this._readProjectSource(f);
+            if (source === null) return 'not found';
+            const next = repointImport(source, from, to);
+            if (next === null) return null;
+            const versioned = versionedPage(f);
+            await ensurePageVersion(versioned, source);
+            const commit = await commitPageSource(f.project, f.folder, f.shortName, next);
+            if (commit.errors.length) {
+                await commitPageSource(f.project, f.folder, f.shortName, source);
+                return commit.errors[0];
+            }
+            notePageEdit(versioned, 'me', tStudio('versions.moleculeProject', { name }));
+            return true;
+        } catch (error) {
+            return error instanceof Error ? error.message : String(error);
+        }
+    }
+
+    /**
+     * The files that make up the page on screen: the page itself, its shared file, and the file the
+     * selection resolved to (an organism can live elsewhere). Any of them can import a molecule.
+     */
+    private _pageFilesOnScreen(): Array<{ project: number; folder: string; shortName: string }> {
+        const refs: Array<{ project: number; folder: string; shortName: string }> = [];
+        const add = (ref: { project: number; folder: string; shortName: string } | null | undefined) => {
+            if (!ref?.folder || !ref.shortName) return;
+            if (refs.some((r) => r.project === ref.project && r.folder === ref.folder && r.shortName === ref.shortName)) return;
+            refs.push({ project: ref.project, folder: ref.folder, shortName: ref.shortName });
+        };
+        const page = this._currentPageFile;
+        add(page);
+        if (page) {
+            const shared = deriveSharedFolder(page.folder);
+            if (shared) add({ project: page.project, folder: shared, shortName: page.shortName });
+        }
+        add(this._studioSelection?.file);
+        return refs;
+    }
+
+    /**
+     * The page on screen still imports the LIBRARY version of a molecule the project has its own copy
+     * of. One tag, one definition per window: until these imports point at the copy, which version
+     * shows depends on what loads first. Checked for the whole page (every molecule import of every
+     * file of it), on each selection and each page change.
+     */
+    private async _checkStaleImports(): Promise<void> {
+        const project = mls.actualProject;
+        if (!project || this._staleImport?.busy) return;
+        const hasCopy = (folder: string, shortName: string) => {
+            const f = mls.stor.files[mls.stor.getKeyToFiles(project, 2, shortName, folder, '.ts')];
+            return !!f && f.status !== 'deleted';
+        };
+        const files: Array<{ file: { project: number; folder: string; shortName: string }; items: IStaleMoleculeImport[] }> = [];
+        const checked: string[] = [];
+        for (const ref of this._pageFilesOnScreen()) {
+            if (ref.project !== project) continue;
+            const source = await this._readProjectSource(ref);
+            checked.push(`${ref.folder}/${ref.shortName}${source === null ? ' (unreadable)' : ''}`);
+            if (source === null) continue;
+            const items = staleMoleculeImports(source, project, hasCopy);
+            if (items.length) files.push({ file: ref, items });
+        }
+        if (!files.length) {
+            console.debug(`[serviceGenome] no library import of a project molecule in ${checked.join(', ') || '(no page file on screen)'}`);
+            if (!this._staleImport?.busy) { this._staleImport = null; this._staleImportRun = null; }
+            return;
+        }
+        const names = [...new Set(files.flatMap((f) => f.items.map((i) => i.shortName)))];
+        this._staleImportRun = { files };
+        this._staleImport = { name: names.join(', '), busy: false };
+    }
+
+    private async _applyStaleImport(): Promise<void> {
+        const run = this._staleImportRun;
+        const view = this._staleImport;
+        if (!run || !view || view.busy) return;
+        this._staleImport = { ...view, busy: true, error: undefined };
+        const errors: string[] = [];
+        const molecules = new Map<string, { project: number; folder: string; shortName: string }>();
+        for (const { file, items } of run.files) {
+            for (const item of items) {
+                molecules.set(item.to, { project: mls.actualProject!, folder: item.folder, shortName: item.shortName });
+                const outcome = await this._repointFile(file, item.from, item.to, item.shortName);
+                if (typeof outcome === 'string') errors.push(`${file.shortName} (${outcome})`);
+            }
+        }
+        // The page now imports the copies: the live update rebuilds it with them.
+        for (const molecule of molecules.values()) {
+            const live = await this._liveUpdateMolecule(molecule);
+            if (!live.ok) errors.push(`${molecule.shortName} (${live.message})`);
+        }
+        if (errors.length) {
+            this._staleImport = { ...view, busy: false, error: errors.join('; ') };
+            return;
+        }
+        this._staleImport = null;
+        this._staleImportRun = null;
+    }
+
+    /**
+     * Runs an agent through the serviceGenome thread (the same host selectPage uses) and waits for the
+     * whole stream: the agent's own steps run inside it. Returns the last failure it reported.
+     */
+    private async _runAgent(
+        agentName: string,
+        prompt: string,
+        flow?: 'customize' | 'improve' | 'create',
+    ): Promise<{ failure?: string; completed: string[]; waiting: boolean; task?: mls.msg.TaskData; message?: mls.msg.Message }> {
+        const completed: string[] = [];
+        let waiting = false;
+        let task: mls.msg.TaskData | undefined;
+        let message: mls.msg.Message | undefined;
+        try {
+            const fullName = '_102020_/l2/serviceGenome';
+            if (!this._agentThread) {
+                this._agentThread = (async () => (await getThreadByName(fullName)) ?? (await createThread(fullName, [], 'company')))();
+            }
+            const thread = await this._agentThread;
+            const userId = getUserId();
+            if (!userId || !thread?.threadId) return { failure: 'no user/thread for agent execution', completed, waiting };
+            const agent = await loadAgent(agentName);
+            if (!agent) return { failure: `agent ${agentName} not found`, completed, waiting };
+            let failure: string | undefined;
+            for await (const event of executeBeforePromptStream(agent, getTemporaryContext(thread.threadId, userId, prompt))) {
+                if (event.type === 'task-created') {
+                    task = event.task;
+                    message = event.message;
+                    if (flow && task) this._agentTask = { flow, task, message };
+                } else if (event.type === 'hook-done') {
+                    for (const intent of (event.intents ?? []) as any[]) {
+                        if (intent?.type !== 'update-status') continue;
+                        if (intent.status === 'failed' && intent.traceMsg) failure = String(intent.traceMsg);
+                        else if (intent.status === 'completed' && typeof intent.traceMsg === 'string') completed.push(intent.traceMsg);
+                        else if (intent.status === 'waiting_human_input') waiting = true;
+                    }
+                } else if (event.type === 'error') {
+                    failure = String(event.error);
+                }
+            }
+            return { failure, completed, waiting, task, message };
+        } catch (error) {
+            return { failure: error instanceof Error ? error.message : String(error), completed, waiting };
+        }
+    }
+
+    // ─── Alterar com IA: a project molecule changed by agentImproveMolecule2 ──
+    //
+    // Only a molecule of the project: the agent looks for the molecule in the current project, and a
+    // library molecule is changed by personalizing it first. When the run changed files (routes B, C,
+    // E), the live update runs with the molecule as the edited file and the page on screen shows the
+    // new version without a reload. Route D is a refusal and its rationale is the answer; route A
+    // (the public definition changes) waits for a confirmation in the task card.
+
+    private async _onImproveEvent(detail: { action: string; request?: string }): Promise<void> {
+        const file = this._appliedProjectVariant();
+        switch (detail.action) {
+            case 'open':
+                if (file && !this._agentBusy()) this._improve = { name: file.shortName, step: 'ask', request: '' };
+                return;
+            case 'cancel':
+            case 'dismiss':
+                if (this._improve?.step !== 'running') this._improve = null;
+                return;
+            case 'submit':
+                if (file && detail.request?.trim()) await this._runImprove(file, detail.request.trim());
+                return;
+        }
+    }
+
+    /** The applied variant, when it is a molecule of the project (the only kind the agent can change). */
+    private _appliedProjectVariant(): mls.stor.IFileInfo | null {
+        const value = this._moleculesValue;
+        if (!value) return null;
+        const file = this._selectedMoleculeFiles[value - 1];
+        return file && this._selectedMoleculeOrigins[value - 1] === 'project' ? file : null;
+    }
+
+    /** One agent at a time on the thread: two runs at once mix their steps. */
+    private _agentBusy(): boolean {
+        // A creation waiting for its checkpoint still owns the thread: the rest of its steps run there.
+        return this._customize?.step === 'running' || this._improve?.step === 'running'
+            || this._create?.step === 'running' || this._create?.step === 'waiting';
+    }
+
+    private async _runImprove(file: mls.stor.IFileInfo, request: string): Promise<void> {
+        if (this._agentBusy()) return;
+        const name = file.shortName;
+        this._improve = { name, step: 'running', request };
+        const result = await this._runAgent('agentImproveMolecule2', improvePrompt(file.folder, name, request), 'improve');
+        const triage = routeOfRun(result.completed);
+
+        if (triage?.route === 'D') {
+            this._improve = { name, step: 'refused', request, rationale: triage.rationale };
+            return;
+        }
+        if (result.failure && (!triage || !routeWrites(triage.route))) {
+            this._improve = { name, step: 'failed', request, error: result.failure };
+            return;
+        }
+        if (result.waiting || (triage && !routeWrites(triage.route))) {
+            this._improve = { name, step: 'waiting', request, rationale: triage?.rationale };
+            return;
+        }
+
+        // The files changed: the page on screen is rebuilt with the new class.
+        const live = await this._liveUpdateMolecule({ project: file.project, folder: file.folder, shortName: name });
+        this._improve = {
+            name,
+            step: 'done',
+            request,
+            summary: result.completed[result.completed.length - 1] ?? '',
+            warning: result.failure,
+            reload: !live.ok,
+            liveMessage: live.ok ? undefined : live.message,
+        };
+    }
+
+    // ─── Nova molécula: a new molecule of the selected element's group ──
+    //
+    // agentNewMolecule2 with the group already chosen (its object form { group, prompt }). The agent
+    // always stops at its checkpoint (name, requirements, layout axes), answered in the task card, and
+    // the rest of the run happens after that, outside this call. So the panel watches the project for
+    // the new molecule's `.html` — the file the variant list is built from — and offers it on the
+    // element when it lands.
+
+    private async _onCreateEvent(detail: { action: string; request?: string }): Promise<void> {
+        const c = this._create;
+        switch (detail.action) {
+            case 'open':
+                if (!this._agentBusy() && this._selectedMoleculeGroup) this._create = { group: this._selectedMoleculeGroup, step: 'ask', request: '' };
+                return;
+            case 'cancel':
+            case 'dismiss':
+                if (c?.step === 'running') return;
+                this._stopCreateWatch();
+                this._create = null;
+                return;
+            case 'submit':
+                if (c?.step === 'ask' && detail.request?.trim()) await this._runCreate(c.group, detail.request.trim());
+                return;
+            case 'open-task':
+                await this._openAgentTask();
+                return;
+            case 'use': {
+                if (c?.step !== 'done' || !c.name) return;
+                const project = mls.actualProject;
+                const index = this._selectedMoleculeFiles.findIndex((f) => f.project === project && f.shortName === c.name);
+                if (index === -1) return;
+                this._moleculesValue = index + 1;
+                this._create = null;
+                await this._onMoleculesChanged(index + 1);
+                return;
+            }
+        }
+    }
+
+    /** The project's molecules of a group folder (`molecules/<group>`), by the `.html` the list reads. */
+    private _projectMoleculeNames(folder: string): Set<string> {
+        const project = mls.actualProject;
+        const names = new Set<string>();
+        for (const f of Object.values(mls.stor.files) as mls.stor.IFileInfo[]) {
+            if (f.project === project && f.folder === folder && f.extension === '.html' && f.shortName !== 'index' && f.status !== 'deleted') names.add(f.shortName);
+        }
+        return names;
+    }
+
+    private async _runCreate(group: string, request: string): Promise<void> {
+        if (this._agentBusy()) return;
+        const folder = `molecules/${group.toLowerCase()}`;
+        const before = this._projectMoleculeNames(folder);
+        this._create = { group, step: 'running', request };
+        const result = await this._runAgent('agentNewMolecule2', JSON.stringify({ group, prompt: request }), 'create');
+
+        if (result.failure && !result.waiting) {
+            this._create = { group, step: 'failed', request, error: result.failure };
+            return;
+        }
+        // Usually the run stopped at the checkpoint; the molecule shows up after the confirmation.
+        this._create = { group, step: 'waiting', request };
+        this._startCreateWatch(group, folder, before, request);
+    }
+
+    /** Checks the stor every few seconds for the new molecule; gives up after a while, saying so. */
+    private _startCreateWatch(group: string, folder: string, before: Set<string>, request: string): void {
+        this._stopCreateWatch();
+        const deadline = Date.now() + CREATE_WATCH_MS;
+        this._createWatch = setInterval(() => {
+            const found = [...this._projectMoleculeNames(folder)].find((name) => !before.has(name));
+            if (found) {
+                this._stopCreateWatch();
+                void this._onCreated(group, found, request);
+            } else if (Date.now() > deadline) {
+                this._stopCreateWatch();
+                if (this._create?.step === 'waiting') this._create = { ...this._create, step: 'timeout' };
+            }
+        }, CREATE_WATCH_INTERVAL_MS);
+    }
+
+    private _stopCreateWatch(): void {
+        if (this._createWatch) clearInterval(this._createWatch);
+        this._createWatch = null;
+    }
+
+    private async _onCreated(group: string, name: string, request: string): Promise<void> {
+        // The list is rebuilt for the element on screen; the new molecule appears with the project badge.
+        if (this._selectedMoleculeGroup === group.toLowerCase() && this._oldSelectedTag) {
+            const keep = this._create;
+            await this._onPreviewSelectedElementChanged(this._oldSelectedTag);
+            this._create = keep;
+        }
+        this._create = { group, step: 'done', request, name };
+    }
+
+    /**
+     * The task card of the panel's last agent run: where it is followed, and where a checkpoint is answered.
+     *
+     * Opened the way the collab-messages chat opens it (onTaskClick), because only that way shows a
+     * checkpoint. The card mounts the checkpoint with `getClarificationElement`, which wants the task as it
+     * is NOW (in progress, with its pending front-end hook) and reads it again from the local store — and
+     * swallows the error otherwise, leaving the card on "Processing...". The object kept from
+     * `task-created` is the snapshot taken at birth, and the local store can be behind the server. So: the
+     * task is fetched from the server, written to the local store, and the card gets that one, with the
+     * message id the chat uses (`<threadId>/<createAt>`).
+     *
+     * And opened in the app's "Detail" tab, by calling 102033 `openTaskDetailsTab` DIRECTLY. Not through
+     * `environment.tasks.openTaskDetails`: two environments register into that global slot and the last one
+     * wins — the Studio's collab-messages service (102020 serviceCollabMessages) registers one that opens in
+     * the service area, so the tab opened the first time and the service area after that. The service's own
+     * detail area is only the fallback, when there is no unified shell (no nav3).
+     */
+    private async _openAgentTask(): Promise<void> {
+        const info = this._agentTask;
+        if (!info?.task?.PK) return;
+        const taskId = info.task.PK;
+        const thread = await this._agentThread;
+
+        // The card mounts the checkpoint from the LOCAL store: the task as it is now AND the message that created
+        // it. The agent ran on a temporary context, so that message exists only on the server until the thread
+        // is synced (opening the task from collab-messages does that) — without it the card stays on
+        // "Processing...". prepareTaskCard (agentTaskCard.ts) fetches and stores both. The 102036 store and API
+        // type tasks and messages on their own; they are the same records.
+        const card = await prepareTaskCard<mls.msg.TaskData, mls.msg.Message>({
+            taskId,
+            userId: getUserId() ?? '',
+            task: info.task,
+            message: info.message,
+            threadId: thread?.threadId ?? '',
+        }, {
+            fetchTask: async (id, messageId, userId) => {
+                const result = await msgGetTaskUpdate({ taskId: id, messageId, userId });
+                return result.success && result.response?.task ? result.response.task as unknown as mls.msg.TaskData : null;
+            },
+            storeTask: async (task) => { await addOrUpdateTask(task as never); },
+            readStoredTask: async (id) => ((await getStoredTask(id)) as unknown as mls.msg.TaskData) ?? null,
+            readStoredMessage: async (id) => ((await getStoredMessage(id)) as unknown as mls.msg.Message) ?? null,
+            fetchMessage: async (threadId, messageId, userId) => {
+                const result = await msgGetMessage({ threadId, messageId, userId });
+                return result.success && result.response?.message ? result.response.message as unknown as mls.msg.Message : null;
+            },
+            storeMessage: async (message) => { await addMessages([message as never]); },
+        });
+        if (card.problems.length) console.warn('[serviceGenome] the task card may not mount its checkpoint:', card.problems);
+        const task = card.task;
+        const messageId = card.messageId;
+        this._agentTask = { ...info, task, message: card.message };
+
+        try {
+            if (await openTaskDetailsTab(messageId, task, card.message)) return;
+        } catch (error) {
+            console.warn('[serviceGenome] the Detail tab could not open the task card', error);
+        }
+
+        await import('/_102025_/l2/collabMessagesTaskInfo.js');
+        const el = document.createElement('collab-messages-task-info-102025');
+        el.setAttribute('messageId', messageId);
+        el.setAttribute('taskId', taskId);
+        (el as any)['task'] = task;
+        (el as any)['message'] = card.message;
+        openElementInServiceDetails(el);
     }
 
     // ─── The same swap in the other pages of the module (no AI) ──────────
@@ -1313,6 +1999,7 @@ export class ServiceGenome102020 extends ServiceBase {
     disconnectedCallback() {
         super.disconnectedCallback();
         this._clearMoleculePreview();
+        this._stopCreateWatch();
         this._moleculeCatalog.close();
         delete (window as unknown as Record<string, unknown>).auraGenomeDiagnose;
         unsubscribe('aura.edit.selection', this);
@@ -1476,6 +2163,7 @@ export class ServiceGenome102020 extends ServiceBase {
                         .group=${this._selectedMoleculeGroup}
                         .description=${this._selectedMoleculeGroupDescription}
                         .files=${this._selectedMoleculeFiles}
+                        .origins=${this._selectedMoleculeOrigins}
                         .value=${this._moleculesValue}
                         .replaceMode=${this._moleculeReplaceMode}
                         .error=${this._moleculeError}
@@ -1484,6 +2172,15 @@ export class ServiceGenome102020 extends ServiceBase {
                         .catalogAvailable=${!!this._catalogFile()}
                         .moduleSwap=${this._moduleSwap}
                         @molecule-module-swap=${(e: CustomEvent) => this._onModuleSwapEvent(e.detail)}
+                        .customize=${this._customize}
+                        .staleImport=${this._staleImport}
+                        @molecule-customize=${(e: CustomEvent) => void this._onCustomizeEvent(e.detail)}
+                        .improve=${this._improve}
+                        @molecule-improve=${(e: CustomEvent) => void this._onImproveEvent(e.detail)}
+                        .create=${this._create}
+                        .taskFor=${this._agentTask?.flow ?? null}
+                        @molecule-open-task=${() => void this._openAgentTask()}
+                        @molecule-create=${(e: CustomEvent) => void this._onCreateEvent(e.detail)}
                         @molecule-catalog=${() => void this._openMoleculeCatalog()}
                         @molecule-preview=${(e: CustomEvent) => void this._onMoleculePreview(e.detail.value)}
                     ></aura--plugins--select-molecule-102020>

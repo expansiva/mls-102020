@@ -43,17 +43,20 @@ async function beforePromptImplicit(
 
   let entryText: string;
   let notes: string;
+  let rename = '';
   if (context.isTest) {
-    const testData = JSON.parse(userPrompt) as { fileReference?: string; refs?: string[]; prompt?: string };
+    const testData = JSON.parse(userPrompt) as { fileReference?: string; refs?: string[]; prompt?: string; rename?: string };
     const refs = Array.isArray(testData.refs) ? testData.refs : [];
     const single = typeof testData.fileReference === 'string' ? [testData.fileReference.replace(/\.ts$/, '')] : [];
     entryText = [...single, ...refs].join('\n');
     if (!entryText.trim()) throw new Error(`[${AGENT_NAME}] invalid test prompt: missing fileReference/refs`);
     notes = cleanNotes(testData.prompt);
+    rename = typeof testData.rename === 'string' ? testData.rename.trim() : '';
   } else {
     const entry = parseCopyEntry(userPrompt, agent.agentName, raw => mls.common.safeParseArgs(raw));
     entryText = entry.text;
     notes = entry.notes;
+    rename = entry.rename || '';
   }
 
   // Fail HERE when the mention carries no complete reference (decision D5): the deterministic
@@ -66,7 +69,7 @@ async function beforePromptImplicit(
 
   const runKey = `run-${context.message.orderAt}`;
   const taskTitle = refs.length === 1
-    ? `Copiar molécula: ${refs[0].shortName || refs[0].group}`
+    ? (rename ? `Copiar molécula: ${refs[0].shortName || refs[0].group} → ${rename}` : `Copiar molécula: ${refs[0].shortName || refs[0].group}`)
     : `Copiar ${refs.length} moléculas`;
 
   const addMessageAI: mls.msg.AgentIntentAddMessageAI = {
@@ -81,7 +84,7 @@ async function beforePromptImplicit(
       taskTitle,
       threadId: context.message.threadId,
       userMessage: context.message.content,
-      longTermMemory: { flowName: AGENT_NAME, entryText, notes, runKey },
+      longTermMemory: { flowName: AGENT_NAME, entryText, notes, runKey, ...(rename ? { rename } : {}) },
     },
   };
   return [addMessageAI];
@@ -148,12 +151,14 @@ export function getCRootPlan(context: mls.msg.ExecutionContext): CRootPlan {
   return normalizeRootPlan(root?.interaction?.payload?.[0]);
 }
 
-export function getCInput(context: mls.msg.ExecutionContext): { entryText: string; notes: string } {
+export function getCInput(context: mls.msg.ExecutionContext): { entryText: string; notes: string; rename: string } {
   const memory = context.task?.iaCompressed?.longMemory || {};
   const entryText = typeof memory.entryText === 'string' ? memory.entryText : '';
   const notes = typeof memory.notes === 'string' ? memory.notes : '';
+  // The direct rename of the object form (spec.md "Renomear direto"); '' = keep the origin name.
+  const rename = typeof memory.rename === 'string' ? memory.rename.trim() : '';
   if (!entryText) throw new Error('[getCInput] missing entry text in task memory');
-  return { entryText, notes };
+  return { entryText, notes, rename };
 }
 
 // The runKey names the work folder of the run (a batch has no single shortName). Planted by

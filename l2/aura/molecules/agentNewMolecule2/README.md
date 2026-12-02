@@ -12,8 +12,16 @@ Read `flow.json` (the contract) and `spec.md` (the rationale) before changing an
 @@agentNewMolecule2 a KPI card showing a label, a big value and a variation badge with an up/down arrow
 ```
 
-Prose only — there is no object form. A bare mention fails readably: there is nothing to build
-without a description.
+A bare mention fails readably: there is nothing to build without a description.
+
+The Studio, which already knows the group (the selected element's), sends the one object form:
+
+```
+@@agentNewMolecule2 { group: 'groupviewmetric', prompt: 'a KPI card with a variation badge' }
+```
+
+The group is matched case-insensitively against `skills/index.ts` (unknown = fails before the run)
+and wins over the classifier's choice for the root and every step (spec.md §8, revision of D6).
 
 The run stops once, at the **checkpoint**, showing the proposed name/tag, the description, the final
 prompt, the functional/visual requirements — all editable — the **Design System layout axes** as

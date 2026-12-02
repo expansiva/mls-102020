@@ -82,6 +82,27 @@ Destino = `mls.actualProject`, sempre. A origem precisa ser dependência declara
 destino; na prática o teste é a legibilidade pelo `mls.stor`, porque um projeto que não
 é dependência não tem molécula legível para copiar.
 
+### Renomear direto (2026-12-02)
+
+A forma objeto aceita `rename`, o nome novo da cópia:
+
+```
+@@agentCopyMolecule { page: '_102040_/l2/molecules/groupviewtable/ml-data-table', rename: 'ml-data-table-consultas' }
+```
+
+Quem pede é o Studio, no "Personalizar → só nesta página": a molécula da biblioteca vira o ponto de
+partida de **outra** molécula, com tag própria, usada só onde o usuário trocar para ela. As outras
+páginas continuam com a da biblioteca. Por isso a identidade muda (nome, tag, classe, seletor raiz
+do `.less`), pela mesma maquinaria que o "renomear" da colisão já usava nos passos c3–c5.
+
+- Só vale para **uma** molécula (modo single). Grupo ou lista com `rename` falha legível no c1.
+- O nome segue o formato do renomear da colisão (`ml-` + kebab-case) e não pode ser o da origem:
+  isso é a cópia com a mesma tag, que é o fluxo sem `rename`.
+- A colisão é medida **com o nome novo**. Se ele já existe no grupo do destino, o c1 falha legível
+  pedindo outro nome. Não abre o checkpoint, porque quem escolheu o nome foi a tela que chamou e é ela
+  que tem de pedir outro.
+- Sem colisão, o c2 conclui sozinho como sempre: o renomear direto não tem parada humana.
+
 ## Desenho (por que assim)
 
 - **Verbatim é a regra, não otimização.** O corpo do arquivo nunca é reescrito, porque

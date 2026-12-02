@@ -36,6 +36,8 @@ export interface CopyRef {
 export interface CEntry {
   text: string;   // everything the ref scanner should look at
   notes: string;  // user prose that is NOT a reference
+  // Object form only: the copy's new shortName (spec.md "Renomear direto"). c1 validates it.
+  rename?: string;
 }
 
 // Two doors (flow.json conventions.input): the preview payload (an object literal with
@@ -49,8 +51,9 @@ export function parseCopyEntry(userPrompt: string, agentName: string, parseArgs:
   if (parsed) {
     const page = readEntryString(parsed.page) || readEntryString(parsed.fullName);
     const prompt = cleanEntryNotes(readEntryString(parsed.prompt));
+    const rename = readEntryString(parsed.rename);
     // The preview sends ONE molecule in `page`; the prose that came with it may name more.
-    return { text: `${page}\n${prompt}`.trim(), notes: prompt };
+    return { text: `${page}\n${prompt}`.trim(), notes: prompt, ...(rename ? { rename } : {}) };
   }
   return { text, notes: text };
 }
