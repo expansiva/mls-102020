@@ -1,5 +1,6 @@
 /// <mls fileReference="_102020_/l2/aura/services/serviceBehavior.test.ts" enhancement="_blank"/>
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
@@ -20,6 +21,38 @@ test('last position has no module or release context and existing positions reta
     assert.match(source, /this\._versionValue = selectedRevisionIndex\(this\._versions/);
     assert.match(source, /if \(this\._isNewModule\) this\._clearModuleBlueprint\(\)/);
     assert.match(source, /else if \(context && .*\) await this\._openModuleBlueprint\(\)/);
+});
+
+test('a fresh selector recognizes a catalog copy from the project index alone', () => {
+    // Load the component with the frontend's Lit decorator configuration.
+    execFileSync(process.execPath, [
+        '--import', 'tsx', '--import', './test/register-hooks.mjs', '--import', './test/setup-l2.ts',
+        '--input-type=module', '-e', `
+            import assert from 'node:assert/strict';
+            document.createTreeWalker = () => ({});
+            globalThis.window = new EventTarget();
+            const { default: { ServiceBehavior102020 } } = await import('./mls-102020/l2/aura/services/serviceBehavior.ts');
+            const service = new ServiceBehavior102020();
+            const module = { name: 'sample', status: 'unknown' };
+            Object.assign(service, { _projects: [102050], _modules: [module] });
+            const key = '102050:4:sample/pipeline/catalog:origin.json';
+            mls.stor.getKeyToFile = ({ project, level, folder, shortName, extension }) =>
+                [project, level, folder, shortName + extension].join(':');
+            mls.stor.files = { [key]: { status: 'nochange', inLocalStorage: false } };
+
+            assert.equal(service._statusLabel(), 'Not generated yet');
+            module.status = 'complete';
+            assert.equal(service._statusLabel(), 'Complete');
+            module.status = 'unknown';
+            mls.stor.files[key].status = 'deleted';
+            assert.equal(service._statusLabel(), 'No pipeline');
+            delete mls.stor.files[key];
+            assert.equal(service._statusLabel(), 'No pipeline');
+        `,
+    ], {
+        cwd: new URL('../../../../', import.meta.url),
+        env: { ...process.env, TSX_TSCONFIG_PATH: 'tsconfig.frontend.json' },
+    });
 });
 
 test('prompt command and submission guards do not start an agent for empty or concurrent sends', () => {

@@ -18,6 +18,7 @@ import {
 } from '/_102035_/l2/newRelease/helpers/l4Reader.js';
 import { listReleaseChoices, revisionsForKnob, selectedRevisionIndex, type ReleaseChoice } from '/_102035_/l2/newRelease/helpers/revisionSelection.js';
 import { readActiveL4Change } from '/_102035_/l2/solution/candidate/moduleRevision.js';
+import { fileExists } from '/_102035_/l2/solution/fs.js';
 import { executeBeforePromptStream, loadAgent } from '/_102027_/l2/aiAgentOrchestration.js';
 import { createThread, getUserId } from '/_102025_/l2/collabMessagesHelper.js';
 import { getThreadByName } from '/_102025_/l2/collabMessagesIndexedDB.js';
@@ -531,8 +532,11 @@ export class ServiceBehavior102020 extends ServiceBase {
     }
 
     private _statusLabel(): string {
-        const status = this._module?.status ?? 'unknown';
-        if (status === 'unknown' && this._catalogCopy?.project === this._project && this._catalogCopy.module === this._module?.name) {
+        const module = this._module;
+        const status = module?.status ?? 'unknown';
+        if (status === 'unknown' && module && fileExists({
+            project: this._project, level: 4, folder: `${module.name}/pipeline/catalog`, shortName: 'origin', extension: '.json',
+        })) {
             return this.msg.catalogNotGenerated;
         }
         return this.msg[status as keyof MessageType] || this.msg.unknown;
