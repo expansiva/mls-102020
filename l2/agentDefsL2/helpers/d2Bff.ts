@@ -417,7 +417,7 @@ export function normalizeD2BffDesign(raw: D2BffDesign, entitiesOf: Record<string
   const platformTypes = new Set<string>();
   // A field leaf of a type or an input keeps its path in the ontology (d2_79): relative to the root entity, or under the
   // other entity's name when it is a join. An output key stays one name (bindings and states point at it).
-  const fix = (rows: D2BffLeaf[], at: string, fallbackRoot = '', nested = true, keepSameOrigin = false, mountChains: string[][] = [], nameUnderField = false, keepAnswerNames = false): { rows: D2BffLeaf[]; renamed: Map<string, string> } => {
+  const fix = (rows: D2BffLeaf[], at: string, fallbackRoot = '', nested = true, keepSameOrigin = false, mountChains: string[][] = [], nameUnderField = false, keepAnswerNames = false, writtenRoot = false): { rows: D2BffLeaf[]; renamed: Map<string, string> } => {
     const field = (leaf: D2BffLeaf): string => (leaf.origin?.kind === 'field' ? leaf.origin.paths[0] : '');
     // A query input uses two leaves of one field as two roles (from/to). They keep the names the answer wrote.
     // A type with several leaves of one field keeps each answer name and type (d2_120). A command input folds them.
@@ -431,7 +431,8 @@ export function normalizeD2BffDesign(raw: D2BffDesign, entitiesOf: Record<string
     const counted = new Map<string, number>();
     for (const path of rows.map(field).filter(Boolean)) counted.set(entityOf(path), (counted.get(entityOf(path)) ?? 0) + 1);
     const majority = [...counted].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
-    const root = rows.map(field).find(path => path.split('.').length === 2 && path.endsWith('.id'))?.split('.')[0] ?? (fallbackRoot || majority);
+    // The input of a command that writes an entity has that entity as root: an `Entity.id` leaf of another entity is a join (d2_252).
+    const root = writtenRoot && fallbackRoot ? fallbackRoot : rows.map(field).find(path => path.split('.').length === 2 && path.endsWith('.id'))?.split('.')[0] ?? (fallbackRoot || majority);
     const lowerFirst = (value: string): string => `${value[0].toLowerCase()}${value.slice(1)}`;
     const pathName = (path: string): string => { const entity = entityOf(path); const rel = path.slice(entity.length + 1); return entity === root ? rel : `${lowerFirst(entity)}.${rel}`; };
     const fullName = (leaf: D2BffLeaf): string => { const path = field(leaf); return path ? (nested ? pathName(path) : path.split('.').slice(-1)[0]) : leaf.name; };
@@ -521,7 +522,7 @@ export function normalizeD2BffDesign(raw: D2BffDesign, entitiesOf: Record<string
     outputs.set(endpoint.id, output.renamed);
     const written = endpoint.writes ? entityOf(endpoint.writes) : '';
     const keepCallNames = endpoint.kind === 'cmd' && (entitiesOf[written] as { kind?: string } | undefined)?.kind === 'external';
-    const input = fix(endpoint.input, `endpoints.${endpoint.id}.input`, written, true, endpoint.kind === 'qry', [], false, keepCallNames);
+    const input = fix(endpoint.input, `endpoints.${endpoint.id}.input`, written, true, endpoint.kind === 'qry', [], false, keepCallNames, endpoint.kind === 'cmd' && !keepCallNames);
     const pageWrite = facts?.writes && endpoint.writes ? d2WriteByKey(facts.writes, endpoint.writes) : undefined;
     const versionAsk = pageWrite && keepCallNames && facts?.external && !input.rows.some(row => row.name === 'expectVersion')
       ? externalAsk(pageWrite, entitiesOf, facts.external) : undefined;
