@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { parseL2Page11 } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
-import { gateM4PageSource, htmlTemplates, m4BoundEvents, m4DomProperties, m4MoleculeEvents, m4MoleculeImport, m4MoleculeDetailEvents, m4MoleculeProperties, m4MoleculeSurfaceLine, m4PageOnlyRequests, m4OwnEventDrops, m4PageClassName, m4PageHistory, m4PageMoleculeTags, m4PagePath, m4PageTag, m4PageConnectionRefusedIssues, m4PageNavIdIssues, withoutExpressions, type M4PageTarget } from '/_102020_/l2/agentMaterializeL2/steps/pages50/gate.js';
+import { M4_MOLECULE_LIBRARY, m4MoleculeProjects, m4ResolveMoleculeProject, m4TargetMoleculeImport, gateM4PageSource, htmlTemplates, m4BoundEvents, m4DomProperties, m4MoleculeEvents, m4MoleculeImport, m4MoleculeDetailEvents, m4MoleculeProperties, m4MoleculeSurfaceLine, m4PageOnlyRequests, m4OwnEventDrops, m4PageClassName, m4PageHistory, m4PageMoleculeTags, m4PagePath, m4PageTag, m4PageConnectionRefusedIssues, m4PageNavIdIssues, withoutExpressions, type M4PageTarget } from '/_102020_/l2/agentMaterializeL2/steps/pages50/gate.js';
 import { parseL2Shared } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
 import { m4ConnectionCalls, m4RefusingConnections, m4ServedJourneySteps } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
 import type { L2ContractDefinition } from '/_102020_/l2/agentMaterializeL2/helpers/defs/contract.js';
@@ -594,4 +594,32 @@ test('bench: recorded pages of 102047, 102039 and 102056, catalogue 0fdb175 — 
     'mls-102047:l2/agents/web/mobile/page11/agent_simulation.ts [cm.simulateAgent]',
     'mls-102047:l2/agents/web/mobile/page11/draft_review.ts [cm.simulateAgent]',
   ]);
+});
+
+test('a molecule the project has its own copy of is imported from the project, never from the library', () => {
+  const tag = 'groupviewcard--ml-vertical-card';
+  const library = "'/_102040_/l2/molecules/groupviewcard/ml-vertical-card.js'";
+  const copy = "'/_102052_/l2/molecules/groupviewcard/ml-vertical-card.js'";
+  assert.equal(m4MoleculeImport(tag, 102052), copy.slice(1, -1));
+  const withCopy = { ...target(), moleculeProjects: { [tag]: 102052 } };
+  assert.equal(m4TargetMoleculeImport(withCopy, tag), copy.slice(1, -1));
+  assert.equal(m4TargetMoleculeImport(target(), tag), library.slice(1, -1), 'no copy: the library, as before');
+  assert.ok(reference.includes(library));
+  // The page that imports the library version would hide the copy: refused with its own code and the right path.
+  const issues = gateM4PageSource(reference, withCopy).filter(item => item.severity === 'error');
+  assert.deepEqual(issues.map(item => item.code).sort(), ['M4_PAGE_MOLECULE_IMPORT', 'M4_PAGE_MOLECULE_LIBRARY_IMPORT']);
+  assert.match(issues.find(item => item.code === 'M4_PAGE_MOLECULE_LIBRARY_IMPORT')!.message, /import \/_102052_\/l2\/molecules\/groupviewcard\/ml-vertical-card\.js instead/u);
+  assert.deepEqual(gateM4PageSource(reference.replace(library, copy), withCopy), [], 'the copy import passes');
+  assert.deepEqual(codes(reference.replace(library, copy)), ['M4_PAGE_IMPORT', 'M4_PAGE_MOLECULE_IMPORT'], 'without a copy the project path is refused');
+});
+
+test('a molecule resolves like the runtime: the project, then its dependencies, then the library', () => {
+  const has = (...projects: number[]) => (project: number) => projects.includes(project);
+  const tag = 'groupviewtable--ml-data-table';
+  assert.equal(m4ResolveMoleculeProject(tag, [102052, 102033], has(102052, 102040)), 102052);
+  assert.equal(m4ResolveMoleculeProject(tag, [102052, 102033], has(102033, 102040)), 102033);
+  assert.equal(m4ResolveMoleculeProject(tag, [102052], has(102040)), M4_MOLECULE_LIBRARY);
+  assert.equal(m4ResolveMoleculeProject(tag, [102052], has()), null);
+  const where: Record<string, number | null> = { a: 102052, b: 102040, c: null };
+  assert.deepEqual(m4MoleculeProjects(['a', 'b', 'c'], tag => where[tag]), { a: 102052 }, 'only what does not come from the library');
 });

@@ -1,5 +1,10 @@
 # pages50 — CHANGELOG
 
+- 2026-12-02: **a molecule the project has its own copy of is imported from the project.** The Studio "Personalizar" copies a molecule into the client project with the same tag, and the first definition of a tag wins in the window, so a page that imports the library one hides the copy. Each molecule of the page now resolves like the runtime: the project, then its dependencies, then the library (`m4ResolveMoleculeProject`, `m4MoleculeResolver`).
+  - `M4PageTarget.moleculeProjects` holds the tags that do not come from the library; the prompt line, the molecule skill (`.defs.ts`, the copy's when it has one) and the event check (`m4PageMoleculeEvents`) use the copy.
+  - The gate refuses the library import of a copied molecule with its own code, `M4_PAGE_MOLECULE_LIBRARY_IMPORT`, naming the right path.
+  - A Studio swap to a molecule that exists only in the project (created there) is no longer dropped as "not in the catalog".
+  - With no copy, everything is as before. The defs catalog (input20, the group `index.defs.ts` of 102040) is unchanged.
 - 2026-11-26: **an existing page is checked, not regenerated, unless `--force`.** After the shared is kept or reused, each page `.ts` on disk is compiled against the current contract. Zero errors keeps it (`kept`); a current receipt is `reused`. Errors schedule one repair from that file, carrying the receipt design. A missing page is generated. `--force` still deletes the page and generates it from scratch. The same line as shared40 names each device `kept`, `repaired`, `generated` or `reused`.
 - 2026-10-05: created for agentMaterializeL2 (phase C), from the generic pages50 of agentMaterializeL2v2 (refactor of 05/10). It keeps the v2 features:
   - free design under a minimal contract;
