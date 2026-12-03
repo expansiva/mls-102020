@@ -13,6 +13,8 @@ export interface D2LlmResponseRecord {
   receivedAt: string;
   /** `snapshotHash` of the input the prompt was built from (d2_229); older records lack it. */
   inputHash?: string;
+  /** sha256 of the prompt the call was built from (d2_248); older records lack it. */
+  promptHash?: string;
   raw: unknown;
   /** `accepted`, or the refusal text of the gate; absent until validation ran. */
   verdict?: string;

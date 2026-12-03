@@ -22,7 +22,8 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const BASE = path.dirname(REPO);
 const AGENTS_ROOT = '/tmp/d2_217';
 const TAREFAS_ROOT = '/tmp/d2_217_tarefas';
-const PROMPT = readFileSync(new URL('../steps/bff55/prompt.md', import.meta.url), 'utf8');
+// the bff55 prompt that made the saved receipts (their promptHash); a later prompt edit does not move them (d2_246)
+const PROMPT = readFileSync(new URL('./fixtures/d2_217/bff55PromptRecorded.md', import.meta.url), 'utf8');
 
 function extract(root: string, commit: string, paths: string[]): void {
   const moduleName = paths[0].slice(paths[0].lastIndexOf('/') + 1);

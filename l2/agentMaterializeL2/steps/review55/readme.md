@@ -10,7 +10,7 @@
 - a `where` in the page;
 - a quoted `basis` from the template, the page intent or the L4. A preference with no basis is not a finding.
 
-**Output:** `pipeline/agentMaterializeL2/review55/<pageId><Device>.json`. The step trace prints one line per finding, worst first. `review55-done` carries the counts per severity.
+**Output:** `pipeline/agentMaterializeL2/review55/<pageId><Device>.json`. The step trace prints one line per finding, worst first. `m4-review55-done` carries the counts per severity.
 
 **Reuse:** a review is kept while its context (page file, design answer, defs, template, L4, prompt) is unchanged. An unusable answer is recorded as `failed`: it lets the step finish and is reviewed again on the next run. `--force` reviews again the units in scope.
 

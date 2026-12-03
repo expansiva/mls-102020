@@ -36,14 +36,23 @@ export const M4_PIPELINE_VERSION = '2026-10-05-materialize-l2-v4-pipeline-v1' as
 export const M4_FLOW_STEP_IDS = ['entry10', 'input20', 'shared40', 'pages50', 'review55', 'finalize70'] as const;
 export type M4StepId = typeof M4_FLOW_STEP_IDS[number];
 
+/**
+ * The done marker of a step of this agent (d2_245). It carries the agent prefix: agentNewReleaseL2 runs agentDefsL2 and this agent in one task,
+ * and the host unlocks a waiting step by the planId of any completed step of the task, so a bare `pages50-done` of the defs agent released finalize70 here.
+ * Written by the step agent and read in `dependsOn` through this one function.
+ */
+export function m4DoneId(stepId: M4StepId): string {
+  return `m4-${stepId}-done`;
+}
+
 export const M4_STEP_DEPENDS_ON: Record<M4StepId, readonly string[]> = {
   entry10: [],
-  input20: ['entry10-done'],
-  shared40: ['input20-done'],
-  pages50: ['shared40-done'],
-  review55: ['pages50-done'],
+  input20: [m4DoneId('entry10')],
+  shared40: [m4DoneId('input20')],
+  pages50: [m4DoneId('shared40')],
+  review55: [m4DoneId('pages50')],
   // After review55 when the run plans it (createM4AgentStep).
-  finalize70: ['pages50-done'],
+  finalize70: [m4DoneId('pages50')],
 };
 
 export const M4_STEP_AGENTS: Record<M4StepId, string> = {
@@ -223,7 +232,7 @@ export function m4StepIdOf(step: mls.msg.AIAgentStep): M4StepId | '' {
 }
 
 export function createM4AgentStep(stepId: M4StepId, identity: M4RunIdentity, scope: M4RunScope = {}): mls.msg.AIAgentStep {
-  const dependsOn = stepId === 'finalize70' && scope.review ? ['review55-done'] : [...M4_STEP_DEPENDS_ON[stepId]];
+  const dependsOn = stepId === 'finalize70' && scope.review ? [m4DoneId('review55')] : [...M4_STEP_DEPENDS_ON[stepId]];
   return {
     type: 'agent',
     stepId: 0,

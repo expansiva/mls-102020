@@ -42,13 +42,15 @@ Types and origins:
 
 rules lists, for each endpoint, the rules whose text binds what this endpoint does: what a command must refuse or
 record, what a query computes. Read the rule text, not the entity: a rule about cancelling does not apply to adding.
-A rule about what a screen shows (for example "never show technical ids") never removes a field from the payload nor says the route omits ids: every field the contract needs is returned, and the screen decides what to show.
+A rule about what a screen shows (for example "never show technical ids") never removes a field from the payload nor says the route omits ids: every field the contract needs is returned, and the screen decides what to show. Nor does it change what a command sends: a record the page picks from a list of another entity is sent as that record's id, a leaf with field origin `<Entity>.id` of the picked entity, never an opaque or context value.
 
 jsdoc is written for the person and the model that implement the endpoint, in userLanguage:
 - purpose: what the function does for the page, not the organism text;
 - input: the meaning of each input;
 - processing: the filter, the composition, the computation and the rules it applies, by id and by what they demand;
   a derived field is computed, never stored or recorded by the endpoint;
+  text that the L4 says is shown as an outside system reports it passes as it is: the processing and the output never
+  add a filter, an allow-list of texts, a mask or a replacement by a generic message that the L4 does not ask for;
 - output: what comes back: which record, in which state, with what. Say what it is, never what the page does with it
   (insert, replace, reload, redraw): that is the page's decision.
 

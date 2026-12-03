@@ -4,7 +4,7 @@
 
 import type { IAgentAsync, IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
 import {
-  M4_REVIEW_AGENT_NAME, M4_REVIEW_PAGE_AGENT_NAME, m4ScopeDevices, m4ScopeLabel, m4ScopePages, markM4Step, parseM4StepInvocation, type M4RunIdentity, type M4RunScope,
+  M4_REVIEW_AGENT_NAME, M4_REVIEW_PAGE_AGENT_NAME, m4DoneId, m4ScopeDevices, m4ScopeLabel, m4ScopePages, markM4Step, parseM4StepInvocation, type M4RunIdentity, type M4RunScope,
 } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { addAgentStep, agentResult, updateAgentStatus } from '/_102020_/l2/agentMaterializeL2/helpers/intents.js';
 import { displayPath } from '/_102035_/l2/solution/fs.js';
@@ -41,7 +41,7 @@ export async function m4ReviewDoneIntent(context: mls.msg.ExecutionContext, pare
   }
   const receipts = pages.flatMap(pageId => devices.map(device => displayPath(reviewReceiptInfo(identity, pageId, device))));
   await markM4Step(identity, 'review55', { status: 'approved', artifactPaths: receipts, snapshotHash: snapshot.snapshotHash });
-  return addAgentStep(context, parentStep.stepId, agentResult('Review ready', JSON.stringify({ ...identity, completedStep: 'review55', pages, devices, findings: counts, scope: m4ScopeLabel(scope) }), 'review55-done'));
+  return addAgentStep(context, parentStep.stepId, agentResult('Review ready', JSON.stringify({ ...identity, completedStep: 'review55', pages, devices, findings: counts, scope: m4ScopeLabel(scope) }), m4DoneId('review55')));
 }
 
 

@@ -1,7 +1,7 @@
 /// <mls fileReference="_102020_/l2/agentMaterializeL2/steps/shared40/agentM4Shared.ts" enhancement="_blank"/>
 
 import type { IAgentAsync, IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
-import { M4_SHARED_AGENT_NAME, M4_SHARED_PAGE_AGENT_NAME, m4ScopeLabel, m4ScopePages, markM4Step, parseM4StepInvocation, type M4RunIdentity, type M4RunScope } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
+import { M4_SHARED_AGENT_NAME, M4_SHARED_PAGE_AGENT_NAME, m4DoneId, m4ScopeLabel, m4ScopePages, markM4Step, parseM4StepInvocation, type M4RunIdentity, type M4RunScope } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { addAgentStep, agentResult, updateAgentStatus } from '/_102020_/l2/agentMaterializeL2/helpers/intents.js';
 import { readM4Snapshot, reusableM4Shared, sharedReceiptInfo, studioSharedPort } from '/_102020_/l2/agentMaterializeL2/steps/shared40/run.js';
 import { m4ChainDoneIntent, m4ChainStart } from '/_102020_/l2/agentMaterializeL2/steps/shared40/chain.js';
@@ -29,7 +29,7 @@ export async function m4SharedDoneIntents(context: mls.msg.ExecutionContext, par
   const pages = m4ScopePages(snapshot.accepted, scope);
   for (const pageId of pages) if (!await reusableM4Shared(identity, pageId, studioSharedPort, snapshot)) return null;
   await markM4Step(identity, 'shared40', { status: 'approved', artifactPaths: pages.map(pageId => displayPath(sharedReceiptInfo(identity, pageId))), snapshotHash: snapshot.snapshotHash });
-  return addAgentStep(context, parentStep.stepId, agentResult('Shared ready', JSON.stringify({ ...identity, completedStep: 'shared40', pages, scope: m4ScopeLabel(scope) }), 'shared40-done'));
+  return addAgentStep(context, parentStep.stepId, agentResult('Shared ready', JSON.stringify({ ...identity, completedStep: 'shared40', pages, scope: m4ScopeLabel(scope) }), m4DoneId('shared40')));
 }
 
 

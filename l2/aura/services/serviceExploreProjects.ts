@@ -8,6 +8,7 @@ import { isStudioClient, getStudioScopeProject } from '/_102027_/l2/utils.js';
 import { AuraInitState, getAuraState } from '/_102020_/l2/aura/helpers/auraState.js';
 
 import '/_102020_/l2/aura/widgets/auraSelectKnob.js';
+import '/_102020_/l2/aura/widgets/auraServiceIntro.js';
 import '/_102020_/l2/aura/plugins/selectOrganization.js';
 import '/_102020_/l2/aura/plugins/selectProject.js';
 
@@ -15,6 +16,7 @@ import '/_102020_/l2/aura/plugins/selectProject.js';
 /// **collab_i18n_start**
 const message_en = {
     svcTitle: 'Explore Projects',
+    intro: 'Choose the organization and browse the projects you can open.',
     organization: 'Organization',
     project: 'Project',
     orgScenarioTitle: 'Select Organization',
@@ -38,6 +40,7 @@ const messages: Record<string, MessageType> = {
     en: message_en,
     pt: {
         svcTitle: 'Explorar Projetos',
+        intro: 'Escolha a organização e navegue pelos projetos que você pode abrir.',
         organization: 'Organização',
         project: 'Projeto',
         orgScenarioTitle: 'Selecionar Organização',
@@ -58,6 +61,7 @@ const messages: Record<string, MessageType> = {
     },
     es: {
         svcTitle: 'Explorar Proyectos',
+        intro: 'Elige la organización y explora los proyectos que puedes abrir.',
         organization: 'Organización',
         project: 'Proyecto',
         orgScenarioTitle: 'Seleccionar Organización',
@@ -388,9 +392,13 @@ export class ServiceExploreProjects102020 extends ServiceBase {
 
     private _renderKnobRow() {
         return html`
+            <aura--widgets--aura-service-intro-102020
+                .heading=${this.msg.svcTitle}
+                .help=${this.msg.intro}
+            ></aura--widgets--aura-service-intro-102020>
             <div class="
                 flex items-center justify-center
-                px-2 py-3
+                px-2 pb-3 svc-knobs
                 border-b border-gray-200 dark:border-gray-800
                 gap-0
             " style="--knob-scale: 0.5">

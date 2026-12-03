@@ -1,7 +1,7 @@
 /// <mls fileReference="_102020_/l2/agentMaterializeL2/steps/entry10/agentM4Entry.ts" enhancement="_blank"/>
 
 import type { IAgentAsync, IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
-import { M4_ENTRY_AGENT_NAME, initializeM4Pipeline, parseM4StepInvocation } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
+import { M4_ENTRY_AGENT_NAME, initializeM4Pipeline, m4DoneId, parseM4StepInvocation } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { addAgentStep, agentResult, updateAgentStatus } from '/_102020_/l2/agentMaterializeL2/helpers/intents.js';
 
 export function createAgent(): IAgentAsync {
@@ -15,7 +15,7 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
     const identity = { project: invocation.project, module: invocation.module };
     await initializeM4Pipeline(identity, invocation.scope);
     return [
-      addAgentStep(context, parentStep.stepId, agentResult('Entry ready', JSON.stringify({ ...identity, scope: invocation.scope, completedStep: 'entry10', nextStep: 'input20' }), 'entry10-done')),
+      addAgentStep(context, parentStep.stepId, agentResult('Entry ready', JSON.stringify({ ...identity, scope: invocation.scope, completedStep: 'entry10', nextStep: 'input20' }), m4DoneId('entry10'))),
       updateAgentStatus(context, parentStep, step, hookSequential, 'completed', `entry10 initialized ${identity.project}/${identity.module}`),
     ];
   } catch (error) {

@@ -1,7 +1,7 @@
 /// <mls fileReference="_102020_/l2/agentMaterializeL2/steps/finalize70/agentM4Finalize.ts" enhancement="_blank"/>
 
 import type { IAgentAsync, IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
-import { M4_FINALIZE_AGENT_NAME, markM4Step, parseM4StepInvocation } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
+import { M4_FINALIZE_AGENT_NAME, m4DoneId, markM4Step, parseM4StepInvocation } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { addAgentStep, agentResult, updateAgentStatus } from '/_102020_/l2/agentMaterializeL2/helpers/intents.js';
 import { formatM4FinalizeReport, runM4Finalize } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
 
@@ -22,7 +22,7 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
       ? { status: 'approved', artifactPaths: [path, receipt.configPath] }
       : { status: 'failed', artifactPaths: [path], diagnostic: report });
     return [
-      addAgentStep(context, parentStep.stepId, agentResult('Pages registered', report, approved ? 'finalize70-done' : 'finalize70-report')),
+      addAgentStep(context, parentStep.stepId, agentResult('Pages registered', report, approved ? m4DoneId('finalize70') : 'finalize70-report')),
       updateAgentStatus(context, parentStep, step, hookSequential, approved ? 'completed' : 'failed', report),
     ];
   } catch (error) {

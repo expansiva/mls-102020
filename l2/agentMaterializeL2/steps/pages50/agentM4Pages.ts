@@ -1,7 +1,7 @@
 /// <mls fileReference="_102020_/l2/agentMaterializeL2/steps/pages50/agentM4Pages.ts" enhancement="_blank"/>
 
 import type { IAgentAsync, IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
-import { M4_PAGES_AGENT_NAME, M4_PAGES_PAGE_AGENT_NAME, m4ScopeDevices, m4ScopeGenomes, m4ScopeLabel, m4ScopePages, markM4Step, parseM4StepInvocation, type M4RunIdentity, type M4RunScope } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
+import { M4_PAGES_AGENT_NAME, M4_PAGES_PAGE_AGENT_NAME, m4ScopeDevices, m4ScopeGenomes, m4ScopeLabel, m4ScopePages, m4DoneId, markM4Step, parseM4StepInvocation, type M4RunIdentity, type M4RunScope } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { addAgentStep, agentResult, updateAgentStatus } from '/_102020_/l2/agentMaterializeL2/helpers/intents.js';
 import { displayPath } from '/_102035_/l2/solution/fs.js';
 import { L2_PRIMARY_GENOME, type L2Page11Device } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
@@ -45,7 +45,7 @@ export async function m4PagesDoneIntent(context: mls.msg.ExecutionContext, paren
   for (const slot of slots) if (!await reusableM4Page(identity, slot.pageId, slot.device, studioPagePort, snapshot, slot.genome)) return null;
   const receipts = slots.map(slot => displayPath(pageReceiptInfo(identity, slot.pageId, slot.device, slot.genome)));
   await markM4Step(identity, 'pages50', { status: 'approved', artifactPaths: receipts, snapshotHash: snapshot.snapshotHash });
-  return addAgentStep(context, parentStep.stepId, agentResult('Pages ready', JSON.stringify({ ...identity, completedStep: 'pages50', pages, devices, scope: m4ScopeLabel(scope) }), 'pages50-done'));
+  return addAgentStep(context, parentStep.stepId, agentResult('Pages ready', JSON.stringify({ ...identity, completedStep: 'pages50', pages, devices, scope: m4ScopeLabel(scope) }), m4DoneId('pages50')));
 }
 
 

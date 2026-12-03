@@ -59,9 +59,9 @@ test('review55 is planned only with --review (Guilherme, 05/10: off by default)'
   if (parsed.kind === 'run') {
     const steps = buildM4PlannedSteps(parsed, parsed.scope);
     assert.deepEqual(steps.slice(-2).map(step => step.planning?.planId), ['review55', 'finalize70']);
-    assert.deepEqual(steps.at(-1)?.planning?.dependsOn, ['review55-done']);
+    assert.deepEqual(steps.at(-1)?.planning?.dependsOn, ['m4-review55-done']);
   }
-  assert.deepEqual(buildM4PlannedSteps({ project: 102047, module: 'x' }).at(-1)?.planning?.dependsOn, ['pages50-done']);
+  assert.deepEqual(buildM4PlannedSteps({ project: 102047, module: 'x' }).at(-1)?.planning?.dependsOn, ['m4-pages50-done']);
 });
 
 test('the review prompt carries the page file, the design answer, the definition, the template and the declaration', async () => {

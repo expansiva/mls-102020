@@ -11,7 +11,7 @@
 // or it comes back as one repair that starts from that file. A missing file is still generated.
 
 import { displayPath } from '/_102035_/l2/solution/fs.js';
-import { m4ScopeDevices, m4ScopeLabel, m4ScopePages, markM4Step, type M4RunIdentity, type M4RunScope } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
+import { m4DoneId, m4ScopeDevices, m4ScopeLabel, m4ScopePages, markM4Step, type M4RunIdentity, type M4RunScope } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { addAgentStep, agentResult } from '/_102020_/l2/agentMaterializeL2/helpers/intents.js';
 import { L2_PRIMARY_GENOME, type L2Page11Device } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
 import type { M4InputSnapshot } from '/_102020_/l2/agentMaterializeL2/steps/input20/run.js';
@@ -156,5 +156,5 @@ export async function m4ChainDoneIntent(context: mls.msg.ExecutionContext, paren
   const state = await m4ChainSettled(identity, scope);
   if (!state.settled) return null;
   await markM4Step(identity, 'shared40', { status: 'approved', artifactPaths: state.pages.map(pageId => displayPath(sharedReceiptInfo(identity, pageId))), snapshotHash: state.snapshotHash });
-  return addAgentStep(context, parentStep.stepId, agentResult('Shared and pages ready', JSON.stringify({ ...identity, completedStep: 'shared40', pages: state.pages, devices: m4ScopeDevices(scope), review: Boolean(scope.review), scope: m4ScopeLabel(scope) }), 'shared40-done'));
+  return addAgentStep(context, parentStep.stepId, agentResult('Shared and pages ready', JSON.stringify({ ...identity, completedStep: 'shared40', pages: state.pages, devices: m4ScopeDevices(scope), review: Boolean(scope.review), scope: m4ScopeLabel(scope) }), m4DoneId('shared40')));
 }

@@ -49,7 +49,7 @@
       "kind": "deterministic",
       "dependsOn": [],
       "goal": "Parse the invocation and start a fresh pipeline.json.",
-      "doneAnchor": "entry10-done"
+      "doneAnchor": "m4-entry10-done"
     },
     {
       "planId": "input20",
@@ -57,14 +57,14 @@
       "status": "implemented",
       "kind": "deterministic",
       "dependsOn": [
-        "entry10-done"
+        "m4-entry10-done"
       ],
       "goal": "Discover the pages, gate the four defs of each page, resolve intent and submit names to methods, read and slice the L4, fingerprint the units of each accepted page and persist input.json.",
       "outputs": [
         "l2/<module>/pipeline/agentMaterializeL2/input.json"
       ],
       "gate": "steps/input20/gate.ts",
-      "doneAnchor": "input20-done",
+      "doneAnchor": "m4-input20-done",
       "failsWhen": "every page is refused; the report is kept in the step trace and in input.json."
     },
     {
@@ -74,7 +74,7 @@
       "status": "implemented",
       "kind": "llm-fanout",
       "dependsOn": [
-        "input20-done"
+        "m4-input20-done"
       ],
       "tool": "submitSharedTs { source, findings }",
       "prompt": "steps/shared40/prompt.md",
@@ -86,7 +86,7 @@
         "l2/<module>/web/shared/<pageId>Dts.txt",
         "l2/<module>/pipeline/agentMaterializeL2/shared40/<pageId>.json"
       ],
-      "doneAnchor": "shared40-done"
+      "doneAnchor": "m4-shared40-done"
     },
     {
       "planId": "pages50",
@@ -95,7 +95,7 @@
       "status": "implemented",
       "kind": "llm-fanout",
       "dependsOn": [
-        "shared40-done"
+        "m4-shared40-done"
       ],
       "tool": "submitPageTs { design, source }",
       "prompt": "steps/pages50/prompt.md",
@@ -106,7 +106,7 @@
         "l2/<module>/web/<device>/page11/<pageId>.ts",
         "l2/<module>/pipeline/agentMaterializeL2/pages50/<pageId><Device>.json"
       ],
-      "doneAnchor": "pages50-done"
+      "doneAnchor": "m4-pages50-done"
     },
     {
       "planId": "review55",
@@ -116,7 +116,7 @@
       "plannedWhen": "--review",
       "kind": "llm-fanout",
       "dependsOn": [
-        "pages50-done"
+        "m4-pages50-done"
       ],
       "tool": "submitPageReview { summary, findings }",
       "prompt": "steps/review55/prompt.md",
@@ -124,14 +124,14 @@
       "outputs": [
         "l2/<module>/pipeline/agentMaterializeL2/review55/<pageId><Device>.json"
       ],
-      "doneAnchor": "review55-done"
+      "doneAnchor": "m4-review55-done"
     },
     {
       "planId": "tests60",
       "status": "planned",
       "kind": "llm-fanout",
       "dependsOn": [
-        "pages50-done"
+        "m4-pages50-done"
       ],
       "goal": "Page test cases in the monitor format; red is a named finding."
     },
@@ -140,7 +140,7 @@
       "status": "implemented",
       "kind": "deterministic",
       "dependsOn": [
-        "pages50-done"
+        "m4-pages50-done"
       ],
       "goal": "Register the approved pages of the module in mls-<client>/l5/config.json (navigation, landings, frontend.pages, languages), from the pages50 receipts, the planning menu.json and the L4 module; only the frontend fields of the module entry, written only when they change. Depends on review55-done when --review plans it; tests60, when built, comes before it.",
       "agent": "agentM4Finalize"
