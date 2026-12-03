@@ -175,6 +175,20 @@ test('panel buttons use the Studio BUTTON classes', () => {
     assert.match(DRAFT, /dataConfirmCopy: '¿Reemplazar los datos de todos los módulos del borrador por una copia de producción\?'/);
 });
 
+test('reset and data choice refresh the open screens after the panel reloads', () => {
+    assert.match(DRAFT, /import \{ askScreensRefresh \} from '\/_102033_\/l2\/cbe\/studioEditSlot\.js'/);
+    for (const signature of ['private async _onResetDatabase', 'private async _onDataChoice'] as const) {
+        const handler = methodOf(DRAFT, signature);
+        const loadAt = handler.indexOf('await this._load(true)');
+        const guardAt = handler.indexOf("_phaseAfterLoad() !== 'error'");
+        const refreshAt = handler.indexOf('await askScreensRefresh()');
+        const noteAt = handler.indexOf(signature.includes('Reset') ? 'this._noteDatabaseReset(database)' : 'this._noteDataChoice(id, done.database)');
+        assert.ok(loadAt !== -1 && guardAt > loadAt && refreshAt > guardAt && noteAt > refreshAt, `${signature} refreshes after _load and before the note`);
+        assert.match(handler, /console\.error\('\[serviceDraft\] screens refresh failed:', message\)/);
+        assert.match(handler, /this\._error = message/);
+    }
+});
+
 test('en, pt and es declare the same keys', () => {
     const catalogs = DRAFT.split('const message_en')[1].split('/// **collab_i18n_end**')[0];
     const enBody = catalogs.split('const messages')[0];

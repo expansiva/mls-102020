@@ -5,6 +5,7 @@ import { customElement, state } from 'lit/decorators.js';
 import { ServiceBase, IService, IToolbarContent, IServiceMenu } from '/_102027_/l2/serviceBase.js';
 import { saveL5File } from '/_102033_/l2/cbe/l5Save.js';
 import { activeDraft, enterDraft, isVmDriver, postDraftEnter, requestModeChange, sendServiceWorkerMode } from '/_102033_/l2/cbe/studioDraft.js';
+import { askScreensRefresh } from '/_102033_/l2/cbe/studioEditSlot.js';
 import { requestDraftRecount } from '/_102033_/l2/cbe/studioDraftFiles.js';
 import { loadProjectDefinitions } from '/_102033_/l2/cbe/initStudio.js';
 import { discardModuleInStudio } from '/_102020_/l2/aura/helpers/draftModuleDiscard.js';
@@ -1518,7 +1519,24 @@ export class ServiceDraft102020 extends ServiceBase {
             return;
         }
         await this._load(true);
+        if (this._phaseAfterLoad() !== 'error') {
+            try {
+                await askScreensRefresh();
+            } catch (err) {
+                const message = err instanceof Error ? err.message : String(err);
+                console.error('[serviceDraft] screens refresh failed:', message);
+                this._error = message;
+            }
+        }
         this._noteDatabaseReset(database);
+    }
+
+    /**
+     * The phase after `_load`. A direct `this._phase` in the caller stays `'loading'`:
+     * that is the value written before the call, and the checker does not see the write inside `_load`.
+     */
+    private _phaseAfterLoad(): 'loading' | 'idle' | 'publishing' | 'updating' | 'error' {
+        return this._phase;
     }
 
     /** `_load` clears the note. Put it back only when the refresh itself did not fail. */
@@ -1622,6 +1640,15 @@ export class ServiceDraft102020 extends ServiceBase {
             return;
         }
         await this._load(true);
+        if (this._phaseAfterLoad() !== 'error') {
+            try {
+                await askScreensRefresh();
+            } catch (err) {
+                const message = err instanceof Error ? err.message : String(err);
+                console.error('[serviceDraft] screens refresh failed:', message);
+                this._error = message;
+            }
+        }
         this._noteDataChoice(id, done.database);
     }
 

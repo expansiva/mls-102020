@@ -1382,3 +1382,94 @@ test('st69 s1c: a changed module that fetches 500 stays an error', async () => {
     logs.restore();
   }
 });
+
+test('st88 s2b: a fresh carryOver skips state properties and the old path still copies them', async () => {
+  const { carryOver } = await load();
+  const impl = {
+    elementProperties: new Map<PropertyKey, { state?: boolean }>([
+      ['status', {}],
+      ['rows', { state: true }],
+    ]),
+  } as unknown as CustomElementConstructor;
+  const from = fakeElement([{ name: 'class', value: 'page' }]);
+  from.status = 'open';
+  from.rows = 'stale';
+  from.bootConfig = { projectId: '102047' };
+  const freshTo = fakeElement();
+
+  carryOver(from as unknown as HTMLElement, freshTo as unknown as HTMLElement, impl, { fresh: true });
+
+  assert.equal(freshTo.status, 'open');
+  assert.equal('rows' in freshTo, false);
+  assert.deepEqual(freshTo.bootConfig, { projectId: '102047' });
+  assert.deepEqual(freshTo.attributes, [{ name: 'class', value: 'page' }]);
+
+  const oldTo = fakeElement();
+  carryOver(from as unknown as HTMLElement, oldTo as unknown as HTMLElement, impl);
+  assert.equal(oldTo.status, 'open');
+  assert.equal(oldTo.rows, 'stale');
+  assert.deepEqual(oldTo.bootConfig, { projectId: '102047' });
+});
+
+const ST88_TAB = 'st88-refresh-tab';
+const ST88_MAIN = 'st88-refresh-main';
+
+function defineRefreshPage(tag: string): void {
+  if (sharedRegistry.get(tag)) return;
+  const ctor = class extends (FakeHTMLElement as unknown as { new (): HTMLElement }) {};
+  (ctor as unknown as { elementProperties: Map<PropertyKey, unknown> }).elementProperties = new Map<PropertyKey, unknown>([
+    ['status', {}],
+    ['rows', { state: true }],
+  ]);
+  sharedRegistry.define(tag, ctor as unknown as CustomElementConstructor);
+}
+
+test('st88 s2b: refreshOpenScreens remounts each open screen and returns the count', async () => {
+  await armPageTag();
+  defineRefreshPage(ST88_TAB);
+  defineRefreshPage(ST88_MAIN);
+  const { refreshOpenScreens } = await load();
+  const previousElements = (globalThis as { customElements?: unknown }).customElements;
+  const previousDocument = globalThis.document;
+  (globalThis as { customElements?: unknown }).customElements = sharedRegistry;
+  const live = new Map<string, FakeHTMLElement[]>();
+  globalThis.document = {
+    documentElement: previousDocument?.documentElement,
+    createElement(tag: string) {
+      return createPage(tag);
+    },
+    querySelectorAll(selector: string) {
+      return live.get(selector) ?? [];
+    },
+  } as unknown as Document;
+  try {
+    const none = await refreshOpenScreens({ tabs: [], mainPage: null });
+    assert.equal(none, 0);
+
+    const tab = new FakeHTMLElement();
+    const previousTab = createPage(ST88_TAB);
+    previousTab.status = 'tab';
+    previousTab.rows = 'old-tab';
+    tab.child = previousTab;
+    const main = createPage(ST88_MAIN);
+    main.status = 'main';
+    main.rows = 'old-main';
+    live.set(ST88_MAIN, [main]);
+
+    const count = await refreshOpenScreens({
+      tabs: [slot(tab, '/_102047_/l2/page.js', ST88_TAB)],
+      mainPage: { page: '/_102047_/l2/main.js', tag: ST88_MAIN, host: main as unknown as HTMLElement },
+    });
+
+    assert.equal(count, 2);
+    assert.notEqual(tab.child, previousTab);
+    assert.equal(tab.child?.status, 'tab');
+    assert.equal(tab.child?.rows, undefined);
+    assert.ok(main.replacedBy);
+    assert.equal(main.replacedBy.status, 'main');
+    assert.equal(main.replacedBy.rows, undefined);
+  } finally {
+    (globalThis as { customElements?: unknown }).customElements = previousElements;
+    globalThis.document = previousDocument;
+  }
+});
