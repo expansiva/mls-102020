@@ -132,13 +132,47 @@ test('panel buttons use the Studio BUTTON classes', () => {
         assert.ok(mine.includes('disabled:cursor-not-allowed'), `${name} shows a disabled cursor`);
     }
     assert.doesNotMatch(DRAFT, /actionClass/);
-    assert.equal([...DRAFT.matchAll(/class=\$\{BUTTON\}/g)].length, 12);
+    assert.equal([...DRAFT.matchAll(/class=\$\{BUTTON\}/g)].length, 9);
     assert.equal([...DRAFT.matchAll(/class=\$\{BUTTON_PRIMARY\}/g)].length, 1);
+    const dangerTokens = tokens(DRAFT, 'BUTTON_DANGER');
+    for (const token of tokens(DRAFT, 'BUTTON')) {
+        if (token.includes('gray')) continue;
+        assert.ok(dangerTokens.includes(token), `BUTTON_DANGER keeps ${token}`);
+    }
+    for (const token of ['border-red-300', 'text-red-700', 'hover:bg-red-50', 'dark:text-red-400', 'cursor-pointer', 'disabled:cursor-not-allowed']) {
+        assert.ok(dangerTokens.includes(token), `BUTTON_DANGER has ${token}`);
+    }
     const actions = methodOf(DRAFT, 'private _renderActions');
     const primaryAt = actions.indexOf('class=${BUTTON_PRIMARY}');
     const publishAt = actions.indexOf('_onPublish');
     assert.ok(primaryAt !== -1 && publishAt > primaryAt, 'Publish is the primary button');
     assert.doesNotMatch(actions.replace('class=${BUTTON_PRIMARY}', ''), /BUTTON_PRIMARY/);
+    const buttonWith = (source: string, tour: string): string => {
+        const at = source.indexOf(tour);
+        assert.notEqual(at, -1, tour);
+        const start = source.lastIndexOf('<button', at);
+        const end = source.indexOf('</button>', at);
+        assert.ok(start !== -1 && end > at, tour);
+        return source.slice(start, end);
+    };
+    const discardBtn = buttonWith(actions, 'draft-discard');
+    assert.match(discardBtn, /class=\$\{BUTTON_DANGER\}/);
+    assert.doesNotMatch(discardBtn, /class=\$\{BUTTON\}/);
+    const resetBtn = buttonWith(actions, 'draft-reset-db');
+    assert.match(resetBtn, /class=\$\{BUTTON_DANGER\}/);
+    const dataBtn = buttonWith(actions, 'draft-data');
+    assert.match(dataBtn, /class=\$\{BUTTON\}/);
+    assert.doesNotMatch(dataBtn, /BUTTON_DANGER/);
+    assert.match(dataBtn, /aria-hidden="true"/);
+    assert.match(dataBtn, /›/);
+    const choice = methodOf(DRAFT, 'private _renderDataChoice');
+    assert.match(choice, /choice\.id === 'copy' \|\| choice\.id === 'seed' \? BUTTON_DANGER : BUTTON/);
+    assert.match(DRAFT, /dataCopyDesc: 'Copies the data of all the app\\'s modules into the draft, replacing the draft data\./);
+    assert.match(DRAFT, /dataConfirmCopy: 'Replace the draft data of all the app\\'s modules with a copy of production\?'/);
+    assert.match(DRAFT, /dataCopyDesc: 'Copia os dados de todos os módulos do aplicativo para o rascunho, substituindo os do rascunho\./);
+    assert.match(DRAFT, /dataConfirmCopy: 'Substituir os dados de todos os módulos do rascunho por uma cópia da produção\?'/);
+    assert.match(DRAFT, /dataCopyDesc: 'Copia los datos de todos los módulos de la aplicación al borrador, reemplazando los del borrador\./);
+    assert.match(DRAFT, /dataConfirmCopy: '¿Reemplazar los datos de todos los módulos del borrador por una copia de producción\?'/);
 });
 
 test('en, pt and es declare the same keys', () => {

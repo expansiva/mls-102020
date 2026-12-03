@@ -178,13 +178,13 @@ const message_en = {
     dataSeedTitle: 'Clear and reload example data',
     dataSeedDesc: 'Deletes the draft data and loads the initial data again. The draft code stays. Data written in the draft is lost.',
     dataCopyTitle: 'Copy production',
-    dataCopyDesc: 'Copies the app data into the draft. Writing in the draft does not change production. A module whose tables changed in the draft can fail; the draft then returns to example data.',
+    dataCopyDesc: 'Copies the data of all the app\'s modules into the draft, replacing the draft data. Writing in the draft does not change production. A module whose tables changed in the draft can fail; the draft then returns to example data.',
     dataReadonlyTitle: 'Production, read-only',
     dataReadonlyDesc: 'The draft reads the real app data and cannot write. A table change in the draft stops the draft from starting.',
     dataSameTitle: 'Same database as production',
     dataSameDesc: 'The draft reads and writes the app database. A saved row appears in production before Publish. A table change in the draft stops the draft from starting.',
     dataConfirmSeed: 'Clear the draft data and reload the example data?',
-    dataConfirmCopy: 'Replace the draft data with a copy of production?',
+    dataConfirmCopy: 'Replace the draft data of all the app\'s modules with a copy of production?',
     dataConfirmReadonly: 'Point this draft at production, read-only?',
     dataConfirmSame: 'Use the production database for this draft? Writes change production.',
     dataAffectsAll: 'This is the team draft: it affects everyone.',
@@ -292,13 +292,13 @@ const messages: Record<string, MessageType> = {
         dataSeedTitle: 'Limpar e recarregar os dados de exemplo',
         dataSeedDesc: 'Apaga os dados do rascunho e carrega de novo os dados iniciais. O código do rascunho fica. O que foi gravado no rascunho se perde.',
         dataCopyTitle: 'Copiar a produção',
-        dataCopyDesc: 'Copia os dados do aplicativo para o rascunho. Gravar no rascunho não muda a produção. Um módulo cuja tabela mudou no rascunho pode falhar; o rascunho volta aos dados de exemplo.',
+        dataCopyDesc: 'Copia os dados de todos os módulos do aplicativo para o rascunho, substituindo os do rascunho. Gravar no rascunho não muda a produção. Um módulo cuja tabela mudou no rascunho pode falhar; o rascunho volta aos dados de exemplo.',
         dataReadonlyTitle: 'Produção, só leitura',
         dataReadonlyDesc: 'O rascunho lê os dados reais e não grava. Uma mudança de tabela no rascunho impede o rascunho de subir.',
         dataSameTitle: 'O mesmo banco da produção',
         dataSameDesc: 'O rascunho lê e grava o banco do aplicativo. Uma linha salva aparece na produção antes do Publicar. Uma mudança de tabela no rascunho impede o rascunho de subir.',
         dataConfirmSeed: 'Limpar os dados do rascunho e recarregar os dados de exemplo?',
-        dataConfirmCopy: 'Substituir os dados do rascunho por uma cópia da produção?',
+        dataConfirmCopy: 'Substituir os dados de todos os módulos do rascunho por uma cópia da produção?',
         dataConfirmReadonly: 'Apontar este rascunho para a produção, só leitura?',
         dataConfirmSame: 'Usar o banco da produção neste rascunho? As gravações mudam a produção.',
         dataAffectsAll: 'Este é o rascunho do time: afeta todos.',
@@ -403,13 +403,13 @@ const messages: Record<string, MessageType> = {
         dataSeedTitle: 'Borrar y recargar los datos de ejemplo',
         dataSeedDesc: 'Borra los datos del borrador y carga de nuevo los datos iniciales. El código del borrador se queda. Lo escrito en el borrador se pierde.',
         dataCopyTitle: 'Copiar producción',
-        dataCopyDesc: 'Copia los datos de la aplicación al borrador. Escribir en el borrador no cambia la producción. Un módulo cuya tabla cambió en el borrador puede fallar; el borrador vuelve a los datos de ejemplo.',
+        dataCopyDesc: 'Copia los datos de todos los módulos de la aplicación al borrador, reemplazando los del borrador. Escribir en el borrador no cambia la producción. Un módulo cuya tabla cambió en el borrador puede fallar; el borrador vuelve a los datos de ejemplo.',
         dataReadonlyTitle: 'Producción, solo lectura',
         dataReadonlyDesc: 'El borrador lee los datos reales y no escribe. Un cambio de tabla en el borrador impide que el borrador arranque.',
         dataSameTitle: 'La misma base de producción',
         dataSameDesc: 'El borrador lee y escribe la base de la aplicación. Una fila guardada aparece en producción antes de Publicar. Un cambio de tabla en el borrador impide que el borrador arranque.',
         dataConfirmSeed: '¿Borrar los datos del borrador y recargar los datos de ejemplo?',
-        dataConfirmCopy: '¿Reemplazar los datos del borrador por una copia de producción?',
+        dataConfirmCopy: '¿Reemplazar los datos de todos los módulos del borrador por una copia de producción?',
         dataConfirmReadonly: '¿Apuntar este borrador a producción, solo lectura?',
         dataConfirmSame: '¿Usar la base de producción en este borrador? Las escrituras cambian la producción.',
         dataAffectsAll: 'Este es el borrador del equipo: afecta a todos.',
@@ -438,6 +438,8 @@ interface IDraftPing {
 // Same strings as the Studio header buttons. Duplicated here so this panel does not add a shared module.
 const BUTTON = 'rounded-md border border-gray-300 dark:border-gray-700 px-3 py-1.5 text-sm cursor-pointer'
   + ' hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed';
+const BUTTON_DANGER = 'rounded-md border border-red-300 dark:border-red-700 px-3 py-1.5 text-sm text-red-700 dark:text-red-400 cursor-pointer'
+  + ' hover:bg-red-50 dark:hover:bg-red-950 disabled:opacity-50 disabled:cursor-not-allowed';
 const BUTTON_PRIMARY = 'rounded-md bg-indigo-600 hover:bg-indigo-500 px-3 py-1.5 text-sm text-white cursor-pointer'
   + ' disabled:opacity-50 disabled:cursor-not-allowed';
 
@@ -792,10 +794,10 @@ export class ServiceDraft102020 extends ServiceBase {
                     <button class=${BUTTON_PRIMARY} data-tour="draft-publish" ?disabled=${busy} @click=${() => { void this._onPublish(); }}>${publish}</button>
                     <collab-tour-help-102027 class="ml-auto" .tour=${DRAFT_TOUR}></collab-tour-help-102027>
                 </div>
-                <div class="flex flex-wrap gap-2 [&>button]:text-xs [&>button]:py-1 [&>button]:text-gray-600 dark:[&>button]:text-gray-400">
-                    <button class=${BUTTON} data-tour="draft-discard" ?disabled=${busy} @click=${() => { void this._onDiscard(); }}>${discard}</button>
-                    <button class=${BUTTON} data-tour="draft-reset-db" ?disabled=${busy} @click=${() => { void this._onResetDatabase(); }}>${this.msg.resetDatabase}</button>
-                    <button class=${BUTTON} data-tour="draft-data" ?disabled=${busy} @click=${() => { this._dataOpen = true; }}>${this.msg.data}</button>
+                <div class="flex flex-wrap gap-2 [&>button]:text-xs [&>button]:py-1">
+                    <button class=${BUTTON_DANGER} data-tour="draft-discard" ?disabled=${busy} @click=${() => { void this._onDiscard(); }}>${discard}</button>
+                    <button class=${BUTTON_DANGER} data-tour="draft-reset-db" ?disabled=${busy} @click=${() => { void this._onResetDatabase(); }}>${this.msg.resetDatabase}</button>
+                    <button class=${BUTTON} data-tour="draft-data" ?disabled=${busy} @click=${() => { this._dataOpen = true; }}>${this.msg.data}<span aria-hidden="true"> ›</span></button>
                 </div>
             </div>
         `;
@@ -1582,12 +1584,13 @@ export class ServiceDraft102020 extends ServiceBase {
     private _renderDataChoice(choice: IDraftDataChoice, busy: boolean) {
         const copy = this._dataCopy(choice.id);
         const reason = choice.enabled ? '' : (choice.reason || this.msg.dataOptionUnavailable);
+        const buttonClass = choice.id === 'copy' || choice.id === 'seed' ? BUTTON_DANGER : BUTTON;
         return html`
             <div class="draft-data-option rounded-xl border border-gray-200 dark:border-gray-800 p-3 ${choice.enabled ? '' : 'opacity-70'}">
                 <p class="draft-data-title">${copy.title}</p>
                 <p class="draft-data-desc text-xs leading-relaxed text-gray-600 dark:text-gray-400">${copy.desc}</p>
                 ${reason ? html`<p class="draft-data-reason text-xs text-amber-700 dark:text-amber-300">${reason}</p>` : nothing}
-                <div class="pt-1"><button class=${BUTTON} ?disabled=${busy || !choice.enabled} @click=${() => { void this._onDataChoice(choice.id); }}>${copy.title}</button></div>
+                <div class="pt-1"><button class=${buttonClass} ?disabled=${busy || !choice.enabled} @click=${() => { void this._onDataChoice(choice.id); }}>${copy.title}</button></div>
             </div>
         `;
     }
