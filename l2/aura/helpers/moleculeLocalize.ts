@@ -138,3 +138,18 @@ export function groupByModule<T extends { folder: string; shortName: string }>(f
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([module, list]) => ({ module, files: [...list].sort((a, b) => a.shortName.localeCompare(b.shortName)) }));
 }
+
+// ─── "Voltar para a biblioteca": where a copy came from ───────────────
+
+/**
+ * The molecule a project copy was made from, read from the provenance line the copy agent writes
+ * after the header: `// copiedFrom: _102040_/l2/molecules/groupviewtable/ml-data-table @ 2026-12-02`,
+ * optionally followed by the flattened-shell note. The ref is what was asked for, which is what the
+ * pages imported before. Null when the source has no such line (a molecule created in the project).
+ */
+export function parseCopiedFrom(source: string): { project: number; folder: string; shortName: string } | null {
+    const match = /^[ \t]*\/\/[ \t]*copiedFrom:[ \t]*_(\d+)_\/l2\/(\S+)\/([^/\s]+?)(?:\.ts)?[ \t]+@/m.exec(source);
+    if (!match) return null;
+    const [, project, folder, shortName] = match;
+    return { project: Number(project), folder, shortName };
+}

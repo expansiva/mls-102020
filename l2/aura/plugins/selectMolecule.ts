@@ -92,6 +92,21 @@ const message_en = {
     improveDoneReload: 'Changed. Reload the page to see the new version.',
     improveSummary: 'What the AI did',
     improveAgain: 'Ask for another change',
+    revert: 'Back to the library',
+    revertHint: 'Delete this copy and go back to the {origin} version',
+    revertUnavailable: 'The original molecule ({origin}) is not available in this project',
+    revertTitle: 'Back to the library: {name}',
+    revertLoading: 'Looking for the pages that use the copy…',
+    revertConfirmIntro: 'These {n} pages go back to the {origin} version:',
+    revertConfirmNone: 'No page imports the copy. It is deleted, and the pages use the {origin} version.',
+    revertWarning: 'The changes made to this molecule are lost: the files of the copy are deleted.',
+    revertConfirm: 'Delete the copy and go back',
+    revertRunDelete: 'Deleting the copy…',
+    revertDone: 'Back to the {origin} version. {n} pages updated: changed in the Studio, not saved.',
+    revertReload: 'Reload the page to see the library version on screen.',
+    revertPublished: 'The copy had been published: publish the project to remove it from the server.',
+    revertNotDeleted: 'Not deleted: {list}',
+    revertKept: 'The copy was kept: some pages still import it, and deleting it would break them. Try again once they can be edited.',
 };
 type MessageType = typeof message_en;
 const messages: Record<string, MessageType> = {
@@ -177,6 +192,21 @@ const messages: Record<string, MessageType> = {
         improveDoneReload: 'Alterada. Recarregue a página para ver a nova versão.',
         improveSummary: 'O que a IA fez',
         improveAgain: 'Pedir outra mudança',
+        revert: 'Voltar para a biblioteca',
+        revertHint: 'Apaga esta cópia e volta para a versão do {origin}',
+        revertUnavailable: 'A molécula original ({origin}) não está disponível neste projeto',
+        revertTitle: 'Voltar para a biblioteca: {name}',
+        revertLoading: 'Procurando as páginas que usam a cópia…',
+        revertConfirmIntro: 'Estas {n} páginas voltam para a versão do {origin}:',
+        revertConfirmNone: 'Nenhuma página importa a cópia. Ela é apagada, e as páginas usam a versão do {origin}.',
+        revertWarning: 'As alterações feitas nesta molécula serão perdidas: os arquivos da cópia são apagados.',
+        revertConfirm: 'Apagar a cópia e voltar',
+        revertRunDelete: 'Apagando a cópia…',
+        revertDone: 'Voltou para a versão do {origin}. {n} páginas atualizadas: alterado no Studio, não salvo.',
+        revertReload: 'Recarregue a página para ver a versão da biblioteca na tela.',
+        revertPublished: 'A cópia já estava publicada: publique o projeto para removê-la do servidor.',
+        revertNotDeleted: 'Não apagado: {list}',
+        revertKept: 'A cópia foi mantida: algumas páginas ainda a importam, e apagá-la as quebraria. Tente de novo quando elas puderem ser editadas.',
     },
     es: {
         title: 'Moléculas',
@@ -259,6 +289,21 @@ const messages: Record<string, MessageType> = {
         improveDoneReload: 'Cambiada. Recargue la página para ver la nueva versión.',
         improveSummary: 'Lo que hizo la IA',
         improveAgain: 'Pedir otro cambio',
+        revert: 'Volver a la biblioteca',
+        revertHint: 'Borra esta copia y vuelve a la versión de {origin}',
+        revertUnavailable: 'La molécula original ({origin}) no está disponible en este proyecto',
+        revertTitle: 'Volver a la biblioteca: {name}',
+        revertLoading: 'Buscando las páginas que usan la copia…',
+        revertConfirmIntro: 'Estas {n} páginas vuelven a la versión de {origin}:',
+        revertConfirmNone: 'Ninguna página importa la copia. Se borra, y las páginas usan la versión de {origin}.',
+        revertWarning: 'Los cambios hechos en esta molécula se pierden: los archivos de la copia se borran.',
+        revertConfirm: 'Borrar la copia y volver',
+        revertRunDelete: 'Borrando la copia…',
+        revertDone: 'Volvió a la versión de {origin}. {n} páginas actualizadas: cambiado en el Studio, no guardado.',
+        revertReload: 'Recargue la página para ver la versión de la biblioteca en pantalla.',
+        revertPublished: 'La copia ya estaba publicada: publique el proyecto para quitarla del servidor.',
+        revertNotDeleted: 'No borrado: {list}',
+        revertKept: 'La copia se mantuvo: algunas páginas todavía la importan, y borrarla las rompería. Inténtelo de nuevo cuando se puedan editar.',
     },
 };
 
@@ -345,6 +390,38 @@ export interface IStaleImport {
     error?: string;
 }
 
+/** The applied project variant is a copy of another molecule (its `copiedFrom` line), so it can go back. */
+export interface IRevertFrom {
+    /** The copy (its file name). */
+    name: string;
+    /** The project the copy came from. */
+    project: number;
+    /** False when the origin is no longer in the stor: the button shows, disabled, with the reason. */
+    available: boolean;
+}
+
+/**
+ * "Voltar para a biblioteca" of the applied project copy (serviceGenome). `failed` with `failed` pages
+ * = some files could not be rewritten, so the copy was kept; `done.notDeleted` = files of the copy the
+ * stor refused to delete.
+ */
+export interface IRevert {
+    name: string;
+    /** The project the copy came from, for the texts. */
+    origin: string;
+    step: 'confirm' | 'running' | 'done' | 'failed';
+    pages: Array<{ module: string; files: string[] }>;
+    total: number;
+    /** The page scan is still running. */
+    loadingPages?: boolean;
+    phase?: 'pages' | 'activate' | 'delete';
+    /** 1-based page being rewritten, while `phase === 'pages'`. */
+    index?: number;
+    /** `published`: the copy had been published, so it leaves the server only on the next publish. */
+    done?: { pages: number; reload: boolean; liveMessage?: string; published: boolean; notDeleted?: string[] };
+    failed?: Array<{ name: string; reason: string }>;
+}
+
 /** Delay before a hovered/focused variant is previewed on the page. */
 const PREVIEW_DELAY_MS = 150;
 /** Delay before leaving the list puts the page back (short: moving between items cancels it). */
@@ -386,6 +463,10 @@ export class PluginSelectMolecule extends StateLitElement {
     @property({ attribute: false }) staleImport: IStaleImport | null = null;
     /** "Alterar com IA" for the applied project variant (null = only the button). */
     @property({ attribute: false }) improve: IImprove | null = null;
+    /** "Voltar para a biblioteca" in progress for the applied project copy (null = only the button). */
+    @property({ attribute: false }) revert: IRevert | null = null;
+    /** Where the applied project variant was copied from (null = not a copy: no button). */
+    @property({ attribute: false }) revertFrom: IRevertFrom | null = null;
     /** "Nova molécula" in this group (null = only the button). */
     @property({ attribute: false }) create: ICreate | null = null;
     /** Which flow the panel's last agent task belongs to, once the agent created it (null = none yet). */
@@ -400,7 +481,29 @@ export class PluginSelectMolecule extends StateLitElement {
     /** The last value asked for, so the same request is not sent twice in a row. */
     private _previewAsked: number | null = null;
 
+    /** The variant shown first: the one applied to the element when it was selected on the page. */
+    private _pinnedValue: number | null = null;
+    /** The panel itself asked for the next value (a click or Enter on a variant). */
+    private _selfSelect = false;
+
+    /**
+     * The values in display order: the pinned variant first, the others as the group lists them.
+     * Re-pinned when an element is selected on the page, not when a variant is chosen here: the
+     * chosen card would jump from under the pointer, and the card that takes its place would be
+     * previewed.
+     */
+    private _variantOrder(): number[] {
+        const values = this.files.map((_, i) => i + 1);
+        const pinned = this._pinnedValue;
+        if (!pinned || pinned > values.length) return values;
+        return [pinned, ...values.filter((v) => v !== pinned)];
+    }
+
     willUpdate(changed: Map<PropertyKey, unknown>) {
+        if (changed.has('group') || changed.has('value')) {
+            if (changed.has('group') || !this._selfSelect) this._pinnedValue = this.value;
+            if (changed.has('value')) this._selfSelect = false;
+        }
         // The service cleared the preview on its own (new selection, real swap, mode toggle): the next
         // hover on the same variant has to be sent again.
         if ((changed.has('previewValue') || changed.has('previewUnavailable'))
@@ -466,7 +569,7 @@ export class PluginSelectMolecule extends StateLitElement {
                     @mouseleave=${() => this._schedulePreview(null)}
                     @focusout=${(e: FocusEvent) => this._onListFocusOut(e)}
                 >
-                    ${this.files.map((f, i) => this._renderVariantCard(f, i + 1))}
+                    ${this._variantOrder().map((value) => this._renderVariantCard(this.files[value - 1], value))}
                 </div>
 
                 ${this._renderCreate()}
@@ -663,7 +766,8 @@ export class PluginSelectMolecule extends StateLitElement {
                 ${isSelected ? html`<div class="w-1.5 h-1.5 rounded-full bg-indigo-500 dark:bg-indigo-400 shrink-0"></div>` : nothing}
                 ${isPreviewing ? html`<span class="text-[10px] text-indigo-500 dark:text-indigo-400 shrink-0">${this.msg.previewing}</span>` : nothing}
             </div>
-            ${isSelected && (!isFromProject || this.customize?.name === file.shortName) ? this._renderCustomize(file)
+            ${isSelected && this.revert?.name === file.shortName ? this._renderRevert()
+                : isSelected && (!isFromProject || this.customize?.name === file.shortName) ? this._renderCustomize(file)
                 : isSelected && isFromProject ? this._renderImprove(file) : nothing}
             </div>
         `;
@@ -892,13 +996,23 @@ export class PluginSelectMolecule extends StateLitElement {
             @click=${() => { this._improveDraft = c?.request ?? ''; this._sendImprove({ action: 'open' }); }}>${this.msg.improveAgain}</button>`;
 
         if (!c) {
+            const from = this.revertFrom && this.revertFrom.name === file.shortName ? this.revertFrom : null;
             return box(html`
+                <div class="flex flex-wrap items-center gap-1.5">
                 <button type="button" data-tour="mol-improve"
-                    class="self-start inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-md border border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer"
+                    class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-md border border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer"
                     @click=${() => { this._improveDraft = ''; this._sendImprove({ action: 'open' }); }}>
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg>
                     ${this.msg.improve}
-                </button>`);
+                </button>
+                ${from ? html`<button type="button" data-tour="mol-revert" ?disabled=${!from.available}
+                    class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-md border border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    title=${from.available ? this.msg.revertHint.replace('{origin}', String(from.project)) : this.msg.revertUnavailable.replace('{origin}', String(from.project))}
+                    @click=${() => this._sendRevert({ action: 'open' })}>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+                    ${this.msg.revert}
+                </button>` : nothing}
+                </div>`);
         }
 
         if (c.step === 'ask') {
@@ -953,6 +1067,77 @@ export class PluginSelectMolecule extends StateLitElement {
             ${c.warning ? html`<span class="text-[11px] text-amber-600 dark:text-amber-400 whitespace-pre-wrap">${c.warning}</span>` : nothing}
             ${c.summary ? html`<details class="text-[11px] text-gray-500 dark:text-gray-400"><summary class="cursor-pointer">${this.msg.improveSummary}</summary><div class="mt-1 whitespace-pre-wrap leading-snug">${c.summary}</div></details>` : nothing}
             <div class="flex items-center gap-2">${again()}${link(this.msg.close, 'dismiss')}</div>`);
+    }
+
+    // ─── Voltar para a biblioteca (undo "Personalizar") ───────────────
+
+    private _sendRevert(detail: Record<string, unknown>) {
+        this.dispatchEvent(new CustomEvent('molecule-revert', { detail, bubbles: true, composed: true }));
+    }
+
+    /**
+     * Under the applied variant while "Voltar para a biblioteca" runs: the pages that move back, the
+     * warning that the copy's changes are lost, the progress, and the answer — which stays under the
+     * same variant once it is the library one again.
+     */
+    private _renderRevert() {
+        const c = this.revert!;
+        const box = (body: unknown) => html`
+            <div class="ml-2 pl-3 border-l-2 border-amber-200 dark:border-amber-800/60 py-1.5 flex flex-col gap-2"
+                @click=${(e: Event) => e.stopPropagation()}
+                @mouseenter=${() => this._schedulePreview(null)}>${body}</div>`;
+        const btn = (label: string, action: string, primary = false, disabled = false) => html`
+            <button type="button" ?disabled=${disabled}
+                class="${primary
+                    ? 'text-xs px-2.5 py-1 rounded-md bg-amber-600 dark:bg-amber-600 text-white hover:bg-amber-700 dark:hover:bg-amber-500'
+                    : 'text-xs px-2 py-1 rounded-md text-gray-500 dark:text-gray-400 hover:underline'} disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                @click=${() => this._sendRevert({ action })}>${label}</button>`;
+        const pageList = (pages: IRevert['pages']) => html`
+            <div class="max-h-48 overflow-auto rounded-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 px-2.5 py-2 flex flex-col gap-1.5">
+                ${pages.map(group => html`
+                    <div>
+                        <div class="text-[10px] uppercase tracking-wide text-gray-400">${group.module} · ${group.files.length}</div>
+                        <div class="text-[11px] text-gray-600 dark:text-gray-300 leading-snug">${group.files.join(', ')}</div>
+                    </div>`)}
+            </div>`;
+
+        if (c.step === 'confirm') {
+            const intro = c.loadingPages ? this.msg.revertLoading
+                : c.total ? this.msg.revertConfirmIntro.replace('{n}', String(c.total)).replace('{origin}', c.origin)
+                : this.msg.revertConfirmNone.replace('{origin}', c.origin);
+            return box(html`
+                <span class="text-xs font-semibold text-gray-700 dark:text-gray-200">${this.msg.revertTitle.replace('{name}', c.name)}</span>
+                <span class="text-[11px] text-gray-500 dark:text-gray-400 leading-snug">${intro}</span>
+                ${!c.loadingPages && c.total ? pageList(c.pages) : nothing}
+                <span class="text-[11px] text-amber-700 dark:text-amber-300 leading-snug">${this.msg.revertWarning}</span>
+                <div class="flex items-center justify-end gap-1">${btn(this.msg.cancel, 'cancel')}${btn(this.msg.revertConfirm, 'confirm', true, !!c.loadingPages)}</div>`);
+        }
+
+        if (c.step === 'running') {
+            const text = c.phase === 'activate' ? this.msg.customizeRunActivate
+                : c.phase === 'delete' ? this.msg.revertRunDelete
+                : this.msg.customizeRunPages.replace('{i}', String(c.index)).replace('{n}', String(c.total));
+            return box(html`
+                <span class="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
+                    <span class="w-3.5 h-3.5 rounded-full border-2 border-amber-500 border-t-transparent animate-spin shrink-0"></span>${text}
+                </span>`);
+        }
+
+        if (c.step === 'failed') {
+            return box(html`
+                <span class="text-xs text-rose-600 dark:text-rose-400 leading-snug">${this.msg.revertKept}</span>
+                <span class="text-[11px] text-rose-600 dark:text-rose-400 whitespace-pre-wrap">${this.msg.customizeFailedPages.replace('{list}', (c.failed ?? []).map(f => `${f.name} (${f.reason})`).join('; '))}</span>
+                <div class="flex justify-end">${btn(this.msg.close, 'dismiss')}</div>`);
+        }
+
+        // done
+        const done = c.done;
+        return box(html`
+            <span class="text-xs text-emerald-700 dark:text-emerald-300">${this.msg.revertDone.replace('{origin}', c.origin).replace('{n}', String(done?.pages ?? 0))}</span>
+            ${done?.reload ? html`<span class="text-[11px] text-amber-600 dark:text-amber-400">${this.msg.revertReload}${done.liveMessage ? html` (${done.liveMessage})` : nothing}</span>` : nothing}
+            ${done?.published ? html`<span class="text-[11px] text-gray-500 dark:text-gray-400 leading-snug">${this.msg.revertPublished}</span>` : nothing}
+            ${done?.notDeleted?.length ? html`<span class="text-[11px] text-rose-600 dark:text-rose-400 whitespace-pre-wrap">${this.msg.revertNotDeleted.replace('{list}', done.notDeleted.join('; '))}</span>` : nothing}
+            <div class="flex justify-end">${btn(this.msg.close, 'dismiss')}</div>`);
     }
 
     /** The page on screen imports the library version of a molecule the project has its own copy of. */
@@ -1039,6 +1224,7 @@ export class PluginSelectMolecule extends StateLitElement {
         if (this._previewTimer) clearTimeout(this._previewTimer);
         this._previewTimer = null;
         this._previewAsked = null;
+        if (value !== this.value) this._selfSelect = true;
         this.dispatchEvent(new CustomEvent('select-molecule', {
             detail: { value },
             bubbles: true,

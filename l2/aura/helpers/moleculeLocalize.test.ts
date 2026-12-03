@@ -12,6 +12,7 @@ import {
     staleMoleculeImports,
     suggestCopyName,
     copyNameProblem,
+    parseCopiedFrom,
 } from '/_102020_/l2/aura/helpers/moleculeLocalize.js';
 
 const BASE = '/_102040_/l2/molecules/groupviewtable/ml-data-table.js';
@@ -124,4 +125,27 @@ test('copyNameProblem: the same refusals as the copy agent', () => {
     assert.equal(copyNameProblem('DataTable', 'ml-data-table', none), 'format');
     assert.equal(copyNameProblem('ml-data-table', 'ml-data-table', none), 'same');
     assert.equal(copyNameProblem('ml-taken', 'ml-data-table', (n) => n === 'ml-taken'), 'exists');
+});
+
+test('parseCopiedFrom: the origin of a project copy, from its provenance line', () => {
+    const header = '/// <mls fileReference="_102052_/l2/molecules/groupviewtable/ml-data-table.ts" enhancement="_102027_/l2/enhancementLit.ts"/>';
+    const origin = { project: 102040, folder: 'molecules/groupviewtable', shortName: 'ml-data-table' };
+    assert.deepEqual(parseCopiedFrom(`${header}\n// copiedFrom: _102040_/l2/molecules/groupviewtable/ml-data-table @ 2026-12-02\nimport x;`), origin);
+    assert.deepEqual(parseCopiedFrom(`${header}\r\n// copiedFrom: _102040_/l2/molecules/groupviewtable/ml-data-table @ 2026-12-02\r\n`), origin);
+    assert.deepEqual(
+        parseCopiedFrom(`${header}\n// copiedFrom: _102040_/l2/molecules/groupviewtable/ml-data-table @ 2026-12-02 (casca achatada; corpo de _102040_/l2/molecules/groupviewtable/ml-table-base)`),
+        origin,
+    );
+    assert.deepEqual(
+        parseCopiedFrom('// copiedFrom: _102033_/l2/molecules/groupenternumber/ml-number-input @ 2026-11-30'),
+        { project: 102033, folder: 'molecules/groupenternumber', shortName: 'ml-number-input' },
+    );
+    assert.equal(parseCopiedFrom(`${header}\nimport x;`), null);
+    assert.equal(parseCopiedFrom('const note = "copiedFrom: _102040_/l2/molecules/a/ml-a @ 2026";'), null);
+});
+
+test('parseCopiedFrom + repointImport: the way back is the same rewrite, reversed', () => {
+    const origin = parseCopiedFrom('// copiedFrom: _102040_/l2/molecules/groupviewtable/ml-data-table @ 2026-12-02')!;
+    const page = `import '${COPY}';\nimport '/_102040_/l2/molecules/groupviewtable/ml-other.js';\n`;
+    assert.equal(repointImport(page, COPY, moleculeImportSpecifier(origin)), `import '${BASE}';\nimport '/_102040_/l2/molecules/groupviewtable/ml-other.js';\n`);
 });

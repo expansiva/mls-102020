@@ -203,6 +203,7 @@ const message_pt = {
     + ' vários projetos — edição de classe em molécula fica bloqueada até existir undo',
   'reason.noTargetFile': 'sem arquivo-fonte resolvido para esta tela',
   'reason.pageInReview': 'esta página está em revisão na aba IA: aplique ou descarte a prévia para editá-la',
+  'reason.stillImportsCopy': 'ainda importa a cópia do projeto',
   'reason.attrNotInCatalog': 'não achei este texto no catálogo desta tela — ele está escrito direto'
     + ' na marcação (ou vem de uma molécula), então dá para editar só na fonte',
   'reason.attrIsData': 'este texto vem dos dados desta tela, não do catálogo — não há o que editar na fonte',
@@ -447,6 +448,7 @@ const message_pt = {
   'status.localOnly': '(alteração local, ainda não gravada no projeto)',
   'versions.moleculeSwap': 'molécula {from} → {to}',
   'versions.moleculeProject': 'versão do projeto de {name}',
+  'versions.moleculeLibrary': 'versão da biblioteca de {name}',
   'versions.whoRestoreShort': 'Voltou a uma versão',
   'versions.restoredFrom': '↶ para a versão de {time}',
   'versions.restoredFromSaved': '↶ para a versão salva de {time}',
@@ -1096,6 +1098,7 @@ const message_en: typeof message_pt = {
     + ' projects — editing a molecule class stays blocked until there is undo',
   'reason.noTargetFile': 'no source file resolved for this screen',
   'reason.pageInReview': 'this page is in review in the AI tab: apply or discard the preview to edit it',
+  'reason.stillImportsCopy': 'still imports the project copy',
   'reason.attrNotInCatalog': 'I could not find this text in any catalog of this screen — it is'
     + ' written straight into the markup (or comes from a molecule), so it can only be edited at the source',
   'reason.attrIsData': 'this text comes from the data of this screen, not from the catalog — there is nothing to edit in the source',
@@ -1334,6 +1337,7 @@ const message_en: typeof message_pt = {
   'status.localOnly': '(local change, not written to the project yet)',
   'versions.moleculeSwap': 'molecule {from} → {to}',
   'versions.moleculeProject': 'project version of {name}',
+  'versions.moleculeLibrary': 'library version of {name}',
   'versions.whoRestoreShort': 'Back to a version',
   'versions.restoredFrom': '↶ to the version of {time}',
   'versions.restoredFromSaved': '↶ to the saved version of {time}',

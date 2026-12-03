@@ -34,9 +34,9 @@ import '/_102020_/l2/aura/plugins/selectPage.js';
 // templates per page (selectUx), and the component rules come from the template.
 import '/_102020_/l2/aura/plugins/selectUx.js';
 import '/_102020_/l2/aura/plugins/selectMolecule.js';
-import type { ICreate, ICustomize, IImprove, IModuleSwap, IStaleImport } from '/_102020_/l2/aura/plugins/selectMolecule.js';
+import type { ICreate, ICustomize, IImprove, IModuleSwap, IRevert, IRevertFrom, IStaleImport } from '/_102020_/l2/aura/plugins/selectMolecule.js';
 import { improvePrompt, routeOfRun, routeWrites } from '/_102020_/l2/aura/helpers/moleculeImprove.js';
-import { copyNameProblem, groupByModule, importsSpecifier, isProjectPageFile, moleculeImportSpecifier, repointImport, staleMoleculeImports, suggestCopyName, type IStaleMoleculeImport } from '/_102020_/l2/aura/helpers/moleculeLocalize.js';
+import { copyNameProblem, groupByModule, importsSpecifier, isProjectPageFile, moleculeImportSpecifier, parseCopiedFrom, repointImport, staleMoleculeImports, suggestCopyName, type IStaleMoleculeImport } from '/_102020_/l2/aura/helpers/moleculeLocalize.js';
 import { executeBeforePromptStream, loadAgent } from '/_102027_/l2/aiAgentOrchestration.js';
 import { createThread, getUserId } from '/_102025_/l2/collabMessagesHelper.js';
 import { addMessages, addOrUpdateTask, getMessage as getStoredMessage, getTask as getStoredTask, getThreadByName } from '/_102025_/l2/collabMessagesIndexedDB.js';
@@ -46,6 +46,9 @@ import { openTaskDetailsTab } from '/_102033_/l2/cbe/runtimeMessagesEnvironment.
 import { getTemporaryContext } from '/_102027_/l2/aiAgentHelper.js';
 import { moleculeTagsIn } from '/_102020_/l2/aura/plugins/editBatchCore.js';
 import { commitPageSource, snapshotPageFile } from '/_102020_/l2/aura/agentEditPage/editPageIo.js';
+
+/** A molecule or page file, by where it lives. */
+type IMoleculeRef = { project: number; folder: string; shortName: string };
 
 // ─── i18n ─────────────────────────────────────────────────────────────
 /// **collab_i18n_start**
@@ -242,6 +245,12 @@ export class ServiceGenome102020 extends ServiceBase {
     private _customizeRun: { base: { project: number; folder: string; shortName: string }; tag: string; files: Array<{ project: number; folder: string; shortName: string }> } | null = null;
     /** The page on screen still imports the library version of the selected molecule, which the project has a copy of. */
     @state() private _staleImport: IStaleImport | null = null;
+    /** "Voltar para a biblioteca" of the applied project copy, as the panel shows it (null = only the button). */
+    @state() private _revert: IRevert | null = null;
+    /** Where the applied project variant was copied from, when it was (null = no button). */
+    @state() private _revertFrom: IRevertFrom | null = null;
+    /** What the way back needs that the panel does not: the copy, its origin and the files that import the copy. */
+    private _revertRun: { copy: IMoleculeRef; origin: IMoleculeRef; files: IMoleculeRef[] } | null = null;
     private _staleImportRun: { files: Array<{ file: { project: number; folder: string; shortName: string }; items: IStaleMoleculeImport[] }> } | null = null;
     private _agentThread: Promise<any> | null = null;
     /** The tag "só nesta página" swapped the element to: its answer stays while that element is selected. */
@@ -434,6 +443,8 @@ export class ServiceGenome102020 extends ServiceBase {
         const deselected = !tag;
         if (!deselected && this._customize?.step !== 'running' && !keepPageDone) { this._customize = null; this._customizeRun = null; this._customizeKeepTag = ''; }
         if (!deselected && this._improve?.step !== 'running') this._improve = null;
+        if (!deselected && this._revert?.step !== 'running') { this._revert = null; this._revertRun = null; }
+        if (this._revert?.step !== 'running') this._revertFrom = null;
         if (!this._staleImport?.busy) { this._staleImport = null; this._staleImportRun = null; }
         // Its catalog belongs to the group that was selected.
         if (!tag || this._extractGroupFromTag(tag) !== this._selectedMoleculeGroup) this._moleculeCatalog.close();
@@ -500,6 +511,7 @@ export class ServiceGenome102020 extends ServiceBase {
         // @ts-ignore
         this.requestUpdate();
         void this._checkStaleImports();
+        void this._checkRevertFrom();
         void this._diagnose('selection changed');
     }
 
@@ -950,7 +962,7 @@ export class ServiceGenome102020 extends ServiceBase {
      * One file importing `from` now imports `to`: true when written, null when it had nothing to change,
      * the reason when it could not. A file that does not compile goes back as it was.
      */
-    private async _repointFile(f: { project: number; folder: string; shortName: string }, from: string, to: string, name: string): Promise<true | null | string> {
+    private async _repointFile(f: { project: number; folder: string; shortName: string }, from: string, to: string, name: string, note = tStudio('versions.moleculeProject', { name })): Promise<true | null | string> {
         try {
             if (isPageInReview(f)) return tStudio('reason.pageInReview');
             const source = await this._readProjectSource(f);
@@ -964,7 +976,7 @@ export class ServiceGenome102020 extends ServiceBase {
                 await commitPageSource(f.project, f.folder, f.shortName, source);
                 return commit.errors[0];
             }
-            notePageEdit(versioned, 'me', tStudio('versions.moleculeProject', { name }));
+            notePageEdit(versioned, 'me', note);
             return true;
         } catch (error) {
             return error instanceof Error ? error.message : String(error);
@@ -997,10 +1009,24 @@ export class ServiceGenome102020 extends ServiceBase {
      * of. One tag, one definition per window: until these imports point at the copy, which version
      * shows depends on what loads first. Checked for the whole page (every molecule import of every
      * file of it), on each selection and each page change.
+     *
+     * Not while "Personalizar" or "Voltar para a biblioteca" runs: halfway through, the pages are
+     * moving between the two versions on purpose, and the warning would offer to undo the run. Both
+     * check again when they end.
      */
+    /** "Personalizar" or "Voltar para a biblioteca" is rewriting the project's imports right now. */
+    private _importsMoving(): boolean {
+        return this._customize?.step === 'running' || this._revert?.step === 'running';
+    }
+
     private async _checkStaleImports(): Promise<void> {
         const project = mls.actualProject;
         if (!project || this._staleImport?.busy) return;
+        if (this._importsMoving()) {
+            this._staleImport = null;
+            this._staleImportRun = null;
+            return;
+        }
         const hasCopy = (folder: string, shortName: string) => {
             const f = mls.stor.files[mls.stor.getKeyToFiles(project, 2, shortName, folder, '.ts')];
             return !!f && f.status !== 'deleted';
@@ -1020,6 +1046,8 @@ export class ServiceGenome102020 extends ServiceBase {
             if (!this._staleImport?.busy) { this._staleImport = null; this._staleImportRun = null; }
             return;
         }
+        // A check that started before a run and ends during it has nothing to say either.
+        if (this._importsMoving()) return;
         const names = [...new Set(files.flatMap((f) => f.items.map((i) => i.shortName)))];
         this._staleImportRun = { files };
         this._staleImport = { name: names.join(', '), busy: false };
@@ -1050,6 +1078,153 @@ export class ServiceGenome102020 extends ServiceBase {
         }
         this._staleImport = null;
         this._staleImportRun = null;
+    }
+
+    // ─── Voltar para a biblioteca ─────────────────────────────────────
+    //
+    // The way back of "Personalizar para o projeto inteiro", in the reverse order: every project file
+    // that imports the copy imports the origin again (the `copiedFrom` line of the copy says which);
+    // the live update runs with the ORIGIN as the edited file, so its module is evaluated again and
+    // its class goes back behind the tag (the origin module may already be in the window's module
+    // cache, and an import of the same URL would not define anything); then the copy's files are
+    // deleted. The copy is deleted LAST and only when no file imports it any more: a page that could
+    // not be rewritten (in AI review, does not compile) would otherwise be left with a broken import.
+
+    /** The applied variant, when it is a copy in the project made from another molecule. */
+    private async _checkRevertFrom(): Promise<void> {
+        const project = mls.actualProject;
+        const value = this._moleculesValue;
+        const file = value ? this._selectedMoleculeFiles[value - 1] : null;
+        if (!project || !file || this._selectedMoleculeOrigins[value! - 1] !== 'project' || file.project !== project) return;
+        const source = await this._readProjectSource({ project: file.project, folder: file.folder, shortName: file.shortName });
+        // The selection may have changed while the source was read.
+        if (this._selectedMoleculeFiles[(this._moleculesValue ?? 0) - 1] !== file) return;
+        const origin = source === null ? null : parseCopiedFrom(source);
+        if (!origin) { this._revertFrom = null; return; }
+        const originFile = mls.stor.files[mls.stor.getKeyToFiles(origin.project, 2, origin.shortName, origin.folder, '.ts')];
+        this._revertFrom = { name: file.shortName, project: origin.project, available: !!originFile && originFile.status !== 'deleted' };
+        this._revertOrigin = origin;
+    }
+
+    private _revertOrigin: IMoleculeRef | null = null;
+
+    private async _onRevertEvent(detail: { action: string }): Promise<void> {
+        switch (detail.action) {
+            case 'open': return this._openRevert();
+            case 'confirm':
+                if (this._agentBusy() || this._revert?.step !== 'confirm' || this._revert.loadingPages) return;
+                return this._runRevert();
+            case 'cancel':
+            case 'dismiss':
+                if (this._revert?.step !== 'running') { this._revert = null; this._revertRun = null; }
+                return;
+        }
+    }
+
+    /** The project files whose source imports `specifier` (local copy first). */
+    private async _projectFilesImporting(specifier: string): Promise<IMoleculeRef[]> {
+        const project = mls.actualProject;
+        if (!project) return [];
+        const candidates = (Object.values(mls.stor.files) as mls.stor.IFileInfo[]).filter((f) => isProjectPageFile(f, project));
+        const files: IMoleculeRef[] = [];
+        for (const f of candidates) {
+            const source = await this._readProjectSource(f);
+            if (source !== null && importsSpecifier(source, specifier)) files.push({ project: f.project, folder: f.folder, shortName: f.shortName });
+        }
+        return files;
+    }
+
+    private async _openRevert(): Promise<void> {
+        const from = this._revertFrom;
+        const origin = this._revertOrigin;
+        const project = mls.actualProject;
+        const value = this._moleculesValue;
+        const file = value ? this._selectedMoleculeFiles[value - 1] : null;
+        if (!from?.available || !origin || !project || !file || file.shortName !== from.name || this._agentBusy()) return;
+        const copy = { project, folder: file.folder, shortName: file.shortName };
+        this._revertRun = { copy, origin, files: [] };
+        this._revert = { name: copy.shortName, origin: String(origin.project), step: 'confirm', pages: [], total: 0, loadingPages: true };
+        const files = await this._projectFilesImporting(moleculeImportSpecifier(copy));
+        // The user may have closed it, or selected something else, while the scan ran.
+        if (this._revert?.step !== 'confirm' || this._revertRun?.copy.shortName !== copy.shortName) return;
+        this._revertRun = { ...this._revertRun, files };
+        this._revert = {
+            ...this._revert,
+            pages: groupByModule(files).map((g) => ({ module: g.module, files: g.files.map((f) => f.shortName) })),
+            total: files.length,
+            loadingPages: false,
+        };
+    }
+
+    private async _runRevert(): Promise<void> {
+        const run = this._revertRun;
+        const view = this._revert;
+        if (!run || !view || view.step !== 'confirm') return;
+        const copySpecifier = moleculeImportSpecifier(run.copy);
+        const originSpecifier = moleculeImportSpecifier(run.origin);
+        const note = tStudio('versions.moleculeLibrary', { name: run.copy.shortName });
+
+        // 1. Every file that imports the copy imports the origin again.
+        const failed: Array<{ name: string; reason: string }> = [];
+        const failedKeys = new Set<string>();
+        const fail = (f: IMoleculeRef, reason: string) => { failed.push({ name: f.shortName, reason }); failedKeys.add(`${f.folder}/${f.shortName}`); };
+        let rewritten = 0;
+        for (let i = 0; i < run.files.length; i++) {
+            const f = run.files[i];
+            this._revert = { ...view, step: 'running', phase: 'pages', index: i + 1 };
+            const outcome = await this._repointFile(f, copySpecifier, originSpecifier, run.copy.shortName, note);
+            if (outcome === true) rewritten++;
+            else if (outcome) fail(f, outcome);
+        }
+        // A file that started importing the copy after the list was made (a page generated meanwhile)
+        // counts too: nothing may still import the copy when it is deleted.
+        for (const f of await this._projectFilesImporting(copySpecifier)) {
+            if (failedKeys.has(`${f.folder}/${f.shortName}`)) continue;
+            const outcome = await this._repointFile(f, copySpecifier, originSpecifier, run.copy.shortName, note);
+            if (outcome === true) rewritten++;
+            else fail(f, outcome ?? tStudio('reason.stillImportsCopy'));
+        }
+        if (failed.length) {
+            this._revert = { ...view, step: 'failed', failed, done: { pages: rewritten, reload: false, published: false } };
+            void this._checkStaleImports();
+            return;
+        }
+
+        // 2. The live update with the origin as the edited file: the page on screen gets its class back.
+        this._revert = { ...view, step: 'running', phase: 'activate' };
+        const live = await this._liveUpdateMolecule(run.origin);
+
+        // 3. The copy's files.
+        this._revert = { ...view, step: 'running', phase: 'delete' };
+        let published = false;
+        const notDeleted: string[] = [];
+        try {
+            const { deleteFile } = await import('/_102027_/l2/libStor.js');
+            // The `.ts` last: it is what makes the copy a variant in the list.
+            for (const extension of ['.defs.ts', '.less', '.html', '.ts']) {
+                const storFile = mls.stor.files[mls.stor.getKeyToFiles(run.copy.project, 2, run.copy.shortName, run.copy.folder, extension)];
+                if (!storFile || storFile.status === 'deleted') continue;
+                if (storFile.status !== 'new') published = true;
+                try {
+                    await deleteFile(storFile);
+                } catch (error) {
+                    notDeleted.push(`${run.copy.shortName}${extension} (${error instanceof Error ? error.message : String(error)})`);
+                }
+            }
+        } catch (error) {
+            notDeleted.push(error instanceof Error ? error.message : String(error));
+        }
+
+        // The list now shows the origin again, without the project badge.
+        this._revert = null;
+        this._revertRun = null;
+        await this._onPreviewSelectedElementChanged(this._oldSelectedTag);
+        this._revert = {
+            ...view,
+            step: 'done',
+            done: { pages: rewritten, reload: !live.ok, liveMessage: live.ok ? undefined : live.message, published, notDeleted },
+        };
+        void this._checkStaleImports();
     }
 
     /**
@@ -1134,7 +1309,8 @@ export class ServiceGenome102020 extends ServiceBase {
     private _agentBusy(): boolean {
         // A creation waiting for its checkpoint still owns the thread: the rest of its steps run there.
         return this._customize?.step === 'running' || this._improve?.step === 'running'
-            || this._create?.step === 'running' || this._create?.step === 'waiting';
+            || this._create?.step === 'running' || this._create?.step === 'waiting'
+            || this._revert?.step === 'running';
     }
 
     private async _runImprove(file: mls.stor.IFileInfo, request: string): Promise<void> {
@@ -2183,6 +2359,9 @@ export class ServiceGenome102020 extends ServiceBase {
                         .customize=${this._customize}
                         .staleImport=${this._staleImport}
                         @molecule-customize=${(e: CustomEvent) => void this._onCustomizeEvent(e.detail)}
+                        .revert=${this._revert}
+                        .revertFrom=${this._revertFrom}
+                        @molecule-revert=${(e: CustomEvent) => void this._onRevertEvent(e.detail)}
                         .improve=${this._improve}
                         @molecule-improve=${(e: CustomEvent) => void this._onImproveEvent(e.detail)}
                         .create=${this._create}
