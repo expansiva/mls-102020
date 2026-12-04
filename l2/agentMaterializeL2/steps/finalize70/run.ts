@@ -57,6 +57,26 @@ export function moduleDefsInfo(identity: M4RunIdentity): Ns5FileInfo {
 export function integrationDefsInfo(identity: M4RunIdentity): Ns5FileInfo {
   return { project: identity.project, level: 4, folder: identity.module, shortName: 'integration', extension: '.defs.ts' };
 }
+export function accessDefsInfo(identity: M4RunIdentity): Ns5FileInfo {
+  return { project: identity.project, level: 4, folder: identity.module, shortName: 'access', extension: '.defs.ts' };
+}
+
+/** actorId → title from l4/<module>/access.defs.ts. Missing file or unreadable export: none (the actorId is the suffix). */
+export function m4ActorTitles(source: string): Record<string, string> {
+  const parsed = extractExportedObject(source);
+  if (!parsed || typeof parsed !== 'object') return {};
+  const list = (parsed as { actors?: unknown }).actors;
+  if (!Array.isArray(list)) return {};
+  const titles: Record<string, string> = {};
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue;
+    const actorId = (item as { actorId?: unknown }).actorId;
+    const title = (item as { title?: unknown }).title;
+    if (typeof actorId !== 'string' || !actorId.trim()) continue;
+    if (typeof title === 'string' && title.trim()) titles[actorId] = title.trim();
+  }
+  return titles;
+}
 
 /** Ids of `externalSystems` on l4/<module>/integration.defs.ts. Missing file, missing field or unreadable export: none. */
 export function m4ExternalSystemIds(source: string): string[] {
@@ -101,6 +121,7 @@ export async function runM4Finalize(identity: M4RunIdentity, port: M4FinalizePor
   const menu = port.exists(menuInfo(identity)) ? await port.readJson<unknown>(menuInfo(identity)) : null;
   const languages = port.exists(moduleDefsInfo(identity)) ? m4ModuleLanguages(await port.read(moduleDefsInfo(identity))) : { productLanguages: [], userLanguage: '' };
   const externalSystemIds = port.exists(integrationDefsInfo(identity)) ? m4ExternalSystemIds(await port.read(integrationDefsInfo(identity))) : [];
+  const actorTitles = port.exists(accessDefsInfo(identity)) ? m4ActorTitles(await port.read(accessDefsInfo(identity))) : {};
   // The project's DS, by name: the module's list in the published app (no file / unreadable = left as it is).
   const dsSource = port.exists(designSystemInfo(identity.project)) ? await port.read(designSystemInfo(identity.project)) : '';
   const designSystems = designSystemNames(themesFromSource(dsSource) ?? []);
@@ -126,7 +147,7 @@ export async function runM4Finalize(identity: M4RunIdentity, port: M4FinalizePor
     for (const item of currentFrontend.pages as Array<{ pageId?: unknown }>) if (typeof item?.pageId === 'string') registered.add(item.pageId);
   }
   const kept = notApproved.filter(pageId => registered.has(pageId));
-  const { entry, changes, navigationAdded, navigationKept, problems } = composeM4ModuleEntry({ ...identity, pages, keepPageIds: kept, menu, ...languages, designSystems, externalSystemIds }, current);
+  const { entry, changes, navigationAdded, navigationKept, problems } = composeM4ModuleEntry({ ...identity, pages, keepPageIds: kept, menu, ...languages, designSystems, externalSystemIds, actorTitles }, current);
   if (index >= 0) client.modules[index] = entry;
   else client.modules.push(entry);
 
@@ -137,7 +158,7 @@ export async function runM4Finalize(identity: M4RunIdentity, port: M4FinalizePor
     pages: pages.map(page => page.pageId), notApproved, kept, navigationAdded, navigationKept, changes: written ? changes : [], written, problems,
   };
   const path = m4OwnedFile(identity, 'finalize70');
-  await port.writeJson(path, { ...receipt, sourcesHash: await sha256Text(JSON.stringify({ pages, menu, languages, externalSystemIds })) });
+  await port.writeJson(path, { ...receipt, sourcesHash: await sha256Text(JSON.stringify({ pages, menu, languages, externalSystemIds, actorTitles })) });
   return { receipt, path: displayPath(path) };
 }
 

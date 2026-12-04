@@ -1,0 +1,442 @@
+{
+  "project": 102047,
+  "module": "ordenServicio",
+  "pages": [
+    {
+      "pageId": "inicio_cliente",
+      "intent": "Mostrar al cliente los presupuestos de sus órdenes de servicio pendientes de aprobar o rechazar, para que identifique de un vistazo qué decisiones tiene pendientes y pueda pasar a Mis órdenes a decidir sobre cada presupuesto.",
+      "sharedActors": [
+        "cliente"
+      ],
+      "needsRecord": false
+    },
+    {
+      "pageId": "inicio_recepcionista",
+      "intent": "Inicio del recepcionista: muestra las órdenes de servicio pendientes de entrega y finalización y da acceso a abrir una nueva orden al recibir un aparato.",
+      "sharedActors": [
+        "recepcionista"
+      ],
+      "needsRecord": false
+    },
+    {
+      "pageId": "inicio_tecnico",
+      "intent": "El técnico consulta de un vistazo las órdenes de servicio pendientes de diagnóstico y presupuesto, y las órdenes por reparar, para decidir por dónde empezar su trabajo.",
+      "sharedActors": [
+        "tecnico"
+      ],
+      "needsRecord": false
+    },
+    {
+      "pageId": "mis_ordenes",
+      "intent": "El cliente consulta el listado de sus propias órdenes de servicio con número, estado, diagnóstico y valor del presupuesto, revisa el detalle de la orden seleccionada y decide aprobar o rechazar el presupuesto para que la orden avance a aprobada o se cierre como rechazada.",
+      "sharedActors": [
+        "cliente",
+        "recepcionista"
+      ],
+      "needsRecord": false
+    },
+    {
+      "pageId": "orden",
+      "intent": "Gestionar una orden de servicio: ver sus datos (cliente, aparato, defecto informado, diagnóstico, piezas, presupuesto y estado), registrar el diagnóstico, las piezas, el presupuesto y la reparación realizada, y entregar el aparato para finalizar la orden.",
+      "sharedActors": [
+        "recepcionista",
+        "tecnico"
+      ],
+      "needsRecord": false
+    },
+    {
+      "pageId": "ordenes_del_cliente",
+      "intent": "Mostrar las órdenes de servicio del cliente seleccionado con su número y estado, y permitir al recepcionista abrir una nueva orden registrando el cliente, el aparato, el defecto informado y las fotos, para dejarla lista para el diagnóstico del técnico.",
+      "sharedActors": [
+        "cliente",
+        "recepcionista"
+      ],
+      "needsRecord": true
+    }
+  ],
+  "menu": {
+    "schemaVersion": "2026-09-20-p2-menu-v2.2",
+    "moduleName": "ordenServicio",
+    "userLanguage": "es",
+    "device": "web",
+    "tree": [
+      {
+        "id": "inicio_recepcionista",
+        "kind": "page",
+        "label": "Inicio",
+        "organisms": [
+          {
+            "kind": "inbox",
+            "text": "Órdenes de servicio pendientes de entrega y finalización, y nuevas órdenes por abrir al recibir un aparato."
+          }
+        ],
+        "action": "new"
+      },
+      {
+        "id": "inicio_tecnico",
+        "kind": "page",
+        "label": "Inicio",
+        "organisms": [
+          {
+            "kind": "inbox",
+            "text": "Órdenes de servicio pendientes de diagnóstico y presupuesto, y órdenes por reparar."
+          }
+        ],
+        "action": "new"
+      },
+      {
+        "id": "inicio_cliente",
+        "kind": "page",
+        "label": "Inicio",
+        "organisms": [
+          {
+            "kind": "inbox",
+            "text": "Presupuestos de tus órdenes de servicio pendientes de aprobar o rechazar."
+          }
+        ],
+        "action": "new"
+      },
+      {
+        "id": "clientes",
+        "kind": "hub",
+        "label": "Clientes",
+        "context": "Cliente",
+        "text": "Elige un cliente para ver sus órdenes o abrir una nueva. Para el cliente, se abre con su propia cuenta ya seleccionada.",
+        "children": [
+          {
+            "id": "ordenes_del_cliente",
+            "kind": "page",
+            "label": "Órdenes de servicio del cliente",
+            "organisms": [
+              {
+                "kind": "list",
+                "text": "Órdenes de servicio de este cliente, con su número y estado."
+              },
+              {
+                "kind": "form",
+                "text": "Abrir una nueva orden de servicio: registra el cliente, el aparato, el defecto informado y las fotos."
+              }
+            ],
+            "action": "new"
+          },
+          {
+            "id": "mis_ordenes",
+            "kind": "page",
+            "label": "Mis órdenes",
+            "organisms": [
+              {
+                "kind": "list",
+                "text": "Tus órdenes de servicio, con número, estado, diagnóstico y valor del presupuesto."
+              },
+              {
+                "kind": "detail",
+                "text": "Detalle de la orden: estado, diagnóstico y valor del presupuesto."
+              },
+              {
+                "kind": "actions",
+                "text": "Aprobar o rechazar el presupuesto de la orden."
+              }
+            ],
+            "action": "new"
+          }
+        ],
+        "action": "new"
+      },
+      {
+        "id": "ordenes_servicio",
+        "kind": "hub",
+        "label": "Órdenes de servicio",
+        "context": "OrdenServicio",
+        "text": "Elige una orden de servicio para diagnosticarla, presupuestarla, repararla o entregarla.",
+        "children": [
+          {
+            "id": "orden",
+            "kind": "page",
+            "label": "Orden de servicio",
+            "organisms": [
+              {
+                "kind": "detail",
+                "text": "Datos de la orden: cliente, aparato, defecto informado, diagnóstico, piezas, presupuesto y estado."
+              },
+              {
+                "kind": "form",
+                "text": "Registrar el diagnóstico, las piezas necesarias con costo interno y el valor del presupuesto; registrar el trabajo de reparación realizado."
+              },
+              {
+                "kind": "actions",
+                "text": "Marcar la orden como lista; entregar el aparato al cliente y finalizar la orden."
+              }
+            ],
+            "action": "new"
+          }
+        ],
+        "action": "new"
+      }
+    ],
+    "authorities": {
+      "actor:recepcionista": [
+        "inicio_recepcionista",
+        "clientes",
+        "ordenes_del_cliente",
+        "ordenes_servicio",
+        "orden"
+      ],
+      "actor:tecnico": [
+        "inicio_tecnico",
+        "ordenes_servicio",
+        "orden"
+      ],
+      "actor:cliente": [
+        "inicio_cliente",
+        "clientes",
+        "mis_ordenes"
+      ]
+    },
+    "meta": {
+      "journeys": {
+        "abrirOrden": [
+          "ordenes_del_cliente"
+        ],
+        "entregarOrden": [
+          "orden"
+        ],
+        "analizarPresupuestar": [
+          "orden"
+        ],
+        "repararOrden": [
+          "orden"
+        ],
+        "decidirPresupuesto": [
+          "mis_ordenes"
+        ],
+        "verOrdenes": [
+          "mis_ordenes"
+        ]
+      },
+      "processes": {
+        "ordenServicio": [
+          "ordenes_del_cliente",
+          "orden",
+          "mis_ordenes"
+        ],
+        "reparacionAprobada": [
+          "mis_ordenes",
+          "orden"
+        ]
+      },
+      "records": {},
+      "placements": [
+        {
+          "journeyId": "abrirOrden",
+          "actorRef": "recepcionista",
+          "placement": "listWithAdd",
+          "pageId": "ordenes_del_cliente",
+          "reason": "El recepcionista administra las órdenes del cliente y abre una nueva desde la lista con el botón '+'."
+        },
+        {
+          "journeyId": "entregarOrden",
+          "actorRef": "recepcionista",
+          "placement": "screenAction",
+          "pageId": "orden",
+          "reason": "El recepcionista entrega el aparato y finaliza la orden que tiene abierta en la pantalla."
+        },
+        {
+          "journeyId": "analizarPresupuestar",
+          "actorRef": "tecnico",
+          "placement": "screenAction",
+          "pageId": "orden",
+          "reason": "El técnico registra el diagnóstico y el presupuesto sobre la orden mostrada."
+        },
+        {
+          "journeyId": "repararOrden",
+          "actorRef": "tecnico",
+          "placement": "screenAction",
+          "pageId": "orden",
+          "reason": "El técnico registra la reparación y marca la orden como lista sobre la orden mostrada."
+        },
+        {
+          "journeyId": "decidirPresupuesto",
+          "actorRef": "cliente",
+          "placement": "screenAction",
+          "pageId": "mis_ordenes",
+          "reason": "El cliente aprueba o rechaza el presupuesto de la orden que está viendo en el portal."
+        },
+        {
+          "journeyId": "verOrdenes",
+          "actorRef": "cliente",
+          "placement": "screenAction",
+          "pageId": "mis_ordenes",
+          "reason": "El cliente consulta el listado y el detalle de sus propias órdenes en el portal."
+        }
+      ],
+      "removed": []
+    }
+  },
+  "productLanguages": [
+    "es"
+  ],
+  "userLanguage": "es",
+  "externalSystemIds": [],
+  "actorTitles": {
+    "recepcionista": "Recepcionista",
+    "tecnico": "Técnico",
+    "cliente": "Cliente"
+  },
+  "current": {
+    "moduleId": "ordenServicio",
+    "basePath": "/ordenServicio",
+    "userLanguage": "es",
+    "navigation": [
+      {
+        "id": "inicio_recepcionista",
+        "label": "Inicio",
+        "href": "/ordenServicio/inicio_recepcionista",
+        "description": "Inicio del recepcionista: muestra las órdenes de servicio pendientes de entrega y finalización y da acceso a abrir una nueva orden al recibir un aparato.",
+        "actors": [
+          "recepcionista"
+        ],
+        "landing": true
+      },
+      {
+        "id": "inicio_tecnico",
+        "label": "Inicio",
+        "href": "/ordenServicio/inicio_tecnico",
+        "description": "El técnico consulta de un vistazo las órdenes de servicio pendientes de diagnóstico y presupuesto, y las órdenes por reparar, para decidir por dónde empezar su trabajo.",
+        "actors": [
+          "tecnico"
+        ],
+        "landing": true
+      },
+      {
+        "id": "inicio_cliente",
+        "label": "Inicio",
+        "href": "/ordenServicio/inicio_cliente",
+        "description": "Mostrar al cliente los presupuestos de sus órdenes de servicio pendientes de aprobar o rechazar, para que identifique de un vistazo qué decisiones tiene pendientes y pueda pasar a Mis órdenes a decidir sobre cada presupuesto.",
+        "actors": [
+          "cliente"
+        ],
+        "landing": true
+      },
+      {
+        "id": "mis_ordenes",
+        "label": "Mis órdenes",
+        "href": "/ordenServicio/mis_ordenes",
+        "description": "El cliente consulta el listado de sus propias órdenes de servicio con número, estado, diagnóstico y valor del presupuesto, revisa el detalle de la orden seleccionada y decide aprobar o rechazar el presupuesto para que la orden avance a aprobada o se cierre como rechazada.",
+        "actors": [
+          "recepcionista",
+          "cliente"
+        ]
+      },
+      {
+        "id": "orden",
+        "label": "Orden de servicio",
+        "href": "/ordenServicio/orden",
+        "description": "Gestionar una orden de servicio: ver sus datos (cliente, aparato, defecto informado, diagnóstico, piezas, presupuesto y estado), registrar el diagnóstico, las piezas, el presupuesto y la reparación realizada, y entregar el aparato para finalizar la orden.",
+        "actors": [
+          "recepcionista",
+          "tecnico"
+        ]
+      }
+    ],
+    "headerLinks": [],
+    "shellMode": "spa",
+    "languages": [
+      "es"
+    ],
+    "designSystems": [
+      "Default",
+      "Canteiro"
+    ],
+    "landings": [
+      {
+        "actorId": "recepcionista",
+        "pageId": "inicio_recepcionista",
+        "route": "/ordenServicio/inicio_recepcionista"
+      },
+      {
+        "actorId": "tecnico",
+        "pageId": "inicio_tecnico",
+        "route": "/ordenServicio/inicio_tecnico"
+      },
+      {
+        "actorId": "cliente",
+        "pageId": "inicio_cliente",
+        "route": "/ordenServicio/inicio_cliente"
+      }
+    ],
+    "frontend": {
+      "layer": "l2",
+      "pages": [
+        {
+          "pageId": "inicio_recepcionista",
+          "route": "/ordenServicio/inicio_recepcionista",
+          "source": "l2/ordenServicio/web/desktop/page11/inicio_recepcionista.ts",
+          "definition": "l2/ordenServicio/web/desktop/page11/inicio_recepcionista.defs.ts",
+          "componentTag": "orden-servicio--web--desktop--page11--inicio_recepcionista-102047",
+          "title": "Inicio",
+          "actors": [
+            "recepcionista"
+          ]
+        },
+        {
+          "pageId": "inicio_tecnico",
+          "route": "/ordenServicio/inicio_tecnico",
+          "source": "l2/ordenServicio/web/desktop/page11/inicio_tecnico.ts",
+          "definition": "l2/ordenServicio/web/desktop/page11/inicio_tecnico.defs.ts",
+          "componentTag": "orden-servicio--web--desktop--page11--inicio_tecnico-102047",
+          "title": "Inicio",
+          "actors": [
+            "tecnico"
+          ]
+        },
+        {
+          "pageId": "inicio_cliente",
+          "route": "/ordenServicio/inicio_cliente",
+          "source": "l2/ordenServicio/web/desktop/page11/inicio_cliente.ts",
+          "definition": "l2/ordenServicio/web/desktop/page11/inicio_cliente.defs.ts",
+          "componentTag": "orden-servicio--web--desktop--page11--inicio_cliente-102047",
+          "title": "Inicio",
+          "actors": [
+            "cliente"
+          ]
+        },
+        {
+          "pageId": "mis_ordenes",
+          "route": "/ordenServicio/mis_ordenes",
+          "source": "l2/ordenServicio/web/desktop/page11/mis_ordenes.ts",
+          "definition": "l2/ordenServicio/web/desktop/page11/mis_ordenes.defs.ts",
+          "componentTag": "orden-servicio--web--desktop--page11--mis_ordenes-102047",
+          "title": "Mis órdenes",
+          "actors": [
+            "recepcionista",
+            "cliente"
+          ]
+        },
+        {
+          "pageId": "orden",
+          "route": "/ordenServicio/orden",
+          "source": "l2/ordenServicio/web/desktop/page11/orden.ts",
+          "definition": "l2/ordenServicio/web/desktop/page11/orden.defs.ts",
+          "componentTag": "orden-servicio--web--desktop--page11--orden-102047",
+          "title": "Orden de servicio",
+          "actors": [
+            "recepcionista",
+            "tecnico"
+          ]
+        },
+        {
+          "pageId": "ordenes_del_cliente",
+          "route": "/ordenServicio/ordenes_del_cliente",
+          "source": "l2/ordenServicio/web/desktop/page11/ordenes_del_cliente.ts",
+          "definition": "l2/ordenServicio/web/desktop/page11/ordenes_del_cliente.defs.ts",
+          "componentTag": "orden-servicio--web--desktop--page11--ordenes_del_cliente-102047",
+          "title": "Órdenes de servicio del cliente",
+          "actors": [
+            "recepcionista",
+            "cliente"
+          ]
+        }
+      ]
+    }
+  }
+}

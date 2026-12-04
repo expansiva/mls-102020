@@ -17,7 +17,12 @@
 //   that needs a record: it leaves the menu and its route stays. Approved pages the navigation does not have are
 //   appended, in plan order, built as on the first generation. A page that exists only in the config stays. The
 //   external-systems item (`external_systems`) is appended when the module declares a system and dropped when it no
-//   longer does.
+//   longer does. The one label an existing item can lose is a repeated one: see actor titles below.
+// - actor titles (l4 access.defs.ts `actors[].title`, or the actorId when the title is missing): after the navigation
+//   is built, on the first generation and on `current`, items that share a label are renamed only when every item in
+//   the group has exactly one actor and those actors differ. Each label becomes `<label> · <title>`. An item with two
+//   or more actors stays, a label that is not repeated stays, and a label that already ends with that suffix is not
+//   extended again. `frontend.pages[].title` follows the item; `description` does not change.
 // - languages: l4 module.defs.ts productLanguages (what Ctrl+Alt+L cycles); userLanguage from the same file;
 // - designSystems: the names of the project's DS, in designSystem.ts order (what the boot picks by name, the header's
 //   DS select and Ctrl+Alt+D cycle) — the L5 → UI save keeps it in step afterwards;
@@ -50,6 +55,8 @@ export interface M4FinalizeSources {
   designSystems?: string[];
   /** Ids from l4 integration `externalSystems`. Absent or empty: no external-systems menu item. */
   externalSystemIds?: string[];
+  /** actorId → title from l4 access.defs.ts. Missing title: the actorId is used. Absent: every suffix is the actorId. */
+  actorTitles?: Readonly<Record<string, string>>;
 }
 
 /** Stable id of the admin link to the platform screen. Not a page of the module. */
@@ -174,6 +181,44 @@ function applyExternalSystemsItem(navigation: M4NavigationItem[], module: string
   };
 }
 
+/** Suffix for a nav item that has exactly one actor. Empty when the item has any other count. */
+function m4ActorLabelSuffix(actors: string[], titles: Readonly<Record<string, string>> | undefined): string {
+  if (actors.length !== 1) return '';
+  const title = titles?.[actors[0]]?.trim();
+  return title || actors[0];
+}
+
+/**
+ * Rename items that share a label when each has one actor and the actors differ.
+ * Mutates `navigation` and the matching `frontend.pages[].title`. Idempotent.
+ */
+function disambiguateRepeatedLabels(navigation: M4NavigationItem[], pages: Array<Record<string, unknown>>, titles: Readonly<Record<string, string>> | undefined): void {
+  const groups = new Map<string, M4NavigationItem[]>();
+  for (const item of navigation) {
+    const list = groups.get(item.label) ?? [];
+    list.push(item);
+    groups.set(item.label, list);
+  }
+  const renamed = new Map<string, string>();
+  for (const [label, items] of groups) {
+    if (items.length < 2) continue;
+    const suffixes = items.map(item => m4ActorLabelSuffix(item.actors ?? [], titles));
+    if (suffixes.some(suffix => !suffix)) continue;
+    if (new Set(suffixes).size !== items.length) continue;
+    for (let i = 0; i < items.length; i += 1) {
+      const mark = ` · ${suffixes[i]}`;
+      if (items[i].label.endsWith(mark)) continue;
+      items[i].label = `${label}${mark}`;
+      renamed.set(items[i].id, items[i].label);
+    }
+  }
+  if (!renamed.size) return;
+  for (const page of pages) {
+    const title = renamed.get(String(page.pageId));
+    if (title) page.title = title;
+  }
+}
+
 /** actor → its pages in the order of its authorities list (a hub gives its children in menu order). */
 export function m4MenuFirstPages(menu: unknown, hubs: Map<string, string[]>): Map<string, string[]> {
   const out = new Map<string, string[]>();
@@ -290,6 +335,7 @@ export function composeM4ModuleEntry(sources: M4FinalizeSources, current?: Recor
   const applied = applyExternalSystemsItem(navigation, module, sources.menu, sources.externalSystemIds ?? []);
   navigation = applied.navigation;
   const problems = applied.problems;
+  disambiguateRepeatedLabels(navigation, pages, sources.actorTitles);
 
   const before = current ?? {};
   const entry: Record<string, unknown> = current ? structuredClone(current) : { moduleId: module };

@@ -1,0 +1,293 @@
+{
+  "project": 102047,
+  "module": "comandaRestaurante",
+  "pages": [
+    {
+      "pageId": "comanda",
+      "intent": "Acompanhar a comanda aberta da mesa: o garçom confere os itens já lançados, lança novos itens do cardápio com quantidade e observação, cancela lançamentos por engano e acompanha o total em tempo real.",
+      "sharedActors": [
+        "garcom"
+      ],
+      "needsRecord": true
+    },
+    {
+      "pageId": "fechar_comanda",
+      "intent": "Permitir que o caixa confira o total e os itens da comanda, aplique um desconto opcional, registre a forma de pagamento e encerre a comanda liberando a mesa.",
+      "sharedActors": [
+        "caixa"
+      ],
+      "needsRecord": true
+    },
+    {
+      "pageId": "inicio_caixa",
+      "intent": "Mostra ao caixa as comandas abertas com o total de cada uma, para que ele acompanhe o que ainda precisa ser encerrado e priorize o fechamento das mesas.",
+      "sharedActors": [
+        "caixa"
+      ],
+      "needsRecord": false
+    },
+    {
+      "pageId": "inicio_garcom",
+      "intent": "Dar ao garçom, logo ao abrir o aplicativo, uma visão imediata do movimento do salão: quantas mesas estão ocupadas e o total das comandas abertas, para que ele decida por onde começar o atendimento sem precisar abrir listas.",
+      "sharedActors": [
+        "garcom"
+      ],
+      "needsRecord": false
+    }
+  ],
+  "menu": {
+    "schemaVersion": "2026-09-20-p2-menu-v2.2",
+    "moduleName": "comandaRestaurante",
+    "userLanguage": "pt-BR",
+    "device": "web",
+    "tree": [
+      {
+        "id": "inicio_garcom",
+        "kind": "page",
+        "label": "Início",
+        "organisms": [
+          {
+            "kind": "highlights",
+            "text": "Acompanhe as mesas ocupadas e o total das comandas abertas."
+          }
+        ],
+        "action": "new"
+      },
+      {
+        "id": "mesas",
+        "kind": "hub",
+        "label": "Mesas",
+        "context": "Table",
+        "text": "Escolha a mesa para abrir a comanda ou ver o que está sendo consumido.",
+        "children": [
+          {
+            "id": "comanda",
+            "kind": "page",
+            "label": "Comanda",
+            "organisms": [
+              {
+                "kind": "list",
+                "text": "Veja os itens já lançados na comanda da mesa."
+              },
+              {
+                "kind": "form",
+                "text": "Lance um item do cardápio com quantidade e observação."
+              },
+              {
+                "kind": "actions",
+                "text": "Abra a comanda da mesa e cancele um item lançado por engano."
+              },
+              {
+                "kind": "summary",
+                "text": "Confira o total da comanda."
+              }
+            ],
+            "action": "new"
+          }
+        ],
+        "action": "new"
+      },
+      {
+        "id": "inicio_caixa",
+        "kind": "page",
+        "label": "Início",
+        "organisms": [
+          {
+            "kind": "highlights",
+            "text": "Acompanhe as comandas abertas e o total de cada uma."
+          }
+        ],
+        "action": "new"
+      },
+      {
+        "id": "comandas",
+        "kind": "hub",
+        "label": "Comandas abertas",
+        "context": "Tab",
+        "text": "Escolha a comanda aberta para conferir o total e encerrar.",
+        "children": [
+          {
+            "id": "fechar_comanda",
+            "kind": "page",
+            "label": "Fechar comanda",
+            "organisms": [
+              {
+                "kind": "summary",
+                "text": "Confira o total da comanda e os subtotais dos itens."
+              },
+              {
+                "kind": "detail",
+                "text": "Veja os itens consumidos."
+              },
+              {
+                "kind": "form",
+                "text": "Aplique desconto e registre a forma de pagamento."
+              },
+              {
+                "kind": "actions",
+                "text": "Encerre a comanda e libere a mesa."
+              }
+            ],
+            "action": "new"
+          }
+        ],
+        "action": "new"
+      }
+    ],
+    "authorities": {
+      "actor:garcom": [
+        "inicio_garcom",
+        "mesas"
+      ],
+      "actor:caixa": [
+        "inicio_caixa",
+        "comandas"
+      ]
+    },
+    "meta": {
+      "journeys": {
+        "openTabAndAddItems": [
+          "comanda"
+        ],
+        "cancelTabItem": [
+          "comanda"
+        ],
+        "closeTab": [
+          "fechar_comanda"
+        ]
+      },
+      "processes": {},
+      "records": {},
+      "placements": [
+        {
+          "journeyId": "openTabAndAddItems",
+          "actorRef": "garcom",
+          "placement": "screenAction",
+          "pageId": "comanda",
+          "reason": "Ao escolher uma mesa, o garçom abre a comanda e lança os itens consumidos na tela da comanda."
+        },
+        {
+          "journeyId": "cancelTabItem",
+          "actorRef": "garcom",
+          "placement": "screenAction",
+          "pageId": "comanda",
+          "reason": "Na tela da comanda, o garçom revisa os itens e cancela um lançamento feito por engano."
+        },
+        {
+          "journeyId": "closeTab",
+          "actorRef": "caixa",
+          "placement": "screenAction",
+          "pageId": "fechar_comanda",
+          "reason": "Na tela de fechamento, o caixa confere o total, aplica desconto, registra o pagamento e encerra a comanda."
+        }
+      ],
+      "removed": []
+    }
+  },
+  "productLanguages": [
+    "pt-BR"
+  ],
+  "userLanguage": "pt-BR",
+  "externalSystemIds": [],
+  "actorTitles": {
+    "garcom": "Garçom",
+    "caixa": "Caixa"
+  },
+  "current": {
+    "moduleId": "comandaRestaurante",
+    "basePath": "/comandaRestaurante",
+    "userLanguage": "pt-BR",
+    "navigation": [
+      {
+        "id": "inicio_garcom",
+        "label": "Início",
+        "href": "/comandaRestaurante/inicio_garcom",
+        "description": "Dar ao garçom, logo ao abrir o aplicativo, uma visão imediata do movimento do salão: quantas mesas estão ocupadas e o total das comandas abertas, para que ele decida por onde começar o atendimento sem precisar abrir listas.",
+        "actors": [
+          "garcom"
+        ],
+        "landing": true
+      },
+      {
+        "id": "inicio_caixa",
+        "label": "Início",
+        "href": "/comandaRestaurante/inicio_caixa",
+        "description": "Mostra ao caixa as comandas abertas com o total de cada uma, para que ele acompanhe o que ainda precisa ser encerrado e priorize o fechamento das mesas.",
+        "actors": [
+          "caixa"
+        ],
+        "landing": true
+      }
+    ],
+    "headerLinks": [],
+    "shellMode": "spa",
+    "languages": [
+      "pt-BR"
+    ],
+    "designSystems": [
+      "Default",
+      "Canteiro"
+    ],
+    "landings": [
+      {
+        "actorId": "garcom",
+        "pageId": "inicio_garcom",
+        "route": "/comandaRestaurante/inicio_garcom"
+      },
+      {
+        "actorId": "caixa",
+        "pageId": "inicio_caixa",
+        "route": "/comandaRestaurante/inicio_caixa"
+      }
+    ],
+    "frontend": {
+      "layer": "l2",
+      "pages": [
+        {
+          "pageId": "inicio_garcom",
+          "route": "/comandaRestaurante/inicio_garcom",
+          "source": "l2/comandaRestaurante/web/desktop/page11/inicio_garcom.ts",
+          "definition": "l2/comandaRestaurante/web/desktop/page11/inicio_garcom.defs.ts",
+          "componentTag": "comanda-restaurante--web--desktop--page11--inicio_garcom-102047",
+          "title": "Início",
+          "actors": [
+            "garcom"
+          ]
+        },
+        {
+          "pageId": "inicio_caixa",
+          "route": "/comandaRestaurante/inicio_caixa",
+          "source": "l2/comandaRestaurante/web/desktop/page11/inicio_caixa.ts",
+          "definition": "l2/comandaRestaurante/web/desktop/page11/inicio_caixa.defs.ts",
+          "componentTag": "comanda-restaurante--web--desktop--page11--inicio_caixa-102047",
+          "title": "Início",
+          "actors": [
+            "caixa"
+          ]
+        },
+        {
+          "pageId": "comanda",
+          "route": "/comandaRestaurante/comanda",
+          "source": "l2/comandaRestaurante/web/desktop/page11/comanda.ts",
+          "definition": "l2/comandaRestaurante/web/desktop/page11/comanda.defs.ts",
+          "componentTag": "comanda-restaurante--web--desktop--page11--comanda-102047",
+          "title": "Comanda",
+          "actors": [
+            "garcom"
+          ]
+        },
+        {
+          "pageId": "fechar_comanda",
+          "route": "/comandaRestaurante/fechar_comanda",
+          "source": "l2/comandaRestaurante/web/desktop/page11/fechar_comanda.ts",
+          "definition": "l2/comandaRestaurante/web/desktop/page11/fechar_comanda.defs.ts",
+          "componentTag": "comanda-restaurante--web--desktop--page11--fechar_comanda-102047",
+          "title": "Fechar comanda",
+          "actors": [
+            "caixa"
+          ]
+        }
+      ]
+    }
+  }
+}
