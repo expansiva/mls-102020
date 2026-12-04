@@ -66,6 +66,7 @@ import {
   type IMoleculePropRow,
   type PropWrite,
 } from '/_102020_/l2/aura/studio/studioMoleculeProps.js';
+import { projectedSlotText, slotHint, slotTagsOf } from '/_102020_/l2/aura/studio/studioSlotHint.js';
 import {
   dataAttributesOf,
   loadGroupConfiguration,
@@ -359,30 +360,6 @@ const MEDIA_SOURCE_TAG = MEDIA_SOURCE_SLOT.toUpperCase();
 
 /** Long enough for a molecule's debounced slot re-render to land before its player reloads. */
 const MEDIA_RELOAD_DELAY_MS = 120;
-
-function slotTagsOf(el: Element): Set<string> | null {
-  const tags = (el as unknown as { slotTags?: unknown }).slotTags;
-  if (!Array.isArray(tags) || !tags.length) return null;
-  return new Set(tags.map((tag) => String(tag).toUpperCase()));
-}
-
-/**
- * What tells a slot from its same-name siblings in the panel's tree, cut short.
- *
- * A naming attribute first: a `<Tab title="…">` is named by its `title`, and its text is the tab's
- * CONTENT — two tabs with the same paragraph would read the same. Otherwise the slot's own text (a
- * `<TableHead>`'s is its column title), only for a slot with no slot inside it: a `<TableRow>` would
- * read as all of its cells glued together.
- */
-function slotHint(el: HTMLElement, tags: Set<string>): string {
-  const cut = (text: string): string => (text.length > 24 ? `${text.slice(0, 24)}…` : text);
-  for (const attribute of ['title', 'label']) {
-    const named = (el.getAttribute(attribute) ?? '').replace(/\s+/gu, ' ').trim();
-    if (named) return cut(named);
-  }
-  if (Array.from(el.children).some((child) => tags.has(child.tagName))) return '';
-  return cut((el.textContent ?? '').replace(/\s+/gu, ' ').trim());
-}
 
 function anchorPathOf(anchor: ClassAnchor | null): IDomPathStep[] | null {
   if (!anchor || anchor.kind === 'occurrence') return null;
@@ -2701,7 +2678,7 @@ export class StudioEditor {
       if (!declared) break;
       const name = names.find((tag) => tag.toUpperCase() === el.tagName) ?? el.tagName.toLowerCase();
       const side: ISlotSide = {
-        el, name, index: 0, depth: this.slotDepth(el, molecule), hint: slotHint(el, declared),
+        el, name, index: 0, depth: this.slotDepth(el, molecule), hint: slotHint(el, declared, () => projectedSlotText(molecule, el)),
         literal: el.getAttribute('data-class') ?? '', file: null, anchor: null,
         order: order.find((entry) => entry.slot.toUpperCase() === el.tagName) ?? null,
       };

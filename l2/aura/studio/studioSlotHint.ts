@@ -1,0 +1,68 @@
+/// <mls fileReference="_102020_/l2/aura/studio/studioSlotHint.ts" enhancement="_blank" />
+// What names a molecule's slot element in the picker's Slots tree — the tag name alone reads
+// `TableHead 1, 2, 3`; the hint is what tells them apart (`Nome`, `Tarefas abertas`).
+
+/** The slot tags a molecule declares (`slotTags`), upper-cased as `tagName` reads; null when it declares none. */
+export function slotTagsOf(el: Element): Set<string> | null {
+  const tags = (el as unknown as { slotTags?: unknown }).slotTags;
+  if (!Array.isArray(tags) || !tags.length) return null;
+  return new Set(tags.map((tag) => String(tag).toUpperCase()));
+}
+
+/** The molecule a node belongs to: its nearest ancestor that declares slot tags. */
+export function ownerMolecule(node: Element): Element | null {
+  for (let at = node.parentElement; at; at = at.parentElement) {
+    if (slotTagsOf(at)) return at;
+  }
+  return null;
+}
+
+/**
+ * What tells a slot from its same-name siblings in the panel's tree, cut short.
+ *
+ * A naming attribute first: a `<Tab title="…">` is named by its `title`, and its text is the tab's
+ * CONTENT — two tabs with the same paragraph would read the same. Otherwise the slot's own text (a
+ * `<TableHead>`'s is its column title), only for a slot with no slot inside it: a `<TableRow>` would
+ * read as all of its cells glued together.
+ *
+ * A LIVE slot's children were moved into what the molecule renders, so the element itself is empty:
+ * `projected` answers the text the molecule shows for it (see projectedSlotText).
+ */
+export function slotHint(el: HTMLElement, tags: Set<string>, projected: () => string = () => ''): string {
+  const cut = (text: string): string => (text.length > 24 ? `${text.slice(0, 24)}…` : text);
+  const tidy = (text: string): string => text.replace(/\s+/gu, ' ').trim();
+  for (const attribute of ['title', 'label']) {
+    const named = tidy(el.getAttribute(attribute) ?? '');
+    if (named) return cut(named);
+  }
+  if (Array.from(el.children).some((child) => tags.has(child.tagName))) return '';
+  const own = tidy(el.textContent ?? '');
+  if (own) return cut(own);
+  try {
+    return cut(tidy(projected()));
+  } catch {
+    // A molecule mid-update answers nothing useful; the hint just stays empty.
+    return '';
+  }
+}
+
+/**
+ * The text a molecule shows for one of its slot elements after projecting it.
+ *
+ * A slot projected by element (`renderLiveSlotFrom`, a table's header and cells) is answered by the
+ * molecule itself (`getLiveText`, the same read its sorting uses). A slot projected by its tag name
+ * (`renderLiveSlot`) has one anchor per tag, so only a slot with no same-name sibling can be matched
+ * to it. Empty when nothing was projected.
+ */
+export function projectedSlotText(molecule: Element, el: Element): string {
+  const getLiveText = (molecule as unknown as { getLiveText?: (source: Element) => string }).getLiveText;
+  const byRef = typeof getLiveText === 'function' ? getLiveText.call(molecule, el) : '';
+  if (byRef && byRef.trim()) return byRef;
+  const sameName = Array.from(el.parentElement?.children ?? []).filter((child) => child.tagName === el.tagName);
+  if (sameName.length > 1) return '';
+  const name = el.tagName.toUpperCase();
+  const anchor = Array.from(molecule.querySelectorAll('[data-ml-live-slot]'))
+    .find((candidate) => (candidate.getAttribute('data-ml-live-slot') ?? '').toUpperCase() === name && ownerMolecule(candidate) === molecule);
+  // Element.textContent joins text nodes only — Lit's comment markers stay out.
+  return anchor?.textContent ?? '';
+}
