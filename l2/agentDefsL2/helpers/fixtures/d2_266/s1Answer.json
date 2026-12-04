@@ -1,0 +1,621 @@
+{
+ "types": [
+  {
+   "name": "Pieza",
+   "fields": [
+    {
+     "name": "descripcion",
+     "type": "string",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.details.piezas.descripcion"
+      ]
+     }
+    },
+    {
+     "name": "cantidad",
+     "type": "number",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.details.piezas.cantidad"
+      ]
+     }
+    },
+    {
+     "name": "costoInterno",
+     "type": "number",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.details.piezas.costoInterno"
+      ]
+     }
+    }
+   ],
+   "description": "Pieza necesaria para la reparación de la orden: descripción, cantidad y costo interno."
+  },
+  {
+   "name": "Aparato",
+   "fields": [
+    {
+     "name": "tipo",
+     "type": "string",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.details.aparato.tipo"
+      ]
+     }
+    },
+    {
+     "name": "marca",
+     "type": "string",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.details.aparato.marca"
+      ]
+     }
+    },
+    {
+     "name": "modelo",
+     "type": "string",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.details.aparato.modelo"
+      ]
+     },
+     "optional": true
+    },
+    {
+     "name": "numeroSerie",
+     "type": "string",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.details.aparato.numeroSerie"
+      ]
+     },
+     "optional": true
+    },
+    {
+     "name": "accesorios",
+     "type": "string",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.details.aparato.accesorios"
+      ]
+     },
+     "optional": true
+    }
+   ],
+   "description": "Datos del aparato entregado para reparación: tipo, marca, modelo, número de serie y accesorios."
+  },
+  {
+   "name": "ClienteResumen",
+   "fields": [
+    {
+     "name": "nombre",
+     "type": "string",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "Cliente.details.identification.name"
+      ]
+     }
+    },
+    {
+     "name": "tipoDocumento",
+     "type": "'SSN' | 'EIN' | 'Passport' | 'DriversLicense' | 'NationalId' | 'CPF' | 'CNPJ' | 'VAT' | 'Other'",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "Cliente.details.identification.docType"
+      ]
+     },
+     "optional": true
+    },
+    {
+     "name": "documento",
+     "type": "string",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "Cliente.details.identification.docId"
+      ]
+     },
+     "optional": true
+    }
+   ],
+   "description": "Identificación del cliente de la orden: nombre, tipo de documento y número de documento."
+  },
+  {
+   "name": "DatosOrden",
+   "fields": [
+    {
+     "name": "fechaApertura",
+     "type": "string",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.details.fechaApertura"
+      ]
+     }
+    },
+    {
+     "name": "fechaEntrega",
+     "type": "string",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.details.fechaEntrega"
+      ]
+     },
+     "optional": true
+    },
+    {
+     "name": "aparato",
+     "type": "Aparato",
+     "origin": null
+    },
+    {
+     "name": "defectoInformado",
+     "type": "string",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.details.defectoInformado"
+      ]
+     }
+    },
+    {
+     "name": "diagnostico",
+     "type": "string",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.details.diagnostico"
+      ]
+     },
+     "optional": true
+    },
+    {
+     "name": "piezas",
+     "type": "Pieza[]",
+     "origin": null
+    },
+    {
+     "name": "valorPresupuesto",
+     "type": "number",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.details.valorPresupuesto"
+      ]
+     },
+     "optional": true
+    },
+    {
+     "name": "reparacionRealizada",
+     "type": "string",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.details.reparacionRealizada"
+      ]
+     },
+     "optional": true
+    },
+    {
+     "name": "anotaciones",
+     "type": "string",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.details.anotaciones"
+      ]
+     },
+     "optional": true
+    }
+   ],
+   "description": "Datos operativos de la orden: fechas, aparato, defecto informado, diagnóstico, piezas, presupuesto, reparación realizada y anotaciones."
+  },
+  {
+   "name": "OrdenDetalle",
+   "fields": [
+    {
+     "name": "id",
+     "type": "string",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.id"
+      ]
+     }
+    },
+    {
+     "name": "version",
+     "type": "number",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.version"
+      ]
+     }
+    },
+    {
+     "name": "numero",
+     "type": "string",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.numero"
+      ]
+     }
+    },
+    {
+     "name": "status",
+     "type": "'abierta' | 'presupuestada' | 'aprobada' | 'rechazada' | 'lista' | 'finalizada'",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.status"
+      ]
+     }
+    },
+    {
+     "name": "details",
+     "type": "DatosOrden",
+     "origin": null
+    },
+    {
+     "name": "cliente",
+     "type": "ClienteResumen",
+     "origin": null
+    }
+   ],
+   "description": "Orden de servicio completa con su cliente, aparato, piezas y estado."
+  }
+ ],
+ "bindings": {
+  "updates": [
+   {
+    "mode": "upsert",
+    "state": "obtenerOrden.orden",
+    "endpoint": "presupuestarOrden"
+   },
+   {
+    "mode": "upsert",
+    "state": "obtenerOrden.orden",
+    "endpoint": "marcarListaOrden"
+   },
+   {
+    "mode": "upsert",
+    "state": "obtenerOrden.orden",
+    "endpoint": "entregarOrden"
+   }
+  ],
+  "commands": [
+   {
+    "endpoint": "presupuestarOrden",
+    "refreshes": []
+   },
+   {
+    "endpoint": "marcarListaOrden",
+    "refreshes": []
+   },
+   {
+    "endpoint": "entregarOrden",
+    "refreshes": []
+   }
+  ],
+  "journeys": [
+   {
+    "step": "analizarPresupuestar/inspeccionarAparato",
+    "endpoints": [
+     "obtenerOrden"
+    ],
+    "organisms": [
+     "detalleOrden"
+    ],
+    "continuesIn": ""
+   },
+   {
+    "step": "analizarPresupuestar/localizarOrden",
+    "endpoints": [],
+    "organisms": [],
+    "continuesIn": "orden"
+   },
+   {
+    "step": "analizarPresupuestar/registrarPresupuesto",
+    "endpoints": [
+     "presupuestarOrden"
+    ],
+    "organisms": [
+     "registroTecnico"
+    ],
+    "continuesIn": ""
+   },
+   {
+    "step": "entregarOrden/finalizarOrden",
+    "endpoints": [
+     "entregarOrden"
+    ],
+    "organisms": [
+     "accionesEntrega"
+    ],
+    "continuesIn": ""
+   },
+   {
+    "step": "entregarOrden/localizarOrden",
+    "endpoints": [],
+    "organisms": [],
+    "continuesIn": "orden"
+   },
+   {
+    "step": "entregarOrden/revisarOrden",
+    "endpoints": [
+     "obtenerOrden"
+    ],
+    "organisms": [
+     "detalleOrden"
+    ],
+    "continuesIn": ""
+   },
+   {
+    "step": "repararOrden/localizarOrden",
+    "endpoints": [],
+    "organisms": [],
+    "continuesIn": "orden"
+   },
+   {
+    "step": "repararOrden/marcarLista",
+    "endpoints": [
+     "marcarListaOrden"
+    ],
+    "organisms": [
+     "registroTecnico"
+    ],
+    "continuesIn": ""
+   },
+   {
+    "step": "repararOrden/revisarDiagnostico",
+    "endpoints": [
+     "obtenerOrden"
+    ],
+    "organisms": [
+     "detalleOrden"
+    ],
+    "continuesIn": ""
+   }
+  ],
+  "organisms": [
+   {
+    "reads": "obtenerOrden.orden",
+    "organism": "detalleOrden"
+   },
+   {
+    "reads": "obtenerOrden.orden",
+    "organism": "registroTecnico"
+   },
+   {
+    "reads": "obtenerOrden.orden",
+    "organism": "accionesEntrega"
+   }
+  ],
+  "selections": []
+ },
+ "endpoints": [
+  {
+   "id": "obtenerOrden",
+   "kind": "qry",
+   "when": "onLoad",
+   "input": [
+    {
+     "name": "ordenId",
+     "type": "string",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.id"
+      ]
+     }
+    }
+   ],
+   "jsdoc": {
+    "input": "ordenId: identificador de la orden de servicio que se va a cargar.",
+    "output": "La orden completa en su estado actual, con su cliente resumido, el aparato, las piezas, el presupuesto, la reparación realizada y las anotaciones.",
+    "purpose": "Carga la orden de servicio completa que muestra la pantalla: datos del cliente, del aparato, defecto informado, diagnóstico, piezas, presupuesto, reparación realizada y estado.",
+    "processing": "Lee la orden por su id y compone el registro completo: cabecera, datos operativos, el cliente vinculado y la lista de piezas en su estado actual. No aplica ocultamientos ni filtros: el recepcionista y el técnico tienen acceso al registro completo."
+   },
+   "rules": [],
+   "output": [
+    {
+     "name": "orden",
+     "type": "OrdenDetalle",
+     "origin": null
+    }
+   ]
+  },
+  {
+   "id": "presupuestarOrden",
+   "kind": "cmd",
+   "when": "presupuestar",
+   "input": [
+    {
+     "name": "ordenId",
+     "type": "string",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.id"
+      ]
+     }
+    },
+    {
+     "name": "version",
+     "type": "number",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.version"
+      ]
+     }
+    },
+    {
+     "name": "diagnostico",
+     "type": "string",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.details.diagnostico"
+      ]
+     }
+    },
+    {
+     "name": "piezas",
+     "type": "Pieza[]",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.details.piezas"
+      ]
+     }
+    },
+    {
+     "name": "valorPresupuesto",
+     "type": "number",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.details.valorPresupuesto"
+      ]
+     }
+    }
+   ],
+   "jsdoc": {
+    "input": "ordenId y version identifican la orden y su versión para concurrencia; diagnostico, piezas y valorPresupuesto son el contenido del presupuesto que se registra.",
+    "output": "La orden completa en su nuevo estado presupuestada, con el diagnóstico, las piezas y el valor del presupuesto registrados.",
+    "purpose": "Registra el diagnóstico, las piezas necesarias con costo interno y el valor del presupuesto, y deja la orden en estado presupuestada.",
+    "processing": "Ejecuta la transición presupuestar: la orden pasa de abierta a presupuestada y se registran el diagnóstico, las piezas con costo interno y el valor del presupuesto. No aplica reglas adicionales para los actores de esta pantalla."
+   },
+   "rules": [],
+   "output": [
+    {
+     "name": "orden",
+     "type": "OrdenDetalle",
+     "origin": null
+    }
+   ],
+   "writes": "OrdenServicio.presupuestar"
+  },
+  {
+   "id": "marcarListaOrden",
+   "kind": "cmd",
+   "when": "marcarLista",
+   "input": [
+    {
+     "name": "ordenId",
+     "type": "string",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.id"
+      ]
+     }
+    },
+    {
+     "name": "version",
+     "type": "number",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.version"
+      ]
+     }
+    },
+    {
+     "name": "reparacionRealizada",
+     "type": "string",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.details.reparacionRealizada"
+      ]
+     }
+    },
+    {
+     "name": "anotaciones",
+     "type": "string",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.details.anotaciones"
+      ]
+     }
+    }
+   ],
+   "jsdoc": {
+    "input": "ordenId y version identifican la orden y su versión para concurrencia; reparacionRealizada y anotaciones son el trabajo y las anotaciones internas que se registran.",
+    "output": "La orden completa en su nuevo estado lista, con la reparación realizada y las anotaciones registradas.",
+    "purpose": "Registra el trabajo de reparación realizado y las anotaciones internas, y deja la orden en estado lista para entrega.",
+    "processing": "Ejecuta la transición marcarLista: la orden pasa de aprobada a lista y se registran la reparación realizada y las anotaciones. No aplica reglas adicionales para los actores de esta pantalla."
+   },
+   "rules": [],
+   "output": [
+    {
+     "name": "orden",
+     "type": "OrdenDetalle",
+     "origin": null
+    }
+   ],
+   "writes": "OrdenServicio.marcarLista"
+  },
+  {
+   "id": "entregarOrden",
+   "kind": "cmd",
+   "when": "entregar",
+   "input": [
+    {
+     "name": "ordenId",
+     "type": "string",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.id"
+      ]
+     }
+    },
+    {
+     "name": "version",
+     "type": "number",
+     "origin": {
+      "kind": "field",
+      "paths": [
+       "OrdenServicio.version"
+      ]
+     }
+    }
+   ],
+   "jsdoc": {
+    "input": "ordenId y version identifican la orden y su versión para concurrencia.",
+    "output": "La orden completa en su nuevo estado finalizada, con la fecha de entrega registrada.",
+    "purpose": "Registra la entrega del aparato al cliente y finaliza la orden.",
+    "processing": "Ejecuta la transición entregar: la orden pasa de lista a finalizada y se registra la fecha de entrega. No aplica reglas adicionales para los actores de esta pantalla."
+   },
+   "rules": [],
+   "output": [
+    {
+     "name": "orden",
+     "type": "OrdenDetalle",
+     "origin": null
+    }
+   ],
+   "writes": "OrdenServicio.entregar"
+  }
+ ]
+}

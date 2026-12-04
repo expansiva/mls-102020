@@ -1,0 +1,4 @@
+d2_266 s1: s1Answer.json is the recorded bff55 answer orden-2 (raw arguments) of mls-102047/l2/ordenServicio/pipeline/agentDefsL2/bff55/responses/orden-2.json,
+s1ContextInput.json is the input of d2BffContextFrom for page orden (L4 of mls-102047 at 2b40ca2e, bench copy /tmp/d2_266/w47; only the journeys the menu links to the page).
+s1Cases.json names the command, the leaf and the object-node token, so the test carries no module text.
+Tests read these files, never the live 102047 tree.

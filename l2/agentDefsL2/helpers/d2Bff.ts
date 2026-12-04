@@ -918,7 +918,7 @@ export function checkD2Bff(design: D2BffDesign, context: D2BffCheckContext): D2B
       if (alien.length) warn('D2_BFF_COMMAND_INPUT', `endpoints.${command.id}.input`, `command ${command.id} (${command.writes}) carries ${alien.join(', ')}, which is not an edit of its organism (${[...split.edits].join(', ')}).`);
     }
     const missing = d2WriteRequiredInput(pageWrite, context.entities, split ? [] : edits, context.external).filter(token => token.includes('.')
-      ? !carried.some(origin => covers(origin, token)) && !relatedCover(token)
+      ? !carried.some(origin => covers(origin, token)) && !relatedCover(token) && !objectNodeCarried(token, carried, context.entities)
       : !leaves.some(item => item.leaf.name === token));
     if (missing.length) add('D2_BFF_COMMAND_INPUT', `endpoints.${command.id}.input`, commandInputMessage(command, pageWrite, context, missing));
   }
@@ -1064,6 +1064,12 @@ export function d2ReadCovered(path: string, origins: readonly string[], entities
   if (origins.some(origin => covers(origin, path))) return true;
   const leaves = ontologyLeaves(entities[entityOf(path)], path);
   return !!leaves?.length && leaves.every(leaf => origins.some(origin => covers(origin, leaf)));
+}
+
+/** d2_266: a command input token that is an ontology object node (a collection or not) is carried by at least one leaf under it. */
+function objectNodeCarried(token: string, carried: readonly string[], entities: Record<string, Ns5OntologyAnyEntity>): boolean {
+  const leaves = ontologyLeaves(entities[entityOf(token)], token);
+  return !!leaves?.length && leaves.some(leaf => carried.some(origin => origin.startsWith(`${token}.`) && covers(origin, leaf)));
 }
 
 function fieldAt(entity: Ns5OntologyAnyEntity | undefined, path: string): SliceField | undefined {
