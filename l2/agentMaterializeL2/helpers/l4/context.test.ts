@@ -6,7 +6,7 @@ import test from 'node:test';
 import type { Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 import { parseL2Contract } from '/_102020_/l2/agentMaterializeL2/helpers/defs/contract.js';
 import { parseL2Shared } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
-import { l4RefsOf, parseL4Literal, readL4Module, renderL4Slice, resolveL4Refs, sliceL4ForPage, type L4Port } from '/_102020_/l2/agentMaterializeL2/helpers/l4/context.js';
+import { buildL4Module, l4RefsOf, parseL4Literal, readL4Module, renderL4Slice, resolveL4Refs, sliceL4ForPage, type L4Port } from '/_102020_/l2/agentMaterializeL2/helpers/l4/context.js';
 
 const root = new URL('../../../../../mls-102047/', import.meta.url);
 const path = (info: Ns5FileInfo) => new URL(`l${info.level}/${info.folder}/${info.shortName}${info.extension}`, root);
@@ -124,4 +124,18 @@ test('the display mark of a field is written in the slice line; no mark: the lin
   assert.deepEqual(ignored.flagged, []);
   assert.equal(ignored.text, text(plain), 'a value outside the two is ignored');
   assert.ok(plain.entities.every(entity => entity.fields.every(field => field.display === undefined)));
+});
+
+test('a required field filled by the system is marked in the slice line as filled by the system and never in a form; without the mark the line is unchanged', () => {
+  const entity = (extra: Record<string, unknown>) => ({ entityId: 'Item', title: 'Item', record: { fields: { code: { type: 'string', title: 'Code', required: true, ...extra } } } });
+  const text = (l4: ReturnType<typeof buildL4Module>) => renderL4Slice({ ...l4, journeys: [], actors: [], wide: false });
+  const plain = buildL4Module(null, [entity({})], null, [], null);
+  const marked = buildL4Module(null, [entity({ filledBy: 'system' })], null, [], null);
+  assert.equal(marked.entities[0].fields[0].filledBy, 'system');
+  assert.equal(plain.entities[0].fields[0].filledBy, undefined);
+  const line = text(marked).split('\n').filter(item => item.includes('`code`'));
+  assert.deepEqual(line, ['  - `code` (string, filled by the system, never in a form, required) — Code']);
+  assert.equal(text(plain).includes('filled by the system'), false);
+  assert.equal(text(marked).replace(', filled by the system, never in a form', ''), text(plain), 'the only difference is the note on that line');
+  assert.equal(buildL4Module(null, [entity({ filledBy: 'user' })], null, [], null).entities[0].fields[0].filledBy, undefined, 'another value is ignored');
 });
