@@ -1,0 +1,25 @@
+[
+  {
+    "grantId": "administraRepositorioConteudo",
+    "actorRef": "administrador",
+    "title": "Administração do repositório de conteúdo",
+    "description": "Permite ao administrador configurar o repositório e a chave de acesso, listar pastas e arquivos, ler e gravar arquivos e revisar os avisos de mudança recebidos do serviço de hospedagem.",
+    "entityRefs": [
+      "Repository",
+      "RepositoryItem",
+      "File",
+      "RepositoryChange"
+    ],
+    "dataScope": {
+      "mode": "organization",
+      "description": "Registros de toda a organização, sem vínculo a uma pessoa."
+    },
+    "disclosure": {
+      "mode": "fieldsOnly",
+      "description": "O administrador vê toda a configuração do repositório e os registros de pastas, arquivos e mudanças, exceto a chave de acesso, que nunca é devolvida pela tela; a tela apenas aceita informar uma nova chave.",
+      "deniedFields": [
+        "Repository.details.accessKey"
+      ]
+    }
+  }
+]

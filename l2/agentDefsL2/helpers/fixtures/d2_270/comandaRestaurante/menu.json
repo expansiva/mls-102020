@@ -1,0 +1,149 @@
+{
+  "schemaVersion": "2026-09-20-p2-menu-v2.2",
+  "moduleName": "comandaRestaurante",
+  "userLanguage": "pt-BR",
+  "device": "web",
+  "tree": [
+    {
+      "id": "inicio_garcom",
+      "kind": "page",
+      "label": "Início",
+      "organisms": [
+        {
+          "kind": "highlights",
+          "text": "Acompanhe as mesas ocupadas e o total das comandas abertas."
+        }
+      ],
+      "action": "new"
+    },
+    {
+      "id": "mesas",
+      "kind": "hub",
+      "label": "Mesas",
+      "context": "Table",
+      "text": "Escolha a mesa para abrir a comanda ou ver o que está sendo consumido.",
+      "children": [
+        {
+          "id": "comanda",
+          "kind": "page",
+          "label": "Comanda",
+          "organisms": [
+            {
+              "kind": "list",
+              "text": "Veja os itens já lançados na comanda da mesa."
+            },
+            {
+              "kind": "form",
+              "text": "Lance um item do cardápio com quantidade e observação."
+            },
+            {
+              "kind": "actions",
+              "text": "Abra a comanda da mesa e cancele um item lançado por engano."
+            },
+            {
+              "kind": "summary",
+              "text": "Confira o total da comanda."
+            }
+          ],
+          "action": "new"
+        }
+      ],
+      "action": "new"
+    },
+    {
+      "id": "inicio_caixa",
+      "kind": "page",
+      "label": "Início",
+      "organisms": [
+        {
+          "kind": "highlights",
+          "text": "Acompanhe as comandas abertas e o total de cada uma."
+        }
+      ],
+      "action": "new"
+    },
+    {
+      "id": "comandas",
+      "kind": "hub",
+      "label": "Comandas abertas",
+      "context": "Tab",
+      "text": "Escolha a comanda aberta para conferir o total e encerrar.",
+      "children": [
+        {
+          "id": "fechar_comanda",
+          "kind": "page",
+          "label": "Fechar comanda",
+          "organisms": [
+            {
+              "kind": "summary",
+              "text": "Confira o total da comanda e os subtotais dos itens."
+            },
+            {
+              "kind": "detail",
+              "text": "Veja os itens consumidos."
+            },
+            {
+              "kind": "form",
+              "text": "Aplique desconto e registre a forma de pagamento."
+            },
+            {
+              "kind": "actions",
+              "text": "Encerre a comanda e libere a mesa."
+            }
+          ],
+          "action": "new"
+        }
+      ],
+      "action": "new"
+    }
+  ],
+  "authorities": {
+    "actor:garcom": [
+      "inicio_garcom",
+      "mesas"
+    ],
+    "actor:caixa": [
+      "inicio_caixa",
+      "comandas"
+    ]
+  },
+  "meta": {
+    "journeys": {
+      "openTabAndAddItems": [
+        "comanda"
+      ],
+      "cancelTabItem": [
+        "comanda"
+      ],
+      "closeTab": [
+        "fechar_comanda"
+      ]
+    },
+    "processes": {},
+    "records": {},
+    "placements": [
+      {
+        "journeyId": "openTabAndAddItems",
+        "actorRef": "garcom",
+        "placement": "screenAction",
+        "pageId": "comanda",
+        "reason": "Ao escolher uma mesa, o garçom abre a comanda e lança os itens consumidos na tela da comanda."
+      },
+      {
+        "journeyId": "cancelTabItem",
+        "actorRef": "garcom",
+        "placement": "screenAction",
+        "pageId": "comanda",
+        "reason": "Na tela da comanda, o garçom revisa os itens e cancela um lançamento feito por engano."
+      },
+      {
+        "journeyId": "closeTab",
+        "actorRef": "caixa",
+        "placement": "screenAction",
+        "pageId": "fechar_comanda",
+        "reason": "Na tela de fechamento, o caixa confere o total, aplica desconto, registra o pagamento e encerra a comanda."
+      }
+    ],
+    "removed": []
+  }
+}

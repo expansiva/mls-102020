@@ -1,0 +1,42 @@
+[
+  {
+    "grantId": "garcomOperaComandas",
+    "actorRef": "garcom",
+    "title": "Operação de comandas do garçom",
+    "description": "Permite ao garçom localizar mesas e itens do cardápio, abrir comandas, lançar itens com quantidade e observação e cancelar lançamentos por engano enquanto a comanda está aberta.",
+    "entityRefs": [
+      "Table",
+      "MenuItem",
+      "Tab",
+      "TabItem"
+    ],
+    "dataScope": {
+      "mode": "organization",
+      "description": "Todos os registros de mesas, cardápio, comandas e itens lançados do restaurante."
+    },
+    "disclosure": {
+      "mode": "fullRecord",
+      "description": "Leitura integral dos registros de mesas, itens do cardápio, comandas e itens lançados."
+    }
+  },
+  {
+    "grantId": "caixaFechaComandas",
+    "actorRef": "caixa",
+    "title": "Fechamento de comandas do caixa",
+    "description": "Permite ao caixa localizar comandas abertas, conferir o total e os itens consumidos, aplicar desconto opcional, registrar a forma de pagamento e encerrar a comanda liberando a mesa.",
+    "entityRefs": [
+      "MenuItem",
+      "Tab",
+      "TabItem",
+      "Payment"
+    ],
+    "dataScope": {
+      "mode": "organization",
+      "description": "Todos os registros de comandas, itens, pagamentos e cardápio do restaurante."
+    },
+    "disclosure": {
+      "mode": "fullRecord",
+      "description": "Leitura integral das comandas, seus itens, pagamentos e itens do cardápio."
+    }
+  }
+]

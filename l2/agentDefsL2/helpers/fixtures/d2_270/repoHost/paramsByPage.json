@@ -1,0 +1,25 @@
+{
+  "configuracao_repositorio": {},
+  "conteudo_repositorio": {
+    "repositoryId": {
+      "type": "string",
+      "sources": [
+        "url",
+        "localStorage"
+      ],
+      "effect": "filter:contentList",
+      "persist": true,
+      "required": true
+    },
+    "repositoryItemId": {
+      "type": "string",
+      "sources": [
+        "url"
+      ],
+      "effect": "select:contentList",
+      "persist": false,
+      "required": false
+    }
+  },
+  "mudancas_repositorio": {}
+}

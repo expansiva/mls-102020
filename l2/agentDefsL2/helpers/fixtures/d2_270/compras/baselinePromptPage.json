@@ -1,0 +1,131 @@
+{
+  "pageId": "pedidos_almoxarife",
+  "label": "Pedidos e recebimentos",
+  "actors": [
+    "almoxarife"
+  ],
+  "authorityRefs": [],
+  "ancestors": [],
+  "organisms": [
+    {
+      "organismId": "organism1",
+      "sourceIndex": 0,
+      "kind": "summary",
+      "text": "Veja a situação dos pedidos, quais estão atrasados e o total de cada pedido."
+    },
+    {
+      "organismId": "organism2",
+      "sourceIndex": 1,
+      "kind": "alerts",
+      "text": "Abra o pedido pelo lembrete da data prevista de entrega ou pelo lembrete diário de atraso enquanto houver quantidade pendente."
+    },
+    {
+      "organismId": "organism3",
+      "sourceIndex": 2,
+      "kind": "list",
+      "text": "Localize o pedido que chegou e veja as entregas previstas, em atraso ou parcialmente recebidas."
+    },
+    {
+      "organismId": "organism4",
+      "sourceIndex": 3,
+      "kind": "detail",
+      "text": "Confira fornecedor, produto, quantidade pedida, quantidade já recebida e saldo a receber, previsão de entrega, situação, atraso e total."
+    },
+    {
+      "organismId": "organism5",
+      "sourceIndex": 4,
+      "kind": "form",
+      "text": "Informe a data e a quantidade efetivamente recebida para registrar uma entrega total ou parcial."
+    },
+    {
+      "organismId": "organism6",
+      "sourceIndex": 5,
+      "kind": "actions",
+      "text": "Confirme o recebimento no pedido para dar entrada no estoque apenas da quantidade recebida."
+    },
+    {
+      "organismId": "organism7",
+      "sourceIndex": 6,
+      "kind": "timeline",
+      "text": "Acompanhe a geração automática do pedido, os lembretes de entrega, os recebimentos registrados e as respectivas entradas no estoque."
+    }
+  ],
+  "reads": [
+    {
+      "entity": "Fornecedor",
+      "family": "mdm",
+      "scope": "organization",
+      "derived": [],
+      "from": [
+        "grant:registrarRecebimento",
+        "journey:registrarRecebimento/conferirPedido",
+        "journey:registrarRecebimento/registrarRecebimento",
+        "relationship:Fornecedor/pedidoFornecedor",
+        "relationship:PedidoCompra/pedidoFornecedor"
+      ]
+    },
+    {
+      "entity": "PedidoCompra",
+      "family": "tdm",
+      "scope": "organization",
+      "derived": [
+        "details.atrasado",
+        "details.situacao",
+        "details.total"
+      ],
+      "from": [
+        "grant:registrarRecebimento",
+        "journey:registrarRecebimento/conferirPedido",
+        "journey:registrarRecebimento/registrarRecebimento",
+        "process:gerarPedidoCompra",
+        "relationship:Fornecedor/pedidoFornecedor",
+        "relationship:PedidoCompra/pedidoFornecedor",
+        "relationship:PedidoCompra/pedidoProduto",
+        "relationship:PedidoCompra/recebimentoPedido",
+        "relationship:Produto/pedidoProduto",
+        "relationship:Recebimento/recebimentoPedido"
+      ]
+    },
+    {
+      "entity": "Produto",
+      "family": "mdm",
+      "scope": "organization",
+      "derived": [],
+      "from": [
+        "grant:registrarRecebimento",
+        "journey:registrarRecebimento/conferirPedido",
+        "journey:registrarRecebimento/registrarRecebimento",
+        "relationship:PedidoCompra/pedidoProduto",
+        "relationship:Produto/pedidoProduto"
+      ]
+    },
+    {
+      "entity": "Recebimento",
+      "family": "tdm",
+      "scope": "organization",
+      "derived": [],
+      "from": [
+        "grant:registrarRecebimento",
+        "journey:registrarRecebimento/conferirPedido",
+        "journey:registrarRecebimento/registrarRecebimento",
+        "relationship:PedidoCompra/recebimentoPedido",
+        "relationship:Recebimento/recebimentoPedido"
+      ]
+    }
+  ],
+  "writes": [
+    {
+      "entity": "Recebimento",
+      "operation": "create",
+      "transitionRef": "",
+      "from": [
+        "journey:registrarRecebimento/registrarRecebimento"
+      ]
+    }
+  ],
+  "writeKeys": [
+    "Recebimento.create"
+  ],
+  "journeys": {},
+  "userLanguage": "pt-BR"
+}

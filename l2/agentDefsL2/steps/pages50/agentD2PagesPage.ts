@@ -14,6 +14,8 @@ import { d2Page11WriteDuplicates } from '/_102020_/l2/agentDefsL2/helpers/page11
 import { d2LlmModelOf, d2LlmResponseInfo, recordD2LlmResponse, recordD2LlmVerdict, type D2LlmResponseRecord } from '/_102020_/l2/helpers/llmResponses.js';
 import { buildD2Page11Needs } from '/_102020_/l2/agentDefsL2/helpers/page11Needs.js';
 import { d2Page11Hash, parseD2Page11Definition } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
+import type { D2RecordOpenFacts } from '/_102020_/l2/agentDefsL2/helpers/recordOpens.js';
+import { parseD2SharedV2 } from '/_102020_/l2/helpers/sharedV2/format.js';
 import { approveD2PagesUnit, buildD2PagesDecisionPrompt, d2ChosenMolecules, d2PageChoiceEnums, type D2ApprovedPage11, type D2PageChoiceEnums, needsInfo, pageUnitInputHash, readD2PagesReceipt, sourceInfo, D2_PAGES_VERSION, D2_PAGE11_NEEDS_VERSION, type D2PagesContext, type D2PagesReceipt, type D2PagesResponse, D2_PAGES_PROMPT_LIMIT_CHARS } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
 
 interface Args { project: number; module: string; scope?: D2Scope; pageId: string; stage: 'groups' | 'decision'; attempt: 1 | 2; selectedGroups?: Record<string, string[]>; groupAssessments?: D2PagesContext['groupAssessments']; diagnostic?: string; previous?: unknown; repairPromptChars?: number }
@@ -59,8 +61,31 @@ export async function contextFor(args: Args): Promise<D2PagesContext> {
   ]);
   const selectedGroups = args.selectedGroups ?? {};
   const shortlist = await readD2MoleculeShortlist(d2MoleculeCatalogPort, inventory, selectedGroups);
+  const recordOpenFacts = await recordOpenFactsFor(identity, bundle.artifacts, snapshot.selection.pages.map(item => item.pageId));
   return { identity, snapshot, artifacts: bundle.artifacts, page, template, inventory, selectedGroups, groupAssessments: args.groupAssessments,
-    groups: shortlist.groups, moleculeHashes: shortlist.hashes, skill, prompt };
+    groups: shortlist.groups, moleculeHashes: shortlist.hashes, skill, prompt, recordOpenFacts };
+}
+
+/** Shared params on disk. A missing file is the first generation of that page. */
+async function recordOpenFactsFor(identity: { project: number; module: string }, artifacts: { needs?: unknown }, pageIds: string[]): Promise<D2RecordOpenFacts> {
+  const ids = new Set(pageIds);
+  const pages = artifacts.needs && typeof artifacts.needs === 'object' ? (artifacts.needs as { pages?: unknown }).pages : undefined;
+  if (Array.isArray(pages)) for (const raw of pages) {
+    const pageId = raw && typeof raw === 'object' ? (raw as { pageId?: unknown }).pageId : undefined;
+    if (typeof pageId === 'string' && pageId) ids.add(pageId);
+  }
+  const paramsByPage: D2RecordOpenFacts['paramsByPage'] = {};
+  for (const pageId of ids) {
+    try {
+      const source = await readSourceText({ project: identity.project, level: 2, folder: `${identity.module}/web/shared`, shortName: pageId, extension: '.defs.ts' });
+      const normalized = `${source.replace(/\r\n/gu, '\n').replace(/\n*$/u, '')}\n`;
+      paramsByPage[pageId] = parseD2SharedV2(normalized).definition.entry.params;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!/not found|unavailable|ENOENT/iu.test(message)) console.info(`pages50 record open: shared ${pageId} unread (${message})`);
+    }
+  }
+  return { paramsByPage };
 }
 
 export interface D2PagesReusePort {

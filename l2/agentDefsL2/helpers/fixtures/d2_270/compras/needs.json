@@ -1,0 +1,1077 @@
+{
+  "schemaVersion": "2026-09-21-p2-needs-v1",
+  "moduleName": "compras",
+  "device": "web",
+  "menuSchema": "2026-09-20-p2-menu-v2.2",
+  "pages": [
+    {
+      "pageId": "inicio_comprador",
+      "actors": [
+        "comprador"
+      ],
+      "reads": [
+        {
+          "entity": "OpcaoFornecedor",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [
+            "details.escolhida"
+          ],
+          "from": [
+            "grant:operarSolicitacoesPedidos",
+            "organism:highlights"
+          ]
+        },
+        {
+          "entity": "PedidoCompra",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [
+            "details.atrasado",
+            "details.situacao",
+            "details.total"
+          ],
+          "from": [
+            "grant:operarSolicitacoesPedidos",
+            "organism:highlights"
+          ]
+        }
+      ],
+      "writes": []
+    },
+    {
+      "pageId": "painel_compras",
+      "actors": [
+        "gerenteCompras"
+      ],
+      "reads": [
+        {
+          "entity": "Fornecedor",
+          "family": "mdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:autorizarSolicitacoes",
+            "journey:decidirSolicitacaoCompra/analisarSolicitacao",
+            "journey:decidirSolicitacaoCompra/autorizarSolicitacao",
+            "journey:decidirSolicitacaoCompra/buscarSolicitacoes",
+            "journey:decidirSolicitacaoCompra/rejeitarSolicitacao",
+            "relationship:Fornecedor/opcaoFornecedor",
+            "relationship:Fornecedor/pedidoFornecedor",
+            "relationship:OpcaoFornecedor/opcaoFornecedor",
+            "relationship:PedidoCompra/pedidoFornecedor",
+            "relationship:SolicitacaoCompra/opcaoSolicitacao",
+            "relationship:SolicitacaoCompra/pedidoSolicitacao"
+          ]
+        },
+        {
+          "entity": "OpcaoFornecedor",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [
+            "details.escolhida"
+          ],
+          "from": [
+            "grant:autorizarSolicitacoes",
+            "journey:decidirSolicitacaoCompra/analisarSolicitacao",
+            "journey:decidirSolicitacaoCompra/autorizarSolicitacao",
+            "journey:decidirSolicitacaoCompra/buscarSolicitacoes",
+            "journey:decidirSolicitacaoCompra/rejeitarSolicitacao",
+            "process:fluxoSolicitacaoCompra",
+            "relationship:Fornecedor/opcaoFornecedor",
+            "relationship:OpcaoFornecedor/opcaoFornecedor",
+            "relationship:OpcaoFornecedor/opcaoSolicitacao",
+            "relationship:OpcaoFornecedor/pedidoOpcao",
+            "relationship:PedidoCompra/pedidoOpcao",
+            "relationship:SolicitacaoCompra/opcaoSolicitacao",
+            "relationship:SolicitacaoCompra/pedidoSolicitacao"
+          ]
+        },
+        {
+          "entity": "PainelCompras",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [
+            "details.pedidosAtrasados",
+            "details.pedidosEmAberto",
+            "details.solicitacoesAguardandoAutorizacao",
+            "details.totalComprado",
+            "fornecedorId",
+            "periodo"
+          ],
+          "from": [
+            "grant:painelCompras",
+            "journey:verPainelCompras/verPainel"
+          ]
+        },
+        {
+          "entity": "PedidoCompra",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [
+            "details.atrasado",
+            "details.situacao",
+            "details.total"
+          ],
+          "from": [
+            "grant:autorizarSolicitacoes",
+            "journey:decidirSolicitacaoCompra/analisarSolicitacao",
+            "journey:decidirSolicitacaoCompra/autorizarSolicitacao",
+            "journey:decidirSolicitacaoCompra/buscarSolicitacoes",
+            "journey:decidirSolicitacaoCompra/rejeitarSolicitacao",
+            "relationship:Fornecedor/opcaoFornecedor",
+            "relationship:Fornecedor/pedidoFornecedor",
+            "relationship:OpcaoFornecedor/pedidoOpcao",
+            "relationship:PedidoCompra/pedidoFornecedor",
+            "relationship:PedidoCompra/pedidoOpcao",
+            "relationship:PedidoCompra/pedidoProduto",
+            "relationship:PedidoCompra/pedidoSolicitacao",
+            "relationship:Produto/pedidoProduto",
+            "relationship:Produto/solicitacaoProduto",
+            "relationship:SolicitacaoCompra/opcaoSolicitacao",
+            "relationship:SolicitacaoCompra/pedidoSolicitacao"
+          ]
+        },
+        {
+          "entity": "Produto",
+          "family": "mdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:autorizarSolicitacoes",
+            "journey:decidirSolicitacaoCompra/analisarSolicitacao",
+            "journey:decidirSolicitacaoCompra/autorizarSolicitacao",
+            "journey:decidirSolicitacaoCompra/buscarSolicitacoes",
+            "journey:decidirSolicitacaoCompra/rejeitarSolicitacao",
+            "relationship:PedidoCompra/pedidoProduto",
+            "relationship:Produto/pedidoProduto",
+            "relationship:Produto/solicitacaoProduto",
+            "relationship:SolicitacaoCompra/pedidoSolicitacao",
+            "relationship:SolicitacaoCompra/solicitacaoProduto"
+          ]
+        },
+        {
+          "entity": "SolicitacaoCompra",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:autorizarSolicitacoes",
+            "journey:decidirSolicitacaoCompra/analisarSolicitacao",
+            "journey:decidirSolicitacaoCompra/autorizarSolicitacao",
+            "journey:decidirSolicitacaoCompra/buscarSolicitacoes",
+            "journey:decidirSolicitacaoCompra/rejeitarSolicitacao",
+            "relationship:OpcaoFornecedor/opcaoSolicitacao",
+            "relationship:PedidoCompra/pedidoSolicitacao",
+            "relationship:Produto/solicitacaoProduto",
+            "relationship:SolicitacaoCompra/opcaoSolicitacao",
+            "relationship:SolicitacaoCompra/pedidoSolicitacao",
+            "relationship:SolicitacaoCompra/solicitacaoProduto"
+          ]
+        }
+      ],
+      "writes": [
+        {
+          "entity": "SolicitacaoCompra",
+          "operation": "transition",
+          "transitionRef": "autorizar",
+          "from": [
+            "journey:decidirSolicitacaoCompra/autorizarSolicitacao"
+          ]
+        },
+        {
+          "entity": "SolicitacaoCompra",
+          "operation": "transition",
+          "transitionRef": "rejeitar",
+          "from": [
+            "journey:decidirSolicitacaoCompra/rejeitarSolicitacao"
+          ]
+        }
+      ]
+    },
+    {
+      "pageId": "fornecedores",
+      "actors": [
+        "comprador"
+      ],
+      "reads": [
+        {
+          "entity": "Fornecedor",
+          "family": "mdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:gerenciarFornecedores",
+            "journey:cadastrarFornecedor/buscarFornecedor",
+            "journey:cadastrarFornecedor/cadastrarFornecedor",
+            "journey:cadastrarProdutoFornecedor/conferirFornecedor",
+            "journey:cadastrarProdutoFornecedor/informarProdutoPreco",
+            "journey:cadastrarProdutoFornecedor/localizarFornecedor",
+            "relationship:Fornecedor/opcaoFornecedor",
+            "relationship:Fornecedor/pedidoFornecedor",
+            "relationship:Fornecedor/produtoFornecedorFornecedor",
+            "relationship:OpcaoFornecedor/opcaoFornecedor",
+            "relationship:PedidoCompra/pedidoFornecedor",
+            "relationship:ProdutoFornecedor/produtoFornecedorFornecedor"
+          ]
+        },
+        {
+          "entity": "OpcaoFornecedor",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [
+            "details.escolhida"
+          ],
+          "from": [
+            "grant:operarSolicitacoesPedidos",
+            "journey:cadastrarFornecedor/buscarFornecedor",
+            "journey:cadastrarFornecedor/cadastrarFornecedor",
+            "journey:cadastrarProdutoFornecedor/conferirFornecedor",
+            "journey:cadastrarProdutoFornecedor/informarProdutoPreco",
+            "journey:cadastrarProdutoFornecedor/localizarFornecedor",
+            "relationship:Fornecedor/opcaoFornecedor",
+            "relationship:Fornecedor/pedidoFornecedor",
+            "relationship:OpcaoFornecedor/opcaoFornecedor",
+            "relationship:OpcaoFornecedor/opcaoSolicitacao",
+            "relationship:OpcaoFornecedor/pedidoOpcao",
+            "relationship:PedidoCompra/pedidoOpcao",
+            "relationship:SolicitacaoCompra/opcaoSolicitacao"
+          ]
+        },
+        {
+          "entity": "PedidoCompra",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [
+            "details.atrasado",
+            "details.situacao",
+            "details.total"
+          ],
+          "from": [
+            "grant:operarSolicitacoesPedidos",
+            "journey:cadastrarFornecedor/buscarFornecedor",
+            "journey:cadastrarFornecedor/cadastrarFornecedor",
+            "journey:cadastrarProdutoFornecedor/conferirFornecedor",
+            "journey:cadastrarProdutoFornecedor/informarProdutoPreco",
+            "journey:cadastrarProdutoFornecedor/localizarFornecedor",
+            "relationship:Fornecedor/opcaoFornecedor",
+            "relationship:Fornecedor/pedidoFornecedor",
+            "relationship:Fornecedor/produtoFornecedorFornecedor",
+            "relationship:OpcaoFornecedor/pedidoOpcao",
+            "relationship:PedidoCompra/pedidoFornecedor",
+            "relationship:PedidoCompra/pedidoOpcao",
+            "relationship:PedidoCompra/pedidoProduto",
+            "relationship:Produto/pedidoProduto",
+            "relationship:Produto/produtoFornecedorProduto",
+            "relationship:SolicitacaoCompra/opcaoSolicitacao",
+            "relationship:SolicitacaoCompra/pedidoSolicitacao"
+          ]
+        },
+        {
+          "entity": "Produto",
+          "family": "mdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:operarSolicitacoesPedidos",
+            "journey:cadastrarFornecedor/buscarFornecedor",
+            "journey:cadastrarFornecedor/cadastrarFornecedor",
+            "journey:cadastrarProdutoFornecedor/conferirFornecedor",
+            "journey:cadastrarProdutoFornecedor/informarProdutoPreco",
+            "journey:cadastrarProdutoFornecedor/localizarFornecedor",
+            "relationship:Fornecedor/opcaoFornecedor",
+            "relationship:Fornecedor/pedidoFornecedor",
+            "relationship:Fornecedor/produtoFornecedorFornecedor",
+            "relationship:PedidoCompra/pedidoProduto",
+            "relationship:Produto/pedidoProduto",
+            "relationship:Produto/produtoFornecedorProduto",
+            "relationship:Produto/solicitacaoProduto",
+            "relationship:ProdutoFornecedor/produtoFornecedorProduto",
+            "relationship:SolicitacaoCompra/opcaoSolicitacao",
+            "relationship:SolicitacaoCompra/solicitacaoProduto"
+          ]
+        },
+        {
+          "entity": "ProdutoFornecedor",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:gerenciarFornecedores",
+            "journey:cadastrarFornecedor/buscarFornecedor",
+            "journey:cadastrarFornecedor/cadastrarFornecedor",
+            "journey:cadastrarProdutoFornecedor/conferirFornecedor",
+            "journey:cadastrarProdutoFornecedor/informarProdutoPreco",
+            "journey:cadastrarProdutoFornecedor/localizarFornecedor",
+            "relationship:Fornecedor/produtoFornecedorFornecedor",
+            "relationship:Produto/produtoFornecedorProduto",
+            "relationship:ProdutoFornecedor/produtoFornecedorFornecedor",
+            "relationship:ProdutoFornecedor/produtoFornecedorProduto"
+          ]
+        },
+        {
+          "entity": "SolicitacaoCompra",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:operarSolicitacoesPedidos",
+            "journey:cadastrarFornecedor/buscarFornecedor",
+            "journey:cadastrarFornecedor/cadastrarFornecedor",
+            "journey:cadastrarProdutoFornecedor/conferirFornecedor",
+            "journey:cadastrarProdutoFornecedor/informarProdutoPreco",
+            "journey:cadastrarProdutoFornecedor/localizarFornecedor",
+            "relationship:Fornecedor/opcaoFornecedor",
+            "relationship:Fornecedor/pedidoFornecedor",
+            "relationship:Fornecedor/produtoFornecedorFornecedor",
+            "relationship:OpcaoFornecedor/opcaoSolicitacao",
+            "relationship:Produto/produtoFornecedorProduto",
+            "relationship:Produto/solicitacaoProduto",
+            "relationship:SolicitacaoCompra/opcaoSolicitacao",
+            "relationship:SolicitacaoCompra/pedidoSolicitacao",
+            "relationship:SolicitacaoCompra/solicitacaoProduto"
+          ]
+        }
+      ],
+      "writes": [
+        {
+          "entity": "Fornecedor",
+          "operation": "create",
+          "transitionRef": "",
+          "from": [
+            "journey:cadastrarFornecedor/cadastrarFornecedor"
+          ]
+        },
+        {
+          "entity": "ProdutoFornecedor",
+          "operation": "create",
+          "transitionRef": "",
+          "from": [
+            "journey:cadastrarProdutoFornecedor/informarProdutoPreco"
+          ]
+        }
+      ]
+    },
+    {
+      "pageId": "produtos_precos_fornecedor",
+      "actors": [
+        "comprador"
+      ],
+      "reads": [
+        {
+          "entity": "Fornecedor",
+          "family": "mdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:gerenciarFornecedores",
+            "journey:cadastrarProdutoFornecedor/conferirFornecedor",
+            "journey:cadastrarProdutoFornecedor/informarProdutoPreco",
+            "journey:cadastrarProdutoFornecedor/localizarFornecedor",
+            "relationship:Fornecedor/opcaoFornecedor",
+            "relationship:Fornecedor/pedidoFornecedor",
+            "relationship:Fornecedor/produtoFornecedorFornecedor",
+            "relationship:OpcaoFornecedor/opcaoFornecedor",
+            "relationship:PedidoCompra/pedidoFornecedor",
+            "relationship:ProdutoFornecedor/produtoFornecedorFornecedor"
+          ]
+        },
+        {
+          "entity": "OpcaoFornecedor",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [
+            "details.escolhida"
+          ],
+          "from": [
+            "grant:operarSolicitacoesPedidos",
+            "journey:cadastrarProdutoFornecedor/conferirFornecedor",
+            "journey:cadastrarProdutoFornecedor/informarProdutoPreco",
+            "journey:cadastrarProdutoFornecedor/localizarFornecedor",
+            "relationship:Fornecedor/opcaoFornecedor",
+            "relationship:Fornecedor/pedidoFornecedor",
+            "relationship:OpcaoFornecedor/opcaoFornecedor",
+            "relationship:OpcaoFornecedor/opcaoSolicitacao",
+            "relationship:PedidoCompra/pedidoOpcao",
+            "relationship:SolicitacaoCompra/opcaoSolicitacao"
+          ]
+        },
+        {
+          "entity": "PedidoCompra",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [
+            "details.atrasado",
+            "details.situacao",
+            "details.total"
+          ],
+          "from": [
+            "grant:operarSolicitacoesPedidos",
+            "journey:cadastrarProdutoFornecedor/conferirFornecedor",
+            "journey:cadastrarProdutoFornecedor/informarProdutoPreco",
+            "journey:cadastrarProdutoFornecedor/localizarFornecedor",
+            "relationship:Fornecedor/opcaoFornecedor",
+            "relationship:Fornecedor/pedidoFornecedor",
+            "relationship:PedidoCompra/pedidoFornecedor",
+            "relationship:PedidoCompra/pedidoOpcao",
+            "relationship:PedidoCompra/pedidoProduto",
+            "relationship:Produto/pedidoProduto",
+            "relationship:Produto/produtoFornecedorProduto"
+          ]
+        },
+        {
+          "entity": "Produto",
+          "family": "mdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:operarSolicitacoesPedidos",
+            "journey:cadastrarProdutoFornecedor/conferirFornecedor",
+            "journey:cadastrarProdutoFornecedor/informarProdutoPreco",
+            "journey:cadastrarProdutoFornecedor/localizarFornecedor",
+            "relationship:Fornecedor/opcaoFornecedor",
+            "relationship:Fornecedor/pedidoFornecedor",
+            "relationship:PedidoCompra/pedidoProduto",
+            "relationship:Produto/pedidoProduto",
+            "relationship:Produto/produtoFornecedorProduto",
+            "relationship:Produto/solicitacaoProduto",
+            "relationship:ProdutoFornecedor/produtoFornecedorProduto",
+            "relationship:SolicitacaoCompra/opcaoSolicitacao",
+            "relationship:SolicitacaoCompra/solicitacaoProduto"
+          ]
+        },
+        {
+          "entity": "ProdutoFornecedor",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:gerenciarFornecedores",
+            "journey:cadastrarProdutoFornecedor/conferirFornecedor",
+            "journey:cadastrarProdutoFornecedor/informarProdutoPreco",
+            "journey:cadastrarProdutoFornecedor/localizarFornecedor",
+            "relationship:Fornecedor/produtoFornecedorFornecedor",
+            "relationship:Produto/produtoFornecedorProduto",
+            "relationship:ProdutoFornecedor/produtoFornecedorFornecedor",
+            "relationship:ProdutoFornecedor/produtoFornecedorProduto"
+          ]
+        },
+        {
+          "entity": "SolicitacaoCompra",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:operarSolicitacoesPedidos",
+            "journey:cadastrarProdutoFornecedor/conferirFornecedor",
+            "journey:cadastrarProdutoFornecedor/informarProdutoPreco",
+            "journey:cadastrarProdutoFornecedor/localizarFornecedor",
+            "relationship:Fornecedor/opcaoFornecedor",
+            "relationship:OpcaoFornecedor/opcaoSolicitacao",
+            "relationship:Produto/produtoFornecedorProduto",
+            "relationship:Produto/solicitacaoProduto",
+            "relationship:SolicitacaoCompra/opcaoSolicitacao",
+            "relationship:SolicitacaoCompra/solicitacaoProduto"
+          ]
+        }
+      ],
+      "writes": [
+        {
+          "entity": "ProdutoFornecedor",
+          "operation": "create",
+          "transitionRef": "",
+          "from": [
+            "journey:cadastrarProdutoFornecedor/informarProdutoPreco"
+          ]
+        }
+      ]
+    },
+    {
+      "pageId": "solicitacoes_comprador",
+      "actors": [
+        "comprador"
+      ],
+      "reads": [
+        {
+          "entity": "Fornecedor",
+          "family": "mdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:gerenciarFornecedores",
+            "journey:abrirSolicitacaoCompra/abrirSolicitacao",
+            "journey:abrirSolicitacaoCompra/buscarProduto",
+            "journey:abrirSolicitacaoCompra/enviarSolicitacao",
+            "journey:pesquisarComprasComprador/pesquisarPedidos",
+            "journey:pesquisarComprasComprador/pesquisarSolicitacoes",
+            "journey:pesquisarComprasComprador/verPedido",
+            "journey:pesquisarComprasComprador/verSolicitacao",
+            "relationship:Fornecedor/opcaoFornecedor",
+            "relationship:Fornecedor/pedidoFornecedor",
+            "relationship:Fornecedor/produtoFornecedorFornecedor",
+            "relationship:OpcaoFornecedor/opcaoFornecedor",
+            "relationship:PedidoCompra/pedidoFornecedor",
+            "relationship:Produto/pedidoProduto",
+            "relationship:Produto/produtoFornecedorProduto",
+            "relationship:Produto/solicitacaoProduto",
+            "relationship:ProdutoFornecedor/produtoFornecedorFornecedor",
+            "relationship:SolicitacaoCompra/opcaoSolicitacao"
+          ]
+        },
+        {
+          "entity": "OpcaoFornecedor",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [
+            "details.escolhida"
+          ],
+          "from": [
+            "grant:operarSolicitacoesPedidos",
+            "journey:abrirSolicitacaoCompra/abrirSolicitacao",
+            "journey:abrirSolicitacaoCompra/buscarProduto",
+            "journey:abrirSolicitacaoCompra/enviarSolicitacao",
+            "journey:pesquisarComprasComprador/pesquisarPedidos",
+            "journey:pesquisarComprasComprador/pesquisarSolicitacoes",
+            "journey:pesquisarComprasComprador/verPedido",
+            "journey:pesquisarComprasComprador/verSolicitacao",
+            "process:fluxoSolicitacaoCompra",
+            "relationship:Fornecedor/opcaoFornecedor",
+            "relationship:Fornecedor/pedidoFornecedor",
+            "relationship:Fornecedor/produtoFornecedorFornecedor",
+            "relationship:OpcaoFornecedor/opcaoFornecedor",
+            "relationship:OpcaoFornecedor/opcaoSolicitacao",
+            "relationship:OpcaoFornecedor/pedidoOpcao",
+            "relationship:PedidoCompra/pedidoOpcao",
+            "relationship:Produto/pedidoProduto",
+            "relationship:Produto/produtoFornecedorProduto",
+            "relationship:SolicitacaoCompra/opcaoSolicitacao"
+          ]
+        },
+        {
+          "entity": "PedidoCompra",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [
+            "details.atrasado",
+            "details.situacao",
+            "details.total"
+          ],
+          "from": [
+            "grant:operarSolicitacoesPedidos",
+            "journey:abrirSolicitacaoCompra/abrirSolicitacao",
+            "journey:abrirSolicitacaoCompra/buscarProduto",
+            "journey:abrirSolicitacaoCompra/enviarSolicitacao",
+            "journey:pesquisarComprasComprador/pesquisarPedidos",
+            "journey:pesquisarComprasComprador/pesquisarSolicitacoes",
+            "journey:pesquisarComprasComprador/verPedido",
+            "journey:pesquisarComprasComprador/verSolicitacao",
+            "process:gerarPedidoCompra",
+            "relationship:Fornecedor/pedidoFornecedor",
+            "relationship:Fornecedor/produtoFornecedorFornecedor",
+            "relationship:OpcaoFornecedor/pedidoOpcao",
+            "relationship:PedidoCompra/pedidoFornecedor",
+            "relationship:PedidoCompra/pedidoOpcao",
+            "relationship:PedidoCompra/pedidoProduto",
+            "relationship:PedidoCompra/pedidoSolicitacao",
+            "relationship:Produto/pedidoProduto",
+            "relationship:Produto/produtoFornecedorProduto",
+            "relationship:Produto/solicitacaoProduto",
+            "relationship:SolicitacaoCompra/opcaoSolicitacao",
+            "relationship:SolicitacaoCompra/pedidoSolicitacao"
+          ]
+        },
+        {
+          "entity": "Produto",
+          "family": "mdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:operarSolicitacoesPedidos",
+            "journey:abrirSolicitacaoCompra/abrirSolicitacao",
+            "journey:abrirSolicitacaoCompra/buscarProduto",
+            "journey:abrirSolicitacaoCompra/enviarSolicitacao",
+            "journey:pesquisarComprasComprador/pesquisarPedidos",
+            "journey:pesquisarComprasComprador/pesquisarSolicitacoes",
+            "journey:pesquisarComprasComprador/verPedido",
+            "journey:pesquisarComprasComprador/verSolicitacao",
+            "relationship:PedidoCompra/pedidoProduto",
+            "relationship:Produto/pedidoProduto",
+            "relationship:Produto/produtoFornecedorProduto",
+            "relationship:Produto/solicitacaoProduto",
+            "relationship:ProdutoFornecedor/produtoFornecedorProduto",
+            "relationship:SolicitacaoCompra/solicitacaoProduto"
+          ]
+        },
+        {
+          "entity": "ProdutoFornecedor",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:gerenciarFornecedores",
+            "journey:abrirSolicitacaoCompra/abrirSolicitacao",
+            "journey:abrirSolicitacaoCompra/buscarProduto",
+            "journey:abrirSolicitacaoCompra/enviarSolicitacao",
+            "journey:pesquisarComprasComprador/pesquisarPedidos",
+            "journey:pesquisarComprasComprador/pesquisarSolicitacoes",
+            "journey:pesquisarComprasComprador/verPedido",
+            "journey:pesquisarComprasComprador/verSolicitacao",
+            "relationship:Fornecedor/pedidoFornecedor",
+            "relationship:Fornecedor/produtoFornecedorFornecedor",
+            "relationship:Produto/produtoFornecedorProduto",
+            "relationship:Produto/solicitacaoProduto",
+            "relationship:ProdutoFornecedor/produtoFornecedorFornecedor",
+            "relationship:ProdutoFornecedor/produtoFornecedorProduto"
+          ]
+        },
+        {
+          "entity": "SolicitacaoCompra",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:operarSolicitacoesPedidos",
+            "journey:abrirSolicitacaoCompra/abrirSolicitacao",
+            "journey:abrirSolicitacaoCompra/buscarProduto",
+            "journey:abrirSolicitacaoCompra/enviarSolicitacao",
+            "journey:pesquisarComprasComprador/pesquisarPedidos",
+            "journey:pesquisarComprasComprador/pesquisarSolicitacoes",
+            "journey:pesquisarComprasComprador/verPedido",
+            "journey:pesquisarComprasComprador/verSolicitacao",
+            "relationship:OpcaoFornecedor/opcaoSolicitacao",
+            "relationship:PedidoCompra/pedidoSolicitacao",
+            "relationship:Produto/pedidoProduto",
+            "relationship:Produto/solicitacaoProduto",
+            "relationship:SolicitacaoCompra/opcaoSolicitacao",
+            "relationship:SolicitacaoCompra/pedidoSolicitacao",
+            "relationship:SolicitacaoCompra/solicitacaoProduto"
+          ]
+        }
+      ],
+      "writes": [
+        {
+          "entity": "SolicitacaoCompra",
+          "operation": "create",
+          "transitionRef": "",
+          "from": [
+            "journey:abrirSolicitacaoCompra/abrirSolicitacao"
+          ]
+        },
+        {
+          "entity": "SolicitacaoCompra",
+          "operation": "transition",
+          "transitionRef": "enviar",
+          "from": [
+            "journey:abrirSolicitacaoCompra/enviarSolicitacao"
+          ]
+        }
+      ]
+    },
+    {
+      "pageId": "solicitacoes_gerente",
+      "actors": [
+        "gerenteCompras"
+      ],
+      "reads": [
+        {
+          "entity": "Fornecedor",
+          "family": "mdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:autorizarSolicitacoes",
+            "journey:decidirSolicitacaoCompra/analisarSolicitacao",
+            "journey:decidirSolicitacaoCompra/autorizarSolicitacao",
+            "journey:decidirSolicitacaoCompra/buscarSolicitacoes",
+            "journey:decidirSolicitacaoCompra/rejeitarSolicitacao",
+            "journey:pesquisarComprasGerente/pesquisarPedidos",
+            "journey:pesquisarComprasGerente/pesquisarSolicitacoes",
+            "journey:pesquisarComprasGerente/verPedido",
+            "journey:pesquisarComprasGerente/verSolicitacao",
+            "relationship:Fornecedor/opcaoFornecedor",
+            "relationship:Fornecedor/pedidoFornecedor",
+            "relationship:OpcaoFornecedor/opcaoFornecedor",
+            "relationship:PedidoCompra/pedidoFornecedor",
+            "relationship:SolicitacaoCompra/opcaoSolicitacao",
+            "relationship:SolicitacaoCompra/pedidoSolicitacao"
+          ]
+        },
+        {
+          "entity": "OpcaoFornecedor",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [
+            "details.escolhida"
+          ],
+          "from": [
+            "grant:autorizarSolicitacoes",
+            "journey:decidirSolicitacaoCompra/analisarSolicitacao",
+            "journey:decidirSolicitacaoCompra/autorizarSolicitacao",
+            "journey:decidirSolicitacaoCompra/buscarSolicitacoes",
+            "journey:decidirSolicitacaoCompra/rejeitarSolicitacao",
+            "journey:pesquisarComprasGerente/pesquisarPedidos",
+            "journey:pesquisarComprasGerente/pesquisarSolicitacoes",
+            "journey:pesquisarComprasGerente/verPedido",
+            "journey:pesquisarComprasGerente/verSolicitacao",
+            "process:fluxoSolicitacaoCompra",
+            "relationship:Fornecedor/opcaoFornecedor",
+            "relationship:Fornecedor/pedidoFornecedor",
+            "relationship:OpcaoFornecedor/opcaoFornecedor",
+            "relationship:OpcaoFornecedor/opcaoSolicitacao",
+            "relationship:OpcaoFornecedor/pedidoOpcao",
+            "relationship:PedidoCompra/pedidoOpcao",
+            "relationship:SolicitacaoCompra/opcaoSolicitacao",
+            "relationship:SolicitacaoCompra/pedidoSolicitacao"
+          ]
+        },
+        {
+          "entity": "PedidoCompra",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [
+            "details.atrasado",
+            "details.situacao",
+            "details.total"
+          ],
+          "from": [
+            "grant:autorizarSolicitacoes",
+            "journey:decidirSolicitacaoCompra/analisarSolicitacao",
+            "journey:decidirSolicitacaoCompra/autorizarSolicitacao",
+            "journey:decidirSolicitacaoCompra/buscarSolicitacoes",
+            "journey:decidirSolicitacaoCompra/rejeitarSolicitacao",
+            "journey:pesquisarComprasGerente/pesquisarPedidos",
+            "journey:pesquisarComprasGerente/pesquisarSolicitacoes",
+            "journey:pesquisarComprasGerente/verPedido",
+            "journey:pesquisarComprasGerente/verSolicitacao",
+            "process:gerarPedidoCompra",
+            "relationship:Fornecedor/opcaoFornecedor",
+            "relationship:Fornecedor/pedidoFornecedor",
+            "relationship:OpcaoFornecedor/pedidoOpcao",
+            "relationship:PedidoCompra/pedidoFornecedor",
+            "relationship:PedidoCompra/pedidoOpcao",
+            "relationship:PedidoCompra/pedidoProduto",
+            "relationship:PedidoCompra/pedidoSolicitacao",
+            "relationship:Produto/pedidoProduto",
+            "relationship:Produto/solicitacaoProduto",
+            "relationship:SolicitacaoCompra/opcaoSolicitacao",
+            "relationship:SolicitacaoCompra/pedidoSolicitacao"
+          ]
+        },
+        {
+          "entity": "Produto",
+          "family": "mdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:autorizarSolicitacoes",
+            "journey:decidirSolicitacaoCompra/analisarSolicitacao",
+            "journey:decidirSolicitacaoCompra/autorizarSolicitacao",
+            "journey:decidirSolicitacaoCompra/buscarSolicitacoes",
+            "journey:decidirSolicitacaoCompra/rejeitarSolicitacao",
+            "journey:pesquisarComprasGerente/pesquisarPedidos",
+            "journey:pesquisarComprasGerente/pesquisarSolicitacoes",
+            "journey:pesquisarComprasGerente/verPedido",
+            "journey:pesquisarComprasGerente/verSolicitacao",
+            "relationship:PedidoCompra/pedidoProduto",
+            "relationship:Produto/pedidoProduto",
+            "relationship:Produto/solicitacaoProduto",
+            "relationship:SolicitacaoCompra/pedidoSolicitacao",
+            "relationship:SolicitacaoCompra/solicitacaoProduto"
+          ]
+        },
+        {
+          "entity": "SolicitacaoCompra",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:autorizarSolicitacoes",
+            "journey:decidirSolicitacaoCompra/analisarSolicitacao",
+            "journey:decidirSolicitacaoCompra/autorizarSolicitacao",
+            "journey:decidirSolicitacaoCompra/buscarSolicitacoes",
+            "journey:decidirSolicitacaoCompra/rejeitarSolicitacao",
+            "journey:pesquisarComprasGerente/pesquisarPedidos",
+            "journey:pesquisarComprasGerente/pesquisarSolicitacoes",
+            "journey:pesquisarComprasGerente/verPedido",
+            "journey:pesquisarComprasGerente/verSolicitacao",
+            "relationship:OpcaoFornecedor/opcaoSolicitacao",
+            "relationship:PedidoCompra/pedidoSolicitacao",
+            "relationship:Produto/solicitacaoProduto",
+            "relationship:SolicitacaoCompra/opcaoSolicitacao",
+            "relationship:SolicitacaoCompra/pedidoSolicitacao",
+            "relationship:SolicitacaoCompra/solicitacaoProduto"
+          ]
+        }
+      ],
+      "writes": [
+        {
+          "entity": "SolicitacaoCompra",
+          "operation": "transition",
+          "transitionRef": "autorizar",
+          "from": [
+            "journey:decidirSolicitacaoCompra/autorizarSolicitacao"
+          ]
+        },
+        {
+          "entity": "SolicitacaoCompra",
+          "operation": "transition",
+          "transitionRef": "rejeitar",
+          "from": [
+            "journey:decidirSolicitacaoCompra/rejeitarSolicitacao"
+          ]
+        }
+      ]
+    },
+    {
+      "pageId": "pedidos_compra",
+      "actors": [
+        "comprador",
+        "gerenteCompras"
+      ],
+      "reads": [
+        {
+          "entity": "Fornecedor",
+          "family": "mdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:autorizarSolicitacoes",
+            "grant:gerenciarFornecedores",
+            "journey:pesquisarComprasComprador/pesquisarPedidos",
+            "journey:pesquisarComprasComprador/pesquisarSolicitacoes",
+            "journey:pesquisarComprasComprador/verPedido",
+            "journey:pesquisarComprasComprador/verSolicitacao",
+            "journey:pesquisarComprasGerente/pesquisarPedidos",
+            "journey:pesquisarComprasGerente/pesquisarSolicitacoes",
+            "journey:pesquisarComprasGerente/verPedido",
+            "journey:pesquisarComprasGerente/verSolicitacao",
+            "relationship:Fornecedor/opcaoFornecedor",
+            "relationship:Fornecedor/pedidoFornecedor",
+            "relationship:Fornecedor/produtoFornecedorFornecedor",
+            "relationship:OpcaoFornecedor/opcaoFornecedor",
+            "relationship:PedidoCompra/pedidoFornecedor",
+            "relationship:Produto/produtoFornecedorProduto",
+            "relationship:Produto/solicitacaoProduto",
+            "relationship:ProdutoFornecedor/produtoFornecedorFornecedor",
+            "relationship:SolicitacaoCompra/opcaoSolicitacao"
+          ]
+        },
+        {
+          "entity": "OpcaoFornecedor",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [
+            "details.escolhida"
+          ],
+          "from": [
+            "grant:autorizarSolicitacoes",
+            "grant:operarSolicitacoesPedidos",
+            "journey:pesquisarComprasComprador/pesquisarPedidos",
+            "journey:pesquisarComprasComprador/pesquisarSolicitacoes",
+            "journey:pesquisarComprasComprador/verPedido",
+            "journey:pesquisarComprasComprador/verSolicitacao",
+            "journey:pesquisarComprasGerente/pesquisarPedidos",
+            "journey:pesquisarComprasGerente/pesquisarSolicitacoes",
+            "journey:pesquisarComprasGerente/verPedido",
+            "journey:pesquisarComprasGerente/verSolicitacao",
+            "relationship:Fornecedor/opcaoFornecedor",
+            "relationship:Fornecedor/pedidoFornecedor",
+            "relationship:OpcaoFornecedor/opcaoFornecedor",
+            "relationship:OpcaoFornecedor/opcaoSolicitacao",
+            "relationship:OpcaoFornecedor/pedidoOpcao",
+            "relationship:PedidoCompra/pedidoOpcao",
+            "relationship:SolicitacaoCompra/opcaoSolicitacao"
+          ]
+        },
+        {
+          "entity": "PedidoCompra",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [
+            "details.atrasado",
+            "details.situacao",
+            "details.total"
+          ],
+          "from": [
+            "grant:autorizarSolicitacoes",
+            "grant:operarSolicitacoesPedidos",
+            "journey:pesquisarComprasComprador/pesquisarPedidos",
+            "journey:pesquisarComprasComprador/pesquisarSolicitacoes",
+            "journey:pesquisarComprasComprador/verPedido",
+            "journey:pesquisarComprasComprador/verSolicitacao",
+            "journey:pesquisarComprasGerente/pesquisarPedidos",
+            "journey:pesquisarComprasGerente/pesquisarSolicitacoes",
+            "journey:pesquisarComprasGerente/verPedido",
+            "journey:pesquisarComprasGerente/verSolicitacao",
+            "process:gerarPedidoCompra",
+            "relationship:Fornecedor/pedidoFornecedor",
+            "relationship:OpcaoFornecedor/pedidoOpcao",
+            "relationship:PedidoCompra/pedidoFornecedor",
+            "relationship:PedidoCompra/pedidoOpcao",
+            "relationship:PedidoCompra/pedidoProduto",
+            "relationship:PedidoCompra/pedidoSolicitacao",
+            "relationship:Produto/pedidoProduto",
+            "relationship:Produto/solicitacaoProduto",
+            "relationship:SolicitacaoCompra/opcaoSolicitacao",
+            "relationship:SolicitacaoCompra/pedidoSolicitacao"
+          ]
+        },
+        {
+          "entity": "Produto",
+          "family": "mdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:autorizarSolicitacoes",
+            "grant:operarSolicitacoesPedidos",
+            "journey:pesquisarComprasComprador/pesquisarPedidos",
+            "journey:pesquisarComprasComprador/pesquisarSolicitacoes",
+            "journey:pesquisarComprasComprador/verPedido",
+            "journey:pesquisarComprasComprador/verSolicitacao",
+            "journey:pesquisarComprasGerente/pesquisarPedidos",
+            "journey:pesquisarComprasGerente/pesquisarSolicitacoes",
+            "journey:pesquisarComprasGerente/verPedido",
+            "journey:pesquisarComprasGerente/verSolicitacao",
+            "relationship:PedidoCompra/pedidoProduto",
+            "relationship:Produto/pedidoProduto",
+            "relationship:Produto/produtoFornecedorProduto",
+            "relationship:Produto/solicitacaoProduto",
+            "relationship:ProdutoFornecedor/produtoFornecedorProduto",
+            "relationship:SolicitacaoCompra/solicitacaoProduto"
+          ]
+        },
+        {
+          "entity": "ProdutoFornecedor",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:gerenciarFornecedores",
+            "journey:pesquisarComprasComprador/pesquisarPedidos",
+            "journey:pesquisarComprasComprador/pesquisarSolicitacoes",
+            "journey:pesquisarComprasComprador/verPedido",
+            "journey:pesquisarComprasComprador/verSolicitacao",
+            "journey:pesquisarComprasGerente/pesquisarPedidos",
+            "journey:pesquisarComprasGerente/pesquisarSolicitacoes",
+            "journey:pesquisarComprasGerente/verPedido",
+            "journey:pesquisarComprasGerente/verSolicitacao",
+            "relationship:Fornecedor/pedidoFornecedor",
+            "relationship:Fornecedor/produtoFornecedorFornecedor",
+            "relationship:Produto/produtoFornecedorProduto",
+            "relationship:Produto/solicitacaoProduto",
+            "relationship:ProdutoFornecedor/produtoFornecedorFornecedor",
+            "relationship:ProdutoFornecedor/produtoFornecedorProduto"
+          ]
+        },
+        {
+          "entity": "SolicitacaoCompra",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:autorizarSolicitacoes",
+            "grant:operarSolicitacoesPedidos",
+            "journey:pesquisarComprasComprador/pesquisarPedidos",
+            "journey:pesquisarComprasComprador/pesquisarSolicitacoes",
+            "journey:pesquisarComprasComprador/verPedido",
+            "journey:pesquisarComprasComprador/verSolicitacao",
+            "journey:pesquisarComprasGerente/pesquisarPedidos",
+            "journey:pesquisarComprasGerente/pesquisarSolicitacoes",
+            "journey:pesquisarComprasGerente/verPedido",
+            "journey:pesquisarComprasGerente/verSolicitacao",
+            "relationship:OpcaoFornecedor/opcaoSolicitacao",
+            "relationship:PedidoCompra/pedidoSolicitacao",
+            "relationship:Produto/solicitacaoProduto",
+            "relationship:SolicitacaoCompra/opcaoSolicitacao",
+            "relationship:SolicitacaoCompra/pedidoSolicitacao",
+            "relationship:SolicitacaoCompra/solicitacaoProduto"
+          ]
+        }
+      ],
+      "writes": []
+    },
+    {
+      "pageId": "pedidos_almoxarife",
+      "actors": [
+        "almoxarife"
+      ],
+      "reads": [
+        {
+          "entity": "Fornecedor",
+          "family": "mdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:registrarRecebimento",
+            "journey:registrarRecebimento/conferirPedido",
+            "journey:registrarRecebimento/registrarRecebimento",
+            "relationship:Fornecedor/pedidoFornecedor",
+            "relationship:PedidoCompra/pedidoFornecedor"
+          ]
+        },
+        {
+          "entity": "PedidoCompra",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [
+            "details.atrasado",
+            "details.situacao",
+            "details.total"
+          ],
+          "from": [
+            "grant:registrarRecebimento",
+            "journey:registrarRecebimento/conferirPedido",
+            "journey:registrarRecebimento/registrarRecebimento",
+            "process:gerarPedidoCompra",
+            "relationship:Fornecedor/pedidoFornecedor",
+            "relationship:PedidoCompra/pedidoFornecedor",
+            "relationship:PedidoCompra/pedidoProduto",
+            "relationship:PedidoCompra/recebimentoPedido",
+            "relationship:Produto/pedidoProduto",
+            "relationship:Recebimento/recebimentoPedido"
+          ]
+        },
+        {
+          "entity": "Produto",
+          "family": "mdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:registrarRecebimento",
+            "journey:registrarRecebimento/conferirPedido",
+            "journey:registrarRecebimento/registrarRecebimento",
+            "relationship:PedidoCompra/pedidoProduto",
+            "relationship:Produto/pedidoProduto"
+          ]
+        },
+        {
+          "entity": "Recebimento",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:registrarRecebimento",
+            "journey:registrarRecebimento/conferirPedido",
+            "journey:registrarRecebimento/registrarRecebimento",
+            "relationship:PedidoCompra/recebimentoPedido",
+            "relationship:Recebimento/recebimentoPedido"
+          ]
+        }
+      ],
+      "writes": [
+        {
+          "entity": "Recebimento",
+          "operation": "create",
+          "transitionRef": "",
+          "from": [
+            "journey:registrarRecebimento/registrarRecebimento"
+          ]
+        }
+      ]
+    }
+  ],
+  "meta": {
+    "sourceMenu": "pool/l2/web/menu.json",
+    "generatedAt": "2026-12-04T15:50:24.404Z"
+  }
+}

@@ -3,6 +3,7 @@
 import { readJson, readSourceText, writeJson, writeSourceText, type Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 import { grantShowsPath } from '/_102020_/l2/helpers/defsInput/grantDisclosure.js';
+import { opensRecordPagesFor, type D2RecordOpenFacts } from '/_102020_/l2/agentDefsL2/helpers/recordOpens.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
 import { d2NormalizeWriteKey, d2WriteKey, type D2Write } from '/_102020_/l2/helpers/defsInput/writeKey.js';
 import type { D2InputSnapshot, D2InputArtifacts, D2SelectedPage, D2RunIdentity } from '/_102020_/l2/helpers/defsInput/contracts.js';
@@ -57,6 +58,8 @@ export interface D2PagesContext {
   moleculeHashes: Record<string, string>;
   skill: string;
   prompt: string;
+  /** Shared params used to hint which record page a list opens. Absent: no hint. */
+  recordOpenFacts?: D2RecordOpenFacts;
 }
 
 function record(value: unknown): Record<string, unknown> { return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}; }
@@ -78,10 +81,13 @@ export function needsInfo(identity: D2RunIdentity, pageId: string, device: D2Pag
 /** The `page` object of the pages50 decision prompt. Prompt and unit hash share this. */
 export function d2PagesPromptPage(context: D2PagesContext): Record<string, unknown> {
   const { page, artifacts } = context;
-  return { pageId: page.pageId, label: page.label, actors: page.actors, authorityRefs: page.authorityRefs,
+  const body = { pageId: page.pageId, label: page.label, actors: page.actors, authorityRefs: page.authorityRefs,
     ancestors: page.ancestors, organisms: menuOrigins(page), reads: page.reads, writes: page.writes, writeKeys: d2PageWriteKeys(page),
     journeys: Object.fromEntries(page.journeyRefs.map(id => [id, artifacts.journeys[id]])),
     userLanguage: text(record(artifacts.menu).userLanguage) || 'en' };
+  if (!context.recordOpenFacts) return body;
+  const opensRecordPages = opensRecordPagesFor(page.pageId, artifacts.menu, artifacts.needs, artifacts.access, context.recordOpenFacts);
+  return opensRecordPages.length ? { ...body, opensRecordPages } : body;
 }
 
 /** The `ontology` object of the pages50 decision prompt. Prompt and unit hash share this. */

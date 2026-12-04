@@ -1,0 +1,297 @@
+{
+  "inicio_comprador": {},
+  "painel_compras": {
+    "fornecedorId": {
+      "type": "string",
+      "sources": [
+        "url",
+        "localStorage"
+      ],
+      "effect": "prefill:indicadoresCompras",
+      "persist": false,
+      "required": false
+    }
+  },
+  "fornecedores": {
+    "fornecedorId": {
+      "type": "string",
+      "sources": [
+        "url"
+      ],
+      "effect": "select:detalheFornecedor",
+      "persist": false,
+      "required": false
+    },
+    "docId": {
+      "type": "string",
+      "sources": [
+        "url",
+        "localStorage"
+      ],
+      "effect": "prefill:formularioCadastroFornecedor",
+      "persist": false,
+      "required": false
+    }
+  },
+  "produtos_precos_fornecedor": {
+    "fornecedorId": {
+      "type": "string",
+      "sources": [
+        "url"
+      ],
+      "effect": "select:conferenciaFornecedor",
+      "persist": false,
+      "required": true
+    },
+    "produtoId": {
+      "type": "string",
+      "sources": [
+        "url"
+      ],
+      "effect": "select:formProdutoPreco",
+      "persist": false,
+      "required": false
+    }
+  },
+  "solicitacoes_comprador": {
+    "produtoId": {
+      "type": "string",
+      "sources": [
+        "url",
+        "localStorage"
+      ],
+      "effect": "filter:listaSolicitacoes",
+      "persist": true,
+      "required": false
+    },
+    "fornecedorId": {
+      "type": "string",
+      "sources": [
+        "url",
+        "localStorage"
+      ],
+      "effect": "filter:listaSolicitacoes",
+      "persist": true,
+      "required": false
+    },
+    "situacao": {
+      "type": "string",
+      "sources": [
+        "url",
+        "localStorage"
+      ],
+      "effect": "filter:listaSolicitacoes",
+      "persist": true,
+      "required": false
+    },
+    "dataNecessariaDe": {
+      "type": "string",
+      "sources": [
+        "url",
+        "localStorage"
+      ],
+      "effect": "filter:listaSolicitacoes",
+      "persist": true,
+      "required": false
+    },
+    "dataNecessariaAte": {
+      "type": "string",
+      "sources": [
+        "url",
+        "localStorage"
+      ],
+      "effect": "filter:listaSolicitacoes",
+      "persist": true,
+      "required": false
+    },
+    "opcaoFornecedorId": {
+      "type": "string",
+      "sources": [
+        "url"
+      ],
+      "effect": "select:listaSolicitacoes",
+      "persist": false,
+      "required": false
+    },
+    "solicitacaoCompraId": {
+      "type": "string",
+      "sources": [
+        "url"
+      ],
+      "effect": "select:detalheSolicitacao",
+      "persist": false,
+      "required": false
+    }
+  },
+  "solicitacoes_gerente": {
+    "produto": {
+      "type": "string",
+      "sources": [
+        "url",
+        "localStorage"
+      ],
+      "effect": "filter:filtroSolicitacoes",
+      "persist": true,
+      "required": false
+    },
+    "fornecedor": {
+      "type": "string",
+      "sources": [
+        "url",
+        "localStorage"
+      ],
+      "effect": "filter:filtroSolicitacoes",
+      "persist": true,
+      "required": false
+    },
+    "situacao": {
+      "type": "string",
+      "sources": [
+        "url",
+        "localStorage"
+      ],
+      "effect": "filter:filtroSolicitacoes",
+      "persist": true,
+      "required": false
+    },
+    "dataInicio": {
+      "type": "string",
+      "sources": [
+        "url",
+        "localStorage"
+      ],
+      "effect": "filter:filtroSolicitacoes",
+      "persist": true,
+      "required": false
+    },
+    "dataFim": {
+      "type": "string",
+      "sources": [
+        "url",
+        "localStorage"
+      ],
+      "effect": "filter:filtroSolicitacoes",
+      "persist": true,
+      "required": false
+    },
+    "solicitacaoCompraId": {
+      "type": "string",
+      "sources": [
+        "url"
+      ],
+      "effect": "select:detalheSolicitacao",
+      "persist": false,
+      "required": false
+    }
+  },
+  "pedidos_compra": {
+    "produto": {
+      "type": "string",
+      "sources": [
+        "url",
+        "localStorage"
+      ],
+      "effect": "filter:pedidosList",
+      "persist": true,
+      "required": false
+    },
+    "fornecedor": {
+      "type": "string",
+      "sources": [
+        "url",
+        "localStorage"
+      ],
+      "effect": "filter:pedidosList",
+      "persist": true,
+      "required": false
+    },
+    "situacao": {
+      "type": "string",
+      "sources": [
+        "url",
+        "localStorage"
+      ],
+      "effect": "filter:pedidosList",
+      "persist": true,
+      "required": false
+    },
+    "dataPedidoInicio": {
+      "type": "string",
+      "sources": [
+        "url",
+        "localStorage"
+      ],
+      "effect": "filter:pedidosList",
+      "persist": true,
+      "required": false
+    },
+    "dataPedidoFim": {
+      "type": "string",
+      "sources": [
+        "url",
+        "localStorage"
+      ],
+      "effect": "filter:pedidosList",
+      "persist": true,
+      "required": false
+    },
+    "dataEntregaInicio": {
+      "type": "string",
+      "sources": [
+        "url",
+        "localStorage"
+      ],
+      "effect": "filter:pedidosList",
+      "persist": true,
+      "required": false
+    },
+    "dataEntregaFim": {
+      "type": "string",
+      "sources": [
+        "url",
+        "localStorage"
+      ],
+      "effect": "filter:pedidosList",
+      "persist": true,
+      "required": false
+    },
+    "opcaoFornecedorId": {
+      "type": "string",
+      "sources": [
+        "url"
+      ],
+      "effect": "select:pedidoTimeline",
+      "persist": false,
+      "required": false
+    },
+    "solicitacaoCompraId": {
+      "type": "string",
+      "sources": [
+        "url"
+      ],
+      "effect": "select:pedidoTimeline",
+      "persist": false,
+      "required": false
+    },
+    "pedidoCompraId": {
+      "type": "string",
+      "sources": [
+        "url"
+      ],
+      "effect": "select:pedidoDetail",
+      "persist": false,
+      "required": false
+    }
+  },
+  "pedidos_almoxarife": {
+    "pedidoCompraId": {
+      "type": "string",
+      "sources": [
+        "url"
+      ],
+      "effect": "select:detalhePedido",
+      "persist": false,
+      "required": false
+    }
+  }
+}

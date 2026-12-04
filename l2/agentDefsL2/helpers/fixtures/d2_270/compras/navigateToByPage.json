@@ -1,0 +1,22 @@
+{
+  "inicio_comprador": [
+    "pedidos_compra",
+    "solicitacoes_comprador",
+    "solicitacoes_comprador"
+  ],
+  "painel_compras": [
+    "solicitacoes_gerente"
+  ],
+  "fornecedores": [
+    "produtos_precos_fornecedor"
+  ],
+  "produtos_precos_fornecedor": [],
+  "solicitacoes_comprador": [
+    "pedidos_compra"
+  ],
+  "solicitacoes_gerente": [
+    "pedidos_compra"
+  ],
+  "pedidos_compra": [],
+  "pedidos_almoxarife": []
+}

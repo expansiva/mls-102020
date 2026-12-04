@@ -1,0 +1,308 @@
+{
+  "schemaVersion": "2026-09-21-p2-needs-v1",
+  "moduleName": "comandaRestaurante",
+  "device": "web",
+  "menuSchema": "2026-09-20-p2-menu-v2.2",
+  "pages": [
+    {
+      "pageId": "inicio_garcom",
+      "actors": [
+        "garcom"
+      ],
+      "reads": [
+        {
+          "entity": "Tab",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [
+            "details.total"
+          ],
+          "from": [
+            "grant:garcomOperaComandas",
+            "organism:highlights"
+          ]
+        },
+        {
+          "entity": "TabItem",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [
+            "details.itemTotal"
+          ],
+          "from": [
+            "grant:garcomOperaComandas",
+            "organism:highlights"
+          ]
+        },
+        {
+          "entity": "Table",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [
+            "details.occupied"
+          ],
+          "from": [
+            "grant:garcomOperaComandas",
+            "organism:highlights"
+          ]
+        }
+      ],
+      "writes": []
+    },
+    {
+      "pageId": "comanda",
+      "actors": [
+        "garcom"
+      ],
+      "reads": [
+        {
+          "entity": "MenuItem",
+          "family": "mdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:garcomOperaComandas",
+            "journey:cancelTabItem/cancelItem",
+            "journey:cancelTabItem/locateOpenTab",
+            "journey:cancelTabItem/reviewTabItems",
+            "journey:openTabAndAddItems/addTabItem",
+            "journey:openTabAndAddItems/locateMenuItem",
+            "journey:openTabAndAddItems/locateTable",
+            "journey:openTabAndAddItems/openTab",
+            "relationship:MenuItem/tabItemMenuItem",
+            "relationship:TabItem/tabItemMenuItem"
+          ]
+        },
+        {
+          "entity": "Tab",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [
+            "details.total"
+          ],
+          "from": [
+            "grant:garcomOperaComandas",
+            "journey:cancelTabItem/cancelItem",
+            "journey:cancelTabItem/locateOpenTab",
+            "journey:cancelTabItem/reviewTabItems",
+            "journey:openTabAndAddItems/addTabItem",
+            "journey:openTabAndAddItems/locateMenuItem",
+            "journey:openTabAndAddItems/locateTable",
+            "journey:openTabAndAddItems/openTab",
+            "relationship:Tab/tabItemTab",
+            "relationship:TabItem/tabItemTab",
+            "relationship:Table/tabTable"
+          ]
+        },
+        {
+          "entity": "TabItem",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [
+            "details.itemTotal"
+          ],
+          "from": [
+            "grant:garcomOperaComandas",
+            "journey:cancelTabItem/cancelItem",
+            "journey:cancelTabItem/locateOpenTab",
+            "journey:cancelTabItem/reviewTabItems",
+            "journey:openTabAndAddItems/addTabItem",
+            "journey:openTabAndAddItems/locateMenuItem",
+            "journey:openTabAndAddItems/locateTable",
+            "journey:openTabAndAddItems/openTab",
+            "relationship:MenuItem/tabItemMenuItem",
+            "relationship:Tab/tabItemTab",
+            "relationship:TabItem/tabItemMenuItem",
+            "relationship:TabItem/tabItemTab"
+          ]
+        },
+        {
+          "entity": "Table",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [
+            "details.occupied"
+          ],
+          "from": [
+            "grant:garcomOperaComandas",
+            "journey:cancelTabItem/cancelItem",
+            "journey:cancelTabItem/locateOpenTab",
+            "journey:cancelTabItem/reviewTabItems",
+            "journey:openTabAndAddItems/addTabItem",
+            "journey:openTabAndAddItems/locateMenuItem",
+            "journey:openTabAndAddItems/locateTable",
+            "journey:openTabAndAddItems/openTab",
+            "relationship:Table/tabTable"
+          ]
+        }
+      ],
+      "writes": [
+        {
+          "entity": "Tab",
+          "operation": "create",
+          "transitionRef": "",
+          "from": [
+            "journey:openTabAndAddItems/openTab"
+          ]
+        },
+        {
+          "entity": "TabItem",
+          "operation": "create",
+          "transitionRef": "",
+          "from": [
+            "journey:openTabAndAddItems/addTabItem"
+          ]
+        },
+        {
+          "entity": "TabItem",
+          "operation": "transition",
+          "transitionRef": "cancelItem",
+          "from": [
+            "journey:cancelTabItem/cancelItem"
+          ]
+        }
+      ]
+    },
+    {
+      "pageId": "inicio_caixa",
+      "actors": [
+        "caixa"
+      ],
+      "reads": [
+        {
+          "entity": "Tab",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [
+            "details.total"
+          ],
+          "from": [
+            "grant:caixaFechaComandas",
+            "organism:highlights"
+          ]
+        },
+        {
+          "entity": "TabItem",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [
+            "details.itemTotal"
+          ],
+          "from": [
+            "grant:caixaFechaComandas",
+            "organism:highlights"
+          ]
+        }
+      ],
+      "writes": []
+    },
+    {
+      "pageId": "fechar_comanda",
+      "actors": [
+        "caixa"
+      ],
+      "reads": [
+        {
+          "entity": "MenuItem",
+          "family": "mdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:caixaFechaComandas",
+            "journey:closeTab/applyDiscount",
+            "journey:closeTab/closeTab",
+            "journey:closeTab/locateOpenTab",
+            "journey:closeTab/registerPayment",
+            "journey:closeTab/reviewTotal",
+            "relationship:MenuItem/tabItemMenuItem",
+            "relationship:Tab/tabItemTab"
+          ]
+        },
+        {
+          "entity": "Payment",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:caixaFechaComandas",
+            "journey:closeTab/applyDiscount",
+            "journey:closeTab/closeTab",
+            "journey:closeTab/locateOpenTab",
+            "journey:closeTab/registerPayment",
+            "journey:closeTab/reviewTotal",
+            "relationship:Payment/paymentTab",
+            "relationship:Tab/paymentTab"
+          ]
+        },
+        {
+          "entity": "Tab",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [
+            "details.total"
+          ],
+          "from": [
+            "grant:caixaFechaComandas",
+            "journey:closeTab/applyDiscount",
+            "journey:closeTab/closeTab",
+            "journey:closeTab/locateOpenTab",
+            "journey:closeTab/registerPayment",
+            "journey:closeTab/reviewTotal",
+            "relationship:Payment/paymentTab",
+            "relationship:Tab/paymentTab",
+            "relationship:Tab/tabItemTab",
+            "relationship:TabItem/tabItemTab"
+          ]
+        },
+        {
+          "entity": "TabItem",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [
+            "details.itemTotal"
+          ],
+          "from": [
+            "grant:caixaFechaComandas",
+            "journey:closeTab/applyDiscount",
+            "journey:closeTab/closeTab",
+            "journey:closeTab/locateOpenTab",
+            "journey:closeTab/registerPayment",
+            "journey:closeTab/reviewTotal",
+            "relationship:MenuItem/tabItemMenuItem",
+            "relationship:Tab/tabItemTab"
+          ]
+        }
+      ],
+      "writes": [
+        {
+          "entity": "Payment",
+          "operation": "create",
+          "transitionRef": "",
+          "from": [
+            "journey:closeTab/registerPayment"
+          ]
+        },
+        {
+          "entity": "Tab",
+          "operation": "transition",
+          "transitionRef": "closeTab",
+          "from": [
+            "journey:closeTab/closeTab"
+          ]
+        },
+        {
+          "entity": "Tab",
+          "operation": "update",
+          "transitionRef": "",
+          "from": [
+            "journey:closeTab/applyDiscount"
+          ]
+        }
+      ]
+    }
+  ],
+  "meta": {
+    "sourceMenu": "pool/l2/web/menu.json",
+    "generatedAt": "2026-12-04T04:42:54.357Z"
+  }
+}

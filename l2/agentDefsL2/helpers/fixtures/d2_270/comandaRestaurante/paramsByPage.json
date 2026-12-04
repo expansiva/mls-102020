@@ -1,0 +1,37 @@
+{
+  "inicio_garcom": {},
+  "comanda": {
+    "tableId": {
+      "type": "string",
+      "sources": [
+        "url",
+        "localStorage"
+      ],
+      "effect": "filter:itensComanda",
+      "persist": true,
+      "required": true
+    },
+    "tabItemId": {
+      "type": "string",
+      "sources": [
+        "url"
+      ],
+      "effect": "select:itensComanda",
+      "persist": false,
+      "required": false
+    }
+  },
+  "inicio_caixa": {},
+  "fechar_comanda": {
+    "tabId": {
+      "type": "string",
+      "sources": [
+        "url",
+        "localStorage"
+      ],
+      "effect": "filter:totalComanda",
+      "persist": true,
+      "required": true
+    }
+  }
+}

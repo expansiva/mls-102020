@@ -1,0 +1,137 @@
+{
+  "schemaVersion": "2026-09-20-p2-menu-v2.2",
+  "moduleName": "repoHost",
+  "userLanguage": "pt-BR",
+  "device": "web",
+  "tree": [
+    {
+      "id": "repositorio",
+      "kind": "hub",
+      "label": "Repositório",
+      "context": "Repository",
+      "text": "Escolha o repositório de conteúdo para configurar, navegar pelo conteúdo e revisar as mudanças.",
+      "children": [
+        {
+          "id": "configuracao_repositorio",
+          "kind": "page",
+          "label": "Configuração",
+          "organisms": [
+            {
+              "kind": "form",
+              "text": "Informar qual é o repositório de conteúdo e a chave de acesso do serviço de hospedagem."
+            }
+          ],
+          "action": "new"
+        },
+        {
+          "id": "conteudo_repositorio",
+          "kind": "page",
+          "label": "Conteúdo",
+          "organisms": [
+            {
+              "kind": "list",
+              "text": "Listar as pastas e os arquivos do repositório de conteúdo."
+            },
+            {
+              "kind": "detail",
+              "text": "Ler o conteúdo de um arquivo do repositório."
+            },
+            {
+              "kind": "form",
+              "text": "Gravar um arquivo novo ou alterado no repositório com uma mensagem de registro."
+            }
+          ],
+          "action": "new"
+        },
+        {
+          "id": "mudancas_repositorio",
+          "kind": "page",
+          "label": "Mudanças",
+          "organisms": [
+            {
+              "kind": "list",
+              "text": "Revisar os avisos de mudança do repositório enviados pelo serviço."
+            }
+          ],
+          "action": "new"
+        }
+      ],
+      "action": "new"
+    },
+    {
+      "id": "external_systems",
+      "kind": "group",
+      "label": "Sistemas externos",
+      "text": "Configurar o serviço GitHub que hospeda o repositório de conteúdo da empresa.",
+      "children": [],
+      "action": "new"
+    }
+  ],
+  "authorities": {
+    "actor:administrador": [
+      "repositorio",
+      "configuracao_repositorio",
+      "conteudo_repositorio",
+      "mudancas_repositorio"
+    ]
+  },
+  "meta": {
+    "journeys": {
+      "configureRepository": [
+        "configuracao_repositorio"
+      ],
+      "listRepositoryContent": [
+        "conteudo_repositorio"
+      ],
+      "readFile": [
+        "conteudo_repositorio"
+      ],
+      "writeFile": [
+        "conteudo_repositorio"
+      ],
+      "reviewRepositoryChange": [
+        "mudancas_repositorio"
+      ]
+    },
+    "processes": {},
+    "records": {},
+    "placements": [
+      {
+        "journeyId": "configureRepository",
+        "actorRef": "administrador",
+        "placement": "menuItem",
+        "pageId": "configuracao_repositorio",
+        "reason": "Configurar o repositório e a chave de acesso é uma tarefa de configuração que abre sua própria tela."
+      },
+      {
+        "journeyId": "listRepositoryContent",
+        "actorRef": "administrador",
+        "placement": "menuItem",
+        "pageId": "conteudo_repositorio",
+        "reason": "Listar as pastas e os arquivos abre a tela de conteúdo do repositório."
+      },
+      {
+        "journeyId": "readFile",
+        "actorRef": "administrador",
+        "placement": "screenAction",
+        "pageId": "conteudo_repositorio",
+        "reason": "Ler o arquivo age sobre o arquivo selecionado na lista de conteúdo."
+      },
+      {
+        "journeyId": "writeFile",
+        "actorRef": "administrador",
+        "placement": "listWithAdd",
+        "pageId": "conteudo_repositorio",
+        "reason": "Gravar um arquivo novo ou alterado parte da lista de conteúdo, com o botão de adicionar."
+      },
+      {
+        "journeyId": "reviewRepositoryChange",
+        "actorRef": "administrador",
+        "placement": "menuItem",
+        "pageId": "mudancas_repositorio",
+        "reason": "Revisar as mudanças abre a tela de avisos do repositório."
+      }
+    ],
+    "removed": []
+  }
+}
