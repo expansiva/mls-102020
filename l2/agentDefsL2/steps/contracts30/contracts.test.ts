@@ -18,6 +18,7 @@ import {
   type D2ContractsSources,
 } from '/_102020_/l2/agentDefsL2/steps/contracts30/contracts.js';
 import { assertD2RenderedContract, renderD2PageContract } from '/_102020_/l2/agentDefsL2/steps/contracts30/render.js';
+import { assertD2ContractUnit } from '/_102020_/l2/agentDefsL2/steps/contracts30/run.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HEAD = path.join(HERE, 'fixtures', 'head');
@@ -175,6 +176,30 @@ void test('canonical index controls distinct relation keys to the same target an
   assert.equal(list().output.some(field => field.name === 'recordReviewers'), false);
   rec(grant.disclosure).deniedFields = ['Owner.id'];
   assert.deepEqual(list().relationships, []);
+});
+
+void test('a related platform role keeps its identity when id and version are filledBy system without derived', () => {
+  const sources = renamedFixtureSources();
+  const owner = sources.entities.Owner as unknown as Record<string, unknown>;
+  const fields = rec(rec(owner.record).fields);
+  fields.id = { type: 'uuid', required: true, filledBy: 'system' };
+  fields.version = { type: 'integer', required: true, filledBy: 'system' };
+  const list = buildD2ContractsCatalog(sources).find(page => page.pageId === 'team_records')!.calls.find(call => call.callName === 'listRecord')!;
+  assert.deepEqual(list.relationships.map(item => [item.relationshipId, item.to]), [['recordOwner', 'Owner']]);
+  const identity = flatten(list.output).find(field => field.path === 'recordOwner.id')!;
+  assert.equal(identity.derived, true);
+});
+
+void test('unit gate rejects a filledBy system field in a call input like a derived one', () => {
+  const sources = genericOperationSources();
+  const record = sources.entities.Record as unknown as Record<string, unknown>;
+  rec(rec(record.record).fields).version = { type: 'integer', required: true, filledBy: 'system' };
+  const contract = buildD2ContractsCatalog(sources)[0];
+  const create = contract.calls.find(call => call.operation === 'create')!;
+  assert.equal(flatten(create.input).some(field => field.path === 'Record.version'), false);
+  const version = flatten(create.output).find(field => field.path === 'Record.version')!;
+  create.input.push(version);
+  assert.throws(() => assertD2ContractUnit(contract), /D2_CONTRACT_DERIVED_INPUT_FORBIDDEN: example\.records\.cmdCreateRecord Record\.version/);
 });
 
 void test('list honors an explicit required filter binding and remains optional without one', () => {
