@@ -110,7 +110,7 @@ function inline(rows: readonly D2BffLeaf[], entities: Record<string, Ns5Ontology
     : `${output ? readonly(node.leaf!, entities) : ''}${key}${node.leaf!.optional ? '?' : ''}: ${leafType(node.leaf!)}`).join('; ')} }`;
 }
 
-/** A value the page cannot write: a derived field or an aggregate. */
+/** A value the page cannot write: a derived field, a field the system fills or an aggregate. */
 function readonly(leaf: D2BffLeaf, entities: Record<string, Ns5OntologyAnyEntity>): string {
   if (leaf.origin?.kind === 'aggregate') return 'readonly ';
   // A platform-type field is not on the page ontology; the leaf carries the mark (d2_121).
@@ -118,12 +118,12 @@ function readonly(leaf: D2BffLeaf, entities: Record<string, Ns5OntologyAnyEntity
   if (leaf.origin?.kind !== 'field') return '';
   const path = leaf.origin.paths[0];
   const parts = path.split('.');
-  let fields = (entities[parts[0]] as { record?: { fields?: Record<string, { derived?: boolean; fields?: Record<string, unknown> }> } } | undefined)?.record?.fields;
+  let fields = (entities[parts[0]] as { record?: { fields?: Record<string, { derived?: boolean; filledBy?: 'system'; fields?: Record<string, unknown> }> } } | undefined)?.record?.fields;
   let derived = false;
   for (const part of parts.slice(1)) {
     const field = fields?.[part];
     if (!field) return '';
-    derived = Boolean(field.derived);
+    derived = Boolean(field.derived) || field.filledBy === 'system';
     fields = field.fields as typeof fields;
   }
   const identity = parts.length === 2 && (parts[1] === 'id' || parts[1] === 'version');

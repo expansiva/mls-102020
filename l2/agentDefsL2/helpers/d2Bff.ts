@@ -1017,6 +1017,7 @@ export function d2BffL4Slice(entities: Record<string, Ns5OntologyAnyEntity>, rul
         if (field.fields) { walk(field.fields, path); continue; }
         fields.push({
           path, type: field.type ?? '', ...(field.required ? { required: true } : {}), ...(field.derived ? { derived: true } : {}),
+          ...(field.filledBy === 'system' ? { filledBy: 'system' } : {}),
           ...(field.values?.length ? { values: field.values.map(d2EnumValue) } : {}),
           ...(field.title ? { title: field.title } : {}), ...(field.description ? { description: field.description } : {}),
         });
@@ -1037,7 +1038,7 @@ export function d2BffL4Slice(entities: Record<string, Ns5OntologyAnyEntity>, rul
   return { entities: out, rules: Object.fromEntries([...reached].filter(id => id in rules).sort().map(id => [id, rules[id]])) };
 }
 
-interface SliceField { type?: string; required?: boolean; derived?: boolean; title?: string; description?: string; values?: Array<string | { value: string }>; of?: string; collection?: boolean; fields?: Record<string, SliceField> }
+interface SliceField { type?: string; required?: boolean; derived?: boolean; filledBy?: 'system'; title?: string; description?: string; values?: Array<string | { value: string }>; of?: string; collection?: boolean; fields?: Record<string, SliceField> }
 
 /** Scalar paths the ontology lists under an object node, at any depth. Undefined when `path` is not an object node. */
 function ontologyLeaves(entity: Ns5OntologyAnyEntity | undefined, path: string): string[] | undefined {
