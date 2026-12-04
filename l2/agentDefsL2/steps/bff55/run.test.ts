@@ -173,7 +173,7 @@ void test('d2_155: inicio with origin null passes the schema and the parser; a m
     },
     menu: {
       tree: pages.map(id => ({ id, kind: 'page' })), authorities: {},
-      meta: { journeys: Object.fromEntries([...new Set(steps.map(step => step.split('/')[0]))].map(id => [id, ['inicio']])) },
+      meta: { journeys: Object.fromEntries([...new Set(steps.map(step => step.split('/')[0]))].map(id => [id, ['inicio', ...pages]])) },
     },
   } as unknown as D2BffContext;
 

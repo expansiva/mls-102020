@@ -56,13 +56,23 @@ export function gateD2SharedV2(value: unknown, context: D2SharedGateContext): D2
   const pageJourneys = new Set(Object.entries(context.menu.meta?.journeys ?? {}).filter(([, pages]) => pages.includes(context.need.pageId)).map(([id]) => id));
   for (const step of journeySteps) {
     if (!pageJourneys.has(step.split('/')[0])) add('D2_SHARED_V2_JOURNEY_OUTSIDE', 'journeys', `Step ${step} is not linked to this page in the menu.`);
-    if (!definition.journeys.some(item => item.step === step && (item.organisms.length || item.continuesIn))) add('D2_SHARED_V2_JOURNEY_UNSERVED', 'journeys', `Needs step ${step} is not served by an organism or continuesIn.`);
   }
+  issues.push(...d2JourneyUnserved(context.need, definition.journeys));
   for (const row of definition.journeys) {
     if (!journeySteps.has(row.step)) add('D2_SHARED_V2_JOURNEY_INVENTED', `journeys.${row.step}`, `Journey step ${row.step} is not a real step for this page.`);
     for (const organism of row.organisms) if (!organisms.has(organism)) add('D2_SHARED_V2_JOURNEY_REF', `journeys.${row.step}`, `Journey step ${row.step} names organism ${organism}, which is not on the page.`);
   }
   return issues;
+}
+
+/** The one check that every journey step of the page is served by an organism or continuesIn (d2_266). */
+export function d2JourneyUnserved(need: D2NeedPage, journeys: ReadonlyArray<{ step: string; organisms: readonly string[]; continuesIn?: string }>): D2SharedV2Issue[] {
+  const journeySteps = new Set(need.reads.flatMap(read => read.from.filter(item => item.startsWith('journey:')).map(item => item.slice('journey:'.length))));
+  const out: D2SharedV2Issue[] = [];
+  for (const step of journeySteps) {
+    if (!journeys.some(item => item.step === step && (item.organisms.length || item.continuesIn))) out.push({ code: 'D2_SHARED_V2_JOURNEY_UNSERVED', path: 'journeys', message: `Needs step ${step} is not served by an organism or continuesIn.` });
+  }
+  return out;
 }
 
 /** The L4 paths a state holds, through its source: an endpoint output key or a command input, by their leaf origins. */
