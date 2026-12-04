@@ -472,7 +472,7 @@ test('every slot named in a slotOrder is a slot of every molecule it applies to'
     const reorderable = groupReorderable(group);
     for (const entry of order) {
       declared += 1;
-      const names = [entry.slot, ...(entry.pairs ?? []).flatMap((pair) => [pair.slot, pair.within])];
+      const names = [entry.slot, ...(entry.pairs ?? []).flatMap((pair) => (pair.within ? [pair.slot, pair.within] : [pair.slot]))];
       for (const [tag, slots] of molecules) {
         if (!slotOrderFor([entry], reorderable.get(tag) ?? []).length) continue;
         for (const name of names) {
@@ -501,9 +501,10 @@ test('a molecule opts only into slots its group offers as optIn', () => {
   assert.deepEqual(problems, []);
 });
 
-test('the opt-ins of the library are the molecules that read the cells by column position', () => {
+test('the opt-ins of the library are the molecules that show their slots in source order', () => {
   const opted = GROUPS.flatMap((group) => [...groupReorderable(group)].filter(([, slots]) => slots.length).map(([tag]) => tag)).sort();
   assert.deepEqual(opted, [
+    'groupplaymedia--ml-image-gallery',
     'groupselectmany--ml-table-multi-select',
     'groupselectone--ml-table-single-select',
     'groupviewdata--ml-card-grid',

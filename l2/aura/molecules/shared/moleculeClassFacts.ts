@@ -56,7 +56,9 @@ function dataEntries(facts: IGroupClassFacts): IMoleculeConfigProp[] {
 function pairsText(entry: IMoleculeSlotOrder): string {
   const pairs = entry.pairs ?? [];
   if (!pairs.length) return '';
-  return ` Each \`${entry.slot}\` moves together with ${pairs.map((pair) => `the \`${pair.slot}\` at the same position inside each \`${pair.within}\``).join(' and ')}.`;
+  return ` Each \`${entry.slot}\` moves together with ${pairs.map((pair) => (pair.within
+    ? `the \`${pair.slot}\` at the same position inside each \`${pair.within}\``
+    : `the sibling \`${pair.slot}\` at the same position`)).join(' and ')}.`;
 }
 
 /**

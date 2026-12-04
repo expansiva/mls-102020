@@ -413,7 +413,7 @@ export const SLOT_MOVE_OVERLAP: IMessageRef = { id: 'reason.slotMoveOverlap' };
 
 /** The pairs of a declared slot, as the group's `slotOrder` spells them. */
 export interface ISlotMoveRule {
-  pairs?: readonly { slot: string; within: string }[];
+  pairs?: readonly { slot: string; within?: string }[];
 }
 
 export interface ISlotMovePlan {
@@ -516,9 +516,15 @@ export function planSlotMove(
   const molecule = moleculeOf(tree, moved);
   for (const pair of rule.pairs ?? []) {
     const slot = pair.slot.toLowerCase();
-    const within = pair.within.toLowerCase();
-    for (const [holder, candidate] of tree.elements.entries()) {
-      if (candidate.tag !== within || moleculeOf(tree, holder) !== molecule) continue;
+    const within = pair.within?.toLowerCase();
+    // No `within`: the paired slots are the moved slot's own siblings (a gallery's `Track` i is the
+    // caption of its `Source` i, both direct children of the molecule).
+    const holders = within
+      ? [...tree.elements.entries()]
+        .filter(([holder, candidate]) => candidate.tag === within && moleculeOf(tree, holder) === molecule)
+        .map(([holder]) => holder)
+      : [element.parent];
+    for (const holder of holders) {
       const cells = childrenTagged(tree, holder, slot);
       // A holder with none of them is another kind of row (the header's own `TableRow`).
       if (!cells.length) continue;

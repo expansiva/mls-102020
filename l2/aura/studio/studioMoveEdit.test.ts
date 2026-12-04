@@ -716,3 +716,46 @@ test('the pairs are looked for in the same molecule only', () => {
   assert.ok(result.ok);
   assert.equal(result.source.slice(TABLE.length), source.slice(TABLE.length));
 });
+
+// ─── a pair without `within`: the paired slots are the moved slot's siblings ─────────────────
+
+const GALLERY = [
+  'render() { return html`<groupplaymedia--ml-image-gallery>',
+  '<Label>Fotos</Label>',
+  '<Source src="/a.jpg"></Source>',
+  '<Source src="/b.jpg"></Source>',
+  '<Source src="/c.jpg"></Source>',
+  '<Track label="A"></Track>',
+  '<Track label="B"></Track>',
+  '<Track label="C"></Track>',
+  '</groupplaymedia--ml-image-gallery>`; }',
+].join('\n');
+
+const GALLERY_RULE = { pairs: [{ slot: 'Track' }] };
+const attrs = (source: string, tag: string, attribute: string): string[] =>
+  [...source.matchAll(new RegExp(`<${tag} ${attribute}="([^"]*)"`, 'gu'))].map((m) => m[1]);
+
+test('a gallery image moves with the caption at the same position among its siblings', () => {
+  const tree = scanTemplateTree(GALLERY);
+  const plan = planSlotMove(GALLERY, tree, nth(tree, 'Source', 2), 'up', GALLERY_RULE);
+  assert.ok(plan.ok, JSON.stringify(plan));
+  assert.equal(plan.paired, 1);
+  const result = applyMoves(GALLERY, plan.moves);
+  assert.ok(result.ok);
+  assert.deepEqual(attrs(result.source, 'Source', 'src'), ['/a.jpg', '/c.jpg', '/b.jpg']);
+  assert.deepEqual(attrs(result.source, 'Track', 'label'), ['A', 'C', 'B']);
+});
+
+test('without captions, only the image moves; a different number of captions refuses the move', () => {
+  const bare = GALLERY.replace(/<Track[^>]*><\/Track>\n/gu, '');
+  const tree = scanTemplateTree(bare);
+  const plan = planSlotMove(bare, tree, nth(tree, 'Source', 0), 'down', GALLERY_RULE);
+  assert.ok(plan.ok, JSON.stringify(plan));
+  assert.equal(plan.paired, 0);
+
+  const short = GALLERY.replace('<Track label="C"></Track>\n', '');
+  const shortTree = scanTemplateTree(short);
+  const refused = planSlotMove(short, shortTree, nth(shortTree, 'Source', 0), 'down', GALLERY_RULE);
+  assert.equal(refused.ok, false);
+  if (!refused.ok) assert.equal(refused.reason, SLOT_MOVE_PAIR_COUNT);
+});

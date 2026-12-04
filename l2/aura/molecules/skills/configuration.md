@@ -84,12 +84,13 @@ a tab, a step, an option. A slot that is not listed can never be reordered.
 ```ts
 { slot: 'TableHead', pairs: [{ slot: 'TableCell', within: 'TableRow' }] }
 { slot: 'Column', pairs: [{ slot: 'Cell', within: 'Row' }], scope: 'optIn' }
+{ slot: 'Source', pairs: [{ slot: 'Track' }], scope: 'optIn' }
 ```
 
 | field | rule |
 |---|---|
 | `slot` | the slot tag exactly as the molecule declares it in `slotTags` |
-| `pairs` | slots matched to it **by position**: the one at the same index among its same-name siblings inside each `within` element. Moving `TableHead` 2 moves the 2nd `TableCell` of every `TableRow` |
+| `pairs` | slots matched to it **by position**: the one at the same index among its same-name siblings inside each `within` element. Moving `TableHead` 2 moves the 2nd `TableCell` of every `TableRow`. Without `within`, the paired slots are the slot's own siblings: a gallery's `Track` 2 is the caption of its `Source` 2 |
 | `scope` | `all` (default): every molecule of the group. `optIn`: only a molecule whose class lists the slot in `static reorderableSlots` |
 
 **Read the molecule's code before declaring a slot**, and confirm:
@@ -112,6 +113,22 @@ what the user would be moving:
 - the molecule **transforms** the slots into something else (a kanban that turns rows into lanes and
   cells into cards);
 - the slot is almost always **data** (`Point`, `Node`, `Suggestion`, a `Row` inside a `${…map()}`).
+
+## `slotLabels` — what names an item of a slot (optional)
+
+The Studio's Slots tree names each item of a slot so same-name siblings can be told apart. Its generic
+rule, in order: the naming attributes (`title`, `label`, `aria-label`, `alt`, `name`), the element's
+text (or the text the molecule shows for a live slot), an address (`src`, `href`, `poster`) by its file
+name, then the first other attribute that is not technical, `data-*` or `aria-*`.
+
+Declare `slotLabels` only for a slot the rule names badly. The listed attributes are tried first, in
+order:
+
+```ts
+export const slotLabels = { Source: ['alt', 'src'] };
+```
+
+It is per group, like the rest of this file: a slot's attributes are part of the group's contract.
 
 ## What to do
 

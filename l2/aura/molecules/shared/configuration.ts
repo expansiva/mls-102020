@@ -128,9 +128,10 @@ export interface IMoleculeSlotOrder {
   slot: string;
   /**
    * Slots matched to it BY POSITION, moved with it: the one at the same index among its same-name
-   * siblings inside each `within` element (each `TableRow` that holds `TableCell`s).
+   * siblings inside each `within` element (each `TableRow` that holds `TableCell`s). Without `within`,
+   * the paired slots are the slot's own siblings (a gallery's `Track` i captions its `Source` i).
    */
-  pairs?: readonly { slot: string; within: string }[];
+  pairs?: readonly { slot: string; within?: string }[];
   /**
    * `all` (the default): every molecule of the group. `optIn`: only a molecule whose class lists the
    * slot in `static reorderableSlots`.
@@ -169,4 +170,32 @@ export function reorderableSlotsOf(ctor: unknown): readonly string[] {
 export function slotOrderFor(list: readonly IMoleculeSlotOrder[], reorderable: readonly string[]): readonly IMoleculeSlotOrder[] {
   const opted = new Set(reorderable.map((name) => name.toLowerCase()));
   return list.filter((entry) => entry.scope !== 'optIn' || opted.has(entry.slot.toLowerCase()));
+}
+
+// ─── Slot labels ─────────────────────────────────────────────────────────────
+//
+// What names one item of a slot in the Studio's Slots tree, where the tag alone reads `Source 1, 2, 3`.
+// The Studio has a generic rule (naming attributes, the text, a file name, any other attribute); a group
+// whose slot the rule names badly says which attributes name it, in order — e.g.
+// `export const slotLabels = { Source: ['alt', 'src'] }`. Per group, because a slot's attributes are
+// part of the group's contract: the answer is the same for every molecule that has the slot.
+
+export type IMoleculeSlotLabels = Readonly<Record<string, readonly string[]>>;
+
+/** The slot labels of a group (`export const slotLabels`); an empty map when it declares none. */
+export async function loadGroupSlotLabels(group: string): Promise<IMoleculeSlotLabels> {
+  try {
+    const mod = await import(`/_102020_/l2/aura/molecules/skills/${group}/configuration.js`);
+    const labels = mod.slotLabels;
+    return labels && typeof labels === 'object' && !Array.isArray(labels) ? labels : {};
+  } catch {
+    return {};
+  }
+}
+
+/** The attributes that name one slot, by slot name compared case-insensitively; empty when none. */
+export function slotLabelsFor(labels: IMoleculeSlotLabels, slot: string): readonly string[] {
+  const key = Object.keys(labels).find((name) => name.toLowerCase() === slot.toLowerCase());
+  const list = key ? labels[key] : undefined;
+  return Array.isArray(list) ? list.filter((name): name is string => typeof name === 'string' && name.length > 0) : [];
 }

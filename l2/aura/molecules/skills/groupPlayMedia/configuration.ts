@@ -1,6 +1,6 @@
 /// <mls fileReference="_102020_/l2/aura/molecules/skills/groupPlayMedia/configuration.ts" enhancement="_blank"/>
 
-import type { IMoleculeConfigProp } from '/_102020_/l2/aura/molecules/shared/configuration.js';
+import type { IMoleculeConfigProp, IMoleculeSlotOrder } from '/_102020_/l2/aura/molecules/shared/configuration.js';
 
 export const group = 'groupPlayMedia';
 
@@ -30,4 +30,13 @@ export const configuration: readonly IMoleculeConfigProp[] = [
     values: ['none', 'metadata', 'auto'],
     default: 'metadata',
   },
+] as const;
+
+// Slot order:
+// - `Source` is opt-in. A gallery shows its images in the order of the `Source`s (thumbnails, the
+//   arrows, the first image), and the caption of image i is the `label` of `Track` i, so the `Track`
+//   at the same position moves with it. The players use the first `Source` they can play — several
+//   `Source`s are alternative formats of one media, and their order is nothing the user sees.
+export const slotOrder: readonly IMoleculeSlotOrder[] = [
+  { slot: 'Source', pairs: [{ slot: 'Track' }], scope: 'optIn' },
 ] as const;

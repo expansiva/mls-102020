@@ -3,7 +3,8 @@
 // molecule MOVED into what it renders (the source `<TableHead>` is left empty).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { projectedSlotText, slotHint } from '/_102020_/l2/aura/studio/studioSlotHint.js';
+import { fileLabel, projectedSlotText, slotHint } from '/_102020_/l2/aura/studio/studioSlotHint.js';
+import { slotLabelsFor } from '/_102020_/l2/aura/molecules/shared/configuration.js';
 
 /** Just enough of an Element for these functions: tag, attributes, children, text, a query. */
 class Fake {
@@ -21,6 +22,9 @@ class Fake {
     kid.parentElement = this;
     this.children.push(kid);
     return this;
+  }
+  getAttributeNames(): string[] {
+    return [...this.attributes.keys()];
   }
   getAttribute(name: string): string | null {
     return this.attributes.get(name) ?? null;
@@ -103,4 +107,38 @@ test('a molecule that throws while answering leaves the hint empty', () => {
 
 test('long text is cut like every other hint', () => {
   assert.equal(slotHint(asEl(new Fake('TableHead')), TAGS, () => 'Uma coluna com um título bem comprido'), 'Uma coluna com um título…');
+});
+
+// ── slots with no text: the generic rule, and the group's own list ──
+
+test('a gallery Source is named by its file — alt first when the page wrote one', () => {
+  const src = 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=800&q=80';
+  assert.equal(slotHint(asEl(new Fake('Source', { attrs: { src, 'data-class': 'rounded' } })), TAGS), 'photo-1522071820081-009f…');
+  assert.equal(slotHint(asEl(new Fake('Source', { attrs: { src, alt: 'Equipe' } })), TAGS), 'Equipe');
+  assert.equal(slotHint(asEl(new Fake('Track', { attrs: { src: '/c.vtt', label: 'Legenda A' } })), TAGS), 'Legenda A');
+});
+
+test('the text still comes before an address, and technical or data-* attributes never name a slot', () => {
+  assert.equal(slotHint(asEl(new Fake('Item', { attrs: { href: '/x/page.html' }, text: 'Início' })), TAGS), 'Início');
+  assert.equal(slotHint(asEl(new Fake('Item', { attrs: { class: 'a', type: 'b', 'data-id': '7', 'aria-hidden': 'true', value: 'v1' } })), TAGS), 'v1');
+  assert.equal(slotHint(asEl(new Fake('Item', { attrs: { class: 'a', 'data-id': '7' } })), TAGS), '');
+});
+
+test('the attributes the group lists come first, in its order', () => {
+  const el = new Fake('Source', { attrs: { src: '/img/a.jpg', alt: 'Alt', 'data-caption': 'Legenda' } });
+  assert.equal(slotHint(asEl(el), TAGS, () => '', ['data-caption', 'alt']), 'Legenda');
+  assert.equal(slotHint(asEl(el), TAGS, () => '', ['src', 'alt']), 'a.jpg', 'an address in the list is still shown by its file');
+});
+
+test('slotLabelsFor: the list of the slot, case-insensitive; empty for anything else', () => {
+  const labels = { Source: ['alt', 'src'], Track: 'label' as unknown as string[] };
+  assert.deepEqual(slotLabelsFor(labels, 'source'), ['alt', 'src']);
+  assert.deepEqual(slotLabelsFor(labels, 'Track'), [], 'not a list');
+  assert.deepEqual(slotLabelsFor(labels, 'Label'), []);
+});
+
+test('fileLabel: the last segment, decoded, without query or hash', () => {
+  assert.equal(fileLabel('https://x/a/b/foto%20um.png?w=1#top'), 'foto um.png');
+  assert.equal(fileLabel('/videos/'), 'videos');
+  assert.equal(fileLabel('nada'), 'nada');
 });

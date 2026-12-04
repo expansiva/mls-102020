@@ -70,8 +70,10 @@ import { projectedSlotText, slotHint, slotTagsOf } from '/_102020_/l2/aura/studi
 import {
   dataAttributesOf,
   loadGroupConfiguration,
+  loadGroupSlotLabels,
   loadGroupSlotOrder,
   reorderableSlotsOf,
+  slotLabelsFor,
   slotOrderFor,
   withMoleculeDefaults,
   type IMoleculeConfigProp,
@@ -2671,6 +2673,8 @@ export class StudioEditor {
     // An opt-in pair holds only when the molecule's own class lists the slot (`static reorderableSlots`).
     const ctor = typeof customElements !== 'undefined' ? customElements.get(tag) : undefined;
     const order = group ? slotOrderFor(await loadGroupSlotOrder(group), reorderableSlotsOf(ctor)) : [];
+    // Which attributes name an item of a slot, when the group says (its `slotLabels`).
+    const labels = group ? await loadGroupSlotLabels(group) : {};
     const seen = new Set<string>();
     const counts = new Map<string, number>();
     const sides: ISlotSide[] = [];
@@ -2678,7 +2682,7 @@ export class StudioEditor {
       if (!declared) break;
       const name = names.find((tag) => tag.toUpperCase() === el.tagName) ?? el.tagName.toLowerCase();
       const side: ISlotSide = {
-        el, name, index: 0, depth: this.slotDepth(el, molecule), hint: slotHint(el, declared, () => projectedSlotText(molecule, el)),
+        el, name, index: 0, depth: this.slotDepth(el, molecule), hint: slotHint(el, declared, () => projectedSlotText(molecule, el), slotLabelsFor(labels, name)),
         literal: el.getAttribute('data-class') ?? '', file: null, anchor: null,
         order: order.find((entry) => entry.slot.toUpperCase() === el.tagName) ?? null,
       };
@@ -4937,7 +4941,8 @@ export class StudioEditor {
     if (!molecule) return;
     const owner = molecule;
     for (const pair of order.pairs ?? []) {
-      const holders = Array.from(owner.getElementsByTagName(pair.within))
+      // No `within`: the paired slots are the moved slot's own siblings.
+      const holders = !pair.within ? [parent] : Array.from(owner.getElementsByTagName(pair.within))
         // Not a nested molecule's own rows: the nearest molecule above the holder has to be this one.
         .filter((holder) => {
           let up = holder.parentElement;
