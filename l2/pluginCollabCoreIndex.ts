@@ -122,6 +122,13 @@ export class PluginCollabCoreIndex extends PluginBaseIndex {
             },
             {
                 category: 'Services',
+                scope: ['l2ServicesLeft'],
+                priority: 1,
+                auth: ['*'],
+                widget: '_102020_/l2/aura/services/serviceNavigationMap'
+            },
+            {
+                category: 'Services',
                 scope: ['l5ServicesLeft'],
                 priority: 1,
                 auth: ['*'],
