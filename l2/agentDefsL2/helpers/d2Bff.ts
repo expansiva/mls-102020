@@ -601,7 +601,7 @@ export function paginateD2BffDesign(design: D2BffDesign): D2BffDesign {
   return { ...design, types, endpoints };
 }
 
-interface MdmTypeField { type?: string; required?: boolean; derived?: boolean; values?: ReadonlyArray<string | { value: string }>; of?: string; collection?: boolean }
+interface MdmTypeField { type?: string; required?: boolean; derived?: boolean; filledBy?: 'system'; values?: ReadonlyArray<string | { value: string }>; of?: string; collection?: boolean }
 
 function mdmTypeTable(): Record<string, Record<string, MdmTypeField>> {
   return mdm.types as unknown as Record<string, Record<string, MdmTypeField>>;
@@ -621,7 +621,7 @@ function mdmTypeLeaves(name: string): D2BffLeaf[] {
     name: key,
     type: mdmFieldType(field),
     ...(!field.required ? { optional: true } : {}),
-    ...(field.derived ? { derived: true } : {}),
+    ...(field.derived === true || field.filledBy === 'system' ? { derived: true } : {}),
   }));
 }
 

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
+import mdm from '/_102034_/l4/ontology/mdm.defs.js';
 import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 import { buildD2BffDesign, d2OntologyLeafType, normalizeD2BffDesign, type D2BffDesign, type D2BffEndpoint, type D2BffLeaf, type D2BffType } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
 import { d2CreateRequiredInput } from '/_102020_/l2/agentDefsL2/helpers/d2WriteInput.js';
@@ -269,6 +270,20 @@ void test('d2_121: a platform object of a known MDM type becomes that type', () 
   const bare = JSON.parse('{"record":{"fields":{"details":{"type":"object","fields":{"blob":{"type":"object"},"other":{"type":"object","of":"NotAPlatformType"}}}}}}') as Ns5OntologyAnyEntity;
   const kept = normalizeD2BffDesign(design(endpoint('qry', [leaf('blob', 'Thing.details.blob', 'string'), leaf('other', 'Thing.details.other', 'string')], '')), { Thing: bare });
   assert.deepEqual(kept.endpoints[0].input.map(item => item.type), ['string', 'string']);
+});
+
+void test('d2_275: a platform field filledBy system and without derived comes out derived; one with neither stays editable', () => {
+  const addressType = mdm.types.Address;
+  assert.equal(addressType.formatted.filledBy, 'system');
+  assert.equal(addressType.formatted.derived, undefined);
+  assert.equal(addressType.line1.filledBy, undefined);
+  assert.equal(addressType.line1.derived, undefined);
+  const envelope = JSON.parse(readFileSync(new URL('./fixtures/d2_121_company_setup-1.json', import.meta.url), 'utf8')) as { raw: { result: { arguments: unknown } } };
+  const company = JSON.parse(readFileSync(new URL('./fixtures/d2_121_Company.defs.ts.json', import.meta.url), 'utf8')) as Ns5OntologyAnyEntity;
+  const normalized = normalizeD2BffDesign(buildD2BffDesign(envelope.raw.result.arguments), { Company: company }, 'Company_setupContracts');
+  const byName = Object.fromEntries(normalized.types.find(item => item.name === 'Address')!.fields.map(item => [item.name, item]));
+  assert.equal(byName.formatted.derived, true);
+  assert.equal(byName.line1.derived, undefined);
 });
 
 void test('d2_155: origin null is absent; a value leaf with it is refused', () => {
