@@ -320,6 +320,9 @@ void test('d2_66: a transition is matched by its id; the schema limits write to 
   assert.deepEqual(keys.filter(key => key.startsWith('Despesa.')).sort(), ['Despesa.create', 'Despesa.enviarParaAprovacao', 'Despesa.reenviarParaAprovacao', 'Despesa.update']);
   const payload = JSON.parse(buildD2PagesDecisionPrompt(data).prompt) as { page: { writeKeys: string[] } };
   assert.deepEqual(payload.page.writeKeys, keys);
+  // d2_262 s4: the navigation text of the template context reaches the page decision.
+  const withNavigation = JSON.parse(buildD2PagesDecisionPrompt({ ...data, template: { ...data.template, navigation: 'navigation rules' } }).prompt) as { navigation?: string };
+  assert.equal(withNavigation.navigation, 'navigation rules');
   const needsSchema = JSON.parse(readFileSync(new URL('../../schemas/page11NeedsV1.json', import.meta.url), 'utf8')) as Record<string, unknown>;
   const limited = withWriteEnum(needsSchema, keys) as { properties: { organisms: { additionalProperties: { properties: { submits: { items: { properties: { write: { enum?: string[] } } } } } } } } };
   assert.deepEqual(limited.properties.organisms.additionalProperties.properties.submits.items.properties.write.enum, keys);
@@ -780,8 +783,12 @@ void test('genome-ux-4: the template context selects the approved alternative te
   stor.getKeyToFile = info => `${info.folder}/${info.shortName}${info.extension}`;
   const reference = '_102020_/l4/collabux/templates/financialTransactions/dueAgenda.md';
   try {
-    stor.files = disk(['templates/categoryList.json', 'templates/experienceIndex.json', 'templates/financialTransactions/page21.md', 'templates/financialTransactions/dueAgenda.md']);
+    stor.files = disk(['templates/categoryList.json', 'templates/experienceIndex.json', 'templates/financialTransactions/page21.md', 'templates/financialTransactions/dueAgenda.md', 'navigation.md']);
     const template = await loadD2PageTemplateContext();
+    // d2_262 s4: the navigation model goes to the page decision as written in collabux.
+    assert.equal(template.navigation, l4('navigation.md'));
+    assert.match(template.navigation ?? '', /\?<entity>Id=/u);
+    assert.doesNotMatch(template.navigation ?? '', /Decided by/u);
     assert.ok(template.templateOptions?.get('financialTransactions')?.some(item => item.reference === reference && item.experience === 'dueAgenda'));
     const kept = await template.select('financialTransactions', reference);
     assert.deepEqual([kept.reference, kept.experience], [reference, 'dueAgenda']);
@@ -793,7 +800,7 @@ void test('genome-ux-4: the template context selects the approved alternative te
     assert.equal(fallback.content, l4('templates/financialTransactions/page21.md'));
     assert.deepEqual(await template.select('financialTransactions'), fallback);
     // Without experienceIndex.json only the defaults are allowed, as before.
-    stor.files = disk(['templates/categoryList.json', 'templates/financialTransactions/page21.md']);
+    stor.files = disk(['templates/categoryList.json', 'templates/financialTransactions/page21.md', 'navigation.md']);
     const plain = await loadD2PageTemplateContext();
     assert.deepEqual(plain.templateOptions?.get('financialTransactions')?.map(item => item.shortName), ['page21']);
     assert.equal((await plain.select('financialTransactions', reference)).reference, fallback.reference);

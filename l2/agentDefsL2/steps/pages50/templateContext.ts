@@ -12,6 +12,8 @@ export interface D2PageTemplateContext {
   templatePaths: Set<string>;
   /** Per category, the templates a page11 may use: the default first, then the experienceIndex.json alternatives. */
   templateOptions?: ReadonlyMap<string, readonly D2Page11TemplateOption[]>;
+  /** The app navigation model (`collabux/navigation.md`), given to the page decision as it is. */
+  navigation?: string;
   /** The category default, or `reference` when it is an allowed template of that category (a kept user choice). */
   select(category: string, reference?: string | null): Promise<D2PageSelectedTemplate>;
 }
@@ -31,8 +33,9 @@ export async function loadD2PageTemplateContext(): Promise<D2PageTemplateContext
   try { index = JSON.parse(await readSourceText({ project: 102020, level: 4, folder: 'collabux/templates', shortName: 'experienceIndex', extension: '.json' })); }
   catch { index = null; }
   const templateOptions = d2Page11TemplateOptions(categories, index);
+  const navigation = await readSourceText({ project: 102020, level: 4, folder: 'collabux', shortName: 'navigation', extension: '.md' });
   return {
-    categories, catalog, catalogHash: await sha256Text(catalog), templatePaths, templateOptions,
+    categories, catalog, catalogHash: await sha256Text(catalog), templatePaths, templateOptions, navigation,
     async select(category, reference) {
       const experience = deriveD2Page11Experience(category, categories);
       if (category === 'bespoke') return { experience, reason: 'No published page11 or page21 experience applies.', reference: null, content: '', hash: await sha256Text('none') };

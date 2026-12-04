@@ -1,13 +1,9 @@
 # App navigation — one model for the whole app
 
-The rules every generated module follows to move between pages. Templates
+The rules every generated app follows to move between pages. Templates
 (`templates/<category>/<experience>.md`) shape what happens *inside* one page. This file shapes how a
-person *reaches* a page, what the page needs to open, and how they get back. Readers: the L2 menu
-planner (`agentPlannerL2` step `menu20`), the page defs (`agentDefsL2`) and the menu writer
-(`agentMaterializeL2` step `finalize70`).
-
-Decided by Wagner on 20/11/2026, after the review of the `agents` module: the menu linked pages that
-need a chosen record, so they opened with an error, and the pages opened from a list had no way back.
+person *reaches* a page, what the page needs to open, and how they get back. Readers: the page defs
+(`agentDefsL2` step `pages50`).
 
 ## 1. The model: list → record → action
 
