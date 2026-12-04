@@ -79,6 +79,8 @@ export type D2BffUpdateMode = 'replace' | 'append' | 'upsert' | 'remove';
 export const D2_BFF_UPDATE_MODES: readonly D2BffUpdateMode[] = ['replace', 'append', 'upsert', 'remove'];
 export interface D2BffDesign { types: D2BffType[]; endpoints: D2BffEndpoint[]; bindings: D2BffBindings }
 export interface D2BffIssue { code: string; path: string; message: string }
+/** Refusals in the array; warnings (same shape) on `.warnings`. A spread keeps only the refusals. */
+export type D2BffChecked = D2BffIssue[] & { warnings: D2BffIssue[] };
 
 /** An L4 enum value is a plain string or `{ value, title }` (`Ns5OntologyValueV3`); both name the same value. */
 export function d2EnumValue(item: string | { value: string }): string {
@@ -824,7 +826,7 @@ export function d2WriteRequiredInput(write: D2NeedWrite, entities: Record<string
   return edits;
 }
 
-export function checkD2Bff(design: D2BffDesign, context: D2BffCheckContext): D2BffIssue[] {
+export function checkD2Bff(design: D2BffDesign, context: D2BffCheckContext): D2BffChecked {
   const issues: D2BffIssue[] = [];
   const add = (code: string, path: string, message: string): void => { issues.push({ code, path, message: `${path}: ${message}` }); };
   const warnings: D2BffIssue[] = [];
@@ -930,9 +932,6 @@ export function checkD2Bff(design: D2BffDesign, context: D2BffCheckContext): D2B
     const orphans = [...group.edits].filter(edit => !carriedByGroup.some(origin => covers(origin, edit)));
     if (orphans.length && groupCommands[0]) warn('D2_BFF_COMMAND_INPUT', `endpoints.${groupCommands[0].id}.input`, `the update commands of ${group.entity} on this page (${groupCommands.map(command => command.id).join(', ')}) and the other commands of its organism carry no input leaf for ${orphans.join(', ')}; each edit of the organism is carried by one command, naming that Entity.path as a field origin.`);
   }
-  // d2_262: a field that is no edit of the organism, or an edit no command carries, is warned; the page stays as the model wrote it
-  for (const warning of warnings) console.warn(`${warning.code} (warning): page ${context.need.pageId} ${warning.message}`);
-
   // B.4 nothing beyond the plan: a command writes what the page may write and serves a submit of this page.
   const allowed = new Set(context.need.writes.flatMap(write => { try { return [d2WriteKey(write)]; } catch { return []; } }));
   for (const endpoint of design.endpoints) {
@@ -955,7 +954,7 @@ export function checkD2Bff(design: D2BffDesign, context: D2BffCheckContext): D2B
       for (const path of leaf.origin?.paths ?? []) {
         const entity = context.entities[entityOf(path)];
         if (!entity || !resolvableFieldPaths(entity).includes(path)) add('D2_BFF_ORIGIN_UNKNOWN', at, `origin ${path} is not a field of the L4 ontology.`);
-        else if (!isIdentity(path) && !granted(path, actors, context.grants)) add('D2_BFF_ORIGIN_GRANT', at, `origin ${path} is not visible to any actor of the page (${actors.join(', ')}) by its grants.`);
+        else if (!isIdentity(path) && !granted(path, actors, context.grants)) warn('D2_BFF_ORIGIN_GRANT', at, `origin ${path} is not visible to any actor of the page (${actors.join(', ')}) by its grants.`);
       }
       const ref = parseD2BffType(leaf.type);
       if (ref?.base === 'enum' && leaf.origin?.kind === 'field') {
@@ -973,7 +972,20 @@ export function checkD2Bff(design: D2BffDesign, context: D2BffCheckContext): D2B
     for (const rule of endpoint.rules) if (!(rule in context.rules)) add('D2_BFF_RULE_UNKNOWN', `endpoints.${endpoint.id}.rules`, `rule ${rule} does not exist in the L4 rules.`);
   }
   issues.push(...checkD2BffBindings(design, context));
-  return issues;
+  // d2_262 and d2_274: warnings (command input, origin grant) are said after B.3 so a grant warning is included, and they do not refuse.
+  for (const warning of warnings) console.warn(`${warning.code} (warning): page ${context.need.pageId} ${warning.message}`);
+  const checked = issues as D2BffChecked;
+  checked.warnings = warnings;
+  return checked;
+}
+
+/** Warnings of a design `d2BffApproved` just accepted. Absent when approval threw or never ran. Not stored on the design: the design hash is the design alone. */
+const warningsByDesign = new WeakMap<D2BffDesign, D2BffIssue[]>();
+export function rememberD2BffWarnings(design: D2BffDesign, warnings: readonly D2BffIssue[]): void {
+  warningsByDesign.set(design, [...warnings]);
+}
+export function d2BffWarningsOf(design: D2BffDesign): D2BffIssue[] {
+  return warningsByDesign.get(design) ?? [];
 }
 
 /** The page access, as the contract states it: page actors, their grants over the entities the endpoints touch, the scope. */

@@ -9,7 +9,7 @@ import { d2WriteKey } from '/_102020_/l2/helpers/defsInput/writeKey.js';
 import { d2Page11Base, parseD2Page11Definition, type D2Page11Definition, type D2Page11Device } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
 import { buildD2Page11Needs, type D2Page11Needs } from '/_102020_/l2/agentDefsL2/helpers/page11Needs.js';
 import {
-  addD2RecordVersion, buildD2BffDesign, checkD2Bff, d2BffAccess, d2ContractsTypeName, d2CoverageObligation, d2BffL4Slice, d2MenuPages, d2PageJourneySteps, d2PageSubmits, normalizeD2BffDesign, D2_BFF_TYPE_PATTERN, D2_BFF_UPDATE_MODES,
+  addD2RecordVersion, buildD2BffDesign, checkD2Bff, d2BffAccess, d2BffWarningsOf, d2ContractsTypeName, d2CoverageObligation, d2BffL4Slice, d2MenuPages, d2PageJourneySteps, d2PageSubmits, normalizeD2BffDesign, rememberD2BffWarnings, D2_BFF_TYPE_PATTERN, D2_BFF_UPDATE_MODES,
   type D2BffDesign, type D2BffIssue, type D2BffNormalizeFacts, type D2Grant, type D2Menu, type D2NeedPage,
 } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
 import type { D2ExternalCallSources } from '/_102020_/l2/helpers/defsInput/operationSemantics.js';
@@ -58,6 +58,8 @@ export interface D2BffReceipt {
   promptChars: number;
   repairPromptChars: number;
   designHash: string;
+  /** Present only when the check warned. An older receipt without the field means no warning. */
+  warnings?: Array<Pick<D2BffIssue, 'code' | 'path' | 'message'>>;
 }
 
 export function bffDesignInfo(identity: D2RunIdentity, pageId: string): Ns5FileInfo {
@@ -186,22 +188,26 @@ const productionWriter: D2BffWriter = { writeJson };
 export function d2BffApproved(context: D2BffContext, raw: unknown): D2BffDesign {
   const format: D2BffIssue[] = [];
   const design = normalizeD2BffDesign(buildD2BffDesign(raw, format), context.entities, d2ContractsTypeName(context.pageId), { writes: context.need.writes, external: context.external });
-  const issues = [...format, ...checkD2Bff(design, context), ...d2JourneyUnserved(context.need, design.bindings.journeys)];
+  const checked = checkD2Bff(design, context);
+  const issues = [...format, ...checked, ...d2JourneyUnserved(context.need, design.bindings.journeys)];
   if (!issues.length) {
     const access = d2BffAccess(design, context.need, context.grants);
     const input = { ...context, design, access: { actors: access.actors, grants: access.grants }, siblings: [] };
     issues.push(...d2SharedDeriveIssues(input, deriveD2Shared(input)));
   }
   if (issues.length) throw new Error(issues.map(issue => `${issue.code}: ${issue.message}`).join(' | '));
+  rememberD2BffWarnings(design, checked.warnings);
   return design;
 }
 
 export async function approveD2BffUnit(context: D2BffContext, raw: unknown, promptChars: number, repairPromptChars = 0, writer: D2BffWriter = productionWriter): Promise<D2BffReceipt> {
   const design = d2BffApproved(context, raw);
+  const warnings = d2BffWarningsOf(design);
   const receipt: D2BffReceipt = {
     schemaVersion: D2_BFF_VERSION, ...context.identity, pageId: context.pageId, inputHash: context.inputHash,
     unitInputHash: await bffUnitInputHash(context), promptHash: await sha256Text(context.prompt),
     promptChars, repairPromptChars, designHash: await sha256Text(JSON.stringify(design)),
+    ...(warnings.length ? { warnings } : {}),
   };
   await writer.writeJson(bffDesignInfo(context.identity, context.pageId), design);
   await writer.writeJson(bffReceiptInfo(context.identity, context.pageId), receipt);

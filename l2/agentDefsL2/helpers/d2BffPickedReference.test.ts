@@ -53,10 +53,13 @@ function designOf(commands: Array<{ id: string; writes: string; input: D2BffLeaf
 }
 
 // only what concerns the input of the commands
-const found = (context: D2BffCheckContext, built: D2BffDesign): string[] => checkD2Bff(built, context)
-  .filter(item => item.path.startsWith('endpoints.gravar') || item.path.startsWith('endpoints.trocar'))
-  .filter(item => ['D2_BFF_COMMAND_INPUT', 'D2_BFF_ORIGIN_GRANT', 'D2_BFF_ORIGIN_UNKNOWN'].includes(item.code))
-  .map(item => item.code);
+const found = (context: D2BffCheckContext, built: D2BffDesign): string[] => {
+  const checked = checkD2Bff(built, context);
+  return [...checked, ...checked.warnings]
+    .filter(item => item.path.startsWith('endpoints.gravar') || item.path.startsWith('endpoints.trocar'))
+    .filter(item => ['D2_BFF_COMMAND_INPUT', 'D2_BFF_ORIGIN_GRANT', 'D2_BFF_ORIGIN_UNKNOWN'].includes(item.code))
+    .map(item => item.code);
+};
 
 const createContext = contextOf([{ intentId: 'gravar', write: 'Pedido.create' }], ['Pedido.titulo']);
 const createWith = (reference: D2BffLeaf): D2BffDesign => designOf([{ id: 'gravar', writes: 'Pedido.create', input: [field('titulo', 'Pedido.titulo'), reference] }]);
@@ -65,7 +68,7 @@ void test('a create takes the picked agent as the id of the picked entity', () =
   assert.deepEqual(found(createContext, createWith(picked({ kind: 'field', paths: ['Agente.id'] }))), []);
 });
 
-void test('a create refuses the stored key (hidden from the actor)', () => {
+void test('a create warns the stored key (hidden from the actor)', () => {
   assert.ok(found(createContext, createWith(picked({ kind: 'field', paths: ['Pedido.agenteRef'] }))).includes('D2_BFF_ORIGIN_GRANT'));
 });
 
@@ -80,7 +83,7 @@ void test('an update takes the picked agent as the id of the picked entity', () 
   assert.deepEqual(found(updateContext, updateWith(picked({ kind: 'field', paths: ['Agente.id'] }))), []);
 });
 
-void test('an update refuses the stored key; a context value is not covered by the gate, only by the prompt', () => {
+void test('an update warns the stored key; a context value is not covered by the gate, only by the prompt', () => {
   const stored = found(updateContext, updateWith(picked({ kind: 'field', paths: ['Pedido.agenteRef'] })));
   assert.ok(stored.includes('D2_BFF_ORIGIN_GRANT'));
   // measured: an update asks for the id and the version of its own record, so the gate does not refuse a context leaf there
