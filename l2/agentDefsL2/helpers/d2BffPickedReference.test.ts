@@ -9,7 +9,7 @@ import type { D2Page11Definition } from '/_102020_/l2/agentDefsL2/helpers/page11
 import type { D2Page11Needs } from '/_102020_/l2/agentDefsL2/helpers/page11Needs.js';
 
 // d2_254: a record the page picks from a list of another entity is sent as the id of the picked entity.
-// The gate accepts `field Agente.id`; the stored key (`Pedido.agenteRef`, hidden from the actor) and `context` are refused.
+// The gate accepts `field Agente.id`; the stored key (`Pedido.agenteRef`, hidden from the actor) is refused.
 const jsdoc = { purpose: 'p', input: 'i', processing: 'c', output: 'o' };
 
 const entities = {
@@ -65,9 +65,8 @@ void test('a create takes the picked agent as the id of the picked entity', () =
   assert.deepEqual(found(createContext, createWith(picked({ kind: 'field', paths: ['Agente.id'] }))), []);
 });
 
-void test('a create refuses the stored key (hidden from the actor) and the context value', () => {
+void test('a create refuses the stored key (hidden from the actor)', () => {
   assert.ok(found(createContext, createWith(picked({ kind: 'field', paths: ['Pedido.agenteRef'] }))).includes('D2_BFF_ORIGIN_GRANT'));
-  assert.ok(found(createContext, createWith(picked({ kind: 'context', paths: [] }))).includes('D2_BFF_COMMAND_INPUT'));
 });
 
 // two updates of the same record in one organism: the agent is not one of the edits of the organism
@@ -84,7 +83,6 @@ void test('an update takes the picked agent as the id of the picked entity', () 
 void test('an update refuses the stored key; a context value is not covered by the gate, only by the prompt', () => {
   const stored = found(updateContext, updateWith(picked({ kind: 'field', paths: ['Pedido.agenteRef'] })));
   assert.ok(stored.includes('D2_BFF_ORIGIN_GRANT'));
-  assert.ok(stored.includes('D2_BFF_COMMAND_INPUT'));
   // measured: an update asks for the id and the version of its own record, so the gate does not refuse a context leaf there
   assert.deepEqual(found(updateContext, updateWith(picked({ kind: 'context', paths: [] }))), []);
 });

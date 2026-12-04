@@ -799,7 +799,8 @@ function commandInputMessage(command: D2BffEndpoint, write: D2NeedWrite, context
   return parts.join(' ');
 }
 
-/** What a write asks for, by origin (d2_72): transition payload, the page's edits plus required context ids on create, id/version otherwise. An `external` entity asks for the connection call's input names instead of `Entity.id` / `Entity.version`. */
+/** What a write asks for, by origin (d2_72): transition payload, the page's edits on create, id/version otherwise. An `external` entity asks for the connection call's input names instead of `Entity.id` / `Entity.version`.
+ * A create does not ask for its required relation ids nor the link to the person (d2_262): the model decides from the journey whether the form or the server fills them. */
 export function d2WriteRequiredInput(write: D2NeedWrite, entities: Record<string, Ns5OntologyAnyEntity>, pageEdits: readonly string[], external?: D2ExternalCallSources): string[] {
   const entityId = write.entity;
   const entity = entities[entityId];
@@ -820,16 +821,14 @@ export function d2WriteRequiredInput(write: D2NeedWrite, entities: Record<string
   if (write.operation === 'transition') return [...new Set([...d2TransitionPayload(entity, entityId, write.transitionRef ?? ''), ...identity])];
   if (write.operation === 'update') return [...new Set([...edits, ...identity])];
   if (write.operation !== 'create') return identity;
-  const relationships = (entity as { relationships?: Record<string, { via?: string; required?: unknown }> } | undefined)?.relationships ?? {};
-  const contextIds = Object.values(relationships)
-    .filter(rel => (rel.required === true || (typeof rel.required === 'string' && rel.required.trim().length > 0)) && (rel.via ?? '').startsWith(`${entityId}.`))
-    .map(rel => rel.via as string);
-  return [...new Set([...edits, ...contextIds])];
+  return edits;
 }
 
 export function checkD2Bff(design: D2BffDesign, context: D2BffCheckContext): D2BffIssue[] {
   const issues: D2BffIssue[] = [];
   const add = (code: string, path: string, message: string): void => { issues.push({ code, path, message: `${path}: ${message}` }); };
+  const warnings: D2BffIssue[] = [];
+  const warn = (code: string, path: string, message: string): void => { warnings.push({ code, path, message: `${path}: ${message}` }); };
   const actors = context.need.actors;
   const outputOrigins = design.endpoints.flatMap(endpoint => d2BffValueLeaves(endpoint.output, design).flatMap(item => item.leaf.origin?.paths ?? []));
 
@@ -916,7 +915,7 @@ export function checkD2Bff(design: D2BffDesign, context: D2BffCheckContext): D2B
     if (split) {
       const alien = carried.filter(origin => entityOf(origin) === pageWrite.entity && ![`${pageWrite.entity}.id`, `${pageWrite.entity}.version`].includes(origin)
         && ![...split.edits].some(edit => origin === edit || origin.startsWith(`${edit}.`)));
-      if (alien.length) add('D2_BFF_COMMAND_INPUT', `endpoints.${command.id}.input`, `command ${command.id} (${command.writes}) carries ${alien.join(', ')}, which is not an edit of its organism (${[...split.edits].join(', ')}).`);
+      if (alien.length) warn('D2_BFF_COMMAND_INPUT', `endpoints.${command.id}.input`, `command ${command.id} (${command.writes}) carries ${alien.join(', ')}, which is not an edit of its organism (${[...split.edits].join(', ')}).`);
     }
     const missing = d2WriteRequiredInput(pageWrite, context.entities, split ? [] : edits, context.external).filter(token => token.includes('.')
       ? !carried.some(origin => covers(origin, token)) && !relatedCover(token)
@@ -929,8 +928,10 @@ export function checkD2Bff(design: D2BffDesign, context: D2BffCheckContext): D2B
     const organismCommands = design.endpoints.filter(endpoint => endpoint.kind === 'cmd' && group.organism.has(endpoint.when));
     const carriedByGroup = organismCommands.flatMap(command => d2BffValueLeaves(command.input, design).filter(item => item.leaf.origin?.kind === 'field').flatMap(item => item.leaf.origin!.paths));
     const orphans = [...group.edits].filter(edit => !carriedByGroup.some(origin => covers(origin, edit)));
-    if (orphans.length && groupCommands[0]) add('D2_BFF_COMMAND_INPUT', `endpoints.${groupCommands[0].id}.input`, `the update commands of ${group.entity} on this page (${groupCommands.map(command => command.id).join(', ')}) and the other commands of its organism carry no input leaf for ${orphans.join(', ')}; each edit of the organism is carried by one command, naming that Entity.path as a field origin.`);
+    if (orphans.length && groupCommands[0]) warn('D2_BFF_COMMAND_INPUT', `endpoints.${groupCommands[0].id}.input`, `the update commands of ${group.entity} on this page (${groupCommands.map(command => command.id).join(', ')}) and the other commands of its organism carry no input leaf for ${orphans.join(', ')}; each edit of the organism is carried by one command, naming that Entity.path as a field origin.`);
   }
+  // d2_262: a field that is no edit of the organism, or an edit no command carries, is warned; the page stays as the model wrote it
+  for (const warning of warnings) console.warn(`${warning.code} (warning): page ${context.need.pageId} ${warning.message}`);
 
   // B.4 nothing beyond the plan: a command writes what the page may write and serves a submit of this page.
   const allowed = new Set(context.need.writes.flatMap(write => { try { return [d2WriteKey(write)]; } catch { return []; } }));

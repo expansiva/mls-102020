@@ -126,11 +126,32 @@ test('create covers a required foreign key when the command carries a field of t
   assert.deepEqual(issues(context, built), []);
 });
 
-test('create still asks for the required foreign key when the command carries nothing of the related entity', () => {
+test('d2_262 (a): create without the required relation id is not refused', () => {
   const { context, built } = createOfA([]);
-  const found = issues(context, built);
-  assert.equal(found.length, 1);
-  assert.match(found[0], /A\.bId/);
+  assert.deepEqual(issues(context, built), []);
+});
+
+test('d2_262 (e): update and transition without id and version are still refused', () => {
+  const transition: D2Write = { entity: 'Recebimento', operation: 'transition', transitionRef: 'estornar' };
+  const context: D2BffCheckContext = {
+    ...base,
+    page11: { desktop: page({ editar: organism('editar'), estornar: organism('estornar') }), mobile: page({}) },
+    drafts: {
+      desktop: needs({
+        editar: { reads: [], edits: ['Recebimento.details.valor'], selects: '', submits: [{ intentId: 'editar', write: 'Recebimento.update' }] },
+        estornar: { reads: [], edits: [], selects: '', submits: [{ intentId: 'estornar', write: d2WriteKey(transition) }] },
+      }),
+      mobile: needs({}),
+    },
+    need: { pageId: 'caixa', actors: [], reads: [], writes: [{ entity: 'Recebimento', operation: 'update' }, transition] },
+  };
+  const found = issues(context, design([
+    { id: 'editar', when: 'editar', writes: 'Recebimento.update', input: ['Recebimento.details.valor'] },
+    { id: 'estornar', when: 'estornar', writes: d2WriteKey(transition), input: [] },
+  ]));
+  assert.equal(found.length, 2);
+  assert.match(found[0], /command editar .* asks for Recebimento\.id, Recebimento\.version/u);
+  assert.match(found[1], /command estornar .* asks for Recebimento\.id, Recebimento\.version/u);
 });
 
 const catalogText = `
@@ -399,26 +420,34 @@ test('d2_228: with several updates in one organism each asks for id and version,
     botPause,
   ]);
   assert.deepEqual(issues(context, right), []);
-  // an edit that no command of the organism carries is refused
+});
+
+test('d2_262 (d): an edit that no command of the organism carries is a warning, not an issue', (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
   const orphan = design([
     { id: 'checkBot', when: 'checkBot', writes: 'TelegramBot.update', input: ['TelegramBot.id', 'TelegramBot.version'] },
     { id: 'changeAgent', when: 'changeAgent', writes: 'TelegramBot.update', input: ['TelegramBot.id', 'TelegramBot.version', 'TelegramBot.agentId'] },
     { id: 'changeAccessKey', when: 'changeAccessKey', writes: 'TelegramBot.update', input: ['TelegramBot.id', 'TelegramBot.version'] },
     botPause,
   ]);
-  const found = issues(context, orphan);
-  assert.equal(found.length, 1);
-  assert.match(found[0], /carry no input leaf for TelegramBot\.details\.accessKey/u);
-  // a field that is no edit of the organism is refused on the command that carries it
+  assert.deepEqual(issues(botsContext(['checkBot', 'changeAgent', 'changeAccessKey']), orphan), []);
+  const warned = warn.mock.calls.map(call => String(call.arguments[0]));
+  assert.equal(warned.length, 1);
+  assert.match(warned[0], /D2_BFF_COMMAND_INPUT .*carry no input leaf for TelegramBot\.details\.accessKey/u);
+});
+
+test('d2_262 (c): a field that is no edit of the organism is a warning, not an issue', (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
   const alien = design([
     { id: 'checkBot', when: 'checkBot', writes: 'TelegramBot.update', input: ['TelegramBot.id', 'TelegramBot.version', 'TelegramBot.details.lastCheck.result'] },
     { id: 'changeAgent', when: 'changeAgent', writes: 'TelegramBot.update', input: ['TelegramBot.id', 'TelegramBot.version', 'TelegramBot.agentId'] },
     { id: 'changeAccessKey', when: 'changeAccessKey', writes: 'TelegramBot.update', input: ['TelegramBot.id', 'TelegramBot.version', 'TelegramBot.details.accessKey'] },
     botPause,
   ]);
-  const foreign = issues(context, alien);
-  assert.equal(foreign.length, 1);
-  assert.match(foreign[0], /command checkBot .* carries TelegramBot\.details\.lastCheck\.result, which is not an edit of its organism/u);
+  assert.deepEqual(issues(botsContext(['checkBot', 'changeAgent', 'changeAccessKey']), alien), []);
+  const warned = warn.mock.calls.map(call => String(call.arguments[0]));
+  assert.equal(warned.length, 1);
+  assert.match(warned[0], /D2_BFF_COMMAND_INPUT .*command checkBot .* carries TelegramBot\.details\.lastCheck\.result, which is not an edit of its organism/u);
 });
 
 test('d2_228: a single update in the organism keeps asking for every edit of the organism', () => {
