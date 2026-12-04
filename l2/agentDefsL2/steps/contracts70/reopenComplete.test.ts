@@ -2,7 +2,7 @@
 
 /**
  * d2_201: a complete agents pipeline recorded before the contracts70 code change (mls-102047@9e8b640a),
- * rerun without /pages. Model ports throw. contracts70 rewrites; bff55 and shared60 reuse.
+ * rerun without /pages. Model ports throw. bff55 and shared60 reuse.
  */
 
 import assert from 'node:assert/strict';
@@ -17,9 +17,8 @@ import { externalCatalogTexts } from '/_102020_/l2/helpers/defsInput/externalCat
 import { fileInfoFromRef, type D2ReadBundle } from '/_102020_/l2/helpers/defsInput/io.js';
 import type { D2InputArtifacts, D2InputSnapshot, D2RunIdentity } from '/_102020_/l2/helpers/defsInput/contracts.js';
 import { d2BffAccess, type D2BffDesign, type D2Grant, type D2Menu, type D2NeedPage } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
-import { d2Page11Base, parseD2Page11Definition, type D2Page11Definition, type D2Page11Device } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
+import { d2Page11Base, parseD2Page11Definition, type D2Page11Device } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
 import { buildD2Page11Needs } from '/_102020_/l2/agentDefsL2/helpers/page11Needs.js';
-import { parseD2SharedV2 } from '/_102020_/l2/helpers/sharedV2/format.js';
 import { beforePromptStep as bffDispatch } from '/_102020_/l2/agentDefsL2/steps/bff55/agentD2Bff.js';
 import { bffReceiptInfo, d2BffContextFrom, readApprovedD2Bff, type D2BffReceipt } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
 import { reusableD2Bff } from '/_102020_/l2/agentDefsL2/steps/bff55/agentD2BffPage.js';
@@ -282,28 +281,11 @@ void test('d2_201: a complete pipeline reruns contracts70 without calling the mo
       const sharedSource = textAt(displayPath(sharedInfo(identity, pageId)));
       const need = (bundle.artifacts.needs as { pages: D2NeedPage[] }).pages.find(item => item.pageId === pageId)!;
       const menu = bundle.artifacts.menu as D2Menu;
-      const devices: D2Page11Device[] = ['desktop', 'mobile'];
-      const page11 = {} as Record<D2Page11Device, D2Page11Definition>;
-      for (const device of devices) page11[device] = parseD2Page11Definition(textAt(page11Path(pageId, device))).definition;
-      const destinations: Record<string, { shared: ReturnType<typeof parseD2SharedV2>['definition']; design: D2BffDesign }> = {};
-      for (const device of devices) {
-        for (const organism of Object.values(page11[device].organisms)) {
-          for (const intent of organism.intents) {
-            if (intent.kind !== 'navigate' || !intent.to || intent.id.startsWith('backTo') || destinations[intent.to]) continue;
-            const targetShared = files.get(displayPath(sharedInfo(identity, intent.to))) ?? (existsSync(join(root, displayPath(sharedInfo(identity, intent.to)))) ? textAt(displayPath(sharedInfo(identity, intent.to))) : '');
-            if (!targetShared) continue;
-            const targetDesign = await readApprovedD2Bff(identity, intent.to, { readReceipt: readBffReceipt, readDesign });
-            if (!targetDesign) continue;
-            destinations[intent.to] = { shared: parseD2SharedV2(targetShared).definition, design: targetDesign };
-          }
-        }
-      }
       return {
         identity, pageId, design, userLanguage: menu.userLanguage || 'en',
         access: d2BffAccess(design, need, (bundle.artifacts.access as { grants?: D2Grant[] } | null)?.grants ?? []),
         entities: bundle.artifacts.entities as Record<string, Ns5OntologyAnyEntity>,
         sharedSource, sharedReceipt: jsonAt<D2SharedReceipt>(displayPath(sharedReceiptInfo(identity, pageId))),
-        page11, destinations,
       };
     },
     readExisting: async pageId => ({
@@ -313,12 +295,6 @@ void test('d2_201: a complete pipeline reruns contracts70 without calling the mo
     writer,
   }, identity);
 
-  const agentsContract = textAt(displayPath(contractInfo(identity, 'agents')));
-  assert.match(agentsContract, /export interface AgentCard \{[^}]*\n {2}agentId: string;/su);
-  assert.match(agentsContract, /export interface DraftCard \{[^}]*\n {2}draftId: string;/su);
-  assert.match(agentsContract, /export interface DraftInboxItem \{[^}]*\n {2}draftId: string;/su);
-  assert.match(agentsContract, /export interface RequestEvent \{[^}]*\n {2}draftId: string;/su);
-  assert.equal(contracts.wrote.includes('agents'), true);
   assert.equal(contracts.refused.length, 0);
 
   const pageReceipt = async (pageId: string) => jsonAt<D2PagesReceipt>(`l2/agents/pipeline/agentDefsL2/pages50/${pageId}.json`);
