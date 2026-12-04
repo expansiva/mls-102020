@@ -30,6 +30,8 @@ attempt leaves that content in place for the retry to read.
 | `discipline` | **no `ml-*` semantic class** — the molecule could never be themed |
 | `appearance_class` | a hardcoded Tailwind colour |
 | `appearance_style` | inline `style` setting appearance with a LITERAL value |
+| `reorderable_slot` | `static reorderableSlots` names a slot the group does not offer as `optIn`, or spells it differently |
+| `data_attribute` | `static dataAttributes` and the `getAttribute('data-…')` reads of the group's configuration disagree |
 | `compile` | one issue per `compilerResults.errors` entry |
 
 ## The appearance rules are MEASURED, not asserted

@@ -67,10 +67,12 @@ import {
   type PropWrite,
 } from '/_102020_/l2/aura/studio/studioMoleculeProps.js';
 import {
-  configurationFor,
+  dataAttributesOf,
   loadGroupConfiguration,
   loadGroupSlotOrder,
+  reorderableSlotsOf,
   slotOrderFor,
+  withMoleculeDefaults,
   type IMoleculeConfigProp,
   type IMoleculeSlotOrder,
 } from '/_102020_/l2/aura/molecules/shared/configuration.js';
@@ -2689,7 +2691,9 @@ export class StudioEditor {
     // Which slots may be reordered is the group's decision, read from its `configuration.ts`.
     const tag = molecule.tagName.toLowerCase();
     const group = declared ? await moleculeGroupOf(tag) : null;
-    const order = group ? slotOrderFor(tag, await loadGroupSlotOrder(group)) : [];
+    // An opt-in pair holds only when the molecule's own class lists the slot (`static reorderableSlots`).
+    const ctor = typeof customElements !== 'undefined' ? customElements.get(tag) : undefined;
+    const order = group ? slotOrderFor(await loadGroupSlotOrder(group), reorderableSlotsOf(ctor)) : [];
     const seen = new Set<string>();
     const counts = new Map<string, number>();
     const sides: ISlotSide[] = [];
@@ -3283,14 +3287,15 @@ export class StudioEditor {
 
     const tag = el.tagName.toLowerCase();
     props.group = await moleculeGroupOf(tag);
-    // The group's configuration, for THIS tag (its `only`, its own defaults) and as the REGISTERED
-    // class reads it: what it does not declare is dropped, and an attribute it reads under another
-    // name is written under its name. Resolved once here, so the write — and the default a removal
+    // The group's configuration as the REGISTERED class of THIS tag reads it: what it does not declare
+    // is dropped, an attribute it reads under another name is written under its name, and the default
+    // is the one the class starts with. Resolved once here, so the write — and the default a removal
     // puts back on the live element — use the same entry the row shows.
     if (props.group) {
       props.configuration = reconcileWithRuntime(
-        configurationFor(tag, await loadGroupConfiguration(props.group)),
+        withMoleculeDefaults(await loadGroupConfiguration(props.group), this.initialValues(el)),
         this.declaredProperties(tag),
+        dataAttributesOf(typeof customElements !== 'undefined' ? customElements.get(tag) : undefined),
       );
     }
     if (this.props !== props || this.selectedEl !== el) return;
@@ -3355,6 +3360,25 @@ export class StudioEditor {
       elementProperties?: Map<PropertyKey, { attribute?: unknown } | undefined>;
     }) | undefined;
     return ctor?.elementProperties ? declaredAttributes(ctor.elementProperties) : null;
+  }
+
+  /**
+   * The values the molecule's class starts its properties with, read from a FRESH instance of the
+   * registered tag: created, never connected, so nothing renders and nothing subscribes — the class
+   * fields run and that is all. The element on the page is not read: its values are what the page
+   * wrote, not the molecule's defaults. A tag not defined yet answers nothing (the group's defaults
+   * stand).
+   */
+  private initialValues(el: HTMLElement): (property: string) => unknown {
+    const tag = el.tagName.toLowerCase();
+    if (typeof customElements === 'undefined' || !customElements.get(tag)) return () => undefined;
+    let probe: Record<string, unknown> | null = null;
+    try {
+      probe = el.ownerDocument.createElement(tag) as unknown as Record<string, unknown>;
+    } catch {
+      return () => undefined;
+    }
+    return (property) => probe?.[property];
   }
 
   /** The molecule's element in a file, by position, and only when the tag there is the same tag. */

@@ -1,5 +1,14 @@
 # n4-render — CHANGELOG
 
+## 2026-12-04 — what the class declares about itself
+
+The group configurations stopped naming molecules (`only`, `defaults`, `slotOrder.only` are gone):
+the facts particular to one molecule now live in its class. A new molecule must be born with them,
+so the prompt gets `{{classFacts}}` — a section generated from the group's `slotOrder` (`scope: 'optIn'`
+entries) and its `data-*` configuration entries, empty for a group with neither — and the gate checks
+`reorderable_slot` and `data_attribute` (shared/moleculeClassFacts). Measured over the 102040
+library: every molecule passes.
+
 ## 2026-07-29 — created (control item 3.6)
 
 Gate covers 12 codes with 17 tests. The appearance rules were **measured over the 147 real

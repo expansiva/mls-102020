@@ -22,10 +22,6 @@ export const slotOrder: readonly IMoleculeSlotOrder[] = [
   {
     slot: 'Column',
     pairs: [{ slot: 'Cell', within: 'Row' }],
-    only: [
-      'groupviewdata--ml-card-grid',
-      'groupviewdata--ml-timeline-view',
-      'groupviewdata--ml-vertical-record-list',
-    ],
+    scope: 'optIn',
   },
 ] as const;

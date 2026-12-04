@@ -52,6 +52,7 @@ import {
 } from '/_102020_/l2/aura/molecules/agentNewMolecule2/helpers/nmSteps.js';
 import { collectMlClasses, runNm2RenderGate } from '/_102020_/l2/aura/molecules/agentNewMolecule2/steps/n4-render/gate.js';
 import { getNmRunKey } from '/_102020_/l2/aura/molecules/agentNewMolecule2/agentNewMolecule2.js';
+import { classFactsPromptSection, loadGroupClassFacts } from '/_102020_/l2/aura/molecules/shared/moleculeClassFacts.js';
 
 const AGENT_NAME = 'agentNm2Render';
 const PLAN_ID = 'n4-render';
@@ -102,6 +103,7 @@ async function beforePromptStep(
     .split('{{moleculeGeneration}}').join(moleculeGenerationSkill)
     .split('{{auraOverview}}').join(auraOverviewSkill)
     .split('{{groupSkill}}').join(groupSkill)
+    .split('{{classFacts}}').join(classFactsPromptSection(await loadGroupClassFacts(plan.groupCanonical)))
     + `\n\n${buildVToolInstruction(TOOL_NAME, 'the contract cannot be implemented as specified')}`;
 
   // F1 (2026-07-31): on a retry, hand back the file the model itself wrote. See
@@ -173,7 +175,7 @@ async function afterPromptStep(
 
   const issues = extractError
     ? [{ code: 'extract', message: extractError }]
-    : runNm2RenderGate(source, plan, ctx, { compileErrors });
+    : runNm2RenderGate(source, plan, ctx, { compileErrors, classFacts: await loadGroupClassFacts(plan.groupCanonical) });
   const errorText = issues.map(issue => `${issue.code}: ${issue.message}`).join('\n');
 
   await writeJsonArtifact(nmTraceFileInfo(runKey, PLAN_ID, attempt), {

@@ -221,6 +221,7 @@
           "exactly one mls header, referencing the destination file (prepended by code — the model must not author it)",
           "the custom element tag == the tag derived from the fileReference",
           "extends the molecule base and does not redeclare what the base provides",
+          "CLASS FACTS (shared/moleculeClassFacts): static reorderableSlots names only an optIn slot of the group's slotOrder, spelled as the group does; static dataAttributes lists exactly the group's data-* configuration attributes the molecule reads with getAttribute. Not declaring is always allowed — whether the molecule reads its cells by column position cannot be proven here; the prompt asks it, from a section generated from the group's configuration.",
           "DISCIPLINE: the render emits semantic ml-* classes (at least one) and NO appearance — no inline style with color/background/border/shadow, no hex/rgb literal in the markup. This is what keeps the molecule derivable by the Variant, and nothing checks it today.",
           "compiles: mls.l2.typescript.compileAndPostProcess == true (errors read from compilerResults.errors)"
         ],

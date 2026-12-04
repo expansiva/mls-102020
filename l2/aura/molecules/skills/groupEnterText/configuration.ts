@@ -20,15 +20,6 @@ export const configuration: readonly IMoleculeConfigProp[] = [
     type: 'number',
     default: 1,
     min: 1,
-    only: [
-      'groupentertext--ml-address-field',
-      'groupentertext--ml-cpf-input',
-      'groupentertext--ml-enter-text',
-      'groupentertext--ml-floating-text-input',
-      'groupentertext--ml-multiline-text',
-      'groupentertext--ml-password-strength-input',
-      'groupentertext--ml-tag-input',
-    ],
   },
   // ml-address-field and ml-phone-input have a fixed input type; inputType only applies where the
   // host can change the HTML input type at design time.
@@ -38,15 +29,6 @@ export const configuration: readonly IMoleculeConfigProp[] = [
     type: 'enum',
     values: ['text', 'email', 'password', 'search', 'url', 'tel'],
     default: 'text',
-    defaults: { 'groupentertext--ml-password-strength-input': 'password' },
-    only: [
-      'groupentertext--ml-cpf-input',
-      'groupentertext--ml-enter-text',
-      'groupentertext--ml-floating-text-input',
-      'groupentertext--ml-multiline-text',
-      'groupentertext--ml-password-strength-input',
-      'groupentertext--ml-tag-input',
-    ],
   },
   {
     property: 'autocomplete',
@@ -58,7 +40,6 @@ export const configuration: readonly IMoleculeConfigProp[] = [
     property: 'mask',
     type: 'text',
     default: '',
-    defaults: { 'groupentertext--ml-cpf-input': '###.###.###-##' },
     examples: ['(##) #####-####', '###.###.###-##', '##.###.###/####-##'],
   },
   { property: 'maxLength', attribute: 'max-length', type: 'number', default: null, min: 0 },

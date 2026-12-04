@@ -239,3 +239,29 @@ test('the i18n block and type aliases are data, not callables — never flagged'
 test('methods INSIDE the class are not top-level', () => {
   assert.deepEqual(findTopLevelFunctions('class X {\n  private helper() { return 1; }\n  private arrow = () => 2;\n}'), []);
 });
+
+// ---- what the class declares about itself ----
+
+const VIEW_DATA_FACTS = {
+  configuration: [],
+  slotOrder: [{ slot: 'Column', pairs: [{ slot: 'Cell', within: 'Row' }], scope: 'optIn' as const }],
+};
+
+function gateWithFacts(source: string) {
+  return runNm2RenderGate(source, PLAN, CTX, { compileErrors: [], classFacts: VIEW_DATA_FACTS });
+}
+
+test('reorderableSlots: an optIn slot of the group passes; anything else is sent back', () => {
+  const declaring = GOOD.replace('export class KpiCardMolecule extends MoleculeAuraElement {', "export class KpiCardMolecule extends MoleculeAuraElement {\n  static reorderableSlots = ['Column'];");
+  assert.deepEqual(gateWithFacts(declaring), []);
+  assert.deepEqual(gateWithFacts(declaring.replace("['Column']", "['Row']")).map(issue => issue.code), ['reorderable_slot']);
+  assert.deepEqual(gateWithFacts(GOOD), [], 'not declaring is always allowed');
+});
+
+test('a data-* of the group the molecule reads must be listed in dataAttributes', () => {
+  const facts = { configuration: [{ property: 'data-variant', type: 'enum' as const, values: ['a'], default: 'a' }], slotOrder: [] };
+  const reads = GOOD.replace('private baseClasses(): string {', "private variant() { return this.getAttribute('data-variant'); }\n  private baseClasses(): string {");
+  assert.deepEqual(runNm2RenderGate(reads, PLAN, CTX, { compileErrors: [], classFacts: facts }).map(issue => issue.code), ['data_attribute']);
+  const listed = reads.replace('export class KpiCardMolecule extends MoleculeAuraElement {', "export class KpiCardMolecule extends MoleculeAuraElement {\n  static dataAttributes = ['data-variant'];");
+  assert.deepEqual(runNm2RenderGate(listed, PLAN, CTX, { compileErrors: [], classFacts: facts }), []);
+});

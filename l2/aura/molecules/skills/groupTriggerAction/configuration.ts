@@ -10,7 +10,7 @@ export const group = 'groupTriggerAction';
 //   A lost `type="submit"` silently breaks form submission (noted in adopt.ts).
 // - `iconPosition`: attribute name is `icon-position` — `attribute` field set accordingly.
 // - `data-variant`: not a Lit property; the molecule reads `getAttribute('data-variant')`.
-//   Only `grouptriggeraction--ml-button-standard` reads it (from adopt.ts, VARIANTS constant).
+//   A molecule that reads it lists it in its class: `static dataAttributes = ['data-variant']`.
 export const configuration: readonly IMoleculeConfigProp[] = [
   { property: 'size', type: 'enum', values: ['xs', 'sm', 'md', 'lg'], default: 'md' },
   { property: 'type', type: 'enum', values: ['button', 'submit', 'reset'], default: 'button' },
@@ -26,6 +26,5 @@ export const configuration: readonly IMoleculeConfigProp[] = [
     type: 'enum',
     values: ['primary', 'secondary', 'danger', 'ghost', 'link'],
     default: 'primary',
-    only: ['grouptriggeraction--ml-button-standard'],
   },
 ] as const;

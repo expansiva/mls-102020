@@ -132,6 +132,17 @@ literal in the markup. Nothing checks this today, and it is precisely the proper
 molecule derivable by `agentNewMoleculeVariant` later. A molecule born with a hardcoded colour is a
 molecule that can never be themed, and we only find out one Studio run later.
 
+**What the class declares about itself (`n4-render`).** The group's `configuration.ts` never names a
+molecule — molecules live in many projects, and a list of tags in 102020 would need this project
+edited for each one. What is particular to a molecule lives in its class, and two of those facts
+must be born with it: `static reorderableSlots` (the opt-in to a slot order with `scope: 'optIn'`,
+e.g. `Column` for a molecule that shows each row's cells by column position) and
+`static dataAttributes` (the `data-*` configuration attributes it reads with `getAttribute`). The
+prompt section is GENERATED from the group's configuration (`shared/moleculeClassFacts`), so a group
+that gains an opt-in needs no prompt edit; a group with neither gets no section. The gate checks the
+names against the group; whether the cells are really read by position stays with the model and the
+smoke.
+
 ## 8. Shared, not duplicated
 
 - **`shared/widgetDefsClarification.ts`** (new, decision D2) reproduces the interface of the current

@@ -22,11 +22,6 @@ export const configuration: readonly IMoleculeConfigProp[] = [
     default: 0,
     min: 0,
     max: 1,
-    only: [
-      'groupenterdateinterval--ml-date-interval-drag',
-      'groupenterdateinterval--ml-date-interval-presets',
-      'groupenterdateinterval--ml-date-range-dual-calendar',
-    ],
   },
   { property: 'minRangeDays', attribute: 'min-range-days', type: 'number', default: 0, min: 0 },
   { property: 'maxRangeDays', attribute: 'max-range-days', type: 'number', default: 0, min: 0 },

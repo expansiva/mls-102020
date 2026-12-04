@@ -298,6 +298,7 @@
           "on route C, the parent file was not touched — this is the hard invariant of the whole agent",
           "the file header (fileReference + enhancement) is preserved byte-for-byte",
           "the appearance/discipline detectors of n4-render run on the BEFORE and the AFTER; only what the edit INTRODUCED is an error",
+          "CLASS FACTS: the same reorderableSlots / dataAttributes checks as n4-render, delta rule; and an edit may not REMOVE a declared name unless the route is A or the request is about it (names the slot, the attribute, columns or the order) — losing reorderableSlots takes the column move out of the Studio without a word, and the molecule still renders",
           "tsc/lessc has no NEW error in the touched files — the before content is compiled first to get the baseline"
         ],
         "onFail": "retry 1 with the gate errors; a 2nd failure fails the step. A rejected attempt is ROLLED BACK — unlike agentNewMolecule2, which keeps the failed file, because here the molecule already works and a twice-failed run must not leave it worse than it found."

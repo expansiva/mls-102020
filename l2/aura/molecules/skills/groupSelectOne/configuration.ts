@@ -17,7 +17,6 @@ export const configuration: readonly IMoleculeConfigProp[] = [
     values: ['dropdown', 'radio', 'segmented', 'list', 'table'],
     // The only molecule that reads it is the table one, so its default IS the group's.
     default: 'table',
-    only: ['groupselectone--ml-table-single-select'],
   },
   // Only list/dropdown-style implementations expose a search field; non-searchable
   // widgets (radio-group, segmented-control, dial-select, discrete-slider, select) omit it.
@@ -25,16 +24,6 @@ export const configuration: readonly IMoleculeConfigProp[] = [
     property: 'searchable',
     type: 'boolean',
     default: false,
-    defaults: { 'groupselectone--ml-select-one-autocomplete': true },
-    only: [
-      'groupselectone--ml-card-selector',
-      'groupselectone--ml-dial-select',
-      'groupselectone--ml-listbox-sidebar-select',
-      'groupselectone--ml-select-dropdown-img',
-      'groupselectone--ml-select-dropdown',
-      'groupselectone--ml-select-one-autocomplete',
-      'groupselectone--ml-table-single-select',
-    ],
   },
 ] as const;
 
@@ -46,6 +35,6 @@ export const slotOrder: readonly IMoleculeSlotOrder[] = [
   {
     slot: 'Column',
     pairs: [{ slot: 'Cell', within: 'Item' }],
-    only: ['groupselectone--ml-table-single-select'],
+    scope: 'optIn',
   },
 ] as const;

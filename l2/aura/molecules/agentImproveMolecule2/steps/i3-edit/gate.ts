@@ -25,6 +25,7 @@ import { divergentTokenFallbacks, geometryAliasTokens, normalizeTokenValue, tagD
 import { GEOMETRY_REGISTRY } from '/_102020_/l2/aura/molecules/skills/moleculeGeometry.js';
 import { LIBRARY_FALLBACKS } from '/_102020_/l2/aura/molecules/skills/libraryFallbacks.js';
 import { mlsHeaderOf } from '/_102020_/l2/aura/molecules/agentImproveMolecule2/steps/i3-edit/applyEdits.js';
+import { classFactsIssues, removedClassFacts, type IGroupClassFacts } from '/_102020_/l2/aura/molecules/shared/moleculeClassFacts.js';
 import {
   findBaseInternals,
   findLiteralStyleAppearance,
@@ -70,6 +71,42 @@ export interface ImEditGateInputs {
   compileErrors: string[];
   /** The same compilers on the BEFORE content — read lazily, only when `compileErrors` is non-empty. */
   compileErrorsBefore: string[];
+  /**
+   * The group's configuration and slot order, for what the class declares about itself
+   * (`static reorderableSlots`, `static dataAttributes`). Absent: those checks do not run.
+   */
+  classFacts?: IGroupClassFacts;
+  /** The user's request: a declaration may only be taken away when the request is about it. */
+  userPrompt?: string;
+}
+
+// Words that make a request about a slot's order or a configuration attribute, besides the declared
+// name itself. The requests arrive in the user's language.
+const ORDER_WORDS = /\b(reorder\w*|reordena\w*|order|ordem|column\w*|coluna\w*|data-[\w-]+|variant\w*|variante\w*)\b/iu;
+
+/**
+ * A `static reorderableSlots` / `static dataAttributes` name the edit took away, on a request that is
+ * not about it. Losing `reorderableSlots` takes the column move out of the Studio without a word; the
+ * molecule still renders, so nothing else here would notice. Route A (a human confirmed a change of
+ * what the molecule promises) and a request that names the slot, the attribute or the order may.
+ */
+function removedClassFactErrors(file: ImEditedFile, inputs: ImEditGateInputs): string[] {
+  if (file.created || inputs.route === 'A') return [];
+  const request = inputs.userPrompt || '';
+  return removedClassFacts(file.before, file.after)
+    .filter(({ field, name }) => !ORDER_WORDS.test(request) && !request.toLowerCase().includes(name.toLowerCase()) && !request.includes(field))
+    .map(({ field, name }) => issue(
+      'class_fact_removed',
+      `the edit removed '${name}' from static ${field} — keep it: the request is not about it, and without it the Studio stops offering what the molecule supports`,
+    ));
+}
+
+/** Class-fact findings the edit ADDED (delta rule: a molecule that already lacks a declaration is not this run's fault). */
+function introducedClassFactErrors(file: ImEditedFile, facts: IGroupClassFacts): string[] {
+  const before = new Set(file.created ? [] : classFactsIssues(file.before, facts).map((entry) => entry.message));
+  return classFactsIssues(file.after, facts)
+    .filter((entry) => !before.has(entry.message))
+    .map((entry) => issue(entry.code, entry.message));
 }
 
 function issue(code: string, message: string): string {
@@ -477,6 +514,11 @@ export function runImEditGate(inputs: ImEditGateInputs): ImGateResult {
           );
         }
       }
+
+      // What the class declares about itself: an edit that changes how the cells are read updates
+      // the declaration; every other edit keeps it.
+      if (inputs.classFacts) errors.push(...introducedClassFactErrors(file, inputs.classFacts));
+      errors.push(...removedClassFactErrors(file, inputs));
 
       for (const helper of introduced(findTopLevelFunctions, file)) {
         errors.push(

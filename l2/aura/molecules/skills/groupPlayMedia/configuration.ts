@@ -19,21 +19,15 @@ export const configuration: readonly IMoleculeConfigProp[] = [
     type: 'text',
     default: '',
     examples: ['/images/video-poster.jpg'],
-    only: [
-      'groupplaymedia--ml-audio-player',
-      'groupplaymedia--ml-pdf-viewer',
-      'groupplaymedia--ml-video-player',
-    ],
   },
   // ml-image-gallery renders static images; autoplay/loop/muted/preload are media controls only.
-  { property: 'autoplay', type: 'boolean', default: false, only: ['groupplaymedia--ml-audio-player', 'groupplaymedia--ml-pdf-viewer', 'groupplaymedia--ml-video-player'] },
-  { property: 'loop', type: 'boolean', default: false, only: ['groupplaymedia--ml-audio-player', 'groupplaymedia--ml-pdf-viewer', 'groupplaymedia--ml-video-player'] },
-  { property: 'muted', type: 'boolean', default: false, only: ['groupplaymedia--ml-audio-player', 'groupplaymedia--ml-pdf-viewer', 'groupplaymedia--ml-video-player'] },
+  { property: 'autoplay', type: 'boolean', default: false },
+  { property: 'loop', type: 'boolean', default: false },
+  { property: 'muted', type: 'boolean', default: false },
   {
     property: 'preload',
     type: 'enum',
     values: ['none', 'metadata', 'auto'],
     default: 'metadata',
-    only: ['groupplaymedia--ml-audio-player', 'groupplaymedia--ml-pdf-viewer', 'groupplaymedia--ml-video-player'],
   },
 ] as const;
