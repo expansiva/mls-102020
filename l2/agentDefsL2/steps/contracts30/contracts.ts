@@ -250,7 +250,7 @@ export function collectD2EntityFields(entity: Ns5OntologyAnyEntity): D2ContractF
       ...(text(field.description) ? { description: text(field.description) } : {}),
       ...mapped,
       required: field.required === true,
-      derived: field.derived === true,
+      derived: field.derived === true || field.filledBy === 'system',
       writePrecondition: field.writePrecondition === true,
       indexed: field.indexed === true,
       collection: field.collection === true || text(field.type) === 'array',

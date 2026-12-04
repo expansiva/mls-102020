@@ -5,13 +5,13 @@ import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 /**
  * What a write asks the person to type, read from the L4 ontology (d2_72):
  * - transition: the transition `payload`;
- * - create: required fields that are not `derived`, not the lifecycle state (an enum whose values are the
+ * - create: required fields that are not `derived` nor `filledBy: 'system'`, not the lifecycle state (an enum whose values are the
  *   `lifecycleStates`), not a sequence (`sequence.next` capability on a unique integer) and not a required foreign key
  *   (`relationships[].via`, filled from context or selection);
  * - update: whatever the page edits of the entity (decided by the page, not here).
  * Paths are entity-qualified (`Entity.path`).
  */
-interface Field { type?: string; required?: boolean; owner?: string; derived?: boolean; unique?: boolean; values?: Array<{ value?: string }>; fields?: Record<string, Field> }
+interface Field { type?: string; required?: boolean; owner?: string; derived?: boolean; filledBy?: 'system'; unique?: boolean; values?: Array<{ value?: string }>; fields?: Record<string, Field> }
 interface EntityView {
   record?: { fields?: Record<string, Field> };
   transitions?: Array<{ transitionId?: string; payload?: string[] }>;
@@ -53,7 +53,7 @@ export function d2CreateRequiredInput(entity: Ns5OntologyAnyEntity | undefined, 
       // The children of an optional object are asked only when the object exists (d2_239): they do not make the create ask for them.
       // A group that has an owner (platform or module: identification, base, contactChannel...) is the entity's own block, not an optional object.
       if (field.fields) { if (field.required || field.owner) walk(field.fields, path); continue; }
-      if (!field.required || field.derived) continue;
+      if (!field.required || field.derived || field.filledBy === 'system') continue;
       if (field.type === 'enum' && states.size && [...states].every(state => (field.values ?? []).some(item => (typeof item === 'string' ? item : item.value) === state))) continue;
       if (sequence && field.unique && field.type === 'integer') continue;
       if (foreignKeys.has(path)) continue;

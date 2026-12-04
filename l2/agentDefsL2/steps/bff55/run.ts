@@ -15,6 +15,7 @@ import {
 import type { D2ExternalCallSources } from '/_102020_/l2/helpers/defsInput/operationSemantics.js';
 import type { D2PageRefusal } from '/_102020_/l2/agentDefsL2/helpers/d2PageSettle.js';
 import { d2SharedDeriveIssues, deriveD2Shared } from '/_102020_/l2/agentDefsL2/helpers/d2SharedDerive.js';
+import { d2JourneyUnserved } from '/_102020_/l2/agentDefsL2/helpers/d2SharedV2.js';
 
 export const D2_BFF_VERSION = '2026-10-04-agent-defs-l2-bff-v2' as const;
 export const D2_BFF_REFUSAL_VERSION = '2026-10-04-agent-defs-l2-bff-refusal' as const;
@@ -147,7 +148,7 @@ export function bffSchemaFor(context: D2BffContext): Record<string, unknown> {
     selections: { type: 'array', items: row(['organism', 'via'], { organism: enumOf(organisms), via: row(['kind', 'ref'], { kind: { type: 'string', enum: ['query', 'list'] }, ref: { type: 'string' } }) }) },
     journeys: { type: 'array', items: row(['step', 'organisms', 'endpoints'], {
       step: enumOf(d2PageJourneySteps(context.need, context.menu)), organisms: { type: 'array', items: enumOf(organisms) },
-      endpoints: { type: 'array', items: { type: 'string' } }, continuesIn: optionalEnum(d2MenuPages(context.menu)),
+      endpoints: { type: 'array', items: { type: 'string' } }, continuesIn: optionalEnum(d2ContinuesInPages(context)),
     }) },
   });
   return row(['types', 'endpoints', 'bindings'], {
@@ -166,6 +167,12 @@ export function bffSchemaFor(context: D2BffContext): Record<string, unknown> {
   });
 }
 
+/** Pages of the journeys of this page's steps (menu.meta.journeys). The prompt list of every menu page stays d2MenuPages. */
+export function d2ContinuesInPages(context: Pick<D2BffContext, 'need' | 'menu'>): string[] {
+  const journeys = new Set(d2PageJourneySteps(context.need, context.menu).map(step => step.split('/')[0]));
+  return [...new Set([...journeys].flatMap(id => context.menu.meta?.journeys?.[id] ?? []))];
+}
+
 const row = (required: string[], properties: Record<string, unknown>) => ({ type: 'object', additionalProperties: false, required, properties });
 
 export interface D2BffWriter { writeJson(info: Ns5FileInfo, value: unknown): Promise<unknown> }
@@ -179,7 +186,7 @@ const productionWriter: D2BffWriter = { writeJson };
 export function d2BffApproved(context: D2BffContext, raw: unknown): D2BffDesign {
   const format: D2BffIssue[] = [];
   const design = normalizeD2BffDesign(buildD2BffDesign(raw, format), context.entities, d2ContractsTypeName(context.pageId), { writes: context.need.writes, external: context.external });
-  const issues = [...format, ...checkD2Bff(design, context)];
+  const issues = [...format, ...checkD2Bff(design, context), ...d2JourneyUnserved(context.need, design.bindings.journeys)];
   if (!issues.length) {
     const access = d2BffAccess(design, context.need, context.grants);
     const input = { ...context, design, access: { actors: access.actors, grants: access.grants }, siblings: [] };

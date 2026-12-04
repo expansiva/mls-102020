@@ -195,4 +195,16 @@ void test('the gate reads an external call for input fields and leaves an entity
   assert.deepEqual(fromGate.map(item => item.inputFields), direct.map(item => item.inputFields));
 });
 
+void test('d2_262 s5a: a field the system fills is not a writable path of create or update', () => {
+  const entity = { record: { fields: {
+    title: { type: 'string', required: true },
+    code: { type: 'string', required: true, filledBy: 'system' },
+  } } };
+  const digests = ['ontology/Item.defs.ts', 'access.defs.ts', 'rules.defs.ts'].map(rel => ({ path: `l4/m/${rel}`, sha256: 'x', bytes: 1, schemaVersion: '' }));
+  const bindings = resolveD2OperationBindings({ module: 'm', entities: { Item: entity }, access: { grants: [] }, rules: { rules: {} }, digests }, 'p',
+    [{ route: '/c', usecaseRef: 'createItem' }, { route: '/u', usecaseRef: 'updateItem' }],
+    [{ usecaseId: 'createItem', entity: 'Item', operation: 'create' }, { usecaseId: 'updateItem', entity: 'Item', operation: 'update' }], ['user']);
+  assert.deepEqual(bindings.map(item => [item.operation, item.inputFields.map(field => field.path)]), [['create', ['Item.title']], ['update', ['Item.title']]]);
+});
+
 function textRef(value: unknown): string { return typeof value === 'string' ? value : ''; }

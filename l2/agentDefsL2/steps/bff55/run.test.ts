@@ -139,7 +139,7 @@ function schemaMiss(schema: Record<string, unknown>, value: unknown, path: strin
 
 void test('d2_204: a screen rule never removes a payload field', () => {
   const prompt = readFileSync(new URL('./prompt.md', import.meta.url), 'utf8');
-  assert.match(prompt, /A rule about what a screen shows \(for example "never show technical ids"\) never removes a field from the payload nor says the route omits ids: every field the contract needs is returned, and the screen decides what to show\./u);
+  assert.match(prompt, /A rule about what a screen shows never removes a field from the payload nor says the route omits ids: every field the contract needs is returned, and the screen decides what to show\./u);
 });
 
 void test('d2_155: inicio with origin null passes the schema and the parser; a missing origin does not', () => {
@@ -173,7 +173,7 @@ void test('d2_155: inicio with origin null passes the schema and the parser; a m
     },
     menu: {
       tree: pages.map(id => ({ id, kind: 'page' })), authorities: {},
-      meta: { journeys: Object.fromEntries([...new Set(steps.map(step => step.split('/')[0]))].map(id => [id, ['inicio']])) },
+      meta: { journeys: Object.fromEntries([...new Set(steps.map(step => step.split('/')[0]))].map(id => [id, ['inicio', ...pages]])) },
     },
   } as unknown as D2BffContext;
 

@@ -45,7 +45,7 @@ import {
   markRebuiltByStudio,
   swapElementImpl,
 } from '/_102033_/l2/shared/elementSwapRegistry.js';
-import { registerPreviewTabsUpdate } from '/_102033_/l2/cbe/studioEditSlot.js';
+import { registerPreviewTabsUpdate, registerScreensRefresh } from '/_102033_/l2/cbe/studioEditSlot.js';
 import { activeDraft } from '/_102033_/l2/cbe/studioDraft.js';
 import {
   forgetStaleDraftL2,
@@ -70,6 +70,11 @@ import {
 /** Lit's static surface used for the carry-over. */
 interface ILitLikeConstructor extends CustomElementConstructor {
   elementProperties?: Map<PropertyKey, unknown>;
+}
+
+/** `fresh` rebuilds the screen without the data it stored in `@state`. */
+export interface ICarryOverOptions {
+  fresh?: boolean;
 }
 
 /** The two properties the shell hands a region element AS PROPERTIES, not attributes — see
@@ -123,8 +128,15 @@ async function freshModuleUrl(target: IStudioEditTarget): Promise<IFreshModuleUr
  * Reads the property list from the NEW implementation: a property added by the edit has no value to
  * carry (the old node never had it) and one deleted by the edit must not be forced back on. Values
  * that are `undefined` are skipped so the new constructor's own default survives.
+ * `fresh` skips properties declared with `state: true`: that is data the page read, and the new
+ * element reads it again. Attributes and the shell hand-off still move.
  */
-export function carryOver(from: HTMLElement, to: HTMLElement, impl: CustomElementConstructor): void {
+export function carryOver(
+  from: HTMLElement,
+  to: HTMLElement,
+  impl: CustomElementConstructor,
+  options?: ICarryOverOptions,
+): void {
   // Before replaceWith: connectedCallback of `to` runs on insert and must already see the mark.
   markRebuiltByStudio(to);
   for (const attribute of Array.from(from.attributes)) {
@@ -134,9 +146,11 @@ export function carryOver(from: HTMLElement, to: HTMLElement, impl: CustomElemen
   const declared = (impl as ILitLikeConstructor).elementProperties;
   const source = from as unknown as Record<string, unknown>;
   const destination = to as unknown as Record<string, unknown>;
+  const fresh = options?.fresh === true;
   if (declared) {
-    for (const key of declared.keys()) {
+    for (const [key, propOptions] of declared) {
       if (typeof key !== 'string') continue;
+      if (fresh && propertyIsState(propOptions)) continue;
       const value = source[key];
       if (value === undefined) continue;
       destination[key] = value;
@@ -145,6 +159,10 @@ export function carryOver(from: HTMLElement, to: HTMLElement, impl: CustomElemen
   for (const key of SHELL_HANDOFF_PROPS) {
     if (source[key] !== undefined) destination[key] = source[key];
   }
+}
+
+function propertyIsState(options: unknown): boolean {
+  return !!options && typeof options === 'object' && (options as { state?: unknown }).state === true;
 }
 
 /**
@@ -158,26 +176,31 @@ export function carryOver(from: HTMLElement, to: HTMLElement, impl: CustomElemen
  * ITS OWN stand-in, already on the new version. That is the decisive gain over minting a new tag per
  * version, where a nested molecule could never be reached.
  */
-function remountAll(tag: string): number {
+function remountAll(tag: string, fresh = false): number {
   const impl = customElements.get(tag);
   if (!impl) return 0;
+  const carry = fresh ? { fresh: true } : undefined;
   let count = 0;
   for (const element of Array.from(document.querySelectorAll(tag))) {
-    const fresh = document.createElement(tag);
-    carryOver(element as HTMLElement, fresh, impl);
-    element.replaceWith(fresh);
+    const created = document.createElement(tag);
+    carryOver(element as HTMLElement, created, impl, carry);
+    element.replaceWith(created);
     count += 1;
   }
   return count;
 }
 
-function remountTab(div: HTMLElement, tag: string): void {
+function remountTab(div: HTMLElement, tag: string, fresh = false): number {
+  const carry = fresh ? { fresh: true } : undefined;
+  let count = 0;
   replaceTabPage(div, tag, (previous, next) => {
     if (!previous) return;
     const impl = customElements.get(tag);
     if (!impl) return;
-    carryOver(previous, next, impl);
+    carryOver(previous, next, impl, carry);
+    count = 1;
   });
+  return count;
 }
 
 function previewFail(message: string): never {
@@ -802,6 +825,21 @@ export async function updateOpenTabsForFiles(
 }
 
 /** The Studio tool registers itself. Save and Discard ask through the slot. */
+/**
+ * Rebuilds each open tab and the main page so they read their data again.
+ * No open page returns 0. That is the quiet case, not a failure.
+ */
+export async function refreshOpenScreens(
+  deps?: { tabs?: readonly PreviewTabSlot[]; mainPage?: ShellMainPage | null },
+): Promise<number> {
+  const tabs = deps?.tabs ?? previewTabSlots();
+  const main = deps && 'mainPage' in deps ? deps.mainPage : shellMainPageSlot();
+  let count = 0;
+  for (const tab of tabs) count += remountTab(tab.div, tab.tag, true);
+  if (main) count += remountAll(main.tag, true);
+  return count;
+}
+
 export function armPreviewTabUpdates(): void {
   registerPreviewTabsUpdate(async (project, files, options) => {
     const result = await updateOpenTabsForFiles(
@@ -814,4 +852,5 @@ export function armPreviewTabUpdates(): void {
       throw new Error(result.message);
     }
   });
+  registerScreensRefresh(refreshOpenScreens);
 }

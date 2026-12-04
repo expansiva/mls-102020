@@ -37,7 +37,7 @@ function contextOf(answer: Answer): D2BffContext {
         return { entity, operation: 'transition', transitionRef };
       }),
     },
-    menu: { tree: pages.map(id => ({ id, kind: 'page' })), authorities: {}, meta: { journeys: Object.fromEntries([...new Set(steps.map(step => step.split('/')[0]))].map(id => [id, ['inicio']])) } },
+    menu: { tree: pages.map(id => ({ id, kind: 'page' })), authorities: {}, meta: { journeys: Object.fromEntries([...new Set(steps.map(step => step.split('/')[0]))].map(id => [id, ['inicio', ...pages]])) } },
     entities: {}, grants: [], rules: {}, journeys: [], prompt: 'prompt', approved: null,
   } as unknown as D2BffContext;
 }

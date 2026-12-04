@@ -1,0 +1,24 @@
+{
+  "unserved": 7,
+  "withFormat": [
+    "D2_BFF_FORMAT",
+    "D2_BFF_COVERAGE"
+  ],
+  "served": {
+    "organism": "studentDetail",
+    "endpoint": "getStudentOverview",
+    "steps": [
+      "cancelEnrollment/inspectEnrollment",
+      "cancelEnrollment/locateEnrollment",
+      "enrollStudent/inspectPlan",
+      "enrollStudent/locateStudent",
+      "trackStudentSituation/locateStudent",
+      "viewCollectionPanel/inspectCollectionTotals",
+      "viewCollectionPanel/inspectStudentSituation"
+    ]
+  },
+  "enumAbsent": [
+    "mis_ordenes",
+    "inicio_recepcionista"
+  ]
+}

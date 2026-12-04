@@ -86,7 +86,7 @@ export function resolveD2OperationBindings(
     if (subtype && subtypePath) serverAssigned.set(subtypePath, subtype);
     const writablePaths = [...fields].filter(path => {
       const field = fieldByPath(entity, path);
-      return !field.derived && !field.writePrecondition && !serverAssigned.has(path) && !isContainer(field);
+      return !field.derived && field.filledBy !== 'system' && !field.writePrecondition && !serverAssigned.has(path) && !isContainer(field);
     });
     const referenced = isTransition ? strings(transition?.payload) : operation === 'create' || operation === 'update' ? writablePaths : [];
     const referencedPaths = unique(referenced);

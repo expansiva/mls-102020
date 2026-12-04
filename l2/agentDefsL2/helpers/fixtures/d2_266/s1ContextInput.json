@@ -1,0 +1,1295 @@
+{
+ "pageId": "orden",
+ "page11Text": {
+  "desktop": "/// <mls fileReference=\"_102047_/l2/ordenServicio/web/desktop/page11/orden.defs.ts\" enhancement=\"_blank\"/>\n\nexport const definition = {\n  \"template\": {\n    \"category\": \"_102020_/l4/collabux/templates/entityRecordManagement/page21.md\",\n    \"experience\": \"focusedRecordForm\"\n  },\n  \"intent\": \"Gestionar una orden de servicio: ver sus datos (cliente, aparato, defecto informado, diagnóstico, piezas, presupuesto y estado), registrar el diagnóstico, las piezas, el presupuesto y la reparación realizada, y entregar el aparato para finalizar la orden.\",\n  \"sections\": [\n    {\n      \"id\": \"detalle\",\n      \"priority\": \"primary\",\n      \"purpose\": \"Muestra los datos de la orden (cliente, aparato, defecto informado, diagnóstico, piezas, presupuesto y estado) para dar contexto al actor antes de registrar o avanzar la orden.\",\n      \"organisms\": [\n        \"detalleOrden\"\n      ]\n    },\n    {\n      \"id\": \"registro\",\n      \"priority\": \"main\",\n      \"purpose\": \"Permite al técnico registrar el diagnóstico, las piezas necesarias con costo interno y el valor del presupuesto, y luego registrar el trabajo de reparación realizado.\",\n      \"organisms\": [\n        \"registroTecnico\"\n      ]\n    },\n    {\n      \"id\": \"entrega\",\n      \"priority\": \"secondary\",\n      \"purpose\": \"Reúne la acción que cierra el ciclo de vida de la orden: entregar el aparato al cliente y finalizar la orden.\",\n      \"organisms\": [\n        \"accionesEntrega\"\n      ]\n    }\n  ],\n  \"organisms\": {\n    \"detalleOrden\": {\n      \"kind\": \"detail\",\n      \"text\": \"Datos de la orden: cliente, aparato, defecto informado, diagnóstico, piezas, presupuesto y estado.\",\n      \"intents\": []\n    },\n    \"registroTecnico\": {\n      \"kind\": \"form\",\n      \"text\": \"Registrar el diagnóstico, las piezas necesarias con costo interno y el valor del presupuesto; registrar el trabajo de reparación realizado.\",\n      \"intents\": [\n        {\n          \"id\": \"presupuestar\",\n          \"kind\": \"submit\"\n        },\n        {\n          \"id\": \"marcarLista\",\n          \"kind\": \"submit\"\n        }\n      ]\n    },\n    \"accionesEntrega\": {\n      \"kind\": \"actions\",\n      \"text\": \"Marcar la orden como lista; entregar el aparato al cliente y finalizar la orden.\",\n      \"intents\": [\n        {\n          \"id\": \"entregar\",\n          \"kind\": \"submit\"\n        }\n      ]\n    }\n  },\n  \"molecules\": {\n    \"detalleOrden\": [\n      {\n        \"role\": \"resumen de la orden\",\n        \"preferred\": \"groupviewcard--ml-view-card-horizontal\",\n        \"alternative\": \"groupviewcard--ml-profile-card\"\n      },\n      {\n        \"role\": \"piezas necesarias\",\n        \"preferred\": \"groupviewtable--ml-data-table\",\n        \"alternative\": \"groupviewtable--ml-responsive-table\"\n      }\n    ],\n    \"registroTecnico\": [\n      {\n        \"role\": \"diagnóstico y reparación\",\n        \"preferred\": \"groupentertext--ml-multiline-text\",\n        \"alternative\": \"groupentertext--ml-enter-text\"\n      },\n      {\n        \"role\": \"importes\",\n        \"preferred\": \"groupentermoney--ml-enter-money-br\",\n        \"alternative\": \"groupentermoney--ml-currency-input\"\n      },\n      {\n        \"role\": \"cantidad\",\n        \"preferred\": \"groupenternumber--ml-number-input\",\n        \"alternative\": \"groupenternumber--ml-number-stepper\"\n      },\n      {\n        \"role\": \"envío del formulario\",\n        \"preferred\": \"grouptriggeraction--ml-button-standard\",\n        \"alternative\": \"grouptriggeraction--ml-button-group\"\n      }\n    ],\n    \"accionesEntrega\": [\n      {\n        \"role\": \"acción de entrega\",\n        \"preferred\": \"grouptriggeraction--ml-button-standard\",\n        \"alternative\": \"grouptriggeraction--ml-button-group\"\n      },\n      {\n        \"role\": \"aviso de resultado\",\n        \"preferred\": \"groupnotifyuser--ml-toast-notification\",\n        \"alternative\": \"groupnotifyuser--ml-notify-banner\"\n      }\n    ]\n  }\n} as const;\n",
+  "mobile": "/// <mls fileReference=\"_102047_/l2/ordenServicio/web/mobile/page11/orden.defs.ts\" enhancement=\"_blank\"/>\n\nexport const definition = {\n  \"template\": {\n    \"category\": \"_102020_/l4/collabux/templates/entityRecordManagement/page21.md\",\n    \"experience\": \"focusedRecordForm\"\n  },\n  \"intent\": \"En pantalla estrecha y fluida (referencia 390px, usable a 360px y 430px), gestionar una orden de servicio en una columna: ver sus datos, registrar diagnóstico, piezas, presupuesto y reparación, y entregar el aparato para finalizar.\",\n  \"sections\": [\n    {\n      \"id\": \"detalle\",\n      \"priority\": \"primary\",\n      \"purpose\": \"En una columna fluida estrecha, presenta los datos de la orden (cliente, aparato, defecto informado, diagnóstico, piezas, presupuesto y estado) para dar contexto antes de actuar.\",\n      \"organisms\": [\n        \"detalleOrden\"\n      ]\n    },\n    {\n      \"id\": \"registro\",\n      \"priority\": \"main\",\n      \"purpose\": \"Formulario de ancho reducido donde el técnico registra el diagnóstico, las piezas con costo interno, el valor del presupuesto y el trabajo de reparación realizado.\",\n      \"organisms\": [\n        \"registroTecnico\"\n      ]\n    },\n    {\n      \"id\": \"entrega\",\n      \"priority\": \"secondary\",\n      \"purpose\": \"Acción de entrega accesible al final de la columna: entregar el aparato al cliente y finalizar la orden.\",\n      \"organisms\": [\n        \"accionesEntrega\"\n      ]\n    }\n  ],\n  \"organisms\": {\n    \"detalleOrden\": {\n      \"kind\": \"detail\",\n      \"text\": \"Datos de la orden: cliente, aparato, defecto informado, diagnóstico, piezas, presupuesto y estado.\",\n      \"intents\": []\n    },\n    \"registroTecnico\": {\n      \"kind\": \"form\",\n      \"text\": \"Registrar el diagnóstico, las piezas necesarias con costo interno y el valor del presupuesto; registrar el trabajo de reparación realizado.\",\n      \"intents\": [\n        {\n          \"id\": \"presupuestar\",\n          \"kind\": \"submit\"\n        },\n        {\n          \"id\": \"marcarLista\",\n          \"kind\": \"submit\"\n        }\n      ]\n    },\n    \"accionesEntrega\": {\n      \"kind\": \"actions\",\n      \"text\": \"Marcar la orden como lista; entregar el aparato al cliente y finalizar la orden.\",\n      \"intents\": [\n        {\n          \"id\": \"entregar\",\n          \"kind\": \"submit\"\n        }\n      ]\n    }\n  },\n  \"molecules\": {\n    \"detalleOrden\": [\n      {\n        \"role\": \"resumen de la orden\",\n        \"preferred\": \"groupviewdata--ml-vertical-record-list\",\n        \"alternative\": \"groupviewcard--ml-profile-card\"\n      },\n      {\n        \"role\": \"piezas necesarias\",\n        \"preferred\": \"groupviewtable--ml-responsive-table\",\n        \"alternative\": \"groupviewtable--ml-data-table-minimal\"\n      }\n    ],\n    \"registroTecnico\": [\n      {\n        \"role\": \"diagnóstico y reparación\",\n        \"preferred\": \"groupentertext--ml-multiline-text\",\n        \"alternative\": \"groupentertext--ml-enter-text\"\n      },\n      {\n        \"role\": \"importes\",\n        \"preferred\": \"groupentermoney--ml-enter-money-br\",\n        \"alternative\": \"groupentermoney--ml-currency-input\"\n      },\n      {\n        \"role\": \"cantidad\",\n        \"preferred\": \"groupenternumber--ml-number-input\",\n        \"alternative\": \"groupenternumber--ml-number-stepper\"\n      },\n      {\n        \"role\": \"envío del formulario\",\n        \"preferred\": \"grouptriggeraction--ml-button-standard\",\n        \"alternative\": \"grouptriggeraction--ml-button-group\"\n      }\n    ],\n    \"accionesEntrega\": [\n      {\n        \"role\": \"acción de entrega\",\n        \"preferred\": \"grouptriggeraction--ml-button-standard\",\n        \"alternative\": \"grouptriggeraction--ml-button-group\"\n      },\n      {\n        \"role\": \"aviso de resultado\",\n        \"preferred\": \"groupnotifyuser--ml-toast-notification\",\n        \"alternative\": \"groupnotifyuser--ml-notify-banner\"\n      }\n    ]\n  }\n} as const;\n"
+ },
+ "drafts": {
+  "desktop": {
+   "organisms": {
+    "detalleOrden": {
+     "reads": [
+      "Cliente.details.identification.name",
+      "Cliente.details.identification.docType",
+      "Cliente.details.identification.docId",
+      "OrdenServicio.numero",
+      "OrdenServicio.status",
+      "OrdenServicio.details.fechaApertura",
+      "OrdenServicio.details.fechaEntrega",
+      "OrdenServicio.details.aparato.tipo",
+      "OrdenServicio.details.aparato.marca",
+      "OrdenServicio.details.aparato.modelo",
+      "OrdenServicio.details.aparato.numeroSerie",
+      "OrdenServicio.details.aparato.accesorios",
+      "OrdenServicio.details.defectoInformado",
+      "OrdenServicio.details.diagnostico",
+      "OrdenServicio.details.piezas.descripcion",
+      "OrdenServicio.details.piezas.cantidad",
+      "OrdenServicio.details.piezas.costoInterno",
+      "OrdenServicio.details.valorPresupuesto",
+      "OrdenServicio.details.reparacionRealizada"
+     ],
+     "edits": [],
+     "selects": "",
+     "submits": []
+    },
+    "registroTecnico": {
+     "reads": [
+      "OrdenServicio.status",
+      "OrdenServicio.details.diagnostico",
+      "OrdenServicio.details.piezas.descripcion",
+      "OrdenServicio.details.piezas.cantidad",
+      "OrdenServicio.details.piezas.costoInterno",
+      "OrdenServicio.details.valorPresupuesto",
+      "OrdenServicio.details.reparacionRealizada",
+      "OrdenServicio.details.anotaciones"
+     ],
+     "edits": [
+      "OrdenServicio.details.diagnostico",
+      "OrdenServicio.details.piezas",
+      "OrdenServicio.details.piezas.descripcion",
+      "OrdenServicio.details.piezas.cantidad",
+      "OrdenServicio.details.piezas.costoInterno",
+      "OrdenServicio.details.valorPresupuesto",
+      "OrdenServicio.details.reparacionRealizada",
+      "OrdenServicio.details.anotaciones"
+     ],
+     "selects": "",
+     "submits": [
+      {
+       "intentId": "presupuestar",
+       "write": "OrdenServicio.presupuestar"
+      },
+      {
+       "intentId": "marcarLista",
+       "write": "OrdenServicio.marcarLista"
+      }
+     ]
+    },
+    "accionesEntrega": {
+     "reads": [
+      "OrdenServicio.status"
+     ],
+     "edits": [],
+     "selects": "",
+     "submits": [
+      {
+       "intentId": "entregar",
+       "write": "OrdenServicio.entregar"
+      }
+     ]
+    }
+   }
+  },
+  "mobile": {
+   "organisms": {
+    "detalleOrden": {
+     "reads": [
+      "Cliente.details.identification.name",
+      "Cliente.details.identification.docType",
+      "Cliente.details.identification.docId",
+      "OrdenServicio.numero",
+      "OrdenServicio.status",
+      "OrdenServicio.details.fechaApertura",
+      "OrdenServicio.details.fechaEntrega",
+      "OrdenServicio.details.aparato.tipo",
+      "OrdenServicio.details.aparato.marca",
+      "OrdenServicio.details.aparato.modelo",
+      "OrdenServicio.details.aparato.numeroSerie",
+      "OrdenServicio.details.aparato.accesorios",
+      "OrdenServicio.details.defectoInformado",
+      "OrdenServicio.details.diagnostico",
+      "OrdenServicio.details.piezas.descripcion",
+      "OrdenServicio.details.piezas.cantidad",
+      "OrdenServicio.details.piezas.costoInterno",
+      "OrdenServicio.details.valorPresupuesto",
+      "OrdenServicio.details.reparacionRealizada"
+     ],
+     "edits": [],
+     "selects": "",
+     "submits": []
+    },
+    "registroTecnico": {
+     "reads": [
+      "OrdenServicio.status",
+      "OrdenServicio.details.diagnostico",
+      "OrdenServicio.details.piezas.descripcion",
+      "OrdenServicio.details.piezas.cantidad",
+      "OrdenServicio.details.piezas.costoInterno",
+      "OrdenServicio.details.valorPresupuesto",
+      "OrdenServicio.details.reparacionRealizada",
+      "OrdenServicio.details.anotaciones"
+     ],
+     "edits": [
+      "OrdenServicio.details.diagnostico",
+      "OrdenServicio.details.piezas",
+      "OrdenServicio.details.piezas.descripcion",
+      "OrdenServicio.details.piezas.cantidad",
+      "OrdenServicio.details.piezas.costoInterno",
+      "OrdenServicio.details.valorPresupuesto",
+      "OrdenServicio.details.reparacionRealizada",
+      "OrdenServicio.details.anotaciones"
+     ],
+     "selects": "",
+     "submits": [
+      {
+       "intentId": "presupuestar",
+       "write": "OrdenServicio.presupuestar"
+      },
+      {
+       "intentId": "marcarLista",
+       "write": "OrdenServicio.marcarLista"
+      }
+     ]
+    },
+    "accionesEntrega": {
+     "reads": [
+      "OrdenServicio.status"
+     ],
+     "edits": [],
+     "selects": "",
+     "submits": [
+      {
+       "intentId": "entregar",
+       "write": "OrdenServicio.entregar"
+      }
+     ]
+    }
+   }
+  }
+ },
+ "need": {
+  "pageId": "orden",
+  "actors": [
+   "recepcionista",
+   "tecnico"
+  ],
+  "reads": [
+   {
+    "entity": "Cliente",
+    "family": "mdm",
+    "scope": "organization",
+    "derived": [],
+    "from": [
+     "grant:gestionOrdenesRecepcion",
+     "journey:analizarPresupuestar/inspeccionarAparato",
+     "journey:analizarPresupuestar/localizarOrden",
+     "journey:analizarPresupuestar/registrarPresupuesto",
+     "journey:entregarOrden/finalizarOrden",
+     "journey:entregarOrden/localizarOrden",
+     "journey:entregarOrden/revisarOrden",
+     "journey:repararOrden/localizarOrden",
+     "journey:repararOrden/marcarLista",
+     "journey:repararOrden/revisarDiagnostico",
+     "relationship:Cliente/ordenCliente",
+     "relationship:OrdenServicio/ordenCliente"
+    ]
+   },
+   {
+    "entity": "OrdenServicio",
+    "family": "tdm",
+    "scope": "organization",
+    "derived": [],
+    "from": [
+     "grant:diagnosticoReparacionTecnico",
+     "grant:gestionOrdenesRecepcion",
+     "journey:analizarPresupuestar/inspeccionarAparato",
+     "journey:analizarPresupuestar/localizarOrden",
+     "journey:analizarPresupuestar/registrarPresupuesto",
+     "journey:entregarOrden/finalizarOrden",
+     "journey:entregarOrden/localizarOrden",
+     "journey:entregarOrden/revisarOrden",
+     "journey:repararOrden/localizarOrden",
+     "journey:repararOrden/marcarLista",
+     "journey:repararOrden/revisarDiagnostico",
+     "relationship:Cliente/ordenCliente",
+     "relationship:OrdenServicio/ordenCliente"
+    ]
+   }
+  ],
+  "writes": [
+   {
+    "entity": "OrdenServicio",
+    "operation": "transition",
+    "transitionRef": "entregar",
+    "from": [
+     "journey:entregarOrden/finalizarOrden"
+    ]
+   },
+   {
+    "entity": "OrdenServicio",
+    "operation": "transition",
+    "transitionRef": "marcarLista",
+    "from": [
+     "journey:repararOrden/marcarLista"
+    ]
+   },
+   {
+    "entity": "OrdenServicio",
+    "operation": "transition",
+    "transitionRef": "presupuestar",
+    "from": [
+     "journey:analizarPresupuestar/registrarPresupuesto"
+    ]
+   }
+  ]
+ },
+ "menu": {
+  "schemaVersion": "2026-09-20-p2-menu-v2.2",
+  "moduleName": "ordenServicio",
+  "userLanguage": "es",
+  "device": "web",
+  "tree": [
+   {
+    "id": "inicio_recepcionista",
+    "kind": "page",
+    "label": "Inicio",
+    "organisms": [
+     {
+      "kind": "inbox",
+      "text": "Órdenes de servicio pendientes de entrega y finalización, y nuevas órdenes por abrir al recibir un aparato."
+     }
+    ],
+    "action": "new"
+   },
+   {
+    "id": "inicio_tecnico",
+    "kind": "page",
+    "label": "Inicio",
+    "organisms": [
+     {
+      "kind": "inbox",
+      "text": "Órdenes de servicio pendientes de diagnóstico y presupuesto, y órdenes por reparar."
+     }
+    ],
+    "action": "new"
+   },
+   {
+    "id": "inicio_cliente",
+    "kind": "page",
+    "label": "Inicio",
+    "organisms": [
+     {
+      "kind": "inbox",
+      "text": "Presupuestos de tus órdenes de servicio pendientes de aprobar o rechazar."
+     }
+    ],
+    "action": "new"
+   },
+   {
+    "id": "clientes",
+    "kind": "hub",
+    "label": "Clientes",
+    "context": "Cliente",
+    "text": "Elige un cliente para ver sus órdenes o abrir una nueva. Para el cliente, se abre con su propia cuenta ya seleccionada.",
+    "children": [
+     {
+      "id": "ordenes_del_cliente",
+      "kind": "page",
+      "label": "Órdenes de servicio del cliente",
+      "organisms": [
+       {
+        "kind": "list",
+        "text": "Órdenes de servicio de este cliente, con su número y estado."
+       },
+       {
+        "kind": "form",
+        "text": "Abrir una nueva orden de servicio: registra el cliente, el aparato, el defecto informado y las fotos."
+       }
+      ],
+      "action": "new"
+     },
+     {
+      "id": "mis_ordenes",
+      "kind": "page",
+      "label": "Mis órdenes",
+      "organisms": [
+       {
+        "kind": "list",
+        "text": "Tus órdenes de servicio, con número, estado, diagnóstico y valor del presupuesto."
+       },
+       {
+        "kind": "detail",
+        "text": "Detalle de la orden: estado, diagnóstico y valor del presupuesto."
+       },
+       {
+        "kind": "actions",
+        "text": "Aprobar o rechazar el presupuesto de la orden."
+       }
+      ],
+      "action": "new"
+     }
+    ],
+    "action": "new"
+   },
+   {
+    "id": "ordenes_servicio",
+    "kind": "hub",
+    "label": "Órdenes de servicio",
+    "context": "OrdenServicio",
+    "text": "Elige una orden de servicio para diagnosticarla, presupuestarla, repararla o entregarla.",
+    "children": [
+     {
+      "id": "orden",
+      "kind": "page",
+      "label": "Orden de servicio",
+      "organisms": [
+       {
+        "kind": "detail",
+        "text": "Datos de la orden: cliente, aparato, defecto informado, diagnóstico, piezas, presupuesto y estado."
+       },
+       {
+        "kind": "form",
+        "text": "Registrar el diagnóstico, las piezas necesarias con costo interno y el valor del presupuesto; registrar el trabajo de reparación realizado."
+       },
+       {
+        "kind": "actions",
+        "text": "Marcar la orden como lista; entregar el aparato al cliente y finalizar la orden."
+       }
+      ],
+      "action": "new"
+     }
+    ],
+    "action": "new"
+   }
+  ],
+  "authorities": {
+   "actor:recepcionista": [
+    "inicio_recepcionista",
+    "clientes",
+    "ordenes_del_cliente",
+    "ordenes_servicio",
+    "orden"
+   ],
+   "actor:tecnico": [
+    "inicio_tecnico",
+    "ordenes_servicio",
+    "orden"
+   ],
+   "actor:cliente": [
+    "inicio_cliente",
+    "clientes",
+    "mis_ordenes"
+   ]
+  },
+  "meta": {
+   "journeys": {
+    "abrirOrden": [
+     "ordenes_del_cliente"
+    ],
+    "entregarOrden": [
+     "orden"
+    ],
+    "analizarPresupuestar": [
+     "orden"
+    ],
+    "repararOrden": [
+     "orden"
+    ],
+    "decidirPresupuesto": [
+     "mis_ordenes"
+    ],
+    "verOrdenes": [
+     "mis_ordenes"
+    ]
+   },
+   "processes": {
+    "ordenServicio": [
+     "ordenes_del_cliente",
+     "orden",
+     "mis_ordenes"
+    ],
+    "reparacionAprobada": [
+     "mis_ordenes",
+     "orden"
+    ]
+   },
+   "records": {},
+   "placements": [
+    {
+     "journeyId": "abrirOrden",
+     "actorRef": "recepcionista",
+     "placement": "listWithAdd",
+     "pageId": "ordenes_del_cliente",
+     "reason": "El recepcionista administra las órdenes del cliente y abre una nueva desde la lista con el botón '+'."
+    },
+    {
+     "journeyId": "entregarOrden",
+     "actorRef": "recepcionista",
+     "placement": "screenAction",
+     "pageId": "orden",
+     "reason": "El recepcionista entrega el aparato y finaliza la orden que tiene abierta en la pantalla."
+    },
+    {
+     "journeyId": "analizarPresupuestar",
+     "actorRef": "tecnico",
+     "placement": "screenAction",
+     "pageId": "orden",
+     "reason": "El técnico registra el diagnóstico y el presupuesto sobre la orden mostrada."
+    },
+    {
+     "journeyId": "repararOrden",
+     "actorRef": "tecnico",
+     "placement": "screenAction",
+     "pageId": "orden",
+     "reason": "El técnico registra la reparación y marca la orden como lista sobre la orden mostrada."
+    },
+    {
+     "journeyId": "decidirPresupuesto",
+     "actorRef": "cliente",
+     "placement": "screenAction",
+     "pageId": "mis_ordenes",
+     "reason": "El cliente aprueba o rechaza el presupuesto de la orden que está viendo en el portal."
+    },
+    {
+     "journeyId": "verOrdenes",
+     "actorRef": "cliente",
+     "placement": "screenAction",
+     "pageId": "mis_ordenes",
+     "reason": "El cliente consulta el listado y el detalle de sus propias órdenes en el portal."
+    }
+   ],
+   "removed": []
+  }
+ },
+ "module": {
+  "schemaVersion": "2026-09-10-ns5-module-v2",
+  "moduleName": "ordenServicio",
+  "title": "Orden de Servicio",
+  "userLanguage": "es",
+  "productLanguages": [
+   "es"
+  ],
+  "defaultLanguage": "es",
+  "sourcePrompt": "crear el módulo ordenServicio, en español, para un servicio técnico de electrónica. el cliente trae un aparato y el recepcionista abre una orden de servicio con los datos del cliente, el aparato, el defecto informado y fotos. el técnico analiza y registra el diagnóstico, las piezas necesarias con costo interno y el valor del presupuesto para el cliente. el cliente recibe el presupuesto y lo aprueba o lo rechaza desde el portal; si lo rechaza, la orden se cierra como rechazada y el aparato queda disponible para retiro. si lo aprueba, el técnico realiza la reparación, registra lo que hizo y la marca como lista; el recepcionista entrega y finaliza. el cliente accede al portal y ve solamente sus propias órdenes, con estado, diagnóstico y valor del presupuesto — nunca el costo interno de las piezas ni las anotaciones del técnico. perfiles: recepcionista, técnico y cliente."
+ },
+ "entities": {
+  "Cliente": {
+   "schemaVersion": "2026-09-17-ns5-ontology-v3.1",
+   "moduleName": "ordenServicio",
+   "entityId": "Cliente",
+   "title": "Cliente",
+   "description": "Persona que trae el aparato al servicio técnico, recibe el presupuesto y lo aprueba o rechaza desde el portal, viendo solamente sus propias órdenes.",
+   "displayField": "details.identification.name",
+   "relationships": {
+    "ordenes": {
+     "relationshipId": "ordenCliente",
+     "to": "OrdenServicio",
+     "via": "OrdenServicio.clienteId",
+     "cardinality": "1:N",
+     "title": "Órdenes de servicio",
+     "description": "Las órdenes de servicio que el cliente trajo al servicio técnico.",
+     "mode": "fk",
+     "direction": "to",
+     "required": true
+    }
+   },
+   "capabilities": {
+    "read.byId": "Muestra el cliente cuando ya se tiene su identificador, al llenar la orden y en las listas.",
+    "locate.byName": "El recepcionista busca el cliente por nombre al abrir una orden.",
+    "locate.byDocument": "El recepcionista busca el cliente por documento para deduplicar antes de vincularlo a la orden.",
+    "locate.byContact": "El recepcionista busca el cliente por teléfono, WhatsApp o correo cuando recibe el aparato.",
+    "register.createOrAttach": "El recepcionista registra el cliente al abrir la orden; si ya existe por documento, solo lo vincula.",
+    "edit.platformFields": "El recepcionista actualiza el nombre, el documento y el consentimiento del cliente.",
+    "link.contact": "El recepcionista agrega un teléfono, WhatsApp o correo del cliente para enviarle el presupuesto.",
+    "invite.login": "Da al cliente un acceso al portal para aprobar o rechazar el presupuesto y ver sus propias órdenes."
+   },
+   "rules": [
+    "rule-foreign-namespace-refused",
+    "rule-identity-never-in-namespace",
+    "rule-person-privacy-consent-required-br-eu"
+   ],
+   "kind": "role",
+   "subtype": "Person",
+   "roleTag": "ordenServicio.Cliente",
+   "source": "/_102034_/l4/ontology/mdm.defs.ts",
+   "record": {
+    "fields": {
+     "id": {
+      "type": "uuid",
+      "required": true,
+      "indexed": true,
+      "derived": true,
+      "description": "mdmId; stable through promotion and merge."
+     },
+     "version": {
+      "type": "integer",
+      "required": true,
+      "derived": true,
+      "writePrecondition": true,
+      "description": "Bumped by the engine on every write; optimistic concurrency."
+     },
+     "details": {
+      "type": "object",
+      "required": true,
+      "description": "The JSONB document, as a map of groups (see groups).",
+      "fields": {
+       "identification": {
+        "type": "object",
+        "owner": "platform",
+        "fields": {
+         "name": {
+          "type": "string",
+          "required": true,
+          "indexed": true,
+          "maxLength": 200,
+          "description": "Cómo se reconoce al cliente; es el texto por el que el recepcionista lo busca.",
+          "title": "Nombre"
+         },
+         "status": {
+          "type": "enum",
+          "required": true,
+          "indexed": true,
+          "derived": true,
+          "values": [
+           {
+            "value": "Active",
+            "title": "Activo"
+           },
+           {
+            "value": "Inactive",
+            "title": "Inactivo"
+           },
+           {
+            "value": "Merged",
+            "title": "Fusionado"
+           },
+           {
+            "value": "Blocked",
+            "title": "Bloqueado"
+           }
+          ],
+          "title": "Estado",
+          "description": "Estado del registro maestro del cliente (activo, inactivo, fusionado o bloqueado)."
+         },
+         "docType": {
+          "type": "enum",
+          "indexed": true,
+          "values": [
+           {
+            "value": "SSN",
+            "title": "SSN"
+           },
+           {
+            "value": "EIN",
+            "title": "EIN"
+           },
+           {
+            "value": "Passport",
+            "title": "Pasaporte"
+           },
+           {
+            "value": "DriversLicense",
+            "title": "Licencia de conducir"
+           },
+           {
+            "value": "NationalId",
+            "title": "Documento nacional"
+           },
+           {
+            "value": "CPF",
+            "title": "CPF"
+           },
+           {
+            "value": "CNPJ",
+            "title": "CNPJ"
+           },
+           {
+            "value": "VAT",
+            "title": "IVA"
+           },
+           {
+            "value": "Other",
+            "title": "Otro"
+           }
+          ],
+          "title": "Tipo de documento",
+          "description": "Tipo del documento nacional del cliente."
+         },
+         "docId": {
+          "type": "string",
+          "indexed": true,
+          "description": "Número del documento del cliente (CPF, CNPJ…); es por donde se deduplica antes de crear el registro.",
+          "title": "Número de documento"
+         },
+         "countryCode": {
+          "type": "string",
+          "required": true,
+          "indexed": true,
+          "pattern": "^[A-Z]{2}$",
+          "maxLength": 2,
+          "default": "US",
+          "description": "País del cliente (ISO 3166-1 alpha-2); decide las reglas de consentimiento de privacidad.",
+          "title": "País"
+         },
+         "tags": {
+          "type": "string",
+          "required": true,
+          "collection": true,
+          "derived": true,
+          "description": "Roles del módulo sobre el registro; ordenServicio.Cliente aparece aquí cuando el recepcionista vincula al cliente.",
+          "title": "Etiquetas"
+         }
+        },
+        "description": "Datos con los que se reconoce y se busca al cliente."
+       },
+       "base": {
+        "type": "object",
+        "owner": "platform",
+        "fields": {
+         "contacts": {
+          "type": "object",
+          "required": true,
+          "collection": true,
+          "of": "ContactSummary",
+          "derived": true,
+          "description": "Teléfonos, WhatsApp y correos del cliente; son registros ContactChannel vinculados con HasContact, nunca cadenas sueltas.",
+          "title": "Contactos"
+         }
+        },
+        "description": "Lo que todo registro tiene, sea cual sea su subtipo."
+       },
+       "person": {
+        "type": "object",
+        "owner": "platform",
+        "fields": {
+         "privacyConsent": {
+          "type": "object",
+          "of": "PrivacyConsent",
+          "description": "Consentimiento LGPD/GDPR; obligatorio para clientes residentes en Brasil y la Unión Europea.",
+          "title": "Consentimiento de privacidad"
+         }
+        },
+        "description": "Datos de la persona natural que es el cliente."
+       },
+       "general": {
+        "type": "object",
+        "owner": "organization",
+        "open": true,
+        "description": "Campos promovidos por la organización cuando más de un módulo los necesitó; este módulo los lee y no los declara."
+       },
+       "ordenServicio": {
+        "type": "object",
+        "owner": "module",
+        "fields": {},
+        "description": "Module namespace; the prompt asked for no data of this module about the record."
+       }
+      }
+     }
+    }
+   }
+  },
+  "OrdenServicio": {
+   "schemaVersion": "2026-09-17-ns5-ontology-v3.1",
+   "moduleName": "ordenServicio",
+   "entityId": "OrdenServicio",
+   "title": "Orden de servicio",
+   "description": "Orden de servicio técnico de un aparato: datos del cliente y del aparato, defecto informado, fotos, diagnóstico, piezas con costo interno, presupuesto, reparación realizada y entrega.",
+   "displayField": "numero",
+   "relationships": {
+    "ordenCliente": {
+     "relationshipId": "ordenCliente",
+     "to": "Cliente",
+     "via": "OrdenServicio.clienteId",
+     "cardinality": "N:1",
+     "title": "Cliente de la orden",
+     "description": "La orden de servicio pertenece al cliente que trajo el aparato.",
+     "mode": "fk",
+     "required": true
+    }
+   },
+   "capabilities": {
+    "read.byId": "Lee una orden por su id; toda pantalla que ya tiene el id de la orden (revisar, inspeccionar, ver detalle).",
+    "locate.byColumn": "Lista y filtra órdenes por columnas indexadas (estado, cliente, número); las listas del recepcionista, del técnico y del portal del cliente.",
+    "locate.byText": "Busca órdenes por texto en el número; una caja de búsqueda sobre la lista.",
+    "count": "Cuenta las órdenes que un filtro coincide; un total en el encabezado de la lista.",
+    "listByForeignKey": "Lista las órdenes de un cliente por su referencia; el portal del cliente y la pantalla del cliente.",
+    "create": "Crea una nueva orden de servicio; el recepcionista al abrir la orden.",
+    "update": "Cambia parte de una orden; el recepcionista y el técnico al corregir datos.",
+    "transition": "Avanza la orden entre estados mediante las transiciones; el recepcionista, el técnico y el cliente según cada transición.",
+    "read.mdmRecord": "Lee el registro maestro del cliente detrás de la orden; toda pantalla que muestra el nombre y el documento del cliente.",
+    "sequence.next": "Emite el número de la orden; el sistema al crear la orden.",
+    "attach.document": "Adjunta las fotos del aparato; el recepcionista al abrir la orden.",
+    "uniqueKey": "Rechaza una segunda orden con el mismo número; el motor al escribir."
+   },
+   "rules": [
+    "clienteVeSoloSusOrdenes",
+    "ocultarCostoInternoYanotaciones",
+    "rechazoCierraOrden"
+   ],
+   "kind": "entity",
+   "class": "core",
+   "storage": {
+    "target": "moduleDatabase",
+    "table": "ordenservicio_ordenservicio",
+    "kind": "relational"
+   },
+   "record": {
+    "fields": {
+     "id": {
+      "type": "uuid",
+      "required": true,
+      "derived": true,
+      "indexed": true,
+      "title": "Id"
+     },
+     "version": {
+      "type": "integer",
+      "required": true,
+      "derived": true
+     },
+     "numero": {
+      "type": "string",
+      "required": true,
+      "indexed": true,
+      "filledBy": "system",
+      "title": "Número",
+      "description": "Número de la orden, emitido por la secuencia de números de la plataforma al crearse la orden."
+     },
+     "clienteId": {
+      "type": "record",
+      "required": true,
+      "indexed": true,
+      "to": [
+       "Cliente"
+      ],
+      "title": "Cliente",
+      "description": "El cliente que trajo el aparato; referencia al registro maestro de la persona."
+     },
+     "status": {
+      "type": "enum",
+      "required": true,
+      "indexed": true,
+      "filledBy": "system",
+      "values": [
+       {
+        "value": "abierta",
+        "title": "Abierta"
+       },
+       {
+        "value": "presupuestada",
+        "title": "Presupuestada"
+       },
+       {
+        "value": "aprobada",
+        "title": "Aprobada"
+       },
+       {
+        "value": "rechazada",
+        "title": "Rechazada"
+       },
+       {
+        "value": "lista",
+        "title": "Lista"
+       },
+       {
+        "value": "finalizada",
+        "title": "Finalizada"
+       }
+      ],
+      "title": "Estado",
+      "description": "Estado del ciclo de vida de la orden; el sistema lo escribe al avanzar la orden mediante las transiciones."
+     },
+     "details": {
+      "type": "object",
+      "required": true,
+      "title": "Detalles",
+      "description": "Datos del aparato, defecto informado, diagnóstico, piezas, presupuesto y reparación de la orden.",
+      "fields": {
+       "fechaApertura": {
+        "type": "timestamp",
+        "filledBy": "system",
+        "title": "Fecha de apertura",
+        "description": "Fecha y hora en que el recepcionista abre la orden."
+       },
+       "fechaEntrega": {
+        "type": "timestamp",
+        "filledBy": "system",
+        "title": "Fecha de entrega",
+        "description": "Fecha y hora en que el recepcionista entrega el aparato y finaliza la orden."
+       },
+       "aparato": {
+        "type": "object",
+        "required": true,
+        "title": "Aparato",
+        "description": "El aparato que el cliente trajo para reparar.",
+        "fields": {
+         "tipo": {
+          "type": "string",
+          "required": true,
+          "title": "Tipo",
+          "description": "Tipo de aparato (televisor, notebook, celular…)."
+         },
+         "marca": {
+          "type": "string",
+          "required": true,
+          "title": "Marca",
+          "description": "Marca del aparato."
+         },
+         "modelo": {
+          "type": "string",
+          "title": "Modelo",
+          "description": "Modelo del aparato."
+         },
+         "numeroSerie": {
+          "type": "string",
+          "title": "Número de serie",
+          "description": "Número de serie del aparato."
+         },
+         "accesorios": {
+          "type": "text",
+          "title": "Accesorios",
+          "description": "Accesorios entregados junto con el aparato (cargador, cables, control…)."
+         }
+        }
+       },
+       "defectoInformado": {
+        "type": "text",
+        "required": true,
+        "title": "Defecto informado",
+        "description": "El defecto que el cliente informa al entregar el aparato."
+       },
+       "diagnostico": {
+        "type": "text",
+        "title": "Diagnóstico",
+        "description": "Diagnóstico técnico del aparato, registrado por el técnico al presupuestar."
+       },
+       "piezas": {
+        "type": "object",
+        "collection": true,
+        "title": "Piezas",
+        "description": "Piezas necesarias para la reparación, cada una con su costo interno; el costo interno nunca se muestra al cliente.",
+        "fields": {
+         "descripcion": {
+          "type": "string",
+          "required": true,
+          "title": "Descripción",
+          "description": "Descripción de la pieza necesaria."
+         },
+         "cantidad": {
+          "type": "integer",
+          "required": true,
+          "title": "Cantidad",
+          "description": "Cantidad de la pieza."
+         },
+         "costoInterno": {
+          "type": "money",
+          "required": true,
+          "title": "Costo interno",
+          "description": "Costo interno de la pieza; el cliente nunca lo ve."
+         }
+        }
+       },
+       "valorPresupuesto": {
+        "type": "money",
+        "title": "Valor del presupuesto",
+        "description": "Valor del presupuesto presentado al cliente por la reparación."
+       },
+       "reparacionRealizada": {
+        "type": "text",
+        "title": "Reparación realizada",
+        "description": "Descripción del trabajo realizado por el técnico, registrado al marcar la orden como lista."
+       },
+       "anotaciones": {
+        "type": "text",
+        "title": "Anotaciones del técnico",
+        "description": "Anotaciones internas del técnico; el cliente nunca las ve."
+       }
+      }
+     }
+    }
+   },
+   "uniqueKeys": [
+    [
+     "numero"
+    ]
+   ],
+   "lifecycleStates": [
+    {
+     "state": "abierta",
+     "reachedBy": "actor"
+    },
+    {
+     "state": "presupuestada",
+     "reachedBy": "actor"
+    },
+    {
+     "state": "aprobada",
+     "reachedBy": "actor"
+    },
+    {
+     "state": "rechazada",
+     "reachedBy": "actor"
+    },
+    {
+     "state": "lista",
+     "reachedBy": "actor"
+    },
+    {
+     "state": "finalizada",
+     "reachedBy": "actor"
+    }
+   ],
+   "transitions": [
+    {
+     "transitionId": "presupuestar",
+     "from": [
+      "abierta"
+     ],
+     "to": "presupuestada",
+     "by": [
+      "tecnico"
+     ],
+     "description": "El técnico registra el diagnóstico, las piezas necesarias con costo interno y el valor del presupuesto.",
+     "payload": [
+      "details.diagnostico",
+      "details.piezas",
+      "details.valorPresupuesto"
+     ]
+    },
+    {
+     "transitionId": "aprobar",
+     "from": [
+      "presupuestada"
+     ],
+     "to": "aprobada",
+     "by": [
+      "cliente"
+     ],
+     "description": "El cliente aprueba el presupuesto para que el técnico realice la reparación."
+    },
+    {
+     "transitionId": "rechazar",
+     "from": [
+      "presupuestada"
+     ],
+     "to": "rechazada",
+     "by": [
+      "cliente"
+     ],
+     "description": "El cliente rechaza el presupuesto; la orden se cierra como rechazada y el aparato queda disponible para retiro."
+    },
+    {
+     "transitionId": "marcarLista",
+     "from": [
+      "aprobada"
+     ],
+     "to": "lista",
+     "by": [
+      "tecnico"
+     ],
+     "description": "El técnico registra la reparación realizada y marca la orden como lista para entrega.",
+     "payload": [
+      "details.reparacionRealizada",
+      "details.anotaciones"
+     ]
+    },
+    {
+     "transitionId": "entregar",
+     "from": [
+      "lista"
+     ],
+     "to": "finalizada",
+     "by": [
+      "recepcionista"
+     ],
+     "description": "El recepcionista entrega el aparato y finaliza la orden."
+    }
+   ]
+  }
+ },
+ "access": {
+  "schemaVersion": "2026-09-12-ns5-access-v3",
+  "moduleName": "ordenServicio",
+  "actors": [
+   {
+    "actorId": "recepcionista",
+    "kind": "internal",
+    "origin": "named",
+    "title": "Recepcionista",
+    "description": "Persona de la organización que recibe el aparato del cliente, abre la orden de servicio con los datos del cliente, el aparato, el defecto informado y las fotos, y entrega el aparato finalizando la orden.",
+    "personEntity": ""
+   },
+   {
+    "actorId": "tecnico",
+    "kind": "internal",
+    "origin": "named",
+    "title": "Técnico",
+    "description": "Persona de la organización que analiza el aparato, registra el diagnóstico, las piezas necesarias con costo interno y el valor del presupuesto; realiza la reparación, registra lo que hizo y marca la orden como lista.",
+    "personEntity": ""
+   },
+   {
+    "actorId": "cliente",
+    "kind": "external",
+    "origin": "named",
+    "title": "Cliente",
+    "description": "Persona que trae el aparato al servicio técnico, recibe el presupuesto y lo aprueba o lo rechaza desde el portal, y accede al portal para ver solamente sus propias órdenes con estado, diagnóstico y valor del presupuesto.",
+    "personEntity": "Cliente"
+   }
+  ],
+  "grants": [
+   {
+    "grantId": "gestionOrdenesRecepcion",
+    "actorRef": "recepcionista",
+    "title": "Gestión de clientes y órdenes de servicio",
+    "description": "El recepcionista localiza clientes por documento o contacto y gestiona las órdenes de servicio: abre la orden, entrega el aparato y finaliza.",
+    "entityRefs": [
+     "Cliente",
+     "OrdenServicio"
+    ],
+    "dataScope": {
+     "mode": "organization",
+     "description": "Todos los clientes y todas las órdenes de servicio de la organización."
+    },
+    "disclosure": {
+     "mode": "fullRecord",
+     "description": "El recepcionista lee y actualiza el registro completo del cliente y de la orden de servicio."
+    }
+   },
+   {
+    "grantId": "diagnosticoReparacionTecnico",
+    "actorRef": "tecnico",
+    "title": "Diagnóstico, presupuesto y reparación de órdenes",
+    "description": "El técnico localiza las órdenes pendientes, registra el diagnóstico, las piezas con costo interno y el presupuesto, y registra la reparación hasta marcar la orden como lista.",
+    "entityRefs": [
+     "OrdenServicio"
+    ],
+    "dataScope": {
+     "mode": "organization",
+     "description": "Todas las órdenes de servicio de la organización."
+    },
+    "disclosure": {
+     "mode": "fullRecord",
+     "description": "El técnico lee y actualiza el registro completo de la orden de servicio."
+    }
+   },
+   {
+    "grantId": "consultaDecisionCliente",
+    "actorRef": "cliente",
+    "title": "Mis órdenes y decisión del presupuesto",
+    "description": "El cliente ve solamente sus propias órdenes y aprueba o rechaza el presupuesto desde el portal.",
+    "entityRefs": [
+     "OrdenServicio"
+    ],
+    "dataScope": {
+     "mode": "own",
+     "description": "Órdenes de servicio vinculadas al cliente autenticado mediante la relación con Cliente.",
+     "anchorEntity": "Cliente"
+    },
+    "disclosure": {
+     "mode": "fieldsOnly",
+     "description": "El cliente lee el número, el estado, el diagnóstico y el valor del presupuesto de sus propias órdenes; no ve el costo interno de las piezas ni las anotaciones del técnico.",
+     "allowedFields": [
+      "OrdenServicio.numero",
+      "OrdenServicio.status",
+      "OrdenServicio.details.diagnostico",
+      "OrdenServicio.details.valorPresupuesto"
+     ]
+    }
+   }
+  ]
+ },
+ "rules": {
+  "schemaVersion": "2026-09-16-ns5-rules-v2",
+  "moduleName": "ordenServicio",
+  "rules": {
+   "clienteVeSoloSusOrdenes": "El cliente ve solamente sus propias órdenes, con estado, diagnóstico y valor del presupuesto.",
+   "ocultarCostoInternoYanotaciones": "El costo interno de las piezas y las anotaciones del técnico nunca se muestran al cliente.",
+   "rechazoCierraOrden": "Cuando el cliente rechaza el presupuesto, la orden se cierra como rechazada y el aparato queda disponible para retiro."
+  }
+ },
+ "journeys": {
+  "entregarOrden": {
+   "schemaVersion": "2026-09-10-ns5-journey-v1",
+   "journeyId": "entregarOrden",
+   "business": {
+    "actorRef": "recepcionista",
+    "title": "Entregar aparato y finalizar",
+    "goal": "Entregar el aparato al cliente y finalizar la orden.",
+    "entry": {
+     "mode": "contextOrLookup"
+    },
+    "steps": [
+     {
+      "stepId": "localizarOrden",
+      "kind": "locate",
+      "entity": "OrdenServicio",
+      "title": "Localizar orden",
+      "description": "Buscar la orden lista para entrega."
+     },
+     {
+      "stepId": "revisarOrden",
+      "kind": "inspect",
+      "entity": "OrdenServicio",
+      "title": "Revisar orden",
+      "description": "Verificar que la orden está lista y revisar sus datos."
+     },
+     {
+      "stepId": "finalizarOrden",
+      "kind": "act",
+      "entity": "OrdenServicio",
+      "effect": "transition",
+      "transitionRef": "entregar",
+      "title": "Finalizar entrega",
+      "description": "Registrar la entrega del aparato y finalizar la orden."
+     }
+    ],
+    "outcome": {
+     "statement": "La orden queda finalizada y el aparato entregado al cliente.",
+     "evidence": [
+      "Orden en estado finalizado con la entrega registrada."
+     ]
+    }
+   }
+  },
+  "analizarPresupuestar": {
+   "schemaVersion": "2026-09-10-ns5-journey-v1",
+   "journeyId": "analizarPresupuestar",
+   "business": {
+    "actorRef": "tecnico",
+    "title": "Analizar y registrar presupuesto",
+    "goal": "Registrar el diagnóstico, las piezas necesarias con costo interno y el valor del presupuesto.",
+    "entry": {
+     "mode": "contextOrLookup"
+    },
+    "steps": [
+     {
+      "stepId": "localizarOrden",
+      "kind": "locate",
+      "entity": "OrdenServicio",
+      "title": "Localizar orden",
+      "description": "Buscar la orden pendiente de análisis."
+     },
+     {
+      "stepId": "inspeccionarAparato",
+      "kind": "inspect",
+      "entity": "OrdenServicio",
+      "title": "Inspeccionar aparato",
+      "description": "Revisar el defecto informado, las fotos y los datos del aparato."
+     },
+     {
+      "stepId": "registrarPresupuesto",
+      "kind": "act",
+      "entity": "OrdenServicio",
+      "effect": "transition",
+      "transitionRef": "presupuestar",
+      "title": "Registrar diagnóstico y presupuesto",
+      "description": "Registrar el diagnóstico, las piezas necesarias con costo interno y el valor del presupuesto, dejando la orden presupuestada."
+     }
+    ],
+    "outcome": {
+     "statement": "La orden queda presupuestada y el presupuesto disponible para el cliente.",
+     "evidence": [
+      "Diagnóstico, piezas con costo interno y valor del presupuesto registrados."
+     ]
+    }
+   }
+  },
+  "repararOrden": {
+   "schemaVersion": "2026-09-10-ns5-journey-v1",
+   "journeyId": "repararOrden",
+   "business": {
+    "actorRef": "tecnico",
+    "title": "Reparar y marcar lista",
+    "goal": "Realizar la reparación, registrar el trabajo realizado y marcar la orden como lista.",
+    "entry": {
+     "mode": "contextOrLookup"
+    },
+    "steps": [
+     {
+      "stepId": "localizarOrden",
+      "kind": "locate",
+      "entity": "OrdenServicio",
+      "title": "Localizar orden",
+      "description": "Buscar la orden aprobada pendiente de reparación."
+     },
+     {
+      "stepId": "revisarDiagnostico",
+      "kind": "inspect",
+      "entity": "OrdenServicio",
+      "title": "Revisar diagnóstico",
+      "description": "Revisar el diagnóstico y el presupuesto aprobado."
+     },
+     {
+      "stepId": "marcarLista",
+      "kind": "act",
+      "entity": "OrdenServicio",
+      "effect": "transition",
+      "transitionRef": "marcarLista",
+      "title": "Registrar trabajo y marcar lista",
+      "description": "Registrar el trabajo realizado y marcar la orden como lista para entrega."
+     }
+    ],
+    "outcome": {
+     "statement": "La orden queda lista y disponible para la entrega.",
+     "evidence": [
+      "Trabajo realizado registrado y orden en estado lista."
+     ]
+    }
+   }
+  }
+ },
+ "integration": {
+  "schemaVersion": "2026-11-17-ns5-integration-v3",
+  "moduleName": "ordenServicio",
+  "inbound": [],
+  "outbound": [
+   {
+    "id": "ordenPresupuestada",
+    "kind": "event",
+    "to": "any",
+    "event": "ordenPresupuestada",
+    "on": "OrdenServicio.presupuestar",
+    "description": "Publica que la orden quedó presupuestada, con el diagnóstico y el valor del presupuesto para el cliente.",
+    "entityRefs": [
+     "OrdenServicio"
+    ]
+   },
+   {
+    "id": "ordenAprobada",
+    "kind": "event",
+    "to": "any",
+    "event": "ordenAprobada",
+    "on": "OrdenServicio.aprobar",
+    "description": "Publica que el cliente aprobó el presupuesto y la orden quedó aprobada para la reparación.",
+    "entityRefs": [
+     "OrdenServicio"
+    ]
+   },
+   {
+    "id": "ordenRechazada",
+    "kind": "event",
+    "to": "any",
+    "event": "ordenRechazada",
+    "on": "OrdenServicio.rechazar",
+    "description": "Publica que el cliente rechazó el presupuesto y la orden quedó cerrada como rechazada.",
+    "entityRefs": [
+     "OrdenServicio"
+    ]
+   },
+   {
+    "id": "ordenLista",
+    "kind": "event",
+    "to": "any",
+    "event": "ordenLista",
+    "on": "OrdenServicio.marcarLista",
+    "description": "Publica que la reparación terminó y la orden quedó lista para la entrega.",
+    "entityRefs": [
+     "OrdenServicio"
+    ]
+   },
+   {
+    "id": "ordenEntregada",
+    "kind": "event",
+    "to": "any",
+    "event": "ordenEntregada",
+    "on": "OrdenServicio.entregar",
+    "description": "Publica que el aparato fue entregado al cliente y la orden quedó finalizada.",
+    "entityRefs": [
+     "OrdenServicio"
+    ]
+   }
+  ],
+  "plugins": []
+ }
+}
