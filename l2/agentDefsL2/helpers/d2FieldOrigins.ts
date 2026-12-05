@@ -85,9 +85,10 @@ function requiredLeaves(entity: Ns5OntologyAnyEntity | undefined, entityId: stri
       if (path === 'id' || path === 'version') continue;
       const sub = field.fields ?? field.groups ?? field.items?.fields;
       if (sub) {
-        // The children of a collection do not count; those of an optional group count only when the group is required or owned.
+        // The children of a collection do not count; those of a group count only when the group is required. An optional
+        // group (owned by the platform or not) covers its children: its ancestor is not required.
         if (field.collection || field.type === 'array') continue;
-        if (field.required || field.owner) walk(sub, path);
+        if (field.required) walk(sub, path);
         continue;
       }
       if (!field.required || field.derived || field.filledBy === 'system') continue;
@@ -101,9 +102,36 @@ function requiredLeaves(entity: Ns5OntologyAnyEntity | undefined, entityId: stri
 }
 
 /**
+ * The records the page hands to the form by selection: the entity of every `T.id` read by an organism that, through its
+ * `selects` (directly or through other organisms), selects the form. `selects` is one organism id, so the chain is a
+ * walk; a cycle ends the walk without reaching the form.
+ */
+function selectedIntoForm(needs: Devices<D2Page11Needs>, formId: string): Set<string> {
+  const out = new Set<string>();
+  for (const device of DEVICES) {
+    const organisms = needs[device].organisms;
+    for (const [id, organism] of Object.entries(organisms)) {
+      if (id === formId) continue;
+      const seen = new Set<string>([id]);
+      let next = organism.selects;
+      let reached = false;
+      while (next && !seen.has(next)) {
+        if (next === formId) { reached = true; break; }
+        seen.add(next);
+        next = organisms[next]?.selects ?? '';
+      }
+      if (!reached) continue;
+      for (const read of organism.reads) if (read.endsWith('.id') && read.indexOf('.') === read.length - 3) out.add(read.slice(0, -3));
+    }
+  }
+  return out;
+}
+
+/**
  * Required fields of the entity of each `E.create` submit of a form organism that the form does not edit and that no
  * other source covers: the selection (a relation to the `context` of a hub ancestor), the session (a relation to the
- * `anchorEntity` of a grant of a page actor), the lifecycle state. Empty when there is none.
+ * `anchorEntity` of a grant of a page actor), the record the page selects into the form (an organism that reads `T.id`
+ * and selects the form, directly or in a chain), the lifecycle state. Empty when there is none.
  */
 export function findUncoveredCreateFields(input: D2FindUncoveredInput): D2UncoveredCreateField[] {
   const hubContexts = new Set(input.ancestors.filter(item => item.kind === 'hub' && item.context).map(item => item.context));
@@ -138,11 +166,12 @@ export function findUncoveredCreateFields(input: D2FindUncoveredInput): D2Uncove
   for (const row of submits.values()) {
     const entityId = row.write.slice(0, row.write.indexOf('.'));
     const entity = input.entities[entityId];
+    const selected = selectedIntoForm(input.needs, row.organismId);
     for (const { path, field } of requiredLeaves(entity, entityId)) {
       if (row.edits.some(edit => edit === path || edit.startsWith(`${path}.`))) continue;
       if (answered.has(path)) continue;
       const relationTargets = field.type === 'record' ? (field.to ?? []).filter(item => typeof item === 'string') : [];
-      if (relationTargets.some(target => hubContexts.has(target) || anchors.has(target))) continue;
+      if (relationTargets.some(target => hubContexts.has(target) || anchors.has(target) || selected.has(target))) continue;
       out.push({
         pageId: input.pageId, organismId: row.organismId, intentId: row.intentId, write: row.write, entityId, path,
         fieldType: field.type ?? '', relationTargets, ...(relationTargets.length ? { relationTarget: relationTargets[0] } : {}),
