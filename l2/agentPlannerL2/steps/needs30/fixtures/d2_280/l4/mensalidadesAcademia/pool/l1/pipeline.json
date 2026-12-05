@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "2026-09-20-p1-pipeline-v1",
+  "flowId": "agentPlannerL1",
+  "moduleName": "mensalidadesAcademia",
+  "status": "complete",
+  "steps": {
+    "entry10": {
+      "status": "approved",
+      "updatedAt": "2026-12-04T19:10:26.817Z",
+      "artifactPaths": [
+        "l4/mensalidadesAcademia/pool/l1/pipeline.json"
+      ]
+    },
+    "plan20": {
+      "status": "approved",
+      "updatedAt": "2026-12-04T19:10:27.034Z",
+      "artifactPaths": [
+        "l4/mensalidadesAcademia/pool/l2/web/backend.json",
+        "l4/mensalidadesAcademia/pool/l2/20261204191027_mensalidadesAcademia-20261204190640_1.json"
+      ]
+    }
+  },
+  "thread": "mensalidadesAcademia-20261204190640",
+  "round": 1,
+  "messageFile": "l4/mensalidadesAcademia/pool/l1/20261204191026_mensalidadesAcademia-20261204190640_1.json",
+  "sourceMessages": [
+    "20261204191026_mensalidadesAcademia-20261204190640_1.json"
+  ],
+  "needsFile": "l4/mensalidadesAcademia/pool/l1/web/needs.json",
+  "inventory": {
+    "routes": [],
+    "usecases": [],
+    "ports": [],
+    "tables": [],
+    "present": false
+  },
+  "updatedAt": "2026-12-04T19:10:27.034Z",
+  "pool": [
+    {
+      "at": "2026-12-04T19:10:27.034Z",
+      "file": "l4/mensalidadesAcademia/pool/l2/20261204191027_mensalidadesAcademia-20261204190640_1.json",
+      "from": "l1",
+      "to": "l2",
+      "thread": "mensalidadesAcademia-20261204190640",
+      "round": 1,
+      "mode": "estimate",
+      "outcome": "delivered"
+    },
+    {
+      "at": "2026-12-04T19:10:27.034Z",
+      "file": "l4/mensalidadesAcademia/pool/l1/20261204191026_mensalidadesAcademia-20261204190640_1.json",
+      "from": "l2",
+      "to": "l1",
+      "thread": "mensalidadesAcademia-20261204190640",
+      "round": 1,
+      "mode": "estimate",
+      "outcome": "processed"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "2026-09-20-nr-module-revision-v1",
+  "project": 102047,
+  "moduleName": "mensalidadesAcademia",
+  "changeId": "change-1796403649798-9eaf7d17-c46f-4ef0-9dbe-7bb28e647918",
+  "baseId": "base-ee4a75f363970901",
+  "activeRevisionId": "rev-1796404471588-e309397831c3-5f76319e-eb43-414a-811e-fc72321b63ad",
+  "requestRevision": 2,
+  "resultRevisionId": null,
+  "sourcePrompt": "criar mensalidadesAcademia em português. academia com alunos e planos (mensal, trimestral, anual, com valor e dia de vencimento). a recepção matricula o aluno em um plano a partir de uma data. todo mês a gerência gera as mensalidades do mês para todos os alunos ativos, uma por aluno, com valor do plano e vencimento. a recepção registra pagamentos (data, valor, forma). mensalidade não paga após o vencimento fica vencida; aluno com duas mensalidades vencidas fica bloqueado e não pode entrar até regularizar. a gerência vê um painel com total a receber no mês, total recebido, quantidade de alunos ativos, bloqueados e inadimplentes. o aluno pode cancelar a matrícula, o que encerra a geração de mensalidades futuras. perfis: recepção e gerência.",
+  "updatedAt": "2026-12-04T17:14:31.589Z"
+}

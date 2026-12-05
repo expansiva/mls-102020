@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "2026-09-20-nr-module-revision-v1",
+  "releases": [
+    {
+      "baseId": "base-ee4a75f363970901",
+      "createdAt": "2026-12-04T17:00:48.868Z",
+      "provenance": {
+        "status": "unverified",
+        "label": "Base captured — publication not verified"
+      }
+    }
+  ]
+}

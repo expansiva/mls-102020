@@ -1,0 +1,143 @@
+{
+  "moduleName": "mensalidadesAcademia",
+  "businessDomain": "Academia de ginástica que matricula alunos em planos e gera mensalidades mensais, registra pagamentos e acompanha recebimento, inadimplência e bloqueio de alunos.",
+  "entities": [
+    {
+      "entityId": "Student",
+      "kind": "role",
+      "family": "mdm",
+      "title": "Aluno",
+      "description": "Aluno da academia, matriculado em um plano para receber mensalidades mensais.",
+      "displayField": "details.identification.name",
+      "subtype": "Person",
+      "roleTag": "mensalidadesAcademia.Student",
+      "source": "/_102034_/l4/ontology/mdm.defs.ts"
+    },
+    {
+      "entityId": "Plan",
+      "kind": "entity",
+      "family": "tdm",
+      "title": "Plano",
+      "description": "Plano de mensalidade da academia — mensal, trimestral ou anual — com valor e dia de vencimento.",
+      "displayField": "name",
+      "writer": "crud",
+      "class": "supporting",
+      "storage": {
+        "target": "moduleDatabase",
+        "table": "mensalidadesacademia_plan",
+        "kind": "relational"
+      }
+    },
+    {
+      "entityId": "Enrollment",
+      "kind": "entity",
+      "family": "tdm",
+      "title": "Matrícula",
+      "description": "Matrícula de um aluno em um plano a partir de uma data; ao ser cancelada, encerra a geração de mensalidades futuras.",
+      "displayField": "studentId",
+      "class": "core",
+      "storage": {
+        "target": "moduleDatabase",
+        "table": "mensalidadesacademia_enrollment",
+        "kind": "relational"
+      }
+    },
+    {
+      "entityId": "MonthlyFee",
+      "kind": "entity",
+      "family": "tdm",
+      "title": "Mensalidade",
+      "description": "Mensalidade do mês gerada para uma matrícula ativa, com o valor do plano e o vencimento; fica vencida se não paga após o vencimento.",
+      "displayField": "reference",
+      "class": "core",
+      "storage": {
+        "target": "moduleDatabase",
+        "table": "mensalidadesacademia_monthlyfee",
+        "kind": "relational"
+      }
+    },
+    {
+      "entityId": "Payment",
+      "kind": "entity",
+      "family": "tdm",
+      "title": "Pagamento",
+      "description": "Pagamento registrado para uma mensalidade, com data, valor e forma, baixando a mensalidade.",
+      "displayField": "paidAt",
+      "class": "event",
+      "storage": {
+        "target": "moduleDatabase",
+        "table": "mensalidadesacademia_payment",
+        "kind": "relational"
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "relationshipId": "matriculas",
+      "from": "Student",
+      "to": "Enrollment",
+      "type": "oneToMany",
+      "required": true,
+      "mode": "fk",
+      "description": "Matrículas do aluno na academia.",
+      "field": "Enrollment.studentId"
+    },
+    {
+      "relationshipId": "matriculasDoPlano",
+      "from": "Plan",
+      "to": "Enrollment",
+      "type": "oneToMany",
+      "required": true,
+      "mode": "fk",
+      "description": "Matrículas realizadas em um plano.",
+      "field": "Enrollment.planId"
+    },
+    {
+      "relationshipId": "mensalidades",
+      "from": "Enrollment",
+      "to": "MonthlyFee",
+      "type": "oneToMany",
+      "required": true,
+      "mode": "fk",
+      "description": "Mensalidades geradas para a matrícula.",
+      "field": "MonthlyFee.enrollmentId"
+    },
+    {
+      "relationshipId": "pagamentoDaMensalidade",
+      "from": "MonthlyFee",
+      "to": "Payment",
+      "type": "oneToOne",
+      "required": false,
+      "mode": "fk",
+      "description": "Pagamento que baixa a mensalidade; uma mensalidade em aberto ainda não possui pagamento.",
+      "field": "Payment.monthlyFeeId"
+    }
+  ],
+  "normalizations": [
+    {
+      "kind": "derivedFromPlatform",
+      "entityId": "Student",
+      "detail": "roleTag mensalidadesAcademia.Student; source /_102034_/l4/ontology/mdm.defs.ts"
+    },
+    {
+      "kind": "derivedFromPlatform",
+      "entityId": "Plan",
+      "detail": "storage.table mensalidadesacademia_plan"
+    },
+    {
+      "kind": "derivedFromPlatform",
+      "entityId": "Enrollment",
+      "detail": "storage.table mensalidadesacademia_enrollment"
+    },
+    {
+      "kind": "derivedFromPlatform",
+      "entityId": "MonthlyFee",
+      "detail": "storage.table mensalidadesacademia_monthlyfee"
+    },
+    {
+      "kind": "derivedFromPlatform",
+      "entityId": "Payment",
+      "detail": "storage.table mensalidadesacademia_payment"
+    }
+  ]
+}

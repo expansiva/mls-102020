@@ -1,0 +1,93 @@
+{
+  "request": "Na grant gerenciaEstatisticaPayment, o title passa a ser 'Total recebido no painel' e a description e a description do disclosure passam a ser 'Totais e contagens dos pagamentos, para o total recebido no mês no painel de recebimento.' Nada mais muda.",
+  "triage": {
+    "valid": true,
+    "reason": null,
+    "clarification": null,
+    "artifacts": [
+      "access"
+    ],
+    "targets": [
+      "gerenciaEstatisticaPayment"
+    ],
+    "intent": "Na grant gerenciaEstatisticaPayment, alterar o title para 'Total recebido no painel' e a description e a description do disclosure para 'Totais e contagens dos pagamentos, para o total recebido no mês no painel de recebimento.'",
+    "mechanical": [
+      {
+        "op": "setScalar",
+        "targetId": "gerenciaEstatisticaPayment",
+        "fieldId": "title",
+        "value": "Total recebido no painel"
+      },
+      {
+        "op": "setScalar",
+        "targetId": "gerenciaEstatisticaPayment",
+        "fieldId": "description",
+        "value": "Totais e contagens dos pagamentos, para o total recebido no mês no painel de recebimento."
+      }
+    ],
+    "mechanicalOnly": false,
+    "assumptions": [],
+    "l3Notice": null
+  },
+  "changed": [
+    "access"
+  ],
+  "mechanical": [
+    {
+      "op": "setScalar",
+      "targetId": "gerenciaEstatisticaPayment",
+      "fieldId": "title",
+      "value": "Total recebido no painel"
+    },
+    {
+      "op": "setScalar",
+      "targetId": "gerenciaEstatisticaPayment",
+      "fieldId": "description",
+      "value": "Totais e contagens dos pagamentos, para o total recebido no mês no painel de recebimento."
+    }
+  ],
+  "modelKinds": [
+    "access"
+  ],
+  "checks": [
+    {
+      "kind": "rules",
+      "result": "passed",
+      "baseline": false
+    },
+    {
+      "kind": "journeys",
+      "result": "passed",
+      "baseline": false
+    },
+    {
+      "kind": "access",
+      "result": "passed",
+      "baseline": false
+    },
+    {
+      "kind": "workflows",
+      "result": "passed",
+      "baseline": false
+    },
+    {
+      "kind": "integration",
+      "result": "passed",
+      "baseline": false
+    },
+    {
+      "kind": "coherence",
+      "result": "passed",
+      "baseline": false
+    }
+  ],
+  "freshIssues": [],
+  "calls": 3,
+  "repairRounds": {},
+  "costUsd": null,
+  "written": true,
+  "reason": null,
+  "summary": "Adicionada: gerenciaEstatisticaEnrollment\nAlterada: gerenciaEstatisticaPayment\nAssumi: statistics judge added grant gerenciaEstatisticaEnrollment: Quantidade de alunos ativos",
+  "notEdited": [],
+  "pendingTextMarks": []
+}

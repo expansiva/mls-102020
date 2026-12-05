@@ -497,7 +497,7 @@ export function hubSelectionIssues(
         if (marked.length && choosers.length) {
           const selection = new Set<string>();
           for (const pageId of pageIdsOf(node.children)) {
-            if (pageCreatesEntity(pageId, node.context, next.meta.journeys, journeyById) || pageId.startsWith(`${node.id}_selecao`)) {
+            if (pageCreatesEntity(pageId, node.context, next.meta.journeys, journeyById) || isHubSelectionPageId(node.id, pageId)) {
               selection.add(pageId);
             }
           }
@@ -637,11 +637,80 @@ function collectNodeIds(nodes: readonly MenuNode[], into: Set<string>): void {
 }
 
 function nextSelectionId(hubId: string, taken: ReadonlySet<string>): string {
-  const base = `${hubId}_selecao`;
+  const base = hubSelectionBaseId(hubId);
   if (!taken.has(base)) return base;
   let suffix = 2;
   while (taken.has(`${base}_${suffix}`)) suffix += 1;
   return `${base}_${suffix}`;
+}
+
+function hubSelectionBaseId(hubId: string): string {
+  return `${hubId}_selecao`;
+}
+
+/** The id `ensureHubSelection` gives the page it inserts for that hub (`<hub>_selecao` or `<hub>_selecao_<n>`). */
+export function isHubSelectionPageId(hubId: string, pageId: string): boolean {
+  const base = hubSelectionBaseId(hubId);
+  return pageId === base || pageId.startsWith(`${base}_`);
+}
+
+export interface P2HubSelectionPage {
+  pageId: string;
+  context: string;
+}
+
+/**
+ * Selection pages already in a menu.json: each hub's `<hub>_selecao` page and that hub's context.
+ * A page counts when some authority reaches it (the hub id reaches its children).
+ */
+export function hubSelectionPages(menu: {
+  tree: readonly MenuNode[] | readonly MenuStampedNode[];
+  authorities: Readonly<Record<string, readonly string[]>>;
+}): P2HubSelectionPage[] {
+  const byId = new Map<string, MenuNode | MenuStampedNode>();
+  const index = (nodes: readonly MenuNode[] | readonly MenuStampedNode[]) => {
+    for (const node of nodes) {
+      byId.set(node.id, node);
+      if (node.kind !== 'page') index(node.children);
+    }
+  };
+  index(menu.tree);
+  const reachable = new Set<string>();
+  const collect = (node: MenuNode | MenuStampedNode) => {
+    reachable.add(node.id);
+    if (node.kind !== 'page') {
+      for (const child of node.children) collect(child);
+    }
+  };
+  for (const ids of Object.values(menu.authorities)) {
+    for (const id of ids) {
+      const node = byId.get(id);
+      if (node) collect(node);
+    }
+  }
+  const out: P2HubSelectionPage[] = [];
+  const walk = (nodes: readonly MenuNode[] | readonly MenuStampedNode[]) => {
+    for (const node of nodes) {
+      if (node.kind === 'page') continue;
+      if (node.kind === 'hub') {
+        const pages = new Set<string>();
+        const pageIds = (list: readonly MenuNode[] | readonly MenuStampedNode[]) => {
+          for (const child of list) {
+            if (child.kind === 'page') pages.add(child.id);
+            else pageIds(child.children);
+          }
+        };
+        pageIds(node.children);
+        for (const pageId of pages) {
+          if (!isHubSelectionPageId(node.id, pageId) || !reachable.has(pageId)) continue;
+          out.push({ pageId, context: node.context });
+        }
+      }
+      walk(node.children);
+    }
+  };
+  walk(menu.tree);
+  return out;
 }
 
 function stampAllNew(nodes: readonly MenuNode[], ready: null): MenuStampedNode[] {

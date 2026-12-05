@@ -1,0 +1,675 @@
+{
+  "schemaVersion": "2026-09-10-ns5-pipeline-v1",
+  "flowId": "agentNewSolution5",
+  "moduleName": "mensalidadesAcademia",
+  "status": "complete",
+  "steps": {
+    "module10": {
+      "status": "approved",
+      "updatedAt": "2026-12-04T00:08:42.928Z",
+      "artifactPaths": [
+        "l4/mensalidadesAcademia/module.defs.ts"
+      ],
+      "compile": {
+        "status": "clean",
+        "files": 1
+      },
+      "actors": [
+        {
+          "actorId": "recepcao",
+          "kind": "internal",
+          "origin": "named",
+          "title": "Recepção",
+          "description": "Profissional da academia que matricula alunos em planos, registra pagamentos e acompanha a situação das mensalidades."
+        },
+        {
+          "actorId": "gerencia",
+          "kind": "internal",
+          "origin": "named",
+          "title": "Gerência",
+          "description": "Responsável pela academia que gera as mensalidades do mês e acompanha o painel de recebimento, inadimplência e alunos bloqueados."
+        }
+      ],
+      "normalizations": [
+        {
+          "kind": "ptToPtBR",
+          "detail": "pt→pt-BR"
+        }
+      ]
+    },
+    "journeys20": {
+      "status": "approved",
+      "updatedAt": "2026-12-04T00:10:47.176Z",
+      "artifactPaths": [
+        "l4/mensalidadesAcademia/journeys/enrollStudent.defs.ts",
+        "l4/mensalidadesAcademia/journeys/registerPayment.defs.ts",
+        "l4/mensalidadesAcademia/journeys/trackStudentSituation.defs.ts",
+        "l4/mensalidadesAcademia/journeys/generateMonthlyFees.defs.ts",
+        "l4/mensalidadesAcademia/journeys/viewCollectionPanel.defs.ts",
+        "l4/mensalidadesAcademia/journeys/cancelEnrollment.defs.ts",
+        "l4/mensalidadesAcademia/journeys/index.defs.ts"
+      ],
+      "decideStepCount": 0,
+      "droppedActors": [],
+      "compile": {
+        "status": "clean",
+        "files": 7
+      },
+      "normalizations": [
+        {
+          "kind": "dropUnknownIcon",
+          "journeyId": "enrollStudent",
+          "stepId": "",
+          "detail": "icon UserPlus is not in the Lucide catalog; dropped."
+        },
+        {
+          "kind": "dropUnknownIcon",
+          "journeyId": "enrollStudent",
+          "stepId": "locateStudent",
+          "detail": "icon Search is not in the Lucide catalog; dropped."
+        },
+        {
+          "kind": "dropUnknownIcon",
+          "journeyId": "enrollStudent",
+          "stepId": "inspectPlan",
+          "detail": "icon Eye is not in the Lucide catalog; dropped."
+        },
+        {
+          "kind": "dropUnknownIcon",
+          "journeyId": "enrollStudent",
+          "stepId": "createEnrollment",
+          "detail": "icon UserPlus is not in the Lucide catalog; dropped."
+        },
+        {
+          "kind": "dropUnknownIcon",
+          "journeyId": "registerPayment",
+          "stepId": "",
+          "detail": "icon CreditCard is not in the Lucide catalog; dropped."
+        },
+        {
+          "kind": "dropUnknownIcon",
+          "journeyId": "registerPayment",
+          "stepId": "locateMonthlyFee",
+          "detail": "icon Search is not in the Lucide catalog; dropped."
+        },
+        {
+          "kind": "dropUnknownIcon",
+          "journeyId": "registerPayment",
+          "stepId": "inspectMonthlyFee",
+          "detail": "icon Eye is not in the Lucide catalog; dropped."
+        },
+        {
+          "kind": "dropUnknownIcon",
+          "journeyId": "registerPayment",
+          "stepId": "createPayment",
+          "detail": "icon CheckCircle is not in the Lucide catalog; dropped."
+        },
+        {
+          "kind": "dropUnknownIcon",
+          "journeyId": "trackStudentSituation",
+          "stepId": "",
+          "detail": "icon ClipboardList is not in the Lucide catalog; dropped."
+        },
+        {
+          "kind": "dropUnknownIcon",
+          "journeyId": "trackStudentSituation",
+          "stepId": "locateStudent",
+          "detail": "icon Search is not in the Lucide catalog; dropped."
+        },
+        {
+          "kind": "dropUnknownIcon",
+          "journeyId": "trackStudentSituation",
+          "stepId": "inspectMonthlyFees",
+          "detail": "icon ListChecks is not in the Lucide catalog; dropped."
+        },
+        {
+          "kind": "dropUnknownIcon",
+          "journeyId": "generateMonthlyFees",
+          "stepId": "",
+          "detail": "icon CalendarPlus is not in the Lucide catalog; dropped."
+        },
+        {
+          "kind": "dropUnknownIcon",
+          "journeyId": "generateMonthlyFees",
+          "stepId": "inspectActiveStudents",
+          "detail": "icon Users is not in the Lucide catalog; dropped."
+        },
+        {
+          "kind": "dropUnknownIcon",
+          "journeyId": "generateMonthlyFees",
+          "stepId": "generateMonthlyFees",
+          "detail": "icon CalendarPlus is not in the Lucide catalog; dropped."
+        },
+        {
+          "kind": "dropUnknownIcon",
+          "journeyId": "viewCollectionPanel",
+          "stepId": "",
+          "detail": "icon LayoutDashboard is not in the Lucide catalog; dropped."
+        },
+        {
+          "kind": "dropUnknownIcon",
+          "journeyId": "viewCollectionPanel",
+          "stepId": "inspectCollectionTotals",
+          "detail": "icon BarChart3 is not in the Lucide catalog; dropped."
+        },
+        {
+          "kind": "dropUnknownIcon",
+          "journeyId": "viewCollectionPanel",
+          "stepId": "inspectStudentSituation",
+          "detail": "icon Users is not in the Lucide catalog; dropped."
+        },
+        {
+          "kind": "dropUnknownIcon",
+          "journeyId": "cancelEnrollment",
+          "stepId": "",
+          "detail": "icon Ban is not in the Lucide catalog; dropped."
+        },
+        {
+          "kind": "dropUnknownIcon",
+          "journeyId": "cancelEnrollment",
+          "stepId": "locateEnrollment",
+          "detail": "icon Search is not in the Lucide catalog; dropped."
+        },
+        {
+          "kind": "dropUnknownIcon",
+          "journeyId": "cancelEnrollment",
+          "stepId": "inspectEnrollment",
+          "detail": "icon Eye is not in the Lucide catalog; dropped."
+        },
+        {
+          "kind": "dropUnknownIcon",
+          "journeyId": "cancelEnrollment",
+          "stepId": "cancelEnrollment",
+          "detail": "icon Ban is not in the Lucide catalog; dropped."
+        }
+      ]
+    },
+    "workflows50": {
+      "status": "approved",
+      "updatedAt": "2026-12-04T00:12:02.985Z",
+      "artifactPaths": [
+        "l4/mensalidadesAcademia/workflows.defs.ts"
+      ],
+      "compile": {
+        "status": "clean",
+        "files": 1
+      },
+      "normalizations": [
+        {
+          "kind": "dropUnknownIcon",
+          "processId": "monthlyFeeGeneration",
+          "taskId": "generateMonthlyFees",
+          "detail": "icon CalendarClock is not in the Lucide catalog; dropped."
+        }
+      ]
+    },
+    "ontology30": {
+      "status": "approved",
+      "updatedAt": "2026-12-04T00:19:39.939Z",
+      "artifactPaths": [
+        "l4/mensalidadesAcademia/ontology/Student.defs.ts",
+        "l4/mensalidadesAcademia/ontology/Plan.defs.ts",
+        "l4/mensalidadesAcademia/ontology/Enrollment.defs.ts",
+        "l4/mensalidadesAcademia/ontology/MonthlyFee.defs.ts",
+        "l4/mensalidadesAcademia/ontology/Payment.defs.ts",
+        "l4/mensalidadesAcademia/ontology/index.defs.ts"
+      ],
+      "uncitedEntities": [],
+      "liftedAggregateEntities": [],
+      "compile": {
+        "status": "clean",
+        "files": 6
+      },
+      "normalizations": [
+        {
+          "kind": "derivedFromPlatform",
+          "entityId": "Student",
+          "detail": "roleTag mensalidadesAcademia.Student; source /_102034_/l4/ontology/mdm.defs.ts"
+        },
+        {
+          "kind": "derivedFromPlatform",
+          "entityId": "Plan",
+          "detail": "storage.table mensalidadesacademia_plan"
+        },
+        {
+          "kind": "derivedFromPlatform",
+          "entityId": "Enrollment",
+          "detail": "storage.table mensalidadesacademia_enrollment"
+        },
+        {
+          "kind": "derivedFromPlatform",
+          "entityId": "MonthlyFee",
+          "detail": "storage.table mensalidadesacademia_monthlyfee"
+        },
+        {
+          "kind": "derivedFromPlatform",
+          "entityId": "Payment",
+          "detail": "storage.table mensalidadesacademia_payment"
+        },
+        {
+          "kind": "derivedFromPlatform",
+          "entityId": "Student",
+          "detail": "record.fields.id, record.fields.version"
+        },
+        {
+          "kind": "tightened",
+          "entityId": "Student",
+          "detail": "Student.details.identification.subtype.values"
+        },
+        {
+          "kind": "tightened",
+          "entityId": "Student",
+          "detail": "Student.details.identification.docType.values"
+        },
+        {
+          "kind": "derivedFromPlatform",
+          "entityId": "Student",
+          "detail": "record.fields.details.mensalidadesAcademia.fields.active.derived (derived[])"
+        },
+        {
+          "kind": "derivedFromPlatform",
+          "entityId": "Student",
+          "detail": "record.fields.details.mensalidadesAcademia.fields.delinquent.derived (derived[])"
+        },
+        {
+          "kind": "derivedFromPlatform",
+          "entityId": "Student",
+          "detail": "record.fields.details.mensalidadesAcademia.fields.blocked.derived (derived[])"
+        },
+        {
+          "kind": "derivedFromPlatform",
+          "entityId": "Plan",
+          "detail": "record.fields.id, record.fields.version"
+        },
+        {
+          "kind": "derivedFromPlatform",
+          "entityId": "Enrollment",
+          "detail": "record.fields.id, record.fields.version"
+        },
+        {
+          "kind": "derivedFromPlatform",
+          "entityId": "MonthlyFee",
+          "detail": "record.fields.id, record.fields.version"
+        },
+        {
+          "kind": "derivedFromPlatform",
+          "entityId": "MonthlyFee",
+          "detail": "record.fields.details.fields.situation.derived (derived[])"
+        },
+        {
+          "kind": "derivedFromPlatform",
+          "entityId": "Payment",
+          "detail": "record.fields.id, record.fields.version"
+        }
+      ],
+      "citedRules": [
+        "rule-identity-never-in-namespace",
+        "rule-foreign-namespace-refused",
+        "rule-person-privacy-consent-required-br-eu",
+        "blockAfterTwoOverdueFees",
+        "cancelOnlyActive",
+        "uniqueMonthlyFeePerEnrollment",
+        "overdueWhenUnpaidPastDue",
+        "paidWhenPaymentRegistered",
+        "valorPagamentoPositivo"
+      ],
+      "citedCapabilities": [
+        "read.byId",
+        "locate.byName",
+        "locate.byDocument",
+        "locate.byTag",
+        "register.createOrAttach",
+        "edit.platformFields",
+        "link.contact",
+        "comment",
+        "inactivate",
+        "audit",
+        "locate.byColumn",
+        "locate.byText",
+        "count",
+        "create",
+        "update",
+        "delete",
+        "listByForeignKey",
+        "transition",
+        "read.mdmRecord",
+        "uniqueKey",
+        "sequence.next",
+        "transaction",
+        "attach.document"
+      ]
+    },
+    "judge35": {
+      "status": "approved",
+      "updatedAt": "2026-12-04T00:19:40.178Z",
+      "artifactPaths": [
+        "l4/mensalidadesAcademia/pipeline/judge35-draft.json"
+      ],
+      "noJudgeSignal": true
+    },
+    "rules40": {
+      "status": "approved",
+      "updatedAt": "2026-12-04T00:20:25.594Z",
+      "artifactPaths": [
+        "l4/mensalidadesAcademia/rules.defs.ts"
+      ],
+      "compile": {
+        "status": "clean",
+        "files": 1
+      }
+    },
+    "access60": {
+      "status": "approved",
+      "updatedAt": "2026-12-04T00:20:37.038Z",
+      "artifactPaths": [
+        "l4/mensalidadesAcademia/access.defs.ts"
+      ],
+      "compile": {
+        "status": "clean",
+        "files": 1
+      }
+    },
+    "integration70": {
+      "status": "approved",
+      "updatedAt": "2026-12-04T00:21:10.686Z",
+      "artifactPaths": [
+        "l4/mensalidadesAcademia/integration.defs.ts"
+      ],
+      "compile": {
+        "status": "clean",
+        "files": 1
+      }
+    },
+    "finalize80": {
+      "status": "approved",
+      "updatedAt": "2026-12-04T00:21:11.252Z",
+      "artifactPaths": [
+        "l4/mensalidadesAcademia/pipeline/finalize-report.json",
+        "l4/organization/registry.defs.ts",
+        "l5/config.json",
+        "l5/project.json"
+      ]
+    }
+  },
+  "sourcePrompt": "criar mensalidadesAcademia em português. academia com alunos e planos (mensal, trimestral, anual, com valor e dia de vencimento). a recepção matricula o aluno em um plano a partir de uma data. todo mês a gerência gera as mensalidades do mês para todos os alunos ativos, uma por aluno, com valor do plano e vencimento. a recepção registra pagamentos (data, valor, forma). mensalidade não paga após o vencimento fica vencida; aluno com duas mensalidades vencidas fica bloqueado e não pode entrar até regularizar. a gerência vê um painel com total a receber no mês, total recebido, quantidade de alunos ativos, bloqueados e inadimplentes. o aluno pode cancelar a matrícula, o que encerra a geração de mensalidades futuras. perfis: recepção e gerência.",
+  "invocation": {
+    "fast": false,
+    "module": "mensalidadesAcademia",
+    "rebuildAll": true
+  },
+  "updatedAt": "2026-12-04T19:10:28.500Z",
+  "messageThreadId": "20261126131101.1000",
+  "rebuildAll": {
+    "deleted": [
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/bff/alunos.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/bff/atendentes.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/bff/matriculas.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/bff/mensalidades.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/bff/meu_cadastro_dados.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/bff/painel_financeiro.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/bff/planos.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/bff55/alunos.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/bff55/atendentes.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/bff55/matriculas.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/bff55/mensalidades.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/bff55/meu_cadastro_dados.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/bff55/painel_financeiro.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/bff55/planos.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/bff55/responses/alunos-1.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/bff55/responses/atendentes-1.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/bff55/responses/atendentes-2.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/bff55/responses/matriculas-1.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/bff55/responses/mensalidades-1.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/bff55/responses/mensalidades-2.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/bff55/responses/meu_cadastro_dados-1.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/bff55/responses/painel_financeiro-1.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/bff55/responses/planos-1.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/bff55/responses/planos-2.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/contracts70/alunos.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/contracts70/atendentes.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/contracts70/matriculas.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/contracts70/mensalidades.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/contracts70/meu_cadastro_dados.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/contracts70/painel_financeiro.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/contracts70/planos.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/finalize80/ownership.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/finalize80/report.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/input.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/inputReport.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/page11Needs/alunosDesktop.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/page11Needs/alunosMobile.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/page11Needs/atendentesDesktop.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/page11Needs/atendentesMobile.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/page11Needs/matriculasDesktop.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/page11Needs/matriculasMobile.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/page11Needs/mensalidadesDesktop.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/page11Needs/mensalidadesMobile.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/page11Needs/meu_cadastro_dadosDesktop.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/page11Needs/meu_cadastro_dadosMobile.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/page11Needs/painel_financeiroDesktop.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/page11Needs/painel_financeiroMobile.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/page11Needs/planosDesktop.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/page11Needs/planosMobile.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/pages50/alunos.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/pages50/atendentes.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/pages50/matriculas.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/pages50/mensalidades.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/pages50/meu_cadastro_dados.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/pages50/painel_financeiro.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/pages50/planos.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/pages50/responses/alunos-decision-1.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/pages50/responses/alunos-groups-1.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/pages50/responses/atendentes-decision-1.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/pages50/responses/atendentes-groups-1.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/pages50/responses/matriculas-decision-1.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/pages50/responses/matriculas-groups-1.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/pages50/responses/mensalidades-decision-1.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/pages50/responses/mensalidades-groups-1.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/pages50/responses/meu_cadastro_dados-decision-1.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/pages50/responses/meu_cadastro_dados-groups-1.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/pages50/responses/painel_financeiro-decision-1.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/pages50/responses/painel_financeiro-groups-1.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/pages50/responses/planos-decision-2.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/pages50/responses/planos-groups-1.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/pages50/responses/planos-groups-2.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/pipeline.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/shared60/alunos.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/shared60/atendentes.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/shared60/matriculas.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/shared60/mensalidades.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/shared60/meu_cadastro_dados.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/shared60/painel_financeiro.json",
+      "l2/mensalidadesAcademia/pipeline/agentDefsL2/shared60/planos.json",
+      "l2/mensalidadesAcademia/web/contracts/alunos.defs.ts",
+      "l2/mensalidadesAcademia/web/contracts/atendentes.defs.ts",
+      "l2/mensalidadesAcademia/web/contracts/matriculas.defs.ts",
+      "l2/mensalidadesAcademia/web/contracts/mensalidades.defs.ts",
+      "l2/mensalidadesAcademia/web/contracts/meu_cadastro_dados.defs.ts",
+      "l2/mensalidadesAcademia/web/contracts/painel_financeiro.defs.ts",
+      "l2/mensalidadesAcademia/web/contracts/planos.defs.ts",
+      "l2/mensalidadesAcademia/web/desktop/page11/alunos.defs.ts",
+      "l2/mensalidadesAcademia/web/desktop/page11/atendentes.defs.ts",
+      "l2/mensalidadesAcademia/web/desktop/page11/matriculas.defs.ts",
+      "l2/mensalidadesAcademia/web/desktop/page11/mensalidades.defs.ts",
+      "l2/mensalidadesAcademia/web/desktop/page11/meu_cadastro_dados.defs.ts",
+      "l2/mensalidadesAcademia/web/desktop/page11/painel_financeiro.defs.ts",
+      "l2/mensalidadesAcademia/web/desktop/page11/planos.defs.ts",
+      "l2/mensalidadesAcademia/web/mobile/page11/alunos.defs.ts",
+      "l2/mensalidadesAcademia/web/mobile/page11/atendentes.defs.ts",
+      "l2/mensalidadesAcademia/web/mobile/page11/matriculas.defs.ts",
+      "l2/mensalidadesAcademia/web/mobile/page11/mensalidades.defs.ts",
+      "l2/mensalidadesAcademia/web/mobile/page11/meu_cadastro_dados.defs.ts",
+      "l2/mensalidadesAcademia/web/mobile/page11/painel_financeiro.defs.ts",
+      "l2/mensalidadesAcademia/web/mobile/page11/planos.defs.ts",
+      "l2/mensalidadesAcademia/web/shared/alunos.defs.ts",
+      "l2/mensalidadesAcademia/web/shared/atendentes.defs.ts",
+      "l2/mensalidadesAcademia/web/shared/matriculas.defs.ts",
+      "l2/mensalidadesAcademia/web/shared/mensalidades.defs.ts",
+      "l2/mensalidadesAcademia/web/shared/meu_cadastro_dados.defs.ts",
+      "l2/mensalidadesAcademia/web/shared/painel_financeiro.defs.ts",
+      "l2/mensalidadesAcademia/web/shared/planos.defs.ts",
+      "l4/mensalidadesAcademia/access.defs.ts",
+      "l4/mensalidadesAcademia/integration.defs.ts",
+      "l4/mensalidadesAcademia/journeys/acompanharPainel.defs.ts",
+      "l4/mensalidadesAcademia/journeys/cadastrarPlano.defs.ts",
+      "l4/mensalidadesAcademia/journeys/cancelarMatricula.defs.ts",
+      "l4/mensalidadesAcademia/journeys/gerarMensalidadesMes.defs.ts",
+      "l4/mensalidadesAcademia/journeys/index.defs.ts",
+      "l4/mensalidadesAcademia/journeys/matricularAluno.defs.ts",
+      "l4/mensalidadesAcademia/journeys/registrarPagamento.defs.ts",
+      "l4/mensalidadesAcademia/journeys/verificarAcessoAluno.defs.ts",
+      "l4/mensalidadesAcademia/module.defs.ts",
+      "l4/mensalidadesAcademia/ontology/Aluno.defs.ts",
+      "l4/mensalidadesAcademia/ontology/Matricula.defs.ts",
+      "l4/mensalidadesAcademia/ontology/Mensalidade.defs.ts",
+      "l4/mensalidadesAcademia/ontology/Pagamento.defs.ts",
+      "l4/mensalidadesAcademia/ontology/PainelMensalidades.defs.ts",
+      "l4/mensalidadesAcademia/ontology/Plano.defs.ts",
+      "l4/mensalidadesAcademia/ontology/Recepcao.defs.ts",
+      "l4/mensalidadesAcademia/ontology/index.defs.ts",
+      "l4/mensalidadesAcademia/pipeline/access60-draft.json",
+      "l4/mensalidadesAcademia/pipeline/finalize-report.json",
+      "l4/mensalidadesAcademia/pipeline/integration70-draft.json",
+      "l4/mensalidadesAcademia/pipeline/journeys20-draft.json",
+      "l4/mensalidadesAcademia/pipeline/judge35-draft.json",
+      "l4/mensalidadesAcademia/pipeline/module10-draft.json",
+      "l4/mensalidadesAcademia/pipeline/ontology30-draft.json",
+      "l4/mensalidadesAcademia/pipeline/ontology30-entity-Aluno-draft.json",
+      "l4/mensalidadesAcademia/pipeline/ontology30-entity-Matricula-draft.json",
+      "l4/mensalidadesAcademia/pipeline/ontology30-entity-Mensalidade-draft.json",
+      "l4/mensalidadesAcademia/pipeline/ontology30-entity-Pagamento-draft.json",
+      "l4/mensalidadesAcademia/pipeline/ontology30-entity-PainelMensalidades-draft.json",
+      "l4/mensalidadesAcademia/pipeline/ontology30-entity-Plano-draft.json",
+      "l4/mensalidadesAcademia/pipeline/ontology30-entity-Recepcao-draft.json",
+      "l4/mensalidadesAcademia/pipeline/ontology30-plan-draft.json",
+      "l4/mensalidadesAcademia/pipeline/pipeline.json",
+      "l4/mensalidadesAcademia/pipeline/rules40-draft.json",
+      "l4/mensalidadesAcademia/pipeline/run01_newsolution5.json",
+      "l4/mensalidadesAcademia/pipeline/workflows50-draft.json",
+      "l4/mensalidadesAcademia/pool/l1/pipeline.json",
+      "l4/mensalidadesAcademia/pool/l1/web/l4diff.json",
+      "l4/mensalidadesAcademia/pool/l1/web/needs.json",
+      "l4/mensalidadesAcademia/pool/l2/effort40-draft.json",
+      "l4/mensalidadesAcademia/pool/l2/menu20-draft.json",
+      "l4/mensalidadesAcademia/pool/l2/needs30-draft.json",
+      "l4/mensalidadesAcademia/pool/l2/pipeline.json",
+      "l4/mensalidadesAcademia/pool/l2/responses/menu20/menu-1.json",
+      "l4/mensalidadesAcademia/pool/l2/web/backend.json",
+      "l4/mensalidadesAcademia/pool/l2/web/effort.json",
+      "l4/mensalidadesAcademia/pool/l2/web/l4diff.json",
+      "l4/mensalidadesAcademia/pool/l2/web/menu.json",
+      "l4/mensalidadesAcademia/rules.defs.ts",
+      "l4/mensalidadesAcademia/workflows.defs.ts"
+    ],
+    "edited": [
+      "l4/organization/registry.defs.ts",
+      "l5/config.json",
+      "l5/project.json"
+    ],
+    "at": "2026-12-04T00:08:42.547Z"
+  },
+  "poolWiped": [
+    "l4/mensalidadesAcademia/pool/l1/web/l4diff.json",
+    "l4/mensalidadesAcademia/pool/l1/web/needs.json",
+    "l4/mensalidadesAcademia/pool/l2/web/l4diff.json",
+    "l4/mensalidadesAcademia/pool/l2/web/menu.json",
+    "l4/mensalidadesAcademia/pool/l2/web/backend.json",
+    "l4/mensalidadesAcademia/pool/l2/web/effort.json"
+  ],
+  "pool": [
+    {
+      "at": "2026-12-04T04:05:51.377Z",
+      "file": "l4/mensalidadesAcademia/pool/l2/20261204040551_mensalidadesAcademia-20261204040551_1.json",
+      "from": "l4",
+      "to": "l2",
+      "thread": "mensalidadesAcademia-20261204040551",
+      "round": 1,
+      "mode": "estimate",
+      "outcome": "delivered"
+    },
+    {
+      "at": "2026-12-04T04:14:02.925Z",
+      "file": "l4/mensalidadesAcademia/pool/l1/20261204041402_mensalidadesAcademia-20261204040551_1.json",
+      "from": "l2",
+      "to": "l1",
+      "thread": "mensalidadesAcademia-20261204040551",
+      "round": 1,
+      "mode": "estimate",
+      "outcome": "delivered"
+    },
+    {
+      "at": "2026-12-04T04:14:03.843Z",
+      "file": "l4/mensalidadesAcademia/pool/l2/20261204041403_mensalidadesAcademia-20261204040551_1.json",
+      "from": "l1",
+      "to": "l2",
+      "thread": "mensalidadesAcademia-20261204040551",
+      "round": 1,
+      "mode": "estimate",
+      "outcome": "delivered"
+    },
+    {
+      "at": "2026-12-04T04:14:04.705Z",
+      "file": "l4/mensalidadesAcademia/pool/l4/20261204041404_mensalidadesAcademia-20261204040551_1.json",
+      "from": "l2",
+      "to": "l4",
+      "thread": "mensalidadesAcademia-20261204040551",
+      "round": 1,
+      "mode": "estimate",
+      "outcome": "processed"
+    },
+    {
+      "at": "2026-12-04T19:06:40.675Z",
+      "file": "l4/mensalidadesAcademia/pool/l2/20261204190640_mensalidadesAcademia-20261204190640_1.json",
+      "from": "l4",
+      "to": "l2",
+      "thread": "mensalidadesAcademia-20261204190640",
+      "round": 1,
+      "mode": "estimate",
+      "outcome": "delivered"
+    },
+    {
+      "at": "2026-12-04T19:10:26.548Z",
+      "file": "l4/mensalidadesAcademia/pool/l1/20261204191026_mensalidadesAcademia-20261204190640_1.json",
+      "from": "l2",
+      "to": "l1",
+      "thread": "mensalidadesAcademia-20261204190640",
+      "round": 1,
+      "mode": "estimate",
+      "outcome": "delivered"
+    },
+    {
+      "at": "2026-12-04T19:10:27.393Z",
+      "file": "l4/mensalidadesAcademia/pool/l2/20261204191027_mensalidadesAcademia-20261204190640_1.json",
+      "from": "l1",
+      "to": "l2",
+      "thread": "mensalidadesAcademia-20261204190640",
+      "round": 1,
+      "mode": "estimate",
+      "outcome": "delivered"
+    },
+    {
+      "at": "2026-12-04T19:10:28.410Z",
+      "file": "l4/mensalidadesAcademia/pool/l4/20261204191028_mensalidadesAcademia-20261204190640_1.json",
+      "from": "l2",
+      "to": "l4",
+      "thread": "mensalidadesAcademia-20261204190640",
+      "round": 1,
+      "mode": "estimate",
+      "outcome": "processed"
+    }
+  ],
+  "plOrchestration": [
+    {
+      "round": 1,
+      "l2": "done",
+      "l1": "done",
+      "effort": "done"
+    },
+    {
+      "round": 2,
+      "l2": "skipped",
+      "l1": "skipped",
+      "effort": "skipped"
+    }
+  ]
+}

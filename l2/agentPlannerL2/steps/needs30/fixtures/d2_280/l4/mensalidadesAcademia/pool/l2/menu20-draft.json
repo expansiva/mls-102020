@@ -1,0 +1,230 @@
+{
+  "meta": {
+    "records": [
+      {
+        "pages": [
+          "plano_detalhe"
+        ],
+        "entityId": "Plan"
+      }
+    ],
+    "journeys": [
+      {
+        "pages": [
+          "aluno_detalhe"
+        ],
+        "journeyId": "enrollStudent"
+      },
+      {
+        "pages": [
+          "mensalidade_detalhe"
+        ],
+        "journeyId": "registerPayment"
+      },
+      {
+        "pages": [
+          "aluno_detalhe"
+        ],
+        "journeyId": "trackStudentSituation"
+      },
+      {
+        "pages": [
+          "painel_recebimento"
+        ],
+        "journeyId": "generateMonthlyFees"
+      },
+      {
+        "pages": [
+          "painel_recebimento",
+          "aluno_detalhe"
+        ],
+        "journeyId": "viewCollectionPanel"
+      },
+      {
+        "pages": [
+          "aluno_detalhe"
+        ],
+        "journeyId": "cancelEnrollment"
+      }
+    ],
+    "processes": [
+      {
+        "pages": [
+          "painel_recebimento"
+        ],
+        "processId": "monthlyFeeGeneration"
+      }
+    ],
+    "placements": [
+      {
+        "pageId": "aluno_detalhe",
+        "reason": "A matrícula é feita a partir do aluno selecionado na tela do aluno.",
+        "actorRef": "recepcao",
+        "journeyId": "enrollStudent",
+        "placement": "screenAction"
+      },
+      {
+        "pageId": "mensalidade_detalhe",
+        "reason": "O pagamento é registrado a partir da mensalidade selecionada.",
+        "actorRef": "recepcao",
+        "journeyId": "registerPayment",
+        "placement": "screenAction"
+      },
+      {
+        "pageId": "aluno_detalhe",
+        "reason": "A situação das mensalidades é consultada na tela do aluno.",
+        "actorRef": "recepcao",
+        "journeyId": "trackStudentSituation",
+        "placement": "screenAction"
+      },
+      {
+        "pageId": "painel_recebimento",
+        "reason": "A geração das mensalidades do mês é disparada a partir do alerta no painel de recebimento.",
+        "actorRef": "gerencia",
+        "journeyId": "generateMonthlyFees",
+        "placement": "screenAction"
+      },
+      {
+        "pageId": "painel_recebimento",
+        "reason": "O painel de recebimento mostra os totais do mês e a situação dos alunos.",
+        "actorRef": "gerencia",
+        "journeyId": "viewCollectionPanel",
+        "placement": "screenAction"
+      },
+      {
+        "pageId": "aluno_detalhe",
+        "reason": "O cancelamento da matrícula é feito a partir do aluno selecionado na tela do aluno.",
+        "actorRef": "recepcao",
+        "journeyId": "cancelEnrollment",
+        "placement": "screenAction"
+      }
+    ]
+  },
+  "tree": [
+    {
+      "id": "painel_recebimento",
+      "icon": "gauge",
+      "kind": "page",
+      "label": "Painel de recebimento",
+      "organisms": [
+        {
+          "kind": "summary",
+          "text": "Veja o total a receber no mês, o total recebido e o que ainda falta."
+        },
+        {
+          "kind": "highlights",
+          "text": "Veja a quantidade de alunos ativos, inadimplentes e bloqueados."
+        },
+        {
+          "kind": "alerts",
+          "text": "Gere as mensalidades do mês para todos os alunos ativos."
+        }
+      ]
+    },
+    {
+      "id": "inicio_recepcao",
+      "icon": "users",
+      "kind": "page",
+      "label": "Início",
+      "organisms": [
+        {
+          "kind": "highlights",
+          "text": "Veja os alunos bloqueados e inadimplentes e as mensalidades vencidas."
+        }
+      ]
+    },
+    {
+      "id": "alunos",
+      "kind": "hub",
+      "text": "Escolha o aluno para ver a situação e as mensalidades.",
+      "label": "Alunos",
+      "context": "Student",
+      "children": [
+        {
+          "id": "aluno_detalhe",
+          "icon": "user",
+          "kind": "page",
+          "label": "Aluno",
+          "organisms": [
+            {
+              "kind": "detail",
+              "text": "Veja os dados do aluno, a matrícula e a situação: ativo, inadimplente ou bloqueado."
+            },
+            {
+              "kind": "list",
+              "text": "Veja as mensalidades do aluno e a situação de cada uma (paga, vencida ou a vencer)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mensalidades",
+      "kind": "hub",
+      "text": "Escolha a mensalidade para consultar e registrar o pagamento.",
+      "label": "Mensalidades",
+      "context": "MonthlyFee",
+      "children": [
+        {
+          "id": "mensalidade_detalhe",
+          "icon": "receipt",
+          "kind": "page",
+          "label": "Mensalidade",
+          "organisms": [
+            {
+              "kind": "detail",
+              "text": "Veja a mensalidade: referência, valor, vencimento e situação."
+            },
+            {
+              "kind": "form",
+              "text": "Registre o pagamento da mensalidade (data, valor e forma)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "planos",
+      "kind": "hub",
+      "text": "Escolha o plano para consultar ou editar valor, periodicidade e vencimento.",
+      "label": "Planos",
+      "context": "Plan",
+      "children": [
+        {
+          "id": "plano_detalhe",
+          "icon": "tag",
+          "kind": "page",
+          "label": "Plano",
+          "organisms": [
+            {
+              "kind": "detail",
+              "text": "Veja o plano: nome, periodicidade, valor e dia de vencimento."
+            },
+            {
+              "kind": "form",
+              "text": "Crie ou edite um plano (valor, dia de vencimento e periodicidade)."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "authorities": [
+    {
+      "nodes": [
+        "inicio_recepcao",
+        "alunos",
+        "mensalidades"
+      ],
+      "actorRef": "recepcao"
+    },
+    {
+      "nodes": [
+        "painel_recebimento",
+        "alunos",
+        "planos"
+      ],
+      "actorRef": "gerencia"
+    }
+  ]
+}

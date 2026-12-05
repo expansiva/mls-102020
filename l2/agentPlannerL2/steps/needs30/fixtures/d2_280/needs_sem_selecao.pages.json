@@ -1,0 +1,353 @@
+[
+  {
+    "pageId": "painel_recebimento",
+    "actors": [
+      "gerencia"
+    ],
+    "reads": [
+      {
+        "entity": "Enrollment",
+        "family": "tdm",
+        "scope": "organization",
+        "derived": [],
+        "from": [
+          "grant:gerenciaEstatisticaEnrollment",
+          "journey:generateMonthlyFees/generateMonthlyFees",
+          "journey:generateMonthlyFees/inspectActiveStudents",
+          "journey:viewCollectionPanel/inspectCollectionTotals",
+          "journey:viewCollectionPanel/inspectStudentSituation",
+          "relationship:Enrollment/matriculas",
+          "relationship:Enrollment/mensalidades",
+          "relationship:MonthlyFee/mensalidades",
+          "relationship:Student/matriculas"
+        ]
+      },
+      {
+        "entity": "MonthlyFee",
+        "family": "tdm",
+        "scope": "organization",
+        "derived": [
+          "details.situation"
+        ],
+        "from": [
+          "grant:gerenciaAdministracaoAcademia",
+          "journey:generateMonthlyFees/generateMonthlyFees",
+          "journey:generateMonthlyFees/inspectActiveStudents",
+          "journey:viewCollectionPanel/inspectCollectionTotals",
+          "journey:viewCollectionPanel/inspectStudentSituation",
+          "relationship:Enrollment/matriculas",
+          "relationship:Enrollment/mensalidades",
+          "relationship:MonthlyFee/mensalidades",
+          "relationship:Payment/pagamentoDaMensalidade"
+        ]
+      },
+      {
+        "entity": "Payment",
+        "family": "tdm",
+        "scope": "organization",
+        "derived": [],
+        "from": [
+          "grant:gerenciaEstatisticaPayment",
+          "journey:generateMonthlyFees/generateMonthlyFees",
+          "journey:generateMonthlyFees/inspectActiveStudents",
+          "journey:viewCollectionPanel/inspectCollectionTotals",
+          "journey:viewCollectionPanel/inspectStudentSituation",
+          "relationship:Payment/pagamentoDaMensalidade"
+        ]
+      },
+      {
+        "entity": "Student",
+        "family": "mdm",
+        "scope": "organization",
+        "derived": [
+          "details.mensalidadesAcademia.active",
+          "details.mensalidadesAcademia.blocked",
+          "details.mensalidadesAcademia.delinquent"
+        ],
+        "from": [
+          "grant:gerenciaAdministracaoAcademia",
+          "journey:generateMonthlyFees/generateMonthlyFees",
+          "journey:generateMonthlyFees/inspectActiveStudents",
+          "journey:viewCollectionPanel/inspectCollectionTotals",
+          "journey:viewCollectionPanel/inspectStudentSituation",
+          "relationship:Enrollment/matriculas",
+          "relationship:Enrollment/mensalidades",
+          "relationship:Student/matriculas"
+        ]
+      }
+    ],
+    "writes": [
+      {
+        "entity": "MonthlyFee",
+        "operation": "create",
+        "transitionRef": "",
+        "from": [
+          "journey:generateMonthlyFees/generateMonthlyFees"
+        ]
+      }
+    ]
+  },
+  {
+    "pageId": "inicio_recepcao",
+    "actors": [
+      "recepcao"
+    ],
+    "reads": [
+      {
+        "entity": "MonthlyFee",
+        "family": "tdm",
+        "scope": "organization",
+        "derived": [
+          "details.situation"
+        ],
+        "from": [
+          "grant:recepcaoOperacaoAcademia",
+          "organism:highlights"
+        ]
+      },
+      {
+        "entity": "Student",
+        "family": "mdm",
+        "scope": "organization",
+        "derived": [
+          "details.mensalidadesAcademia.active",
+          "details.mensalidadesAcademia.blocked",
+          "details.mensalidadesAcademia.delinquent"
+        ],
+        "from": [
+          "grant:recepcaoOperacaoAcademia",
+          "organism:highlights"
+        ]
+      }
+    ],
+    "writes": []
+  },
+  {
+    "pageId": "aluno_detalhe",
+    "actors": [
+      "gerencia",
+      "recepcao"
+    ],
+    "reads": [
+      {
+        "entity": "Enrollment",
+        "family": "tdm",
+        "scope": "organization",
+        "derived": [],
+        "from": [
+          "grant:gerenciaEstatisticaEnrollment",
+          "grant:recepcaoOperacaoAcademia",
+          "journey:cancelEnrollment/cancelEnrollment",
+          "journey:cancelEnrollment/inspectEnrollment",
+          "journey:cancelEnrollment/locateEnrollment",
+          "journey:enrollStudent/createEnrollment",
+          "journey:enrollStudent/inspectPlan",
+          "journey:enrollStudent/locateStudent",
+          "journey:trackStudentSituation/inspectMonthlyFees",
+          "journey:trackStudentSituation/locateStudent",
+          "journey:viewCollectionPanel/inspectCollectionTotals",
+          "journey:viewCollectionPanel/inspectStudentSituation",
+          "relationship:Enrollment/matriculas",
+          "relationship:Enrollment/matriculasDoPlano",
+          "relationship:Enrollment/mensalidades",
+          "relationship:MonthlyFee/mensalidades",
+          "relationship:Plan/matriculasDoPlano",
+          "relationship:Student/matriculas"
+        ]
+      },
+      {
+        "entity": "MonthlyFee",
+        "family": "tdm",
+        "scope": "organization",
+        "derived": [
+          "details.situation"
+        ],
+        "from": [
+          "grant:gerenciaAdministracaoAcademia",
+          "grant:recepcaoOperacaoAcademia",
+          "journey:cancelEnrollment/cancelEnrollment",
+          "journey:cancelEnrollment/inspectEnrollment",
+          "journey:cancelEnrollment/locateEnrollment",
+          "journey:enrollStudent/createEnrollment",
+          "journey:enrollStudent/inspectPlan",
+          "journey:enrollStudent/locateStudent",
+          "journey:trackStudentSituation/inspectMonthlyFees",
+          "journey:trackStudentSituation/locateStudent",
+          "journey:viewCollectionPanel/inspectCollectionTotals",
+          "journey:viewCollectionPanel/inspectStudentSituation",
+          "relationship:Enrollment/matriculas",
+          "relationship:Enrollment/mensalidades",
+          "relationship:MonthlyFee/mensalidades"
+        ]
+      },
+      {
+        "entity": "Plan",
+        "family": "tdm",
+        "scope": "organization",
+        "derived": [],
+        "from": [
+          "grant:gerenciaAdministracaoAcademia",
+          "grant:recepcaoOperacaoAcademia",
+          "journey:cancelEnrollment/cancelEnrollment",
+          "journey:cancelEnrollment/inspectEnrollment",
+          "journey:cancelEnrollment/locateEnrollment",
+          "journey:enrollStudent/createEnrollment",
+          "journey:enrollStudent/inspectPlan",
+          "journey:enrollStudent/locateStudent",
+          "journey:trackStudentSituation/inspectMonthlyFees",
+          "journey:trackStudentSituation/locateStudent",
+          "journey:viewCollectionPanel/inspectCollectionTotals",
+          "journey:viewCollectionPanel/inspectStudentSituation",
+          "relationship:Enrollment/matriculas",
+          "relationship:Enrollment/matriculasDoPlano",
+          "relationship:Enrollment/mensalidades",
+          "relationship:Plan/matriculasDoPlano"
+        ]
+      },
+      {
+        "entity": "Student",
+        "family": "mdm",
+        "scope": "organization",
+        "derived": [
+          "details.mensalidadesAcademia.active",
+          "details.mensalidadesAcademia.blocked",
+          "details.mensalidadesAcademia.delinquent"
+        ],
+        "from": [
+          "grant:gerenciaAdministracaoAcademia",
+          "grant:recepcaoOperacaoAcademia",
+          "journey:cancelEnrollment/cancelEnrollment",
+          "journey:cancelEnrollment/inspectEnrollment",
+          "journey:cancelEnrollment/locateEnrollment",
+          "journey:enrollStudent/createEnrollment",
+          "journey:enrollStudent/inspectPlan",
+          "journey:enrollStudent/locateStudent",
+          "journey:trackStudentSituation/inspectMonthlyFees",
+          "journey:trackStudentSituation/locateStudent",
+          "journey:viewCollectionPanel/inspectCollectionTotals",
+          "journey:viewCollectionPanel/inspectStudentSituation",
+          "relationship:Enrollment/matriculas",
+          "relationship:Enrollment/mensalidades",
+          "relationship:Student/matriculas"
+        ]
+      }
+    ],
+    "writes": [
+      {
+        "entity": "Enrollment",
+        "operation": "create",
+        "transitionRef": "",
+        "from": [
+          "journey:enrollStudent/createEnrollment"
+        ]
+      },
+      {
+        "entity": "Enrollment",
+        "operation": "transition",
+        "transitionRef": "cancel",
+        "from": [
+          "journey:cancelEnrollment/cancelEnrollment"
+        ]
+      }
+    ]
+  },
+  {
+    "pageId": "mensalidade_detalhe",
+    "actors": [
+      "recepcao"
+    ],
+    "reads": [
+      {
+        "entity": "Enrollment",
+        "family": "tdm",
+        "scope": "organization",
+        "derived": [],
+        "from": [
+          "grant:recepcaoOperacaoAcademia",
+          "journey:registerPayment/createPayment",
+          "journey:registerPayment/inspectMonthlyFee",
+          "journey:registerPayment/locateMonthlyFee",
+          "relationship:MonthlyFee/mensalidades"
+        ]
+      },
+      {
+        "entity": "MonthlyFee",
+        "family": "tdm",
+        "scope": "organization",
+        "derived": [
+          "details.situation"
+        ],
+        "from": [
+          "grant:recepcaoOperacaoAcademia",
+          "journey:registerPayment/createPayment",
+          "journey:registerPayment/inspectMonthlyFee",
+          "journey:registerPayment/locateMonthlyFee",
+          "relationship:Enrollment/mensalidades",
+          "relationship:MonthlyFee/mensalidades",
+          "relationship:MonthlyFee/pagamentoDaMensalidade",
+          "relationship:Payment/pagamentoDaMensalidade"
+        ]
+      },
+      {
+        "entity": "Payment",
+        "family": "tdm",
+        "scope": "organization",
+        "derived": [],
+        "from": [
+          "grant:recepcaoOperacaoAcademia",
+          "journey:registerPayment/createPayment",
+          "journey:registerPayment/inspectMonthlyFee",
+          "journey:registerPayment/locateMonthlyFee",
+          "relationship:MonthlyFee/pagamentoDaMensalidade",
+          "relationship:Payment/pagamentoDaMensalidade"
+        ]
+      }
+    ],
+    "writes": [
+      {
+        "entity": "Payment",
+        "operation": "create",
+        "transitionRef": "",
+        "from": [
+          "journey:registerPayment/createPayment"
+        ]
+      }
+    ]
+  },
+  {
+    "pageId": "plano_detalhe",
+    "actors": [
+      "gerencia"
+    ],
+    "reads": [
+      {
+        "entity": "Plan",
+        "family": "tdm",
+        "scope": "organization",
+        "derived": [],
+        "from": [
+          "grant:gerenciaAdministracaoAcademia",
+          "organism:form"
+        ]
+      }
+    ],
+    "writes": [
+      {
+        "entity": "Plan",
+        "operation": "create",
+        "transitionRef": "",
+        "from": [
+          "organism:form"
+        ]
+      },
+      {
+        "entity": "Plan",
+        "operation": "update",
+        "transitionRef": "",
+        "from": [
+          "organism:form"
+        ]
+      }
+    ]
+  }
+]

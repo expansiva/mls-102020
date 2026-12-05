@@ -1,0 +1,766 @@
+{
+  "schemaVersion": "2026-09-21-p1-backend-v1.2",
+  "moduleName": "mensalidadesAcademia",
+  "device": "web",
+  "sourceNeeds": "pool/l1/web/needs.json",
+  "inventoryPresent": false,
+  "endpoints": [
+    {
+      "route": "mensalidadesAcademia.aluno_detalhe.cmdCancel",
+      "page": "aluno_detalhe",
+      "kind": "cmd",
+      "usecaseRef": "cancel",
+      "status": "toCreate",
+      "tableRefs": [
+        "enrollment"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "route": "mensalidadesAcademia.aluno_detalhe.cmdCreateEnrollment",
+      "page": "aluno_detalhe",
+      "kind": "cmd",
+      "usecaseRef": "createEnrollment",
+      "status": "toCreate",
+      "tableRefs": [
+        "enrollment"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "route": "mensalidadesAcademia.aluno_detalhe.qryListEnrollment",
+      "page": "aluno_detalhe",
+      "kind": "qry",
+      "usecaseRef": "listEnrollment",
+      "status": "toCreate",
+      "tableRefs": [
+        "enrollment"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "route": "mensalidadesAcademia.aluno_detalhe.qryListMonthlyFee",
+      "page": "aluno_detalhe",
+      "kind": "qry",
+      "usecaseRef": "listMonthlyFee",
+      "status": "toCreate",
+      "tableRefs": [
+        "monthlyFee"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "route": "mensalidadesAcademia.aluno_detalhe.qryListPlan",
+      "page": "aluno_detalhe",
+      "kind": "qry",
+      "usecaseRef": "listPlan",
+      "status": "toCreate",
+      "tableRefs": [
+        "plan"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "route": "mensalidadesAcademia.aluno_detalhe.qryListStudent",
+      "page": "aluno_detalhe",
+      "kind": "qry",
+      "usecaseRef": "listStudent",
+      "status": "toCreate",
+      "tableRefs": [],
+      "noTable": "mdm"
+    },
+    {
+      "route": "mensalidadesAcademia.inicio_recepcao.qryListMonthlyFee",
+      "page": "inicio_recepcao",
+      "kind": "qry",
+      "usecaseRef": "listMonthlyFee",
+      "status": "toCreate",
+      "tableRefs": [
+        "monthlyFee"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "route": "mensalidadesAcademia.inicio_recepcao.qryListStudent",
+      "page": "inicio_recepcao",
+      "kind": "qry",
+      "usecaseRef": "listStudent",
+      "status": "toCreate",
+      "tableRefs": [],
+      "noTable": "mdm"
+    },
+    {
+      "route": "mensalidadesAcademia.mensalidade_detalhe.cmdCreatePayment",
+      "page": "mensalidade_detalhe",
+      "kind": "cmd",
+      "usecaseRef": "createPayment",
+      "status": "toCreate",
+      "tableRefs": [
+        "payment"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "route": "mensalidadesAcademia.mensalidade_detalhe.qryListEnrollment",
+      "page": "mensalidade_detalhe",
+      "kind": "qry",
+      "usecaseRef": "listEnrollment",
+      "status": "toCreate",
+      "tableRefs": [
+        "enrollment"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "route": "mensalidadesAcademia.mensalidade_detalhe.qryListMonthlyFee",
+      "page": "mensalidade_detalhe",
+      "kind": "qry",
+      "usecaseRef": "listMonthlyFee",
+      "status": "toCreate",
+      "tableRefs": [
+        "monthlyFee"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "route": "mensalidadesAcademia.mensalidade_detalhe.qryListPayment",
+      "page": "mensalidade_detalhe",
+      "kind": "qry",
+      "usecaseRef": "listPayment",
+      "status": "toCreate",
+      "tableRefs": [
+        "payment"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "route": "mensalidadesAcademia.painel_recebimento.cmdCreateMonthlyFee",
+      "page": "painel_recebimento",
+      "kind": "cmd",
+      "usecaseRef": "createMonthlyFee",
+      "status": "toCreate",
+      "tableRefs": [
+        "monthlyFee"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "route": "mensalidadesAcademia.painel_recebimento.qryListEnrollment",
+      "page": "painel_recebimento",
+      "kind": "qry",
+      "usecaseRef": "listEnrollment",
+      "status": "toCreate",
+      "tableRefs": [
+        "enrollment"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "route": "mensalidadesAcademia.painel_recebimento.qryListMonthlyFee",
+      "page": "painel_recebimento",
+      "kind": "qry",
+      "usecaseRef": "listMonthlyFee",
+      "status": "toCreate",
+      "tableRefs": [
+        "monthlyFee"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "route": "mensalidadesAcademia.painel_recebimento.qryListPayment",
+      "page": "painel_recebimento",
+      "kind": "qry",
+      "usecaseRef": "listPayment",
+      "status": "toCreate",
+      "tableRefs": [
+        "payment"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "route": "mensalidadesAcademia.painel_recebimento.qryListStudent",
+      "page": "painel_recebimento",
+      "kind": "qry",
+      "usecaseRef": "listStudent",
+      "status": "toCreate",
+      "tableRefs": [],
+      "noTable": "mdm"
+    },
+    {
+      "route": "mensalidadesAcademia.plano_detalhe.cmdCreatePlan",
+      "page": "plano_detalhe",
+      "kind": "cmd",
+      "usecaseRef": "createPlan",
+      "status": "toCreate",
+      "tableRefs": [
+        "plan"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "route": "mensalidadesAcademia.plano_detalhe.cmdUpdatePlan",
+      "page": "plano_detalhe",
+      "kind": "cmd",
+      "usecaseRef": "updatePlan",
+      "status": "toCreate",
+      "tableRefs": [
+        "plan"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "route": "mensalidadesAcademia.plano_detalhe.qryListPlan",
+      "page": "plano_detalhe",
+      "kind": "qry",
+      "usecaseRef": "listPlan",
+      "status": "toCreate",
+      "tableRefs": [
+        "plan"
+      ],
+      "noTable": "ok"
+    }
+  ],
+  "usecases": [
+    {
+      "usecaseId": "cancel",
+      "entity": "Enrollment",
+      "operation": "transition",
+      "transitionRef": "cancel",
+      "ports": [
+        "Enrollment"
+      ],
+      "status": "toCreate",
+      "existing": "",
+      "reason": "no l1 usecase for Enrollment.transition",
+      "tableRefs": [
+        "enrollment"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "usecaseId": "createEnrollment",
+      "entity": "Enrollment",
+      "operation": "create",
+      "ports": [
+        "Enrollment"
+      ],
+      "status": "toCreate",
+      "existing": "",
+      "reason": "no l1 usecase for Enrollment.create",
+      "tableRefs": [
+        "enrollment"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "usecaseId": "createMonthlyFee",
+      "entity": "MonthlyFee",
+      "operation": "create",
+      "ports": [
+        "MonthlyFee"
+      ],
+      "status": "toCreate",
+      "existing": "",
+      "reason": "no l1 usecase for MonthlyFee.create",
+      "tableRefs": [
+        "monthlyFee"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "usecaseId": "createPayment",
+      "entity": "Payment",
+      "operation": "create",
+      "ports": [
+        "Payment"
+      ],
+      "status": "toCreate",
+      "existing": "",
+      "reason": "no l1 usecase for Payment.create",
+      "tableRefs": [
+        "payment"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "usecaseId": "createPlan",
+      "entity": "Plan",
+      "operation": "create",
+      "ports": [
+        "Plan"
+      ],
+      "status": "toCreate",
+      "existing": "",
+      "reason": "no l1 usecase for Plan.create",
+      "tableRefs": [
+        "plan"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "usecaseId": "listEnrollment",
+      "entity": "Enrollment",
+      "operation": "list",
+      "ports": [
+        "Enrollment"
+      ],
+      "status": "toCreate",
+      "existing": "",
+      "reason": "no l1 usecase for Enrollment.list",
+      "tableRefs": [
+        "enrollment"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "usecaseId": "listMonthlyFee",
+      "entity": "MonthlyFee",
+      "operation": "list",
+      "ports": [
+        "MonthlyFee"
+      ],
+      "status": "toCreate",
+      "existing": "",
+      "reason": "no l1 usecase for MonthlyFee.list",
+      "tableRefs": [
+        "monthlyFee"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "usecaseId": "listPayment",
+      "entity": "Payment",
+      "operation": "list",
+      "ports": [
+        "Payment"
+      ],
+      "status": "toCreate",
+      "existing": "",
+      "reason": "no l1 usecase for Payment.list",
+      "tableRefs": [
+        "payment"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "usecaseId": "listPlan",
+      "entity": "Plan",
+      "operation": "list",
+      "ports": [
+        "Plan"
+      ],
+      "status": "toCreate",
+      "existing": "",
+      "reason": "no l1 usecase for Plan.list",
+      "tableRefs": [
+        "plan"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "usecaseId": "listStudent",
+      "entity": "Student",
+      "operation": "list",
+      "ports": [],
+      "status": "toCreate",
+      "existing": "",
+      "reason": "no l1 usecase for Student.list",
+      "tableRefs": [],
+      "noTable": "mdm"
+    },
+    {
+      "usecaseId": "updatePlan",
+      "entity": "Plan",
+      "operation": "update",
+      "ports": [
+        "Plan"
+      ],
+      "status": "toCreate",
+      "existing": "",
+      "reason": "no l1 usecase for Plan.update",
+      "tableRefs": [
+        "plan"
+      ],
+      "noTable": "ok"
+    }
+  ],
+  "ports": [
+    {
+      "portId": "EnrollmentRepository",
+      "entity": "Enrollment",
+      "status": "toCreate",
+      "tableRefs": [
+        "enrollment"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "portId": "MonthlyFeeRepository",
+      "entity": "MonthlyFee",
+      "status": "toCreate",
+      "tableRefs": [
+        "monthlyFee"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "portId": "PaymentRepository",
+      "entity": "Payment",
+      "status": "toCreate",
+      "tableRefs": [
+        "payment"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "portId": "PlanRepository",
+      "entity": "Plan",
+      "status": "toCreate",
+      "tableRefs": [
+        "plan"
+      ],
+      "noTable": "ok"
+    }
+  ],
+  "tables": [
+    {
+      "tableId": "enrollment",
+      "entity": "Enrollment",
+      "status": "toCreate",
+      "tableRefs": [
+        "enrollment"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "tableId": "monthlyFee",
+      "entity": "MonthlyFee",
+      "status": "toCreate",
+      "tableRefs": [
+        "monthlyFee"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "tableId": "payment",
+      "entity": "Payment",
+      "status": "toCreate",
+      "tableRefs": [
+        "payment"
+      ],
+      "noTable": "ok"
+    },
+    {
+      "tableId": "plan",
+      "entity": "Plan",
+      "status": "toCreate",
+      "tableRefs": [
+        "plan"
+      ],
+      "noTable": "ok"
+    }
+  ],
+  "removed": [],
+  "changes": [],
+  "testSupport": [
+    {
+      "id": "data:Enrollment",
+      "actorRefs": [
+        "gerencia",
+        "recepcao"
+      ],
+      "entityRefs": [
+        "Enrollment",
+        "Plan",
+        "Student"
+      ],
+      "sourceRefs": [
+        "grant:gerenciaEstatisticaEnrollment",
+        "grant:recepcaoOperacaoAcademia",
+        "journey:cancelEnrollment/cancelEnrollment",
+        "journey:cancelEnrollment/inspectEnrollment",
+        "journey:cancelEnrollment/locateEnrollment",
+        "journey:enrollStudent/createEnrollment",
+        "journey:enrollStudent/inspectPlan",
+        "journey:enrollStudent/locateStudent",
+        "journey:generateMonthlyFees/generateMonthlyFees",
+        "journey:generateMonthlyFees/inspectActiveStudents",
+        "journey:registerPayment/createPayment",
+        "journey:registerPayment/inspectMonthlyFee",
+        "journey:registerPayment/locateMonthlyFee",
+        "journey:trackStudentSituation/inspectMonthlyFees",
+        "journey:trackStudentSituation/locateStudent",
+        "journey:viewCollectionPanel/inspectCollectionTotals",
+        "journey:viewCollectionPanel/inspectStudentSituation",
+        "ontology:Enrollment/lifecycleStates/active",
+        "relationship:Enrollment/matriculas",
+        "relationship:Enrollment/matriculasDoPlano",
+        "relationship:Enrollment/mensalidades",
+        "relationship:MonthlyFee/mensalidades",
+        "relationship:Plan/matriculasDoPlano",
+        "relationship:Student/matriculas"
+      ],
+      "status": "toCreate",
+      "owner": "L1",
+      "executorRef": "",
+      "cleanupRef": "",
+      "gap": "FIXTURE_EXECUTOR_UNREFERENCED: no L1 fixture executor creates and removes enrollment rows by execution id"
+    },
+    {
+      "id": "data:MonthlyFee",
+      "actorRefs": [
+        "gerencia",
+        "recepcao"
+      ],
+      "entityRefs": [
+        "Enrollment",
+        "MonthlyFee"
+      ],
+      "sourceRefs": [
+        "grant:gerenciaAdministracaoAcademia",
+        "grant:recepcaoOperacaoAcademia",
+        "journey:cancelEnrollment/cancelEnrollment",
+        "journey:cancelEnrollment/inspectEnrollment",
+        "journey:cancelEnrollment/locateEnrollment",
+        "journey:enrollStudent/createEnrollment",
+        "journey:enrollStudent/inspectPlan",
+        "journey:enrollStudent/locateStudent",
+        "journey:generateMonthlyFees/generateMonthlyFees",
+        "journey:generateMonthlyFees/inspectActiveStudents",
+        "journey:registerPayment/createPayment",
+        "journey:registerPayment/inspectMonthlyFee",
+        "journey:registerPayment/locateMonthlyFee",
+        "journey:trackStudentSituation/inspectMonthlyFees",
+        "journey:trackStudentSituation/locateStudent",
+        "journey:viewCollectionPanel/inspectCollectionTotals",
+        "journey:viewCollectionPanel/inspectStudentSituation",
+        "organism:highlights",
+        "relationship:Enrollment/mensalidades",
+        "relationship:MonthlyFee/mensalidades",
+        "relationship:MonthlyFee/pagamentoDaMensalidade",
+        "relationship:Payment/pagamentoDaMensalidade",
+        "relationship:Student/matriculas"
+      ],
+      "status": "toCreate",
+      "owner": "L1",
+      "executorRef": "",
+      "cleanupRef": "",
+      "gap": "FIXTURE_EXECUTOR_UNREFERENCED: no L1 fixture executor creates and removes monthlyFee rows by execution id"
+    },
+    {
+      "id": "data:Payment",
+      "actorRefs": [
+        "gerencia",
+        "recepcao"
+      ],
+      "entityRefs": [
+        "MonthlyFee",
+        "Payment"
+      ],
+      "sourceRefs": [
+        "grant:gerenciaEstatisticaPayment",
+        "grant:recepcaoOperacaoAcademia",
+        "journey:generateMonthlyFees/generateMonthlyFees",
+        "journey:generateMonthlyFees/inspectActiveStudents",
+        "journey:registerPayment/createPayment",
+        "journey:registerPayment/inspectMonthlyFee",
+        "journey:registerPayment/locateMonthlyFee",
+        "journey:viewCollectionPanel/inspectCollectionTotals",
+        "journey:viewCollectionPanel/inspectStudentSituation",
+        "relationship:MonthlyFee/pagamentoDaMensalidade",
+        "relationship:Payment/pagamentoDaMensalidade"
+      ],
+      "status": "toCreate",
+      "owner": "L1",
+      "executorRef": "",
+      "cleanupRef": "",
+      "gap": "FIXTURE_EXECUTOR_UNREFERENCED: no L1 fixture executor creates and removes payment rows by execution id"
+    },
+    {
+      "id": "data:Plan",
+      "actorRefs": [
+        "gerencia",
+        "recepcao"
+      ],
+      "entityRefs": [
+        "Plan"
+      ],
+      "sourceRefs": [
+        "grant:gerenciaAdministracaoAcademia",
+        "grant:recepcaoOperacaoAcademia",
+        "journey:cancelEnrollment/cancelEnrollment",
+        "journey:cancelEnrollment/inspectEnrollment",
+        "journey:cancelEnrollment/locateEnrollment",
+        "journey:enrollStudent/createEnrollment",
+        "journey:enrollStudent/inspectPlan",
+        "journey:enrollStudent/locateStudent",
+        "journey:trackStudentSituation/inspectMonthlyFees",
+        "journey:trackStudentSituation/locateStudent",
+        "journey:viewCollectionPanel/inspectCollectionTotals",
+        "journey:viewCollectionPanel/inspectStudentSituation",
+        "organism:form",
+        "relationship:Enrollment/matriculasDoPlano",
+        "relationship:Enrollment/mensalidades",
+        "relationship:Plan/matriculasDoPlano",
+        "relationship:Student/matriculas"
+      ],
+      "status": "toCreate",
+      "owner": "L1",
+      "executorRef": "",
+      "cleanupRef": "",
+      "gap": "FIXTURE_EXECUTOR_UNREFERENCED: no L1 fixture executor creates and removes plan rows by execution id"
+    },
+    {
+      "id": "identity:gerencia",
+      "actorRefs": [
+        "gerencia"
+      ],
+      "entityRefs": [],
+      "sourceRefs": [
+        "access:actors/gerencia",
+        "grant:gerenciaAdministracaoAcademia",
+        "grant:gerenciaEstatisticaEnrollment",
+        "grant:gerenciaEstatisticaPayment",
+        "grant:recepcaoOperacaoAcademia",
+        "journey:cancelEnrollment/cancelEnrollment",
+        "journey:cancelEnrollment/inspectEnrollment",
+        "journey:cancelEnrollment/locateEnrollment",
+        "journey:enrollStudent/createEnrollment",
+        "journey:enrollStudent/inspectPlan",
+        "journey:enrollStudent/locateStudent",
+        "journey:generateMonthlyFees/generateMonthlyFees",
+        "journey:generateMonthlyFees/inspectActiveStudents",
+        "journey:trackStudentSituation/inspectMonthlyFees",
+        "journey:trackStudentSituation/locateStudent",
+        "journey:viewCollectionPanel/inspectCollectionTotals",
+        "journey:viewCollectionPanel/inspectStudentSituation",
+        "organism:form",
+        "relationship:Enrollment/matriculas",
+        "relationship:Enrollment/matriculasDoPlano",
+        "relationship:Enrollment/mensalidades",
+        "relationship:MonthlyFee/mensalidades",
+        "relationship:Payment/pagamentoDaMensalidade",
+        "relationship:Plan/matriculasDoPlano",
+        "relationship:Student/matriculas"
+      ],
+      "status": "toCreate",
+      "owner": "runtime",
+      "executorRef": "",
+      "cleanupRef": "",
+      "gap": "PERSON_ENTITY_UNDECLARED: actor gerencia declares no personEntity; the test identity cannot be bound"
+    },
+    {
+      "id": "identity:recepcao",
+      "actorRefs": [
+        "recepcao"
+      ],
+      "entityRefs": [],
+      "sourceRefs": [
+        "access:actors/recepcao",
+        "grant:gerenciaAdministracaoAcademia",
+        "grant:gerenciaEstatisticaEnrollment",
+        "grant:recepcaoOperacaoAcademia",
+        "journey:cancelEnrollment/cancelEnrollment",
+        "journey:cancelEnrollment/inspectEnrollment",
+        "journey:cancelEnrollment/locateEnrollment",
+        "journey:enrollStudent/createEnrollment",
+        "journey:enrollStudent/inspectPlan",
+        "journey:enrollStudent/locateStudent",
+        "journey:registerPayment/createPayment",
+        "journey:registerPayment/inspectMonthlyFee",
+        "journey:registerPayment/locateMonthlyFee",
+        "journey:trackStudentSituation/inspectMonthlyFees",
+        "journey:trackStudentSituation/locateStudent",
+        "journey:viewCollectionPanel/inspectCollectionTotals",
+        "journey:viewCollectionPanel/inspectStudentSituation",
+        "organism:highlights",
+        "relationship:Enrollment/matriculas",
+        "relationship:Enrollment/matriculasDoPlano",
+        "relationship:Enrollment/mensalidades",
+        "relationship:MonthlyFee/mensalidades",
+        "relationship:MonthlyFee/pagamentoDaMensalidade",
+        "relationship:Payment/pagamentoDaMensalidade",
+        "relationship:Plan/matriculasDoPlano",
+        "relationship:Student/matriculas"
+      ],
+      "status": "toCreate",
+      "owner": "runtime",
+      "executorRef": "",
+      "cleanupRef": "",
+      "gap": "PERSON_ENTITY_UNDECLARED: actor recepcao declares no personEntity; the test identity cannot be bound"
+    },
+    {
+      "id": "mdm:Student",
+      "actorRefs": [
+        "gerencia",
+        "recepcao"
+      ],
+      "entityRefs": [
+        "Student"
+      ],
+      "sourceRefs": [
+        "grant:gerenciaAdministracaoAcademia",
+        "grant:recepcaoOperacaoAcademia",
+        "journey:cancelEnrollment/cancelEnrollment",
+        "journey:cancelEnrollment/inspectEnrollment",
+        "journey:cancelEnrollment/locateEnrollment",
+        "journey:enrollStudent/createEnrollment",
+        "journey:enrollStudent/inspectPlan",
+        "journey:enrollStudent/locateStudent",
+        "journey:generateMonthlyFees/generateMonthlyFees",
+        "journey:generateMonthlyFees/inspectActiveStudents",
+        "journey:trackStudentSituation/inspectMonthlyFees",
+        "journey:trackStudentSituation/locateStudent",
+        "journey:viewCollectionPanel/inspectCollectionTotals",
+        "journey:viewCollectionPanel/inspectStudentSituation",
+        "ontology:Enrollment/relationships",
+        "organism:highlights",
+        "relationship:Enrollment/matriculas",
+        "relationship:Enrollment/mensalidades",
+        "relationship:Student/matriculas"
+      ],
+      "status": "toCreate",
+      "owner": "runtime",
+      "executorRef": "",
+      "cleanupRef": "",
+      "gap": "RUNTIME_MDM_FIXTURE_UNREFERENCED: no verified runtime capability provisions and removes Student records by execution id"
+    }
+  ],
+  "meta": {
+    "pages": {
+      "painel_recebimento": [
+        "mensalidadesAcademia.painel_recebimento.cmdCreateMonthlyFee",
+        "mensalidadesAcademia.painel_recebimento.qryListEnrollment",
+        "mensalidadesAcademia.painel_recebimento.qryListMonthlyFee",
+        "mensalidadesAcademia.painel_recebimento.qryListPayment",
+        "mensalidadesAcademia.painel_recebimento.qryListStudent"
+      ],
+      "inicio_recepcao": [
+        "mensalidadesAcademia.inicio_recepcao.qryListMonthlyFee",
+        "mensalidadesAcademia.inicio_recepcao.qryListStudent"
+      ],
+      "aluno_detalhe": [
+        "mensalidadesAcademia.aluno_detalhe.cmdCancel",
+        "mensalidadesAcademia.aluno_detalhe.cmdCreateEnrollment",
+        "mensalidadesAcademia.aluno_detalhe.qryListEnrollment",
+        "mensalidadesAcademia.aluno_detalhe.qryListMonthlyFee",
+        "mensalidadesAcademia.aluno_detalhe.qryListPlan",
+        "mensalidadesAcademia.aluno_detalhe.qryListStudent"
+      ],
+      "mensalidade_detalhe": [
+        "mensalidadesAcademia.mensalidade_detalhe.cmdCreatePayment",
+        "mensalidadesAcademia.mensalidade_detalhe.qryListEnrollment",
+        "mensalidadesAcademia.mensalidade_detalhe.qryListMonthlyFee",
+        "mensalidadesAcademia.mensalidade_detalhe.qryListPayment"
+      ],
+      "plano_detalhe": [
+        "mensalidadesAcademia.plano_detalhe.cmdCreatePlan",
+        "mensalidadesAcademia.plano_detalhe.cmdUpdatePlan",
+        "mensalidadesAcademia.plano_detalhe.qryListPlan"
+      ]
+    },
+    "generatedAt": "2026-12-04T19:10:27.031Z",
+    "llmCalled": false,
+    "unmappedChanges": []
+  }
+}

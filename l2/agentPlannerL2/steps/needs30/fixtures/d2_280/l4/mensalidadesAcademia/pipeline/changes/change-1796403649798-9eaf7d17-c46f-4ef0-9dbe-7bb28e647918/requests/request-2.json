@@ -1,0 +1,6 @@
+{
+  "schemaVersion": "2026-09-20-nr-module-revision-v1",
+  "revision": 2,
+  "request": "Na grant gerenciaEstatisticaPayment, o title passa a ser 'Total recebido no painel' e a description e a description do disclosure passam a ser 'Totais e contagens dos pagamentos, para o total recebido no mês no painel de recebimento.' Nada mais muda.",
+  "createdAt": "2026-12-04T17:14:31.589Z"
+}

@@ -1,0 +1,1049 @@
+{
+  "plan": {
+    "moduleName": "mensalidadesAcademia",
+    "businessDomain": "Academia de ginástica que matricula alunos em planos e gera mensalidades mensais, registra pagamentos e acompanha recebimento, inadimplência e bloqueio de alunos.",
+    "entities": [
+      {
+        "entityId": "Student",
+        "kind": "role",
+        "family": "mdm",
+        "title": "Aluno",
+        "description": "Aluno da academia, matriculado em um plano para receber mensalidades mensais.",
+        "displayField": "details.identification.name",
+        "subtype": "Person",
+        "roleTag": "mensalidadesAcademia.Student",
+        "source": "/_102034_/l4/ontology/mdm.defs.ts"
+      },
+      {
+        "entityId": "Plan",
+        "kind": "entity",
+        "family": "tdm",
+        "title": "Plano",
+        "description": "Plano de mensalidade da academia — mensal, trimestral ou anual — com valor e dia de vencimento.",
+        "displayField": "name",
+        "writer": "crud",
+        "class": "supporting",
+        "storage": {
+          "target": "moduleDatabase",
+          "table": "mensalidadesacademia_plan",
+          "kind": "relational"
+        }
+      },
+      {
+        "entityId": "Enrollment",
+        "kind": "entity",
+        "family": "tdm",
+        "title": "Matrícula",
+        "description": "Matrícula de um aluno em um plano a partir de uma data; ao ser cancelada, encerra a geração de mensalidades futuras.",
+        "displayField": "studentId",
+        "class": "core",
+        "storage": {
+          "target": "moduleDatabase",
+          "table": "mensalidadesacademia_enrollment",
+          "kind": "relational"
+        }
+      },
+      {
+        "entityId": "MonthlyFee",
+        "kind": "entity",
+        "family": "tdm",
+        "title": "Mensalidade",
+        "description": "Mensalidade do mês gerada para uma matrícula ativa, com o valor do plano e o vencimento; fica vencida se não paga após o vencimento.",
+        "displayField": "reference",
+        "class": "core",
+        "storage": {
+          "target": "moduleDatabase",
+          "table": "mensalidadesacademia_monthlyfee",
+          "kind": "relational"
+        }
+      },
+      {
+        "entityId": "Payment",
+        "kind": "entity",
+        "family": "tdm",
+        "title": "Pagamento",
+        "description": "Pagamento registrado para uma mensalidade, com data, valor e forma, baixando a mensalidade.",
+        "displayField": "paidAt",
+        "class": "event",
+        "storage": {
+          "target": "moduleDatabase",
+          "table": "mensalidadesacademia_payment",
+          "kind": "relational"
+        }
+      }
+    ],
+    "relationships": [
+      {
+        "relationshipId": "matriculas",
+        "from": "Student",
+        "to": "Enrollment",
+        "type": "oneToMany",
+        "required": true,
+        "mode": "fk",
+        "description": "Matrículas do aluno na academia.",
+        "field": "Enrollment.studentId"
+      },
+      {
+        "relationshipId": "matriculasDoPlano",
+        "from": "Plan",
+        "to": "Enrollment",
+        "type": "oneToMany",
+        "required": true,
+        "mode": "fk",
+        "description": "Matrículas realizadas em um plano.",
+        "field": "Enrollment.planId"
+      },
+      {
+        "relationshipId": "mensalidades",
+        "from": "Enrollment",
+        "to": "MonthlyFee",
+        "type": "oneToMany",
+        "required": true,
+        "mode": "fk",
+        "description": "Mensalidades geradas para a matrícula.",
+        "field": "MonthlyFee.enrollmentId"
+      },
+      {
+        "relationshipId": "pagamentoDaMensalidade",
+        "from": "MonthlyFee",
+        "to": "Payment",
+        "type": "oneToOne",
+        "required": false,
+        "mode": "fk",
+        "description": "Pagamento que baixa a mensalidade; uma mensalidade em aberto ainda não possui pagamento.",
+        "field": "Payment.monthlyFeeId"
+      }
+    ],
+    "normalizations": [
+      {
+        "kind": "derivedFromPlatform",
+        "entityId": "Student",
+        "detail": "roleTag mensalidadesAcademia.Student; source /_102034_/l4/ontology/mdm.defs.ts"
+      },
+      {
+        "kind": "derivedFromPlatform",
+        "entityId": "Plan",
+        "detail": "storage.table mensalidadesacademia_plan"
+      },
+      {
+        "kind": "derivedFromPlatform",
+        "entityId": "Enrollment",
+        "detail": "storage.table mensalidadesacademia_enrollment"
+      },
+      {
+        "kind": "derivedFromPlatform",
+        "entityId": "MonthlyFee",
+        "detail": "storage.table mensalidadesacademia_monthlyfee"
+      },
+      {
+        "kind": "derivedFromPlatform",
+        "entityId": "Payment",
+        "detail": "storage.table mensalidadesacademia_payment"
+      }
+    ]
+  },
+  "entities": [
+    {
+      "schemaVersion": "2026-09-17-ns5-ontology-v3.1",
+      "moduleName": "mensalidadesAcademia",
+      "entityId": "Student",
+      "title": "Aluno",
+      "description": "Aluno da academia, matriculado em um plano para receber mensalidades mensais.",
+      "displayField": "details.identification.name",
+      "relationships": {
+        "matriculas": {
+          "relationshipId": "matriculas",
+          "to": "Enrollment",
+          "via": "Enrollment.studentId",
+          "cardinality": "1:N",
+          "title": "Matrículas",
+          "description": "Matrículas do aluno na academia; todo aluno possui ao menos uma matrícula.",
+          "mode": "fk",
+          "required": true
+        }
+      },
+      "capabilities": {
+        "read.byId": "Lê os dados de um aluno pelo mdmId quando a tela de matrícula, mensalidade ou pagamento já possui o registro.",
+        "locate.byName": "A recepção encontra o aluno pelo nome ao matricular ou consultar a situação.",
+        "locate.byDocument": "A recepção encontra o aluno pelo CPF para deduplicar antes de cadastrar na matrícula.",
+        "locate.byTag": "Lista os alunos da academia pela tag de papel mensalidadesAcademia.Student para gerar mensalidades e montar o painel.",
+        "register.createOrAttach": "Cria a pessoa como aluno quando não existe, ou vincula o papel, no ato da matrícula.",
+        "edit.platformFields": "A recepção mantém nome, documento e demais campos de identificação do aluno.",
+        "link.contact": "A recepção vincula telefone, WhatsApp ou e-mail de contato do aluno.",
+        "comment": "A recepção deixa observações sobre o aluno.",
+        "inactivate": "Desativa o registro do aluno sem apagar quando ele deixa a academia.",
+        "audit": "Mostra quem alterou o quê e quando nos dados do aluno."
+      },
+      "rules": [
+        "rule-identity-never-in-namespace",
+        "rule-foreign-namespace-refused",
+        "rule-person-privacy-consent-required-br-eu",
+        "blockAfterTwoOverdueFees"
+      ],
+      "kind": "role",
+      "subtype": "Person",
+      "roleTag": "mensalidadesAcademia.Student",
+      "source": "/_102034_/l4/ontology/mdm.defs.ts",
+      "record": {
+        "fields": {
+          "id": {
+            "type": "uuid",
+            "required": true,
+            "indexed": true,
+            "derived": true,
+            "description": "mdmId; stable through promotion and merge."
+          },
+          "version": {
+            "type": "integer",
+            "required": true,
+            "derived": true,
+            "writePrecondition": true,
+            "description": "Bumped by the engine on every write; optimistic concurrency."
+          },
+          "details": {
+            "type": "object",
+            "required": true,
+            "description": "The JSONB document, as a map of groups (see groups).",
+            "fields": {
+              "identification": {
+                "type": "object",
+                "owner": "platform",
+                "fields": {
+                  "subtype": {
+                    "type": "enum",
+                    "required": true,
+                    "indexed": true,
+                    "derived": true,
+                    "values": [
+                      {
+                        "value": "Person",
+                        "title": "Pessoa"
+                      }
+                    ],
+                    "description": "Subtipo de nível 1 do registro; sempre Pessoa para o aluno.",
+                    "title": "Subtipo"
+                  },
+                  "name": {
+                    "type": "string",
+                    "required": true,
+                    "indexed": true,
+                    "maxLength": 200,
+                    "description": "Nome pelo qual o aluno é reconhecido e localizado na recepção.",
+                    "title": "Nome"
+                  },
+                  "status": {
+                    "type": "enum",
+                    "required": true,
+                    "indexed": true,
+                    "derived": true,
+                    "values": [
+                      {
+                        "value": "Active",
+                        "title": "Ativo"
+                      },
+                      {
+                        "value": "Inactive",
+                        "title": "Inativo"
+                      },
+                      {
+                        "value": "Merged",
+                        "title": "Mesclado"
+                      },
+                      {
+                        "value": "Blocked",
+                        "title": "Bloqueado"
+                      }
+                    ],
+                    "title": "Status",
+                    "description": "Status do registro no MDM; diferente da situação de inadimplência do aluno, que é derivada das mensalidades."
+                  },
+                  "docType": {
+                    "type": "enum",
+                    "indexed": true,
+                    "values": [
+                      {
+                        "value": "CPF",
+                        "title": "CPF"
+                      },
+                      {
+                        "value": "Passport",
+                        "title": "Passaporte"
+                      },
+                      {
+                        "value": "Other",
+                        "title": "Outro"
+                      }
+                    ],
+                    "title": "Tipo de documento",
+                    "description": "Tipo do documento nacional do aluno; CPF para residentes no Brasil."
+                  },
+                  "docId": {
+                    "type": "string",
+                    "indexed": true,
+                    "description": "Número do documento do aluno, usado para deduplicar antes de cadastrar na matrícula.",
+                    "title": "Número do documento"
+                  },
+                  "countryCode": {
+                    "type": "string",
+                    "required": true,
+                    "indexed": true,
+                    "pattern": "^[A-Z]{2}$",
+                    "maxLength": 2,
+                    "default": "US",
+                    "description": "País do aluno (ISO 3166-1 alpha-2); determina as regras de consentimento LGPD/GDPR.",
+                    "title": "País"
+                  },
+                  "tags": {
+                    "type": "string",
+                    "required": true,
+                    "collection": true,
+                    "derived": true,
+                    "description": "Papéis de módulo do registro, escritos pelo motor ao anexar o papel de aluno.",
+                    "title": "Papéis"
+                  }
+                },
+                "description": "Colunas de índice do registro do aluno no MDM."
+              },
+              "base": {
+                "type": "object",
+                "owner": "platform",
+                "fields": {
+                  "contacts": {
+                    "type": "object",
+                    "required": true,
+                    "collection": true,
+                    "of": "ContactSummary",
+                    "derived": true,
+                    "description": "Resumo dos canais de contato vinculados por HasContact; um contato é um registro, nunca um texto neste documento.",
+                    "title": "Contatos"
+                  }
+                },
+                "description": "O que todo registro tem, qualquer que seja o subtipo."
+              },
+              "person": {
+                "type": "object",
+                "owner": "platform",
+                "fields": {
+                  "privacyConsent": {
+                    "type": "object",
+                    "of": "PrivacyConsent",
+                    "description": "Consentimento LGPD/GDPR; obrigatório para residentes no Brasil ou na UE.",
+                    "title": "Consentimento de privacidade"
+                  }
+                },
+                "description": "Dados de pessoa física do aluno."
+              },
+              "general": {
+                "type": "object",
+                "owner": "organization",
+                "open": true,
+                "description": "Campos promovidos pela organização quando mais de um módulo precisou; o módulo lê e não declara o esquema."
+              },
+              "mensalidadesAcademia": {
+                "type": "object",
+                "owner": "module",
+                "fields": {
+                  "active": {
+                    "type": "boolean",
+                    "derived": true,
+                    "title": "Aluno ativo",
+                    "description": "Verdadeiro quando o aluno possui uma matrícula ativa, ou seja, não cancelada; é o aluno que recebe a mensalidade do mês."
+                  },
+                  "delinquent": {
+                    "type": "boolean",
+                    "derived": true,
+                    "title": "Inadimplente",
+                    "description": "Verdadeiro quando o aluno possui ao menos uma mensalidade vencida, isto é, não paga após o vencimento."
+                  },
+                  "blocked": {
+                    "type": "boolean",
+                    "derived": true,
+                    "title": "Bloqueado",
+                    "description": "Verdadeiro quando o aluno possui duas ou mais mensalidades vencidas; o aluno bloqueado não pode entrar até regularizar os pagamentos."
+                  }
+                },
+                "description": "Espaço próprio do módulo mensalidadesAcademia. Vazio: matrícula, mensalidades e pagamentos são entidades próprias do módulo, e a situação de inadimplência e bloqueio é derivada das mensalidades."
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "schemaVersion": "2026-09-17-ns5-ontology-v3.1",
+      "moduleName": "mensalidadesAcademia",
+      "entityId": "Plan",
+      "title": "Plano",
+      "description": "Plano de mensalidade da academia — mensal, trimestral ou anual — com valor e dia de vencimento.",
+      "displayField": "name",
+      "relationships": {
+        "matriculasDoPlano": {
+          "relationshipId": "matriculasDoPlano",
+          "to": "Enrollment",
+          "via": "Enrollment.planId",
+          "cardinality": "1:N",
+          "title": "Matrículas do plano",
+          "description": "Matrículas realizadas neste plano.",
+          "mode": "fk",
+          "required": true
+        }
+      },
+      "capabilities": {
+        "read.byId": "Lê um plano pelo id, para a matrícula e a mensalidade mostrarem nome, periodicidade, valor e dia de vencimento.",
+        "locate.byColumn": "Lista os planos filtrados por periodicidade, para a recepção escolher o plano ao matricular um aluno.",
+        "locate.byText": "Busca planos pelo nome digitado, para localizar um plano na lista.",
+        "count": "Conta os planos que um filtro seleciona, para o cabeçalho da lista de planos.",
+        "create": "Cria um novo plano, para a gerência cadastrar a oferta de mensalidade da academia.",
+        "update": "Altera nome, periodicidade, valor ou dia de vencimento de um plano existente.",
+        "delete": "Remove um plano que a academia não oferece mais."
+      },
+      "rules": [],
+      "writer": "crud",
+      "kind": "entity",
+      "class": "supporting",
+      "storage": {
+        "target": "moduleDatabase",
+        "table": "mensalidadesacademia_plan",
+        "kind": "relational"
+      },
+      "record": {
+        "fields": {
+          "id": {
+            "type": "uuid",
+            "required": true,
+            "derived": true,
+            "indexed": true,
+            "title": "Id"
+          },
+          "version": {
+            "type": "integer",
+            "required": true,
+            "derived": true
+          },
+          "name": {
+            "type": "string",
+            "required": true,
+            "indexed": true,
+            "title": "Nome",
+            "description": "Nome do plano, como 'Plano Mensal' ou 'Plano Anual'.",
+            "maxLength": 120
+          },
+          "periodicity": {
+            "type": "enum",
+            "required": true,
+            "indexed": true,
+            "values": [
+              {
+                "value": "mensal",
+                "title": "Mensal"
+              },
+              {
+                "value": "trimestral",
+                "title": "Trimestral"
+              },
+              {
+                "value": "anual",
+                "title": "Anual"
+              }
+            ],
+            "title": "Periodicidade",
+            "description": "Frequência de cobrança do plano: mensal, trimestral ou anual."
+          },
+          "details": {
+            "type": "object",
+            "required": true,
+            "title": "Detalhes",
+            "description": "Valor e dia de vencimento do plano — dados exibidos, sem filtro.",
+            "fields": {
+              "value": {
+                "type": "money",
+                "required": true,
+                "title": "Valor",
+                "description": "Valor da mensalidade cobrada do aluno neste plano."
+              },
+              "dueDay": {
+                "type": "integer",
+                "required": true,
+                "title": "Dia de vencimento",
+                "description": "Dia do mês em que a mensalidade vence.",
+                "min": 1,
+                "max": 31
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "schemaVersion": "2026-09-17-ns5-ontology-v3.1",
+      "moduleName": "mensalidadesAcademia",
+      "entityId": "Enrollment",
+      "title": "Matrícula",
+      "description": "Matrícula de um aluno em um plano a partir de uma data; ao ser cancelada, encerra a geração de mensalidades futuras.",
+      "displayField": "studentId",
+      "relationships": {
+        "student": {
+          "relationshipId": "matriculas",
+          "to": "Student",
+          "via": "Enrollment.studentId",
+          "cardinality": "N:1",
+          "title": "Aluno",
+          "description": "Matrícula do aluno na academia; uma matrícula pertence a um aluno.",
+          "mode": "fk",
+          "direction": "to",
+          "required": true
+        },
+        "plan": {
+          "relationshipId": "matriculasDoPlano",
+          "to": "Plan",
+          "via": "Enrollment.planId",
+          "cardinality": "N:1",
+          "title": "Plano",
+          "description": "Plano contratado na matrícula.",
+          "mode": "fk",
+          "direction": "to",
+          "required": true
+        },
+        "monthlyFees": {
+          "relationshipId": "mensalidades",
+          "to": "MonthlyFee",
+          "via": "MonthlyFee.enrollmentId",
+          "cardinality": "1:N",
+          "title": "Mensalidades",
+          "description": "Mensalidades geradas para a matrícula.",
+          "mode": "fk",
+          "required": true
+        }
+      },
+      "capabilities": {
+        "read.byId": "Lê uma matrícula quando o id já é conhecido; usado nas telas de detalhe e nas operações que já carregaram a matrícula.",
+        "locate.byColumn": "Lista matrículas filtradas por aluno, plano, situação ou data de início, ordenadas e paginadas; usado pela recepção para localizar a matrícula de um aluno.",
+        "locate.byText": "Encontra matrículas cujo texto digitado aparece em alguma coluna; usado na busca da lista de matrículas.",
+        "count": "Conta as matrículas que um filtro encontra, ignorando a paginação; usado no painel da gerência.",
+        "listByForeignKey": "Lista as matrículas que apontam para um aluno ou para um plano; usado nas telas do aluno e do plano.",
+        "create": "Cria a matrícula do aluno no plano a partir da data informada; usado pela recepção ao matricular.",
+        "update": "Altera parte da matrícula; usado pela recepção para corrigir dados da matrícula.",
+        "transition": "Cancela a matrícula, movendo-a para cancelada e encerrando a geração de mensalidades futuras; usado pela recepção.",
+        "read.mdmRecord": "Lê o registro mestre do aluno (nome, documento, contato) por trás da matrícula; usado em toda tela que mostra o aluno matriculado."
+      },
+      "rules": [
+        "cancelOnlyActive"
+      ],
+      "kind": "entity",
+      "class": "core",
+      "storage": {
+        "target": "moduleDatabase",
+        "table": "mensalidadesacademia_enrollment",
+        "kind": "relational"
+      },
+      "record": {
+        "fields": {
+          "id": {
+            "type": "uuid",
+            "required": true,
+            "derived": true,
+            "indexed": true,
+            "title": "Id"
+          },
+          "version": {
+            "type": "integer",
+            "required": true,
+            "derived": true
+          },
+          "studentId": {
+            "type": "record",
+            "required": true,
+            "indexed": true,
+            "to": [
+              "Student"
+            ],
+            "title": "Aluno",
+            "description": "Aluno matriculado na academia; a matrícula aponta para o registro mestre da pessoa."
+          },
+          "planId": {
+            "type": "record",
+            "required": true,
+            "indexed": true,
+            "to": [
+              "Plan"
+            ],
+            "title": "Plano",
+            "description": "Plano contratado na matrícula (mensal, trimestral ou anual), com valor e dia de vencimento."
+          },
+          "status": {
+            "type": "enum",
+            "required": true,
+            "indexed": true,
+            "filledBy": "system",
+            "values": [
+              {
+                "value": "active",
+                "title": "Ativa"
+              },
+              {
+                "value": "cancelled",
+                "title": "Cancelada"
+              }
+            ],
+            "title": "Situação",
+            "description": "Situação da matrícula; ao ser cancelada, a matrícula deixa de gerar mensalidades futuras."
+          },
+          "startDate": {
+            "type": "date",
+            "required": true,
+            "indexed": true,
+            "title": "Data de início",
+            "description": "Data a partir da qual o aluno está matriculado no plano; a geração de mensalidades considera as matrículas ativas a partir desta data."
+          },
+          "details": {
+            "type": "object",
+            "required": true,
+            "title": "Detalhes",
+            "description": "Detalhes complementares da matrícula.",
+            "fields": {
+              "cancelDate": {
+                "type": "date",
+                "filledBy": "system",
+                "title": "Data de cancelamento",
+                "description": "Data em que a matrícula foi cancelada; preenchida pelo sistema quando o cancelamento é realizado."
+              },
+              "cancelReason": {
+                "type": "text",
+                "title": "Motivo do cancelamento",
+                "description": "Motivo informado pela recepção ao cancelar a matrícula."
+              }
+            }
+          }
+        }
+      },
+      "lifecycleStates": [
+        {
+          "state": "active",
+          "reachedBy": "actor"
+        },
+        {
+          "state": "cancelled",
+          "reachedBy": "actor"
+        }
+      ],
+      "transitions": [
+        {
+          "transitionId": "cancel",
+          "from": [
+            "active"
+          ],
+          "to": "cancelled",
+          "by": [
+            "recepcao"
+          ],
+          "description": "Encerra a matrícula, interrompendo a geração de mensalidades futuras.",
+          "payload": [
+            "details.cancelReason"
+          ],
+          "ruleRefs": [
+            "cancelOnlyActive"
+          ]
+        }
+      ]
+    },
+    {
+      "schemaVersion": "2026-09-17-ns5-ontology-v3.1",
+      "moduleName": "mensalidadesAcademia",
+      "entityId": "MonthlyFee",
+      "title": "Mensalidade",
+      "description": "Mensalidade do mês gerada para uma matrícula ativa, com o valor do plano e o vencimento; fica vencida se não paga após o vencimento.",
+      "displayField": "reference",
+      "relationships": {
+        "enrollment": {
+          "relationshipId": "mensalidades",
+          "to": "Enrollment",
+          "via": "MonthlyFee.enrollmentId",
+          "cardinality": "N:1",
+          "title": "Matrícula",
+          "description": "Matrícula que originou a mensalidade; determina o aluno e o plano.",
+          "mode": "fk",
+          "direction": "to",
+          "required": true
+        },
+        "payment": {
+          "relationshipId": "pagamentoDaMensalidade",
+          "to": "Payment",
+          "via": "Payment.monthlyFeeId",
+          "cardinality": "1:1",
+          "title": "Pagamento",
+          "description": "Pagamento que baixa a mensalidade; ausente enquanto a mensalidade está em aberto.",
+          "mode": "fk"
+        }
+      },
+      "capabilities": {
+        "read.byId": "Lê uma mensalidade pelo id já conhecido; findOne por id na tabela; usada pela recepção e pela gerência ao conferir uma mensalidade localizada.",
+        "locate.byColumn": "Lista mensalidades filtrando por colunas indexadas — matrícula, mês de referência, vencimento; findMany com where e orderBy; usada pela recepção para encontrar a mensalidade do aluno.",
+        "count": "Conta as mensalidades que atendem a um filtro, ignorando a página; count() com o mesmo where; usada no painel de recebimento.",
+        "listByForeignKey": "Lista as mensalidades de uma matrícula; findMany({ where: { enrollmentId } }); usada pela recepção ao acompanhar a situação do aluno.",
+        "create": "Gera uma nova mensalidade para uma matrícula ativa, com o valor do plano e o vencimento; insert({ record }); usada pela gerência ao gerar as mensalidades do mês.",
+        "update": "Ajusta parte de uma mensalidade, como vencimento ou valor; update({ where, patch }); usada pela gerência para corrigir uma mensalidade.",
+        "delete": "Remove fisicamente uma mensalidade gerada por engano; delete({ where }); usada pela gerência.",
+        "uniqueKey": "Recusa uma segunda mensalidade da mesma matrícula no mesmo mês de referência; índice único sobre (enrollmentId, referenceMonth); imposto pelo motor na escrita.",
+        "sequence.next": "Emite o próximo número da referência da mensalidade; mdm_number_sequence com chave mensalidadesAcademia.MonthlyFee; usada na geração.",
+        "transaction": "Gera todas as mensalidades do mês em uma única transação, tudo ou nada; runInTransaction; usada pela gerência para não gerar parcialmente.",
+        "comment": "Deixa uma nota na mensalidade, por exemplo um acordo de negociação; mdm_comment ancorado na linha; usada pela recepção e pela gerência.",
+        "attach.document": "Anexa um arquivo à mensalidade, como um comprovante ou acordo; mdm_attachment ancorado na linha; usada pela recepção e pela gerência."
+      },
+      "rules": [
+        "uniqueMonthlyFeePerEnrollment",
+        "overdueWhenUnpaidPastDue",
+        "paidWhenPaymentRegistered"
+      ],
+      "kind": "entity",
+      "class": "core",
+      "storage": {
+        "target": "moduleDatabase",
+        "table": "mensalidadesacademia_monthlyfee",
+        "kind": "relational"
+      },
+      "record": {
+        "fields": {
+          "id": {
+            "type": "uuid",
+            "required": true,
+            "derived": true,
+            "indexed": true,
+            "title": "Id"
+          },
+          "version": {
+            "type": "integer",
+            "required": true,
+            "derived": true
+          },
+          "enrollmentId": {
+            "type": "record",
+            "required": true,
+            "indexed": true,
+            "filledBy": "system",
+            "to": [
+              "Enrollment"
+            ],
+            "title": "Matrícula",
+            "description": "Matrícula da qual a mensalidade foi gerada; determina o aluno e o plano."
+          },
+          "reference": {
+            "type": "string",
+            "required": true,
+            "unique": true,
+            "indexed": true,
+            "filledBy": "system",
+            "title": "Referência",
+            "description": "Número da mensalidade, emitido pela sequência de números no momento da geração."
+          },
+          "referenceMonth": {
+            "type": "string",
+            "required": true,
+            "indexed": true,
+            "title": "Mês de referência",
+            "description": "Mês (competência) ao qual a mensalidade se refere, no formato AAAA-MM; informado pela gerência ao gerar as mensalidades do mês.",
+            "pattern": "^\\d{4}-\\d{2}$"
+          },
+          "dueDate": {
+            "type": "date",
+            "required": true,
+            "indexed": true,
+            "filledBy": "system",
+            "title": "Vencimento",
+            "description": "Data de vencimento, calculada a partir do dia de vencimento do plano e do mês de referência."
+          },
+          "details": {
+            "type": "object",
+            "required": true,
+            "filledBy": "system",
+            "title": "Detalhes",
+            "description": "Documento JSONB com o que é apenas exibido; guarda o valor da mensalidade.",
+            "fields": {
+              "value": {
+                "type": "money",
+                "required": true,
+                "filledBy": "system",
+                "title": "Valor",
+                "description": "Valor da mensalidade, copiado do valor do plano no momento da geração."
+              },
+              "situation": {
+                "type": "enum",
+                "derived": true,
+                "title": "Situação",
+                "description": "Situação da mensalidade, calculada na leitura: aberta quando não há pagamento e o vencimento ainda não chegou; vencida quando não há pagamento e o vencimento já passou; paga quando há pagamento registrado.",
+                "values": [
+                  {
+                    "value": "open",
+                    "title": "Em aberto",
+                    "description": "Sem pagamento e vencimento ainda não vencido."
+                  },
+                  {
+                    "value": "overdue",
+                    "title": "Vencida",
+                    "description": "Sem pagamento e vencimento anterior a hoje."
+                  },
+                  {
+                    "value": "paid",
+                    "title": "Paga",
+                    "description": "Com pagamento registrado."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "uniqueKeys": [
+        [
+          "enrollmentId",
+          "referenceMonth"
+        ]
+      ]
+    },
+    {
+      "schemaVersion": "2026-09-17-ns5-ontology-v3.1",
+      "moduleName": "mensalidadesAcademia",
+      "entityId": "Payment",
+      "title": "Pagamento",
+      "description": "Pagamento registrado para uma mensalidade, com data, valor e forma, baixando a mensalidade.",
+      "displayField": "paidAt",
+      "relationships": {
+        "pagamentoDaMensalidade": {
+          "relationshipId": "pagamentoDaMensalidade",
+          "to": "MonthlyFee",
+          "via": "Payment.monthlyFeeId",
+          "cardinality": "1:1",
+          "title": "Mensalidade",
+          "description": "Pagamento que baixa a mensalidade; uma mensalidade em aberto ainda não possui pagamento.",
+          "mode": "fk",
+          "direction": "to"
+        }
+      },
+      "capabilities": {
+        "create": "Registra um pagamento com data, valor e forma, baixando a mensalidade; usado pela recepção ao receber o valor do aluno.",
+        "read.byId": "Lê um pagamento quando o id já é conhecido; usado pela recepção ao conferir um pagamento já registrado.",
+        "locate.byColumn": "Lista pagamentos filtrados por data ou por mensalidade; usado pela recepção e pela gerência ao acompanhar os recebimentos.",
+        "listByForeignKey": "Lista os pagamentos que apontam para uma mensalidade; usado ao abrir a mensalidade para ver sua baixa.",
+        "count": "Conta os pagamentos que um filtro seleciona; usado pela gerência para totalizar os recebimentos no painel.",
+        "uniqueKey": "Recusa uma segunda baixa para a mesma mensalidade, garantindo um único pagamento por mensalidade.",
+        "update": "Corrige um pagamento registrado com erro; usado pela recepção para ajustar data, valor ou forma.",
+        "attach.document": "Anexa o comprovante do pagamento; usado pela recepção para guardar o recibo junto do pagamento."
+      },
+      "rules": [
+        "valorPagamentoPositivo"
+      ],
+      "kind": "entity",
+      "class": "event",
+      "storage": {
+        "target": "moduleDatabase",
+        "table": "mensalidadesacademia_payment",
+        "kind": "relational"
+      },
+      "record": {
+        "fields": {
+          "id": {
+            "type": "uuid",
+            "required": true,
+            "derived": true,
+            "indexed": true,
+            "title": "Id"
+          },
+          "version": {
+            "type": "integer",
+            "required": true,
+            "derived": true
+          },
+          "monthlyFeeId": {
+            "type": "record",
+            "required": true,
+            "indexed": true,
+            "to": [
+              "MonthlyFee"
+            ],
+            "title": "Mensalidade",
+            "description": "A mensalidade que este pagamento baixa; uma mensalidade em aberto ainda não possui pagamento."
+          },
+          "paidAt": {
+            "type": "timestamp",
+            "required": true,
+            "indexed": true,
+            "title": "Data do pagamento",
+            "description": "Data em que o pagamento foi realizado."
+          },
+          "details": {
+            "type": "object",
+            "required": true,
+            "title": "Detalhes",
+            "description": "Valor e forma do pagamento.",
+            "fields": {
+              "amount": {
+                "type": "money",
+                "required": true,
+                "title": "Valor",
+                "description": "Valor pago, correspondente ao valor da mensalidade."
+              },
+              "form": {
+                "type": "enum",
+                "required": true,
+                "values": [
+                  {
+                    "value": "pix",
+                    "title": "Pix"
+                  },
+                  {
+                    "value": "cash",
+                    "title": "Dinheiro"
+                  },
+                  {
+                    "value": "credit",
+                    "title": "Cartão de crédito"
+                  },
+                  {
+                    "value": "debit",
+                    "title": "Cartão de débito"
+                  },
+                  {
+                    "value": "transfer",
+                    "title": "Transferência"
+                  }
+                ],
+                "title": "Forma de pagamento",
+                "description": "Como o pagamento foi feito."
+              }
+            }
+          }
+        }
+      },
+      "uniqueKeys": [
+        [
+          "monthlyFeeId"
+        ]
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "relationshipId": "matriculas",
+      "from": "Student",
+      "to": "Enrollment",
+      "type": "oneToMany",
+      "required": true,
+      "mode": "fk",
+      "description": "Matrículas do aluno na academia.",
+      "field": "Enrollment.studentId"
+    },
+    {
+      "relationshipId": "matriculasDoPlano",
+      "from": "Plan",
+      "to": "Enrollment",
+      "type": "oneToMany",
+      "required": true,
+      "mode": "fk",
+      "description": "Matrículas realizadas em um plano.",
+      "field": "Enrollment.planId"
+    },
+    {
+      "relationshipId": "mensalidades",
+      "from": "Enrollment",
+      "to": "MonthlyFee",
+      "type": "oneToMany",
+      "required": true,
+      "mode": "fk",
+      "description": "Mensalidades geradas para a matrícula.",
+      "field": "MonthlyFee.enrollmentId"
+    },
+    {
+      "relationshipId": "pagamentoDaMensalidade",
+      "from": "MonthlyFee",
+      "to": "Payment",
+      "type": "oneToOne",
+      "required": false,
+      "mode": "fk",
+      "description": "Pagamento que baixa a mensalidade; uma mensalidade em aberto ainda não possui pagamento.",
+      "field": "Payment.monthlyFeeId"
+    }
+  ],
+  "removedOrphans": [],
+  "liftedAggregateEntities": [],
+  "normalizations": [
+    {
+      "kind": "derivedFromPlatform",
+      "entityId": "Student",
+      "detail": "roleTag mensalidadesAcademia.Student; source /_102034_/l4/ontology/mdm.defs.ts"
+    },
+    {
+      "kind": "derivedFromPlatform",
+      "entityId": "Plan",
+      "detail": "storage.table mensalidadesacademia_plan"
+    },
+    {
+      "kind": "derivedFromPlatform",
+      "entityId": "Enrollment",
+      "detail": "storage.table mensalidadesacademia_enrollment"
+    },
+    {
+      "kind": "derivedFromPlatform",
+      "entityId": "MonthlyFee",
+      "detail": "storage.table mensalidadesacademia_monthlyfee"
+    },
+    {
+      "kind": "derivedFromPlatform",
+      "entityId": "Payment",
+      "detail": "storage.table mensalidadesacademia_payment"
+    },
+    {
+      "kind": "derivedFromPlatform",
+      "entityId": "Student",
+      "detail": "record.fields.id, record.fields.version"
+    },
+    {
+      "kind": "tightened",
+      "entityId": "Student",
+      "detail": "Student.details.identification.subtype.values"
+    },
+    {
+      "kind": "tightened",
+      "entityId": "Student",
+      "detail": "Student.details.identification.docType.values"
+    },
+    {
+      "kind": "derivedFromPlatform",
+      "entityId": "Student",
+      "detail": "record.fields.details.mensalidadesAcademia.fields.active.derived (derived[])"
+    },
+    {
+      "kind": "derivedFromPlatform",
+      "entityId": "Student",
+      "detail": "record.fields.details.mensalidadesAcademia.fields.delinquent.derived (derived[])"
+    },
+    {
+      "kind": "derivedFromPlatform",
+      "entityId": "Student",
+      "detail": "record.fields.details.mensalidadesAcademia.fields.blocked.derived (derived[])"
+    },
+    {
+      "kind": "derivedFromPlatform",
+      "entityId": "Plan",
+      "detail": "record.fields.id, record.fields.version"
+    },
+    {
+      "kind": "derivedFromPlatform",
+      "entityId": "Enrollment",
+      "detail": "record.fields.id, record.fields.version"
+    },
+    {
+      "kind": "derivedFromPlatform",
+      "entityId": "MonthlyFee",
+      "detail": "record.fields.id, record.fields.version"
+    },
+    {
+      "kind": "derivedFromPlatform",
+      "entityId": "MonthlyFee",
+      "detail": "record.fields.details.fields.situation.derived (derived[])"
+    },
+    {
+      "kind": "derivedFromPlatform",
+      "entityId": "Payment",
+      "detail": "record.fields.id, record.fields.version"
+    }
+  ]
+}

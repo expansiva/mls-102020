@@ -1,0 +1,365 @@
+{
+  "journeys": [
+    {
+      "schemaVersion": "2026-09-10-ns5-journey-v1",
+      "journeyId": "enrollStudent",
+      "business": {
+        "actorRef": "recepcao",
+        "title": "Matricular aluno em plano",
+        "goal": "Matricular um aluno em um plano a partir de uma data",
+        "entry": {
+          "mode": "contextOrLookup"
+        },
+        "steps": [
+          {
+            "stepId": "locateStudent",
+            "kind": "locate",
+            "entity": "Student",
+            "title": "Localizar aluno",
+            "description": "Encontra o aluno pelo documento ou nome; se não existir, é cadastrado na matrícula."
+          },
+          {
+            "stepId": "inspectPlan",
+            "kind": "inspect",
+            "entity": "Plan",
+            "title": "Escolher plano",
+            "description": "Confere os planos disponíveis, com periodicidade, valor e dia de vencimento."
+          },
+          {
+            "stepId": "createEnrollment",
+            "kind": "act",
+            "entity": "Enrollment",
+            "effect": "create",
+            "title": "Matricular aluno",
+            "description": "Cria a matrícula do aluno no plano escolhido a partir da data informada."
+          }
+        ],
+        "outcome": {
+          "statement": "O aluno fica matriculado no plano a partir da data informada e passa a receber mensalidades.",
+          "evidence": [
+            "Matrícula ativa com o plano e a data de início registrados."
+          ]
+        }
+      }
+    },
+    {
+      "schemaVersion": "2026-09-10-ns5-journey-v1",
+      "journeyId": "registerPayment",
+      "business": {
+        "actorRef": "recepcao",
+        "title": "Registrar pagamento",
+        "goal": "Registrar o pagamento de uma mensalidade",
+        "entry": {
+          "mode": "contextOrLookup"
+        },
+        "steps": [
+          {
+            "stepId": "locateMonthlyFee",
+            "kind": "locate",
+            "entity": "MonthlyFee",
+            "title": "Localizar mensalidade",
+            "description": "Encontra a mensalidade do aluno para receber o pagamento."
+          },
+          {
+            "stepId": "inspectMonthlyFee",
+            "kind": "inspect",
+            "entity": "MonthlyFee",
+            "title": "Conferir mensalidade",
+            "description": "Confere o valor, o vencimento e a situação da mensalidade."
+          },
+          {
+            "stepId": "createPayment",
+            "kind": "act",
+            "entity": "Payment",
+            "effect": "create",
+            "title": "Registrar pagamento",
+            "description": "Registra o pagamento com data, valor e forma, baixando a mensalidade."
+          }
+        ],
+        "outcome": {
+          "statement": "O pagamento fica registrado e a mensalidade é baixada.",
+          "evidence": [
+            "Pagamento registrado com data, valor e forma; mensalidade marcada como paga."
+          ]
+        }
+      }
+    },
+    {
+      "schemaVersion": "2026-09-10-ns5-journey-v1",
+      "journeyId": "trackStudentSituation",
+      "business": {
+        "actorRef": "recepcao",
+        "title": "Acompanhar situação do aluno",
+        "goal": "Consultar a situação das mensalidades de um aluno",
+        "entry": {
+          "mode": "contextOrLookup"
+        },
+        "steps": [
+          {
+            "stepId": "locateStudent",
+            "kind": "locate",
+            "entity": "Student",
+            "title": "Localizar aluno",
+            "description": "Encontra o aluno para consultar sua situação."
+          },
+          {
+            "stepId": "inspectMonthlyFees",
+            "kind": "inspect",
+            "entity": "MonthlyFee",
+            "title": "Ver mensalidades do aluno",
+            "description": "Lista as mensalidades do aluno com vencimento, valor e situação."
+          }
+        ],
+        "outcome": {
+          "statement": "A recepção visualiza a situação atual das mensalidades do aluno.",
+          "evidence": [
+            "Relação de mensalidades do aluno com a situação de cada uma."
+          ]
+        }
+      }
+    },
+    {
+      "schemaVersion": "2026-09-10-ns5-journey-v1",
+      "journeyId": "generateMonthlyFees",
+      "business": {
+        "actorRef": "gerencia",
+        "title": "Gerar mensalidades do mês",
+        "goal": "Gerar as mensalidades do mês para todos os alunos ativos",
+        "entry": {
+          "mode": "coldStart"
+        },
+        "steps": [
+          {
+            "stepId": "inspectActiveStudents",
+            "kind": "inspect",
+            "entity": "Student",
+            "title": "Conferir alunos ativos",
+            "description": "Lista os alunos ativos que receberão a mensalidade no mês."
+          },
+          {
+            "stepId": "generateMonthlyFees",
+            "kind": "act",
+            "entity": "MonthlyFee",
+            "effect": "create",
+            "title": "Gerar mensalidades do mês",
+            "description": "Gera uma mensalidade por aluno ativo com o valor do plano e o dia de vencimento."
+          }
+        ],
+        "outcome": {
+          "statement": "Uma mensalidade é gerada para cada aluno ativo, com o valor do plano e o vencimento do mês.",
+          "evidence": [
+            "Mensalidades do mês geradas para todos os alunos ativos."
+          ]
+        }
+      }
+    },
+    {
+      "schemaVersion": "2026-09-10-ns5-journey-v1",
+      "journeyId": "viewCollectionPanel",
+      "business": {
+        "actorRef": "gerencia",
+        "title": "Ver painel de recebimento",
+        "goal": "Acompanhar o total a receber, o total recebido e a situação dos alunos",
+        "entry": {
+          "mode": "coldStart"
+        },
+        "steps": [
+          {
+            "stepId": "inspectCollectionTotals",
+            "kind": "inspect",
+            "entity": "MonthlyFee",
+            "title": "Ver recebimento do mês",
+            "description": "Mostra o total a receber e o total recebido no mês."
+          },
+          {
+            "stepId": "inspectStudentSituation",
+            "kind": "inspect",
+            "entity": "Student",
+            "title": "Ver situação dos alunos",
+            "description": "Mostra a quantidade de alunos ativos, bloqueados e inadimplentes."
+          }
+        ],
+        "outcome": {
+          "statement": "A gerência visualiza o painel com os totais de recebimento e a situação dos alunos.",
+          "evidence": [
+            "Painel com total a receber, total recebido e quantidades de alunos ativos, bloqueados e inadimplentes."
+          ]
+        }
+      }
+    },
+    {
+      "schemaVersion": "2026-09-10-ns5-journey-v1",
+      "journeyId": "cancelEnrollment",
+      "business": {
+        "actorRef": "recepcao",
+        "title": "Cancelar matrícula",
+        "goal": "Cancelar a matrícula do aluno e encerrar a geração de mensalidades futuras",
+        "entry": {
+          "mode": "contextOrLookup"
+        },
+        "steps": [
+          {
+            "stepId": "locateEnrollment",
+            "kind": "locate",
+            "entity": "Enrollment",
+            "title": "Localizar matrícula",
+            "description": "Encontra a matrícula do aluno a ser cancelada."
+          },
+          {
+            "stepId": "inspectEnrollment",
+            "kind": "inspect",
+            "entity": "Enrollment",
+            "title": "Conferir matrícula",
+            "description": "Confere o plano e a situação da matrícula antes de cancelar."
+          },
+          {
+            "stepId": "cancelEnrollment",
+            "kind": "act",
+            "entity": "Enrollment",
+            "effect": "transition",
+            "transitionRef": "cancel",
+            "title": "Cancelar matrícula",
+            "description": "Encerra a matrícula, interrompendo a geração de mensalidades futuras."
+          }
+        ],
+        "outcome": {
+          "statement": "A matrícula é encerrada e o aluno deixa de receber mensalidades futuras.",
+          "evidence": [
+            "Matrícula cancelada; nenhuma mensalidade futura gerada para o aluno."
+          ]
+        }
+      }
+    }
+  ],
+  "systemDecisions": [],
+  "droppedActors": [],
+  "removedOrphans": [],
+  "normalizations": [
+    {
+      "kind": "dropUnknownIcon",
+      "journeyId": "enrollStudent",
+      "stepId": "",
+      "detail": "icon UserPlus is not in the Lucide catalog; dropped."
+    },
+    {
+      "kind": "dropUnknownIcon",
+      "journeyId": "enrollStudent",
+      "stepId": "locateStudent",
+      "detail": "icon Search is not in the Lucide catalog; dropped."
+    },
+    {
+      "kind": "dropUnknownIcon",
+      "journeyId": "enrollStudent",
+      "stepId": "inspectPlan",
+      "detail": "icon Eye is not in the Lucide catalog; dropped."
+    },
+    {
+      "kind": "dropUnknownIcon",
+      "journeyId": "enrollStudent",
+      "stepId": "createEnrollment",
+      "detail": "icon UserPlus is not in the Lucide catalog; dropped."
+    },
+    {
+      "kind": "dropUnknownIcon",
+      "journeyId": "registerPayment",
+      "stepId": "",
+      "detail": "icon CreditCard is not in the Lucide catalog; dropped."
+    },
+    {
+      "kind": "dropUnknownIcon",
+      "journeyId": "registerPayment",
+      "stepId": "locateMonthlyFee",
+      "detail": "icon Search is not in the Lucide catalog; dropped."
+    },
+    {
+      "kind": "dropUnknownIcon",
+      "journeyId": "registerPayment",
+      "stepId": "inspectMonthlyFee",
+      "detail": "icon Eye is not in the Lucide catalog; dropped."
+    },
+    {
+      "kind": "dropUnknownIcon",
+      "journeyId": "registerPayment",
+      "stepId": "createPayment",
+      "detail": "icon CheckCircle is not in the Lucide catalog; dropped."
+    },
+    {
+      "kind": "dropUnknownIcon",
+      "journeyId": "trackStudentSituation",
+      "stepId": "",
+      "detail": "icon ClipboardList is not in the Lucide catalog; dropped."
+    },
+    {
+      "kind": "dropUnknownIcon",
+      "journeyId": "trackStudentSituation",
+      "stepId": "locateStudent",
+      "detail": "icon Search is not in the Lucide catalog; dropped."
+    },
+    {
+      "kind": "dropUnknownIcon",
+      "journeyId": "trackStudentSituation",
+      "stepId": "inspectMonthlyFees",
+      "detail": "icon ListChecks is not in the Lucide catalog; dropped."
+    },
+    {
+      "kind": "dropUnknownIcon",
+      "journeyId": "generateMonthlyFees",
+      "stepId": "",
+      "detail": "icon CalendarPlus is not in the Lucide catalog; dropped."
+    },
+    {
+      "kind": "dropUnknownIcon",
+      "journeyId": "generateMonthlyFees",
+      "stepId": "inspectActiveStudents",
+      "detail": "icon Users is not in the Lucide catalog; dropped."
+    },
+    {
+      "kind": "dropUnknownIcon",
+      "journeyId": "generateMonthlyFees",
+      "stepId": "generateMonthlyFees",
+      "detail": "icon CalendarPlus is not in the Lucide catalog; dropped."
+    },
+    {
+      "kind": "dropUnknownIcon",
+      "journeyId": "viewCollectionPanel",
+      "stepId": "",
+      "detail": "icon LayoutDashboard is not in the Lucide catalog; dropped."
+    },
+    {
+      "kind": "dropUnknownIcon",
+      "journeyId": "viewCollectionPanel",
+      "stepId": "inspectCollectionTotals",
+      "detail": "icon BarChart3 is not in the Lucide catalog; dropped."
+    },
+    {
+      "kind": "dropUnknownIcon",
+      "journeyId": "viewCollectionPanel",
+      "stepId": "inspectStudentSituation",
+      "detail": "icon Users is not in the Lucide catalog; dropped."
+    },
+    {
+      "kind": "dropUnknownIcon",
+      "journeyId": "cancelEnrollment",
+      "stepId": "",
+      "detail": "icon Ban is not in the Lucide catalog; dropped."
+    },
+    {
+      "kind": "dropUnknownIcon",
+      "journeyId": "cancelEnrollment",
+      "stepId": "locateEnrollment",
+      "detail": "icon Search is not in the Lucide catalog; dropped."
+    },
+    {
+      "kind": "dropUnknownIcon",
+      "journeyId": "cancelEnrollment",
+      "stepId": "inspectEnrollment",
+      "detail": "icon Eye is not in the Lucide catalog; dropped."
+    },
+    {
+      "kind": "dropUnknownIcon",
+      "journeyId": "cancelEnrollment",
+      "stepId": "cancelEnrollment",
+      "detail": "icon Ban is not in the Lucide catalog; dropped."
+    }
+  ]
+}

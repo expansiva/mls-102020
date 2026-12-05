@@ -1,0 +1,24 @@
+{
+  "source": "prompt",
+  "at": "2026-12-04T17:14:31.499Z",
+  "request": "Na grant gerenciaEstatisticaPayment, o title passa a ser 'Total recebido no painel' e a description e a description do disclosure passam a ser 'Totais e contagens dos pagamentos, para o total recebido no mês no painel de recebimento.' Nada mais muda.",
+  "taskId": "20261204170956.1001",
+  "changes": [
+    {
+      "file": "access.defs.ts",
+      "jsonPath": "$.grants[grantId=gerenciaEstatisticaPayment].description"
+    },
+    {
+      "file": "access.defs.ts",
+      "jsonPath": "$.grants[grantId=gerenciaEstatisticaPayment].disclosure.description"
+    },
+    {
+      "file": "access.defs.ts",
+      "jsonPath": "$.grants[grantId=gerenciaEstatisticaPayment].title"
+    },
+    {
+      "file": "access.defs.ts",
+      "jsonPath": "$.grants[grantId=gerenciaEstatisticaEnrollment]"
+    }
+  ]
+}

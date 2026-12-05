@@ -7,6 +7,7 @@ import {
   P2_MENU_SCHEMA_VERSION,
   actorAuthorityKey,
   collectBeyondJourneys,
+  hubSelectionPages,
   type MenuOrganismKind,
   type P2GrantView,
   type P2ProcessView,
@@ -147,11 +148,19 @@ export function collectP2NeedsPages(input: P2BuildNeedsInput): PoolNeedsPage[] {
   const processById = new Map(processes.map(process => [process.processId, process]));
 
   const callSets = d2CallSetsByStep(input.connections ?? []);
+  const selectionContext = new Map(hubSelectionPages(menu).map(row => [row.pageId, row.context]));
+  const withSelectionRead = (pageId: string, reads: readonly PoolNeedsRead[], actors: readonly string[]): PoolNeedsRead[] => {
+    const entityId = selectionContext.get(pageId);
+    if (!entityId) return [...reads];
+    const map = new Map(reads.map(read => [read.entity, { ...read, from: [...read.from], derived: [...read.derived] }]));
+    pushRead(map, entityId, '', entityById, grants, actors, sources);
+    return [...map.values()];
+  };
   const out: PoolNeedsPage[] = [];
   for (const page of pages) {
     const actors = actorsOfPage.get(page.id) || [];
     if (homeIds.has(page.id)) {
-      out.push(finishPage(page.id, actors, homeReads(page, actors, beyond, entityById, grants, sources), []));
+      out.push(finishPage(page.id, actors, withSelectionRead(page.id, homeReads(page, actors, beyond, entityById, grants, sources), actors), []));
       continue;
     }
 
@@ -225,7 +234,7 @@ export function collectP2NeedsPages(input: P2BuildNeedsInput): PoolNeedsPage[] {
     const twins = new Map<string, number>();
     for (const write of pageWrites) twins.set(`${write.entity}\0${write.operation}\0${write.transitionRef}`, (twins.get(`${write.entity}\0${write.operation}\0${write.transitionRef}`) ?? 0) + 1);
     for (const write of pageWrites) if ((twins.get(`${write.entity}\0${write.operation}\0${write.transitionRef}`) ?? 0) < 2) delete write.calls;
-    out.push(finishPage(page.id, actors, [...reads.values()], pageWrites));
+    out.push(finishPage(page.id, actors, withSelectionRead(page.id, [...reads.values()], actors), pageWrites));
   }
   if (issues.length) throw new Error([...new Set(issues)].join(' | '));
   return out;

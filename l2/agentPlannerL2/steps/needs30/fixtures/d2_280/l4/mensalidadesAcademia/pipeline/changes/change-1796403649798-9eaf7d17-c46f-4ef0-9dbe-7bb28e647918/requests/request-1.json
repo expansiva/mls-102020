@@ -1,0 +1,6 @@
+{
+  "schemaVersion": "2026-09-20-nr-module-revision-v1",
+  "revision": 1,
+  "request": "Na jornada viewCollectionPanel, a descrição do passo inspectCollectionTotals passa a dizer que o total recebido no mês é a soma dos pagamentos registrados. Nada mais muda.",
+  "createdAt": "2026-12-04T17:00:49.899Z"
+}

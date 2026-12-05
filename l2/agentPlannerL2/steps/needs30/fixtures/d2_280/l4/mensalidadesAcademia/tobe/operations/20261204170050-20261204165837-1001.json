@@ -1,0 +1,16 @@
+{
+  "source": "prompt",
+  "at": "2026-12-04T17:00:50.809Z",
+  "request": "Na jornada viewCollectionPanel, a descrição do passo inspectCollectionTotals passa a dizer que o total recebido no mês é a soma dos pagamentos registrados. Nada mais muda.",
+  "taskId": "20261204165837.1001",
+  "changes": [
+    {
+      "file": "journeys/viewCollectionPanel.defs.ts",
+      "jsonPath": "$.business.steps[stepId=inspectCollectionTotals].description"
+    },
+    {
+      "file": "access.defs.ts",
+      "jsonPath": "$.grants[grantId=gerenciaEstatisticaPayment]"
+    }
+  ]
+}
