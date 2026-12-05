@@ -5,6 +5,7 @@ import {
   actorAuthorityKey,
   collectBeyondJourneys,
   collectRecordsKept,
+  hubSelectionIssues,
   isMechanicalEffectTask,
   isMenuNodeKind,
   isMenuOrganismKind,
@@ -332,6 +333,10 @@ export function validateP2Menu(draft: MenuV2, input: P2MenuGateInput): P2MenuGat
         );
       }
     }
+  }
+
+  for (const issue of hubSelectionIssues(draft, grants, sources.journeys)) {
+    error(issues, issue.code, issue.message);
   }
 
   return { ok: !issues.some(issue => issue.severity === 'error'), issues };

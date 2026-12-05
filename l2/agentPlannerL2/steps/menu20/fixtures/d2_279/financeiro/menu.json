@@ -1,0 +1,259 @@
+{
+  "schemaVersion": "2026-09-20-p2-menu-v2.2",
+  "moduleName": "financeiro",
+  "userLanguage": "pt-BR",
+  "device": "web",
+  "tree": [
+    {
+      "id": "titulos",
+      "kind": "page",
+      "label": "Títulos",
+      "organisms": [
+        {
+          "kind": "list",
+          "text": "Veja os títulos a receber, com pagador, valor, vencimento, origem e situação."
+        },
+        {
+          "kind": "detail",
+          "text": "Abra um título para ver o saldo em aberto, o total recebido, a situação e os dias de atraso."
+        },
+        {
+          "kind": "form",
+          "text": "Receba o título — integral ou parcial — informando o valor e o método de pagamento."
+        },
+        {
+          "kind": "timeline",
+          "text": "Veja quando cada título entrou, vindo da comanda, mensalidade ou ordem de serviço."
+        }
+      ],
+      "action": "new"
+    },
+    {
+      "id": "recebimentos",
+      "kind": "page",
+      "label": "Recebimentos",
+      "organisms": [
+        {
+          "kind": "list",
+          "text": "Veja os recebimentos, com valor, método de pagamento e o título baixado."
+        },
+        {
+          "kind": "detail",
+          "text": "Abra um recebimento para ver os detalhes e se ainda pode ser estornado."
+        },
+        {
+          "kind": "actions",
+          "text": "Estorne um recebimento feito no mesmo dia."
+        }
+      ],
+      "action": "new"
+    },
+    {
+      "id": "painel_recebiveis",
+      "kind": "page",
+      "label": "Painel de recebíveis",
+      "organisms": [
+        {
+          "kind": "summary",
+          "text": "Acompanhe o painel de recebíveis por período e por origem, com os valores a receber, vencidos e recebidos."
+        },
+        {
+          "kind": "highlights",
+          "text": "Veja os destaques do período: títulos em aberto, vencidos e recebimentos recebidos."
+        }
+      ],
+      "action": "new"
+    },
+    {
+      "id": "titulos_vencidos",
+      "kind": "page",
+      "label": "Títulos vencidos",
+      "organisms": [
+        {
+          "kind": "list",
+          "text": "Veja os títulos vencidos, com pagador, valor, vencimento e dias de atraso."
+        },
+        {
+          "kind": "detail",
+          "text": "Abra um título vencido para ver o saldo em aberto, a situação e o total recebido."
+        }
+      ],
+      "action": "new"
+    },
+    {
+      "id": "extrato_pagador",
+      "kind": "hub",
+      "label": "Extrato por pagador",
+      "context": "Pagador",
+      "text": "Escolha o pagador para emitir o extrato com seus títulos e recebimentos.",
+      "children": [
+        {
+          "id": "extrato",
+          "kind": "page",
+          "label": "Extrato",
+          "organisms": [
+            {
+              "kind": "summary",
+              "text": "Veja o resumo do pagador: quantidade de títulos, valor total, valor em aberto, valor vencido, valor recebido e quantidade de recebimentos."
+            },
+            {
+              "kind": "list",
+              "text": "Veja os títulos do pagador, com valor, vencimento e situação."
+            },
+            {
+              "kind": "list",
+              "text": "Veja os recebimentos do pagador, com valor e data."
+            }
+          ],
+          "action": "new"
+        }
+      ],
+      "action": "new"
+    },
+    {
+      "id": "portal_pagador",
+      "kind": "hub",
+      "label": "Meu portal",
+      "context": "Pagador",
+      "text": "Seu portal de pagador, já aberto no seu cadastro. Veja seus títulos e recebimentos e pague com cartão.",
+      "children": [
+        {
+          "id": "meus_titulos",
+          "kind": "page",
+          "label": "Meus títulos",
+          "organisms": [
+            {
+              "kind": "list",
+              "text": "Veja seus títulos, com valor, vencimento, situação e o que já foi pago."
+            },
+            {
+              "kind": "detail",
+              "text": "Abra um título para ver o saldo em aberto e o total recebido."
+            },
+            {
+              "kind": "form",
+              "text": "Pague um título em aberto com cartão."
+            }
+          ],
+          "action": "new"
+        },
+        {
+          "id": "meus_recebimentos",
+          "kind": "page",
+          "label": "Meus recebimentos",
+          "organisms": [
+            {
+              "kind": "list",
+              "text": "Veja seus recebimentos e pagamentos, com valor e data."
+            },
+            {
+              "kind": "detail",
+              "text": "Abra um recebimento para ver os detalhes do pagamento."
+            }
+          ],
+          "action": "new"
+        }
+      ],
+      "action": "new"
+    }
+  ],
+  "authorities": {
+    "actor:caixa": [
+      "titulos",
+      "recebimentos"
+    ],
+    "actor:gerenteFinanceiro": [
+      "painel_recebiveis",
+      "titulos_vencidos",
+      "extrato_pagador",
+      "extrato"
+    ],
+    "actor:pagador": [
+      "portal_pagador",
+      "meus_titulos",
+      "meus_recebimentos"
+    ]
+  },
+  "meta": {
+    "journeys": {
+      "receberTitulo": [
+        "titulos",
+        "recebimentos"
+      ],
+      "estornarRecebimento": [
+        "recebimentos"
+      ],
+      "consultarPainelRecebiveis": [
+        "painel_recebiveis"
+      ],
+      "consultarTitulosVencidos": [
+        "titulos_vencidos"
+      ],
+      "emitirExtrato": [
+        "extrato"
+      ],
+      "consultarMeusTitulos": [
+        "meus_titulos",
+        "meus_recebimentos"
+      ],
+      "pagarTitulo": [
+        "meus_titulos",
+        "meus_recebimentos"
+      ]
+    },
+    "processes": {},
+    "records": {},
+    "placements": [
+      {
+        "journeyId": "receberTitulo",
+        "actorRef": "caixa",
+        "placement": "screenAction",
+        "pageId": "titulos",
+        "reason": "O caixa recebe o título exibido na tela, registrando o recebimento."
+      },
+      {
+        "journeyId": "estornarRecebimento",
+        "actorRef": "caixa",
+        "placement": "screenAction",
+        "pageId": "recebimentos",
+        "reason": "O caixa estorna o recebimento do mesmo dia exibido na tela."
+      },
+      {
+        "journeyId": "consultarPainelRecebiveis",
+        "actorRef": "gerenteFinanceiro",
+        "placement": "menuItem",
+        "pageId": "painel_recebiveis",
+        "reason": "O gerente abre o painel de recebíveis para acompanhar por período e por origem."
+      },
+      {
+        "journeyId": "consultarTitulosVencidos",
+        "actorRef": "gerenteFinanceiro",
+        "placement": "menuItem",
+        "pageId": "titulos_vencidos",
+        "reason": "O gerente abre os títulos vencidos para acompanhar a inadimplência."
+      },
+      {
+        "journeyId": "emitirExtrato",
+        "actorRef": "gerenteFinanceiro",
+        "placement": "menuItem",
+        "pageId": "extrato",
+        "reason": "O gerente escolhe o pagador e emite o extrato com seus títulos e recebimentos."
+      },
+      {
+        "journeyId": "consultarMeusTitulos",
+        "actorRef": "pagador",
+        "placement": "menuItem",
+        "pageId": "meus_titulos",
+        "reason": "O pagador abre 'Meus títulos' no portal e vê seus títulos e recebimentos."
+      },
+      {
+        "journeyId": "pagarTitulo",
+        "actorRef": "pagador",
+        "placement": "screenAction",
+        "pageId": "meus_titulos",
+        "reason": "O pagador paga com cartão o título em aberto exibido na tela."
+      }
+    ],
+    "removed": []
+  }
+}

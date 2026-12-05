@@ -1,0 +1,228 @@
+{
+  "schemaVersion": "2026-09-20-p2-menu-v2.2",
+  "moduleName": "comandaRestaurante",
+  "userLanguage": "pt-BR",
+  "device": "web",
+  "tree": [
+    {
+      "id": "inicio_garcom",
+      "kind": "page",
+      "label": "Início",
+      "organisms": [
+        {
+          "kind": "highlights",
+          "text": "Acompanhe as mesas ocupadas e o total das comandas abertas."
+        }
+      ],
+      "action": "new"
+    },
+    {
+      "id": "mesas",
+      "kind": "hub",
+      "label": "Mesas",
+      "context": "Table",
+      "text": "Escolha a mesa para abrir a comanda ou ver o que está sendo consumido.",
+      "children": [
+        {
+          "id": "comanda",
+          "kind": "page",
+          "label": "Comanda",
+          "organisms": [
+            {
+              "kind": "list",
+              "text": "Veja os itens já lançados na comanda da mesa."
+            },
+            {
+              "kind": "form",
+              "text": "Lance um item do cardápio com quantidade e observação."
+            },
+            {
+              "kind": "actions",
+              "text": "Abra ou continue a comanda da mesa e cancele um item lançado por engano."
+            },
+            {
+              "kind": "summary",
+              "text": "Confira o total da comanda."
+            }
+          ],
+          "action": "new"
+        }
+      ],
+      "action": "new"
+    },
+    {
+      "id": "inicio_caixa",
+      "kind": "page",
+      "label": "Início",
+      "organisms": [
+        {
+          "kind": "highlights",
+          "text": "Acompanhe as comandas abertas e o total de cada uma."
+        }
+      ],
+      "action": "new"
+    },
+    {
+      "id": "comandas",
+      "kind": "hub",
+      "label": "Comandas abertas",
+      "context": "Tab",
+      "text": "Escolha a comanda aberta para conferir o total e encerrar.",
+      "children": [
+        {
+          "id": "fechar_comanda",
+          "kind": "page",
+          "label": "Fechar comanda",
+          "organisms": [
+            {
+              "kind": "summary",
+              "text": "Confira o total da comanda e os subtotais dos itens."
+            },
+            {
+              "kind": "detail",
+              "text": "Veja os itens consumidos."
+            },
+            {
+              "kind": "form",
+              "text": "Aplique desconto e registre a forma de pagamento."
+            },
+            {
+              "kind": "actions",
+              "text": "Encerre a comanda e libere a mesa."
+            }
+          ],
+          "action": "new"
+        }
+      ],
+      "action": "new"
+    },
+    {
+      "id": "inicio_gerente",
+      "kind": "page",
+      "label": "Início",
+      "organisms": [
+        {
+          "kind": "highlights",
+          "text": "Acompanhe as mesas ocupadas do salão."
+        }
+      ],
+      "action": "new"
+    },
+    {
+      "id": "mesas_gerente",
+      "kind": "page",
+      "label": "Mesas",
+      "organisms": [
+        {
+          "kind": "list",
+          "text": "Veja todas as mesas do salão com a situação de cada uma (livre ou ocupada)."
+        },
+        {
+          "kind": "form",
+          "text": "Cadastre uma nova mesa ou edite uma mesa existente."
+        }
+      ],
+      "action": "new"
+    },
+    {
+      "id": "cardapio_gerente",
+      "kind": "page",
+      "label": "Cardápio",
+      "organisms": [
+        {
+          "kind": "list",
+          "text": "Veja os itens do cardápio com nome e preço."
+        },
+        {
+          "kind": "form",
+          "text": "Cadastre um novo item do cardápio ou edite um item existente."
+        }
+      ],
+      "action": "new"
+    }
+  ],
+  "authorities": {
+    "actor:garcom": [
+      "inicio_garcom",
+      "mesas"
+    ],
+    "actor:caixa": [
+      "inicio_caixa",
+      "comandas"
+    ],
+    "actor:gerente": [
+      "inicio_gerente",
+      "mesas_gerente",
+      "cardapio_gerente"
+    ]
+  },
+  "meta": {
+    "journeys": {
+      "openTabAndAddItems": [
+        "comanda"
+      ],
+      "cancelTabItem": [
+        "comanda"
+      ],
+      "closeTab": [
+        "fechar_comanda"
+      ],
+      "gerenteCadastraEditaMesas": [
+        "mesas_gerente"
+      ],
+      "gerenteCadastraEditaMenuItems": [
+        "cardapio_gerente"
+      ],
+      "garcomVerMesasEAbrirComanda": [
+        "comanda"
+      ]
+    },
+    "processes": {},
+    "records": {},
+    "placements": [
+      {
+        "journeyId": "openTabAndAddItems",
+        "actorRef": "garcom",
+        "placement": "screenAction",
+        "pageId": "comanda",
+        "reason": "Ao escolher uma mesa, o garçom abre a comanda e lança os itens consumidos na tela da comanda."
+      },
+      {
+        "journeyId": "cancelTabItem",
+        "actorRef": "garcom",
+        "placement": "screenAction",
+        "pageId": "comanda",
+        "reason": "Na tela da comanda, o garçom revisa os itens lançados e cancela um item por engano."
+      },
+      {
+        "journeyId": "garcomVerMesasEAbrirComanda",
+        "actorRef": "garcom",
+        "placement": "screenAction",
+        "pageId": "comanda",
+        "reason": "Ao escolher uma mesa, o garçom confere a situação da mesa e abre ou continua a comanda na tela da comanda."
+      },
+      {
+        "journeyId": "closeTab",
+        "actorRef": "caixa",
+        "placement": "screenAction",
+        "pageId": "fechar_comanda",
+        "reason": "Na tela de fechamento, o caixa confere o total, aplica desconto, registra o pagamento e encerra a comanda."
+      },
+      {
+        "journeyId": "gerenteCadastraEditaMesas",
+        "actorRef": "gerente",
+        "placement": "listWithAdd",
+        "pageId": "mesas_gerente",
+        "reason": "O gerente administra as mesas do salão na lista, com o botão para cadastrar e editar."
+      },
+      {
+        "journeyId": "gerenteCadastraEditaMenuItems",
+        "actorRef": "gerente",
+        "placement": "listWithAdd",
+        "pageId": "cardapio_gerente",
+        "reason": "O gerente administra os itens do cardápio na lista, com o botão para cadastrar e editar."
+      }
+    ],
+    "removed": []
+  }
+}

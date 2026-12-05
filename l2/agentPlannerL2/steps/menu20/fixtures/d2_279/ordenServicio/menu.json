@@ -1,0 +1,218 @@
+{
+  "schemaVersion": "2026-09-20-p2-menu-v2.2",
+  "moduleName": "ordenServicio",
+  "userLanguage": "es",
+  "device": "web",
+  "tree": [
+    {
+      "id": "inicio_recepcionista",
+      "kind": "page",
+      "label": "Inicio",
+      "organisms": [
+        {
+          "kind": "inbox",
+          "text": "Órdenes de servicio pendientes de entrega y finalización, y nuevas órdenes por abrir al recibir un aparato."
+        }
+      ],
+      "action": "new"
+    },
+    {
+      "id": "inicio_tecnico",
+      "kind": "page",
+      "label": "Inicio",
+      "organisms": [
+        {
+          "kind": "inbox",
+          "text": "Órdenes de servicio pendientes de diagnóstico y presupuesto, y órdenes por reparar."
+        }
+      ],
+      "action": "new"
+    },
+    {
+      "id": "inicio_cliente",
+      "kind": "page",
+      "label": "Inicio",
+      "organisms": [
+        {
+          "kind": "inbox",
+          "text": "Presupuestos de tus órdenes de servicio pendientes de aprobar o rechazar."
+        }
+      ],
+      "action": "new"
+    },
+    {
+      "id": "clientes",
+      "kind": "hub",
+      "label": "Clientes",
+      "context": "Cliente",
+      "text": "Elige un cliente para ver sus órdenes o abrir una nueva. Para el cliente, se abre con su propia cuenta ya seleccionada.",
+      "children": [
+        {
+          "id": "ordenes_del_cliente",
+          "kind": "page",
+          "label": "Órdenes de servicio del cliente",
+          "organisms": [
+            {
+              "kind": "list",
+              "text": "Órdenes de servicio de este cliente, con su número y estado."
+            },
+            {
+              "kind": "form",
+              "text": "Abrir una nueva orden de servicio: registra el cliente, el aparato, el defecto informado y las fotos."
+            }
+          ],
+          "action": "new"
+        },
+        {
+          "id": "mis_ordenes",
+          "kind": "page",
+          "label": "Mis órdenes",
+          "organisms": [
+            {
+              "kind": "list",
+              "text": "Tus órdenes de servicio, con número, estado, diagnóstico y valor del presupuesto."
+            },
+            {
+              "kind": "detail",
+              "text": "Detalle de la orden: estado, diagnóstico y valor del presupuesto."
+            },
+            {
+              "kind": "actions",
+              "text": "Aprobar o rechazar el presupuesto de la orden."
+            }
+          ],
+          "action": "new"
+        }
+      ],
+      "action": "new"
+    },
+    {
+      "id": "ordenes_servicio",
+      "kind": "hub",
+      "label": "Órdenes de servicio",
+      "context": "OrdenServicio",
+      "text": "Elige una orden de servicio para diagnosticarla, presupuestarla, repararla o entregarla.",
+      "children": [
+        {
+          "id": "orden",
+          "kind": "page",
+          "label": "Orden de servicio",
+          "organisms": [
+            {
+              "kind": "detail",
+              "text": "Datos de la orden: cliente, aparato, defecto informado, diagnóstico, piezas, presupuesto y estado."
+            },
+            {
+              "kind": "form",
+              "text": "Registrar el diagnóstico, las piezas necesarias con costo interno y el valor del presupuesto; registrar el trabajo de reparación realizado."
+            },
+            {
+              "kind": "actions",
+              "text": "Marcar la orden como lista; entregar el aparato al cliente y finalizar la orden."
+            }
+          ],
+          "action": "new"
+        }
+      ],
+      "action": "new"
+    }
+  ],
+  "authorities": {
+    "actor:recepcionista": [
+      "inicio_recepcionista",
+      "clientes",
+      "ordenes_del_cliente",
+      "ordenes_servicio",
+      "orden"
+    ],
+    "actor:tecnico": [
+      "inicio_tecnico",
+      "ordenes_servicio",
+      "orden"
+    ],
+    "actor:cliente": [
+      "inicio_cliente",
+      "clientes",
+      "mis_ordenes"
+    ]
+  },
+  "meta": {
+    "journeys": {
+      "abrirOrden": [
+        "ordenes_del_cliente"
+      ],
+      "entregarOrden": [
+        "orden"
+      ],
+      "analizarPresupuestar": [
+        "orden"
+      ],
+      "repararOrden": [
+        "orden"
+      ],
+      "decidirPresupuesto": [
+        "mis_ordenes"
+      ],
+      "verOrdenes": [
+        "mis_ordenes"
+      ]
+    },
+    "processes": {
+      "ordenServicio": [
+        "ordenes_del_cliente",
+        "orden",
+        "mis_ordenes"
+      ],
+      "reparacionAprobada": [
+        "mis_ordenes",
+        "orden"
+      ]
+    },
+    "records": {},
+    "placements": [
+      {
+        "journeyId": "abrirOrden",
+        "actorRef": "recepcionista",
+        "placement": "listWithAdd",
+        "pageId": "ordenes_del_cliente",
+        "reason": "El recepcionista administra las órdenes del cliente y abre una nueva desde la lista con el botón '+'."
+      },
+      {
+        "journeyId": "entregarOrden",
+        "actorRef": "recepcionista",
+        "placement": "screenAction",
+        "pageId": "orden",
+        "reason": "El recepcionista entrega el aparato y finaliza la orden que tiene abierta en la pantalla."
+      },
+      {
+        "journeyId": "analizarPresupuestar",
+        "actorRef": "tecnico",
+        "placement": "screenAction",
+        "pageId": "orden",
+        "reason": "El técnico registra el diagnóstico y el presupuesto sobre la orden mostrada."
+      },
+      {
+        "journeyId": "repararOrden",
+        "actorRef": "tecnico",
+        "placement": "screenAction",
+        "pageId": "orden",
+        "reason": "El técnico registra la reparación y marca la orden como lista sobre la orden mostrada."
+      },
+      {
+        "journeyId": "decidirPresupuesto",
+        "actorRef": "cliente",
+        "placement": "screenAction",
+        "pageId": "mis_ordenes",
+        "reason": "El cliente aprueba o rechaza el presupuesto de la orden que está viendo en el portal."
+      },
+      {
+        "journeyId": "verOrdenes",
+        "actorRef": "cliente",
+        "placement": "screenAction",
+        "pageId": "mis_ordenes",
+        "reason": "El cliente consulta el listado y el detalle de sus propias órdenes en el portal."
+      }
+    ],
+    "removed": []
+  }
+}

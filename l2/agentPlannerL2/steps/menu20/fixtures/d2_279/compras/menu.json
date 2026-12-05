@@ -1,0 +1,344 @@
+{
+  "schemaVersion": "2026-09-20-p2-menu-v2.2",
+  "moduleName": "compras",
+  "userLanguage": "pt-BR",
+  "device": "web",
+  "tree": [
+    {
+      "id": "inicio_comprador",
+      "kind": "page",
+      "label": "Início",
+      "organisms": [
+        {
+          "kind": "highlights",
+          "text": "Confira a situação, os atrasos e os totais dos pedidos e veja quais estimativas foram escolhidas na autorização."
+        },
+        {
+          "kind": "inbox",
+          "text": "Abra as solicitações que você começou e ainda precisa completar ou enviar."
+        }
+      ],
+      "icon": "house",
+      "action": "new"
+    },
+    {
+      "id": "painel_compras",
+      "kind": "page",
+      "label": "Painel de compras",
+      "organisms": [
+        {
+          "kind": "summary",
+          "text": "Selecione o período e, se quiser, um fornecedor. Veja as solicitações aguardando autorização, os pedidos em aberto e atrasados e o total comprado por fornecedor, com o mês atual como período inicial."
+        },
+        {
+          "kind": "highlights",
+          "text": "Consulte a situação e o total dos pedidos em destaque e, nas solicitações já autorizadas, veja qual estimativa foi escolhida."
+        },
+        {
+          "kind": "inbox",
+          "text": "Abra as solicitações que aguardam sua análise e decisão."
+        }
+      ],
+      "icon": "layout-dashboard",
+      "action": "new"
+    },
+    {
+      "id": "fornecedores",
+      "kind": "page",
+      "label": "Fornecedores",
+      "organisms": [
+        {
+          "kind": "list",
+          "text": "Busque fornecedores por CNPJ ou razão social e use o botão de adicionar quando não encontrar o cadastro."
+        },
+        {
+          "kind": "detail",
+          "text": "Confira o CNPJ, a razão social, o contato e os produtos com preço combinado do fornecedor selecionado."
+        },
+        {
+          "kind": "form",
+          "text": "Informe o CNPJ, a razão social e o contato para cadastrar um fornecedor."
+        },
+        {
+          "kind": "actions",
+          "text": "Abra os produtos e preços do fornecedor selecionado para cadastrar um produto e seu preço combinado."
+        }
+      ],
+      "icon": "building-2",
+      "action": "new"
+    },
+    {
+      "id": "catalogo_fornecedor",
+      "kind": "hub",
+      "label": "Produtos e preços",
+      "context": "Fornecedor",
+      "text": "Escolha um fornecedor para consultar os produtos que ele fornece e cadastrar preços combinados.",
+      "children": [
+        {
+          "id": "produtos_precos_fornecedor",
+          "kind": "page",
+          "label": "Produtos do fornecedor",
+          "organisms": [
+            {
+              "kind": "detail",
+              "text": "Confirme a razão social e o CNPJ do fornecedor selecionado antes de cadastrar o produto."
+            },
+            {
+              "kind": "list",
+              "text": "Veja os produtos vinculados ao fornecedor e seus preços combinados."
+            },
+            {
+              "kind": "form",
+              "text": "Selecione um produto já registrado e informe o preço combinado com este fornecedor."
+            },
+            {
+              "kind": "actions",
+              "text": "Salve o vínculo do produto com o fornecedor e o preço informado."
+            }
+          ],
+          "icon": "tags",
+          "action": "new"
+        }
+      ],
+      "action": "new"
+    },
+    {
+      "id": "solicitacoes_comprador",
+      "kind": "page",
+      "label": "Solicitações de compra",
+      "organisms": [
+        {
+          "kind": "list",
+          "text": "Pesquise solicitações por produto, fornecedor, situação e período. Use o botão de adicionar para abrir uma nova solicitação."
+        },
+        {
+          "kind": "form",
+          "text": "Busque e selecione um produto já registrado e informe a quantidade, a justificativa e a data em que precisa dele."
+        },
+        {
+          "kind": "actions",
+          "text": "Envie a solicitação; se faltar algum dado obrigatório, corrija-o antes de prosseguir."
+        },
+        {
+          "kind": "detail",
+          "text": "Confira os dados da solicitação e até três estimativas, com fornecedor, preço unitário, moeda, prazo de entrega, fonte e data da pesquisa. Veja qual opção foi escolhida na autorização ou o motivo da rejeição."
+        },
+        {
+          "kind": "timeline",
+          "text": "Acompanhe a validação no envio, o registro das estimativas pesquisadas na web e nos cadastros e compras anteriores, a decisão e o link para o pedido gerado após a autorização. A pesquisa não autoriza nem faz a compra."
+        }
+      ],
+      "icon": "clipboard-list",
+      "action": "new"
+    },
+    {
+      "id": "solicitacoes_gerente",
+      "kind": "page",
+      "label": "Solicitações de compra",
+      "organisms": [
+        {
+          "kind": "list",
+          "text": "Pesquise solicitações por produto, fornecedor, situação e período ou filtre pelas que aguardam autorização."
+        },
+        {
+          "kind": "detail",
+          "text": "Confira o produto, a quantidade, a justificativa, a data necessária e até três estimativas com fornecedor, preço unitário, moeda, prazo de entrega, fonte e data da pesquisa. Se já houver decisão, confira a opção escolhida ou o motivo da rejeição."
+        },
+        {
+          "kind": "timeline",
+          "text": "Acompanhe o envio, a validação, o registro das estimativas pesquisadas na web e nos cadastros e compras anteriores, a decisão e o link para o pedido gerado após a autorização. A pesquisa não autoriza nem faz a compra."
+        },
+        {
+          "kind": "actions",
+          "text": "Autorize a solicitação escolhendo uma das estimativas ou rejeite informando o motivo."
+        }
+      ],
+      "icon": "clipboard-check",
+      "action": "new"
+    },
+    {
+      "id": "pedidos_compra",
+      "kind": "page",
+      "label": "Pedidos de compra",
+      "organisms": [
+        {
+          "kind": "list",
+          "text": "Pesquise pedidos por produto, fornecedor, situação e período e identifique os que estão atrasados."
+        },
+        {
+          "kind": "detail",
+          "text": "Confira fornecedor, produto, quantidade, preço unitário, total, previsão de entrega, situação e indicação de atraso."
+        },
+        {
+          "kind": "timeline",
+          "text": "Veja quando o pedido foi gerado automaticamente e qual solicitação autorizada e opção escolhida lhe deram origem."
+        }
+      ],
+      "icon": "shopping-cart",
+      "action": "new"
+    },
+    {
+      "id": "pedidos_almoxarife",
+      "kind": "page",
+      "label": "Pedidos e recebimentos",
+      "organisms": [
+        {
+          "kind": "summary",
+          "text": "Veja a situação dos pedidos, quais estão atrasados e o total de cada pedido."
+        },
+        {
+          "kind": "alerts",
+          "text": "Abra o pedido pelo lembrete da data prevista de entrega ou pelo lembrete diário de atraso enquanto houver quantidade pendente."
+        },
+        {
+          "kind": "list",
+          "text": "Localize o pedido que chegou e veja as entregas previstas, em atraso ou parcialmente recebidas."
+        },
+        {
+          "kind": "detail",
+          "text": "Confira fornecedor, produto, quantidade pedida, quantidade já recebida e saldo a receber, previsão de entrega, situação, atraso e total."
+        },
+        {
+          "kind": "form",
+          "text": "Informe a data e a quantidade efetivamente recebida para registrar uma entrega total ou parcial."
+        },
+        {
+          "kind": "actions",
+          "text": "Confirme o recebimento no pedido para dar entrada no estoque apenas da quantidade recebida."
+        },
+        {
+          "kind": "timeline",
+          "text": "Acompanhe a geração automática do pedido, os lembretes de entrega, os recebimentos registrados e as respectivas entradas no estoque."
+        }
+      ],
+      "icon": "package-check",
+      "action": "new"
+    }
+  ],
+  "authorities": {
+    "actor:comprador": [
+      "inicio_comprador",
+      "solicitacoes_comprador",
+      "pedidos_compra",
+      "fornecedores",
+      "catalogo_fornecedor"
+    ],
+    "actor:gerenteCompras": [
+      "painel_compras",
+      "solicitacoes_gerente",
+      "pedidos_compra"
+    ],
+    "actor:almoxarife": [
+      "pedidos_almoxarife"
+    ]
+  },
+  "meta": {
+    "journeys": {
+      "cadastrarFornecedor": [
+        "fornecedores"
+      ],
+      "cadastrarProdutoFornecedor": [
+        "fornecedores",
+        "produtos_precos_fornecedor"
+      ],
+      "abrirSolicitacaoCompra": [
+        "solicitacoes_comprador"
+      ],
+      "decidirSolicitacaoCompra": [
+        "painel_compras",
+        "solicitacoes_gerente"
+      ],
+      "registrarRecebimento": [
+        "pedidos_almoxarife"
+      ],
+      "pesquisarComprasComprador": [
+        "solicitacoes_comprador",
+        "pedidos_compra"
+      ],
+      "pesquisarComprasGerente": [
+        "solicitacoes_gerente",
+        "pedidos_compra"
+      ],
+      "verPainelCompras": [
+        "painel_compras"
+      ]
+    },
+    "processes": {
+      "fluxoSolicitacaoCompra": [
+        "inicio_comprador",
+        "solicitacoes_comprador",
+        "painel_compras",
+        "solicitacoes_gerente"
+      ],
+      "gerarPedidoCompra": [
+        "solicitacoes_comprador",
+        "solicitacoes_gerente",
+        "pedidos_compra",
+        "pedidos_almoxarife"
+      ],
+      "acompanharEntregaPedido": [
+        "pedidos_almoxarife"
+      ]
+    },
+    "records": {},
+    "placements": [
+      {
+        "journeyId": "cadastrarFornecedor",
+        "actorRef": "comprador",
+        "placement": "listWithAdd",
+        "pageId": "fornecedores",
+        "reason": "O comprador confere se o fornecedor já existe antes de usar o botão de adicionar na própria lista."
+      },
+      {
+        "journeyId": "cadastrarProdutoFornecedor",
+        "actorRef": "comprador",
+        "placement": "screenAction",
+        "pageId": "fornecedores",
+        "reason": "O comprador cadastra o produto e o preço combinado a partir do fornecedor que acabou de conferir."
+      },
+      {
+        "journeyId": "abrirSolicitacaoCompra",
+        "actorRef": "comprador",
+        "placement": "listWithAdd",
+        "pageId": "solicitacoes_comprador",
+        "reason": "O comprador abre uma nova solicitação pelo botão de adicionar na lista que já usa para acompanhar as compras."
+      },
+      {
+        "journeyId": "decidirSolicitacaoCompra",
+        "actorRef": "gerenteCompras",
+        "placement": "screenAction",
+        "pageId": "solicitacoes_gerente",
+        "reason": "O gerente autoriza ou rejeita depois de conferir a solicitação e suas estimativas na mesma tela."
+      },
+      {
+        "journeyId": "registrarRecebimento",
+        "actorRef": "almoxarife",
+        "placement": "screenAction",
+        "pageId": "pedidos_almoxarife",
+        "reason": "O almoxarife registra o recebimento no pedido que conferiu, inclusive quando só parte da entrega chegou."
+      },
+      {
+        "journeyId": "pesquisarComprasComprador",
+        "actorRef": "comprador",
+        "placement": "screenAction",
+        "pageId": "solicitacoes_comprador",
+        "reason": "O comprador começa pelos filtros da lista de solicitações ou usa os mesmos critérios na lista de pedidos."
+      },
+      {
+        "journeyId": "pesquisarComprasGerente",
+        "actorRef": "gerenteCompras",
+        "placement": "screenAction",
+        "pageId": "solicitacoes_gerente",
+        "reason": "O gerente usa os filtros das listas de solicitações e pedidos sem precisar de uma tela de pesquisa separada."
+      },
+      {
+        "journeyId": "verPainelCompras",
+        "actorRef": "gerenteCompras",
+        "placement": "menuItem",
+        "pageId": "painel_compras",
+        "reason": "O gerente abre diretamente o painel para consultar os indicadores consolidados, sem precisar selecionar uma solicitação ou um pedido."
+      }
+    ],
+    "removed": []
+  }
+}

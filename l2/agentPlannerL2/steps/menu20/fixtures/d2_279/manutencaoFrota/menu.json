@@ -1,0 +1,224 @@
+{
+  "schemaVersion": "2026-09-20-p2-menu-v2.2",
+  "moduleName": "manutencaoFrota",
+  "userLanguage": "pt-BR",
+  "device": "web",
+  "tree": [
+    {
+      "id": "inicio",
+      "kind": "page",
+      "label": "Início",
+      "organisms": [
+        {
+          "kind": "summary",
+          "text": "Veja a quilometragem atual e o km previsto para a próxima preventiva dos veículos que você pode consultar: os atribuídos a você, se for motorista, ou os da organização, se for gestor."
+        },
+        {
+          "kind": "highlights",
+          "text": "Identifique quais desses veículos já passaram do km previsto para a próxima preventiva."
+        }
+      ],
+      "icon": "house",
+      "action": "new"
+    },
+    {
+      "id": "meus_veiculos",
+      "kind": "hub",
+      "label": "Meus veículos",
+      "context": "Veiculo",
+      "text": "Escolha um dos veículos atribuídos a você para conferir os dados ou registrar um abastecimento.",
+      "children": [
+        {
+          "id": "veiculo_atribuido",
+          "kind": "page",
+          "label": "Dados e abastecimento",
+          "organisms": [
+            {
+              "kind": "list",
+              "text": "Localize pela placa um veículo atribuído a você e selecione-o para ver os dados."
+            },
+            {
+              "kind": "detail",
+              "text": "Confira a placa, o modelo, o ano, a quilometragem atual, o km previsto para a próxima preventiva e se a preventiva está em atraso."
+            },
+            {
+              "kind": "actions",
+              "text": "Registre um abastecimento para o veículo selecionado."
+            },
+            {
+              "kind": "form",
+              "text": "Informe a data, os litros, o valor e o km no painel e salve o abastecimento do veículo selecionado."
+            }
+          ],
+          "icon": "truck",
+          "action": "new"
+        }
+      ],
+      "action": "new"
+    },
+    {
+      "id": "manutencao_por_veiculo",
+      "kind": "hub",
+      "label": "Manutenção por veículo",
+      "context": "Veiculo",
+      "text": "Escolha um veículo da organização para consultar sua preventiva, cadastrar o plano ou abrir uma ordem de manutenção.",
+      "children": [
+        {
+          "id": "preventiva_veiculo",
+          "kind": "page",
+          "label": "Plano e avisos de preventiva",
+          "organisms": [
+            {
+              "kind": "list",
+              "text": "Localize um veículo da frota pela placa ou filtre a lista por preventiva em atraso."
+            },
+            {
+              "kind": "detail",
+              "text": "Confira a placa, o modelo, o ano, a quilometragem atual, o km previsto para a próxima preventiva e o aviso quando esse limite for ultrapassado. Consulte também a periodicidade do plano cadastrado."
+            },
+            {
+              "kind": "actions",
+              "text": "Cadastre o plano preventivo ou abra uma ordem para o veículo selecionado quando a manutenção vencer ou houver defeito."
+            },
+            {
+              "kind": "form",
+              "text": "Defina a periodicidade do plano preventivo em quilômetros ou em meses e salve para o veículo selecionado."
+            }
+          ],
+          "icon": "wrench",
+          "action": "new"
+        }
+      ],
+      "action": "new"
+    },
+    {
+      "id": "ordens_manutencao",
+      "kind": "page",
+      "label": "Ordens de manutenção",
+      "organisms": [
+        {
+          "kind": "list",
+          "text": "Localize as ordens da organização e filtre pelas que ainda estão abertas."
+        },
+        {
+          "kind": "detail",
+          "text": "Confira o veículo, a oficina, a descrição, o custo e as datas de entrada e saída da ordem, conforme já registradas."
+        },
+        {
+          "kind": "form",
+          "text": "Ao abrir uma ordem a partir de um veículo, confirme o veículo já selecionado e informe a oficina, a descrição, a data de entrada e o custo, se já for conhecido. Para registrar a saída, selecione a ordem aberta e informe a data de saída e o custo final."
+        }
+      ],
+      "icon": "clipboard-list",
+      "action": "new"
+    },
+    {
+      "id": "cadastro_veiculos",
+      "kind": "page",
+      "label": "Cadastro de veículos",
+      "organisms": [
+        {
+          "kind": "list",
+          "text": "Consulte os veículos cadastrados na organização e selecione um para editar."
+        },
+        {
+          "kind": "actions",
+          "text": "Adicione um veículo, edite seus dados ou atualize os motoristas atribuídos a ele."
+        },
+        {
+          "kind": "form",
+          "text": "Cadastre ou atualize a placa, o modelo e o ano do veículo e escolha os motoristas responsáveis na lista de usuários da organização."
+        }
+      ],
+      "icon": "truck",
+      "action": "new"
+    }
+  ],
+  "authorities": {
+    "actor:motorista": [
+      "inicio",
+      "meus_veiculos"
+    ],
+    "actor:gestor": [
+      "inicio",
+      "manutencao_por_veiculo",
+      "ordens_manutencao",
+      "cadastro_veiculos"
+    ]
+  },
+  "meta": {
+    "journeys": {
+      "verVeiculosAtribuidos": [
+        "veiculo_atribuido"
+      ],
+      "registrarAbastecimento": [
+        "veiculo_atribuido"
+      ],
+      "cadastrarPlanoManutencao": [
+        "preventiva_veiculo"
+      ],
+      "abrirOrdemManutencao": [
+        "preventiva_veiculo",
+        "ordens_manutencao"
+      ],
+      "acompanharAvisosPreventiva": [
+        "preventiva_veiculo"
+      ],
+      "registrarSaidaOficina": [
+        "ordens_manutencao"
+      ]
+    },
+    "processes": {},
+    "records": {
+      "Motorista": [],
+      "Veiculo": [
+        "cadastro_veiculos"
+      ]
+    },
+    "placements": [
+      {
+        "journeyId": "verVeiculosAtribuidos",
+        "actorRef": "motorista",
+        "placement": "screenAction",
+        "pageId": "veiculo_atribuido",
+        "reason": "O motorista seleciona um veículo da lista de atribuídos para consultar seus dados na própria tela."
+      },
+      {
+        "journeyId": "registrarAbastecimento",
+        "actorRef": "motorista",
+        "placement": "screenAction",
+        "pageId": "veiculo_atribuido",
+        "reason": "O motorista confere a quilometragem e registra o abastecimento para o veículo já selecionado."
+      },
+      {
+        "journeyId": "cadastrarPlanoManutencao",
+        "actorRef": "gestor",
+        "placement": "screenAction",
+        "pageId": "preventiva_veiculo",
+        "reason": "O gestor define a periodicidade do plano para o veículo que já está consultando."
+      },
+      {
+        "journeyId": "abrirOrdemManutencao",
+        "actorRef": "gestor",
+        "placement": "screenAction",
+        "pageId": "preventiva_veiculo",
+        "reason": "O gestor confere o plano e os avisos do veículo selecionado e abre a ordem sem precisar selecionar o veículo novamente."
+      },
+      {
+        "journeyId": "acompanharAvisosPreventiva",
+        "actorRef": "gestor",
+        "placement": "screenAction",
+        "pageId": "preventiva_veiculo",
+        "reason": "O gestor filtra a lista por preventiva em atraso e consulta o aviso e o plano do veículo encontrado."
+      },
+      {
+        "journeyId": "registrarSaidaOficina",
+        "actorRef": "gestor",
+        "placement": "screenAction",
+        "pageId": "ordens_manutencao",
+        "reason": "O gestor localiza uma ordem aberta e informa a data de saída e o custo final na própria ordem."
+      }
+    ],
+    "removed": []
+  }
+}
