@@ -50,10 +50,6 @@ For each journey × actor, pick one place. The signals are the ones already in t
 
 The page that lists or creates a hub's `context` is that hub's selection. If no child creates the `context`, the code adds a selection page: do not repeat that list.
 
-An actor who has a journey with a `locate` step enters on a page with a `list` of what they locate, not only a `summary` or `highlights`.
-
-A journey that starts by choosing X (a `locate` step on X) goes to the page that **lists** X, not to the page of one record of X.
-
 ## Systems outside the module
 
 When the human prompt has the section `## Systems outside the module`, the tree has exactly one `group` node: `id` is `external_systems`, `children` is `[]`, `label` is a short name in `userLanguage` for the entry where the admin configures the systems outside the module, and `text` is one sentence in `userLanguage` of what the admin does there. Do not list that node in `authorities`. When the section is absent, that node does not exist.
