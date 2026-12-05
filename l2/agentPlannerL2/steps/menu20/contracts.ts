@@ -8,6 +8,7 @@ import {
 import {
   collectP2WorkspaceCandidates,
   isDdmEntity,
+  type P2JourneyView,
   type P2L4Sources,
   type P2WorkspaceCandidate,
 } from '/_102020_/l2/agentPlannerL2/steps/workspaces20/contracts.js';
@@ -371,21 +372,27 @@ export function buildP2MenuFile(input: {
   userLanguage: string;
   draft: MenuV2;
   device?: P2MenuDevice;
+  /** When both are set, a selection page is inserted for a marked hub. */
+  grants?: readonly P2GrantView[];
+  journeys?: readonly P2JourneyView[];
 }): PoolMenuFile {
   const device = input.device || P2_MENU_DEVICE;
   const ready = readReadyL2Manifest(input.moduleName, device);
+  const draft = input.grants !== undefined && input.journeys !== undefined
+    ? ensureHubSelection(input.draft, input.grants, input.journeys)
+    : input.draft;
   return {
     schemaVersion: P2_MENU_SCHEMA_VERSION,
     moduleName: input.moduleName,
     userLanguage: input.userLanguage,
     device,
-    tree: stampAllNew(input.draft.tree, ready),
-    authorities: input.draft.authorities,
+    tree: stampAllNew(draft.tree, ready),
+    authorities: draft.authorities,
     meta: {
-      journeys: input.draft.meta.journeys,
-      processes: input.draft.meta.processes,
-      records: input.draft.meta.records,
-      ...(input.draft.meta.placements !== undefined ? { placements: input.draft.meta.placements } : {}),
+      journeys: draft.meta.journeys,
+      processes: draft.meta.processes,
+      records: draft.meta.records,
+      ...(draft.meta.placements !== undefined ? { placements: draft.meta.placements } : {}),
       removed: [],
     },
   };
@@ -404,11 +411,245 @@ export function menuActionCounts(file: PoolMenuFile): Record<MenuAction, number>
   return counts;
 }
 
+/**
+ * A hub whose context is E gets a selection page when it has an "a escolher"
+ * actor, at least one child with `actsOnChosen`, and no child that creates E.
+ * "Creates E" is a journey step `act`/`create` on E whose journey already
+ * points at that child. It is skipped when every "a escolher" actor already
+ * reaches a page outside the hub that a journey with `locate` on E points at.
+ * The new page is also listed on the authority of an actor who receives those
+ * children one by one.
+ */
+function ensureHubSelection(
+  draft: MenuV2,
+  grants: readonly P2GrantView[],
+  journeys: readonly P2JourneyView[],
+): MenuV2 {
+  const journeyById = new Map(journeys.map(journey => [journey.journeyId, journey]));
+  const taken = new Set<string>();
+  collectNodeIds(draft.tree, taken);
+  const journeysOut: Record<string, string[]> = {};
+  for (const [journeyId, pages] of Object.entries(draft.meta.journeys)) {
+    journeysOut[journeyId] = [...pages];
+  }
+  const authorities: Record<string, string[]> = {};
+  for (const [key, ids] of Object.entries(draft.authorities)) authorities[key] = [...ids];
+
+  const walk = (nodes: readonly MenuNode[]): MenuNode[] => nodes.map(node => {
+    if (node.kind === 'page') return node;
+    const children = walk(node.children);
+    if (node.kind !== 'hub') return { ...node, children };
+    const entity = node.context;
+    const childPages = pageIdsOf(children);
+    const creates = [...childPages].some(pageId => pageCreatesEntity(pageId, entity, journeysOut, journeyById));
+    const marked = markedPageIds(children);
+    const choosers = chooserActors(node, children, draft, grants);
+    if (creates || !marked.length || !choosers.length) return { ...node, children };
+    const reachable = actorReachableIds(draft);
+    if (choosers.every(actor => actorHasOutsideLocate(actor, entity, childPages, reachable, journeysOut, journeyById))) {
+      return { ...node, children };
+    }
+    const id = nextSelectionId(node.id, taken);
+    taken.add(id);
+    const page: MenuPageNode = {
+      id,
+      kind: 'page',
+      label: node.label,
+      organisms: [{ kind: 'list', text: node.text }],
+    };
+    for (const actor of choosers) {
+      const key = actorAuthorityKey(actor);
+      const list = authorities[key];
+      if (!list || list.includes(node.id) || list.includes(id)) continue;
+      if (!list.some(pageId => childPages.has(pageId))) continue;
+      list.push(id);
+    }
+    for (const [journeyId, pages] of Object.entries(journeysOut)) {
+      const journey = journeyById.get(journeyId);
+      if (!journey) continue;
+      const locates = journey.steps.some(step => step.kind === 'locate' && step.entity === entity);
+      if (!locates || !pages.some(pageId => childPages.has(pageId))) continue;
+      if (!pages.includes(id)) journeysOut[journeyId] = [id, ...pages];
+    }
+    return { ...node, children: [page, ...children] };
+  });
+
+  const tree = walk(draft.tree);
+  return { ...draft, tree, authorities, meta: { ...draft.meta, journeys: journeysOut } };
+}
+
+/** Model error: a marked child of an "a escolher" hub that no selection reaches for that actor. */
+export function hubSelectionIssues(
+  draft: MenuV2,
+  grants: readonly P2GrantView[],
+  journeys: readonly P2JourneyView[],
+): Array<{ code: string; message: string }> {
+  const next = ensureHubSelection(structuredClone(draft), grants, journeys);
+  const journeyById = new Map(journeys.map(journey => [journey.journeyId, journey]));
+  const issues: Array<{ code: string; message: string }> = [];
+  const reachable = actorReachableIds(next);
+  const visit = (nodes: readonly MenuNode[]) => {
+    for (const node of nodes) {
+      if (node.kind === 'page') continue;
+      if (node.kind === 'hub') {
+        const marked = markedPageIds(node.children);
+        const choosers = chooserActors(node, node.children, next, grants);
+        if (marked.length && choosers.length) {
+          const selection = new Set<string>();
+          for (const pageId of pageIdsOf(node.children)) {
+            if (pageCreatesEntity(pageId, node.context, next.meta.journeys, journeyById) || pageId.startsWith(`${node.id}_selecao`)) {
+              selection.add(pageId);
+            }
+          }
+          const hubPages = pageIdsOf(node.children);
+          for (const actor of choosers) {
+            const seen = reachable.get(actor) || new Set<string>();
+            if (!marked.some(pageId => seen.has(pageId))) continue;
+            if ([...selection].some(pageId => seen.has(pageId))) continue;
+            if (actorHasOutsideLocate(actor, node.context, hubPages, reachable, next.meta.journeys, journeyById)) continue;
+            issues.push({
+              code: 'P2_MENU_HUB_NO_SELECTION',
+              message: `P2_MENU_HUB_NO_SELECTION: hub ${node.id} (context ${node.context}) has no selection page reachable by actor ${actor}.`,
+            });
+          }
+        }
+      }
+      visit(node.children);
+    }
+  };
+  visit(next.tree);
+  return issues;
+}
+
+function markedPageIds(nodes: readonly MenuNode[]): string[] {
+  const ids: string[] = [];
+  const walk = (list: readonly MenuNode[]) => {
+    for (const node of list) {
+      if (node.kind === 'page') {
+        if ((node as MenuPageNode & { actsOnChosen?: boolean }).actsOnChosen === true) ids.push(node.id);
+      } else walk(node.children);
+    }
+  };
+  walk(nodes);
+  return ids;
+}
+
+/** The actor reaches a page outside the hub that a journey with `locate` on E already lists. */
+function actorHasOutsideLocate(
+  actor: string,
+  entity: string,
+  hubPages: ReadonlySet<string>,
+  reachable: ReadonlyMap<string, ReadonlySet<string>>,
+  journeys: Record<string, string[]>,
+  journeyById: ReadonlyMap<string, P2JourneyView>,
+): boolean {
+  const seen = reachable.get(actor);
+  if (!seen) return false;
+  for (const [journeyId, pages] of Object.entries(journeys)) {
+    const journey = journeyById.get(journeyId);
+    if (!journey?.steps.some(step => step.kind === 'locate' && step.entity === entity)) continue;
+    if (pages.some(pageId => !hubPages.has(pageId) && seen.has(pageId))) return true;
+  }
+  return false;
+}
+
+/** Actors who reach the hub or one of its pages, minus those with own+anchor on the context. */
+function chooserActors(
+  hub: MenuHubNode,
+  children: readonly MenuNode[],
+  draft: MenuV2,
+  grants: readonly P2GrantView[],
+): string[] {
+  const inside = new Set<string>([hub.id, ...pageIdsOf(children)]);
+  collectNodeIds(children, inside);
+  const reachable = actorReachableIds(draft);
+  const actors: string[] = [];
+  for (const [actor, ids] of reachable) {
+    let hits = false;
+    for (const id of ids) {
+      if (inside.has(id)) { hits = true; break; }
+    }
+    if (!hits) continue;
+    const own = grants.some(grant =>
+      grant.actorRef === actor
+      && grant.dataScope.mode === 'own'
+      && grant.dataScope.anchorEntity === hub.context);
+    if (!own) actors.push(actor);
+  }
+  return actors;
+}
+
+function pageCreatesEntity(
+  pageId: string,
+  entity: string,
+  journeys: Record<string, string[]>,
+  journeyById: ReadonlyMap<string, P2JourneyView>,
+): boolean {
+  for (const [journeyId, pages] of Object.entries(journeys)) {
+    if (!pages.includes(pageId)) continue;
+    const journey = journeyById.get(journeyId);
+    if (!journey) continue;
+    if (journey.steps.some(step => step.kind === 'act' && step.effect === 'create' && step.entity === entity)) return true;
+  }
+  return false;
+}
+
+function actorReachableIds(draft: MenuV2): Map<string, Set<string>> {
+  const byId = new Map<string, MenuNode>();
+  const index = (nodes: readonly MenuNode[]) => {
+    for (const node of nodes) {
+      byId.set(node.id, node);
+      if (node.kind !== 'page') index(node.children);
+    }
+  };
+  index(draft.tree);
+  const out = new Map<string, Set<string>>();
+  for (const [key, nodeIds] of Object.entries(draft.authorities)) {
+    const match = ACTOR_KEY.exec(key);
+    if (!match) continue;
+    const ids = new Set<string>();
+    for (const id of nodeIds) {
+      const node = byId.get(id);
+      if (node) collectNodeIds([node], ids);
+    }
+    out.set(match[1], ids);
+  }
+  return out;
+}
+
+function pageIdsOf(nodes: readonly MenuNode[]): Set<string> {
+  const ids = new Set<string>();
+  const walk = (list: readonly MenuNode[]) => {
+    for (const node of list) {
+      if (node.kind === 'page') ids.add(node.id);
+      else walk(node.children);
+    }
+  };
+  walk(nodes);
+  return ids;
+}
+
+function collectNodeIds(nodes: readonly MenuNode[], into: Set<string>): void {
+  for (const node of nodes) {
+    into.add(node.id);
+    if (node.kind !== 'page') collectNodeIds(node.children, into);
+  }
+}
+
+function nextSelectionId(hubId: string, taken: ReadonlySet<string>): string {
+  const base = `${hubId}_selecao`;
+  if (!taken.has(base)) return base;
+  let suffix = 2;
+  while (taken.has(`${base}_${suffix}`)) suffix += 1;
+  return `${base}_${suffix}`;
+}
+
 function stampAllNew(nodes: readonly MenuNode[], ready: null): MenuStampedNode[] {
   void ready;
   return nodes.map((node): MenuStampedNode => {
     if (node.kind === 'page') {
-      const { icon, ...page } = node;
+      const { icon, actsOnChosen, ...page } = node as MenuPageNode & { actsOnChosen?: boolean };
+      void actsOnChosen;
       return icon ? { ...page, icon, action: 'new' } : { ...page, action: 'new' };
     }
     return { ...node, action: 'new', children: stampAllNew(node.children, ready) };
@@ -456,6 +697,9 @@ export function withP2MenuEnums(schema: Record<string, unknown>, sources: P2L4So
   limit('journeyPages', 'journeyId', sources.journeys.map(journey => journey.journeyId));
   limit('processPages', 'processId', processes.map(process => process.processId));
   limit('recordPages', 'entityId', collectRecordsKept(sources, grants).map(row => row.entityRef));
+  const page = copy.$defs.pageNode;
+  if (!page?.properties) throw new Error('menu.schema.json has no $defs.pageNode.properties.');
+  page.properties.actsOnChosen = { type: 'boolean' };
   return copy;
 }
 
@@ -492,8 +736,10 @@ function normalizeHub(source: Record<string, unknown>, path: string, mode: 'mode
 function normalizePage(source: Record<string, unknown>, path: string, mode: 'model' | 'file'): MenuPageNode {
   const keys = ['id', 'kind', 'label', 'organisms'];
   if (mode === 'model' || Object.prototype.hasOwnProperty.call(source, 'icon')) keys.push('icon');
+  const marked = Object.prototype.hasOwnProperty.call(source, 'actsOnChosen');
+  if (marked) keys.push('actsOnChosen');
   exactKeys(source, keys, path);
-  const page: MenuPageNode = {
+  const page: MenuPageNode & { actsOnChosen?: boolean } = {
     id: nodeId(source.id, `${path}.id`),
     kind: 'page',
     label: requiredText(source.label, `${path}.label`),
@@ -501,6 +747,10 @@ function normalizePage(source: Record<string, unknown>, path: string, mode: 'mod
       normalizeOrganism(item, `${path}.organisms[${index}]`)
     )),
   };
+  if (marked) {
+    if (typeof source.actsOnChosen !== 'boolean') throw new Error(`${path}.actsOnChosen must be a boolean.`);
+    page.actsOnChosen = source.actsOnChosen;
+  }
   if (mode === 'model' || Object.prototype.hasOwnProperty.call(source, 'icon')) {
     if (typeof source.icon !== 'string') throw new Error(`${path}.icon must be a string.`);
     page.icon = source.icon.trim();

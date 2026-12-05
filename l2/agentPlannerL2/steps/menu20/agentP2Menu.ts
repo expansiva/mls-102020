@@ -332,6 +332,8 @@ export async function afterP2MenuPromptStep(
       userLanguage: menuSources.sources.userLanguage,
       device: P2_MENU_DEVICE,
       draft,
+      grants: menuSources.grants,
+      journeys: menuSources.sources.journeys,
     });
     const menuPath = await writeJson(p2MenuFile(moduleName, P2_MENU_DEVICE), artifact);
     const warnings = [...formatP2MenuWarnings(gate.issues), ...menuIconDropWarnings(iconDrop.dropped)];
