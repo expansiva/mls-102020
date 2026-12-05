@@ -1,0 +1,155 @@
+{
+  "schemaVersion": "2026-09-20-p2-menu-v2.2",
+  "moduleName": "conteudo",
+  "userLanguage": "pt-BR",
+  "device": "web",
+  "tree": [
+    {
+      "id": "conteudo",
+      "kind": "page",
+      "label": "Conteúdo",
+      "organisms": [
+        {
+          "kind": "list",
+          "text": "Escolha entre as pastas blog, docs e site para ver os arquivos Markdown do repositório. Abra um arquivo pelo título ou use o botão + para criar conteúdo."
+        },
+        {
+          "kind": "inbox",
+          "text": "Comece um trabalho editorial: localize um arquivo para revisar e editar ou escolha uma pasta para criar um conteúdo."
+        },
+        {
+          "kind": "detail",
+          "text": "Leia o Markdown do arquivo aberto, consultado diretamente no repositório."
+        },
+        {
+          "kind": "form",
+          "text": "Altere o texto do arquivo aberto ou, ao criar um conteúdo, escolha a pasta e preencha o título e o texto em Markdown."
+        },
+        {
+          "kind": "actions",
+          "text": "Salve a edição ou grave o novo arquivo no repositório."
+        },
+        {
+          "kind": "timeline",
+          "text": "Veja quando uma mudança no GitHub atualizou a lista de pastas e arquivos."
+        }
+      ],
+      "icon": "folder-open",
+      "action": "new"
+    },
+    {
+      "id": "historico_publicacoes",
+      "kind": "page",
+      "label": "Histórico de publicações",
+      "organisms": [
+        {
+          "kind": "list",
+          "text": "Consulte as publicações da organização por data e abra um registro para ver os detalhes."
+        },
+        {
+          "kind": "detail",
+          "text": "Veja o conteúdo publicado, se foi uma criação ou edição, quem publicou e em que data."
+        },
+        {
+          "kind": "timeline",
+          "text": "Acompanhe, em ordem cronológica, as criações e edições registradas automaticamente após a gravação no repositório, com autor e data."
+        }
+      ],
+      "icon": "history",
+      "action": "new"
+    },
+    {
+      "id": "editores",
+      "kind": "page",
+      "label": "Editores do módulo",
+      "organisms": [
+        {
+          "kind": "list",
+          "text": "Veja os nomes das pessoas com o papel de editor do módulo."
+        },
+        {
+          "kind": "form",
+          "text": "Selecione uma pessoa pelo nome na lista de usuários da plataforma para atribuir o papel de editor do módulo."
+        },
+        {
+          "kind": "actions",
+          "text": "Salve a atribuição ou retire o papel de editor do módulo."
+        }
+      ],
+      "icon": "users",
+      "action": "new"
+    }
+  ],
+  "authorities": {
+    "actor:editor": [
+      "conteudo",
+      "historico_publicacoes",
+      "editores"
+    ]
+  },
+  "meta": {
+    "journeys": {
+      "explorarConteudo": [
+        "conteudo"
+      ],
+      "editarSalvarArquivo": [
+        "conteudo"
+      ],
+      "criarConteudo": [
+        "conteudo"
+      ],
+      "consultarHistorico": [
+        "historico_publicacoes"
+      ]
+    },
+    "processes": {
+      "sincronizarRepositorio": [
+        "conteudo"
+      ],
+      "publicarEdicao": [
+        "conteudo",
+        "historico_publicacoes"
+      ],
+      "publicarNovoConteudo": [
+        "conteudo",
+        "historico_publicacoes"
+      ]
+    },
+    "records": {
+      "Editor": [
+        "editores"
+      ]
+    },
+    "placements": [
+      {
+        "journeyId": "explorarConteudo",
+        "actorRef": "editor",
+        "placement": "screenAction",
+        "pageId": "conteudo",
+        "reason": "Escolha uma pasta e abra um arquivo para ler o Markdown na própria tela."
+      },
+      {
+        "journeyId": "editarSalvarArquivo",
+        "actorRef": "editor",
+        "placement": "screenAction",
+        "pageId": "conteudo",
+        "reason": "Revise e edite o arquivo aberto antes de salvar as alterações no repositório."
+      },
+      {
+        "journeyId": "criarConteudo",
+        "actorRef": "editor",
+        "placement": "listWithAdd",
+        "pageId": "conteudo",
+        "reason": "Use o botão de adicionar na lista de arquivos para escolher a pasta e criar um conteúdo."
+      },
+      {
+        "journeyId": "consultarHistorico",
+        "actorRef": "editor",
+        "placement": "screenAction",
+        "pageId": "historico_publicacoes",
+        "reason": "Abra uma publicação na lista para ver o que foi publicado, por quem e quando."
+      }
+    ],
+    "removed": []
+  }
+}

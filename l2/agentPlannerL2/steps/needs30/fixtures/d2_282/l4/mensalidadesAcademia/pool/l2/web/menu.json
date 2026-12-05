@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "2026-09-20-p2-menu-v2.2",
+  "moduleName": "mensalidadesAcademia",
+  "userLanguage": "pt-BR",
+  "device": "web",
+  "tree": [
+    {
+      "id": "painel",
+      "kind": "page",
+      "label": "Painel",
+      "organisms": [{ "kind": "list", "text": "Os planos." }]
+    },
+    {
+      "id": "plano_detalhe",
+      "kind": "page",
+      "label": "Plano",
+      "organisms": [{ "kind": "form", "text": "Cadastra ou altera um plano." }]
+    }
+  ],
+  "authorities": { "actor:gerencia": ["painel", "plano_detalhe"] },
+  "meta": {
+    "journeys": {},
+    "processes": {},
+    "records": { "Plan": ["plano_detalhe"] },
+    "placements": [],
+    "removed": []
+  }
+}

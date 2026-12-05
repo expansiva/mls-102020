@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "2026-09-20-p2-menu-v2.2",
+  "moduleName": "manutencaoFrota",
+  "userLanguage": "pt-BR",
+  "device": "web",
+  "tree": [
+    {
+      "id": "painel",
+      "kind": "page",
+      "label": "Painel",
+      "organisms": [{ "kind": "list", "text": "A frota." }]
+    },
+    {
+      "id": "cadastro_veiculos",
+      "kind": "page",
+      "label": "Cadastro de veículos",
+      "organisms": [{ "kind": "form", "text": "Cadastra ou altera um veículo." }]
+    }
+  ],
+  "authorities": { "actor:gestor": ["painel", "cadastro_veiculos"] },
+  "meta": {
+    "journeys": {},
+    "processes": {},
+    "records": { "Veiculo": ["cadastro_veiculos"] },
+    "placements": [],
+    "removed": []
+  }
+}
