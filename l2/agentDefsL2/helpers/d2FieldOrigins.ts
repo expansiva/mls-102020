@@ -1,0 +1,206 @@
+/// <mls fileReference="_102020_/l2/agentDefsL2/helpers/d2FieldOrigins.ts" enhancement="_blank"/>
+
+import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
+import type { D2Page11Definition, D2Page11Device } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
+import type { D2Page11Needs } from '/_102020_/l2/agentDefsL2/helpers/page11Needs.js';
+import { parseD2WriteKey } from '/_102020_/l2/helpers/defsInput/writeKey.js';
+
+/**
+ * d2_286 s1a: the create of a form completes the form. Pure functions, no model call, no name of any field, module,
+ * page, entity or molecule group: everything is read from the L4 (fields, relationships, grants, lifecycleStates), from
+ * the page11 draft and from the molecule catalog the caller passes in.
+ *
+ * - `findUncoveredCreateFields`: required input of an `Entity.create` that no form edits and that nothing else supplies.
+ * - `completeFormField`: the answer `form` puts the field in the edits, the reads and the molecules of the form.
+ * - `addGroupAssessment`: the chosen molecule group becomes relevant for the form organism, in the receipt.
+ */
+
+type Devices<T> = Record<D2Page11Device, T>;
+const DEVICES: readonly D2Page11Device[] = ['desktop', 'mobile'];
+
+interface Field {
+  type?: string; required?: boolean; owner?: string; derived?: boolean; filledBy?: 'system'; unique?: boolean;
+  to?: string[]; description?: string; collection?: boolean;
+  values?: Array<string | { value?: string }>;
+  fields?: Record<string, Field>; groups?: Record<string, Field>; items?: { fields?: Record<string, Field> };
+}
+interface EntityView {
+  record?: { fields?: Record<string, Field> };
+  lifecycleStates?: Array<{ state?: string }>;
+  capabilities?: Record<string, unknown>;
+}
+interface GrantView { grantId?: string; actorRef?: string; entityRefs?: string[]; dataScope?: { mode?: string; anchorEntity?: string } }
+
+export interface D2FieldOriginGrant { grantId: string; actorRef: string; entityRefs: string[]; dataScope?: { mode: string; anchorEntity?: string } }
+export interface D2UncoveredCreateField {
+  pageId: string;
+  organismId: string;
+  intentId: string;
+  /** The write key of the submit (`Entity.create`). */
+  write: string;
+  entityId: string;
+  /** `Entity.path`, as the needs write it. */
+  path: string;
+  fieldType: string;
+  /** The entities a relation field points to (L4 `to`); empty when the field is not a relation. */
+  relationTargets: string[];
+  /** The first of `relationTargets`. */
+  relationTarget?: string;
+  description?: string;
+  actors: string[];
+  /** The grants of the page actors over the entity. */
+  grants: D2FieldOriginGrant[];
+}
+export interface D2FindUncoveredInput {
+  pageId: string;
+  definitions: Devices<D2Page11Definition>;
+  needs: Devices<D2Page11Needs>;
+  entities: Record<string, Ns5OntologyAnyEntity>;
+  /** `access.grants` of the L4. */
+  grants: readonly unknown[];
+  /** The menu ancestors of the page (`D2SelectedPage.ancestors`); a hub's `context` is the selection the page works on. */
+  ancestors: ReadonlyArray<{ kind: string; context: string }>;
+  actors: readonly string[];
+  /** `Entity.path` already answered with a valid receipt (the caller checks the hash of the question, s1b). */
+  answered?: readonly string[];
+}
+
+export type D2FieldOrigin = 'form' | 'context' | 'session' | 'system';
+export interface D2FieldOriginAnswer { origin: D2FieldOrigin; reason?: string; groupId?: string; tag?: string }
+
+export interface D2GroupAssessment { organismId: string; groups: Array<{ groupId: string; relevant: boolean; reason?: string }> }
+
+const valueOf = (item: string | { value?: string }): string | undefined => typeof item === 'string' ? item : item.value;
+
+/** The required, person-typed leaves of an entity: the walk of `d2CreateRequiredInput`, keeping the required foreign keys. */
+function requiredLeaves(entity: Ns5OntologyAnyEntity | undefined, entityId: string): Array<{ path: string; field: Field }> {
+  const view = entity as EntityView | undefined;
+  if (!view?.record?.fields) return [];
+  const states = new Set((view.lifecycleStates ?? []).map(item => item.state).filter(Boolean));
+  const sequence = Boolean(view.capabilities?.['sequence.next']);
+  const out: Array<{ path: string; field: Field }> = [];
+  const walk = (fields: Record<string, Field>, prefix: string): void => {
+    for (const [key, field] of Object.entries(fields)) {
+      const path = prefix ? `${prefix}.${key}` : key;
+      if (path === 'id' || path === 'version') continue;
+      const sub = field.fields ?? field.groups ?? field.items?.fields;
+      if (sub) {
+        // The children of a collection do not count; those of an optional group count only when the group is required or owned.
+        if (field.collection || field.type === 'array') continue;
+        if (field.required || field.owner) walk(sub, path);
+        continue;
+      }
+      if (!field.required || field.derived || field.filledBy === 'system') continue;
+      if (field.type === 'enum' && states.size && [...states].every(state => (field.values ?? []).some(item => valueOf(item) === state))) continue;
+      if (sequence && field.unique && field.type === 'integer') continue;
+      out.push({ path: `${entityId}.${path}`, field });
+    }
+  };
+  walk(view.record.fields, '');
+  return out;
+}
+
+/**
+ * Required fields of the entity of each `E.create` submit of a form organism that the form does not edit and that no
+ * other source covers: the selection (a relation to the `context` of a hub ancestor), the session (a relation to the
+ * `anchorEntity` of a grant of a page actor), the lifecycle state. Empty when there is none.
+ */
+export function findUncoveredCreateFields(input: D2FindUncoveredInput): D2UncoveredCreateField[] {
+  const hubContexts = new Set(input.ancestors.filter(item => item.kind === 'hub' && item.context).map(item => item.context));
+  const actors = new Set(input.actors);
+  const pageGrants: GrantView[] = input.grants.map(raw => raw as GrantView).filter(grant => typeof grant.actorRef === 'string' && actors.has(grant.actorRef));
+  const anchors = new Set(pageGrants.map(grant => grant.dataScope?.anchorEntity).filter((item): item is string => !!item));
+  const answered = new Set(input.answered ?? []);
+
+  // One row per form submit; the edits of the organism count in either device.
+  const submits = new Map<string, { organismId: string; intentId: string; write: string; edits: string[] }>();
+  for (const device of DEVICES) {
+    for (const [organismId, organism] of Object.entries(input.definitions[device].organisms)) {
+      if (organism.kind !== 'form') continue;
+      const needs = input.needs[device].organisms[organismId];
+      if (!needs) continue;
+      for (const intent of organism.intents) {
+        if (intent.kind !== 'submit') continue;
+        const submit = needs.submits.find(item => item.intentId === intent.id);
+        if (!submit) continue;
+        let parsed: { entity: string; operation: string };
+        try { parsed = parseD2WriteKey(submit.write); } catch { continue; }
+        if (parsed.operation !== 'create') continue;
+        const key = `${organismId}\u0000${intent.id}`;
+        const row = submits.get(key) ?? { organismId, intentId: intent.id, write: `${parsed.entity}.create`, edits: [] };
+        row.edits.push(...needs.edits);
+        submits.set(key, row);
+      }
+    }
+  }
+
+  const out: D2UncoveredCreateField[] = [];
+  for (const row of submits.values()) {
+    const entityId = row.write.slice(0, row.write.indexOf('.'));
+    const entity = input.entities[entityId];
+    for (const { path, field } of requiredLeaves(entity, entityId)) {
+      if (row.edits.some(edit => edit === path || edit.startsWith(`${path}.`))) continue;
+      if (answered.has(path)) continue;
+      const relationTargets = field.type === 'record' ? (field.to ?? []).filter(item => typeof item === 'string') : [];
+      if (relationTargets.some(target => hubContexts.has(target) || anchors.has(target))) continue;
+      out.push({
+        pageId: input.pageId, organismId: row.organismId, intentId: row.intentId, write: row.write, entityId, path,
+        fieldType: field.type ?? '', relationTargets, ...(relationTargets.length ? { relationTarget: relationTargets[0] } : {}),
+        ...(field.description ? { description: field.description } : {}),
+        actors: [...input.actors],
+        grants: pageGrants.filter(grant => (grant.entityRefs ?? []).includes(entityId)).map(grant => ({
+          grantId: grant.grantId ?? '', actorRef: grant.actorRef ?? '', entityRefs: [...(grant.entityRefs ?? [])],
+          ...(grant.dataScope?.mode ? { dataScope: { mode: grant.dataScope.mode, ...(grant.dataScope.anchorEntity ? { anchorEntity: grant.dataScope.anchorEntity } : {}) } } : {}),
+        })),
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * The answer `form` puts the field in the edits and the reads of the form organism, in both devices, with a molecule role
+ * whose tag is a tag of the chosen group (`groups` is the catalog the caller read). Any other answer returns the form
+ * untouched (same objects). A relation whose target the page does not read stops the page: no read is invented.
+ */
+export function completeFormField(definitions: Devices<D2Page11Definition>, needs: Devices<D2Page11Needs>, field: D2UncoveredCreateField, answer: D2FieldOriginAnswer,
+  groups: ReadonlyArray<{ groupId: string; tags: readonly string[] }>): { definitions: Devices<D2Page11Definition>; needs: Devices<D2Page11Needs> } {
+  if (answer.origin !== 'form') return { definitions, needs };
+  if (!answer.groupId || !answer.tag) throw new Error(`D2_FIELD_ORIGIN_ANSWER: ${field.pageId}/${field.path} answered form without a molecule group and tag`);
+  const group = groups.find(item => item.groupId === answer.groupId);
+  if (!group || !group.tags.includes(answer.tag)) throw new Error(`D2_FIELD_ORIGIN_TAG: ${field.pageId}/${field.path} ${answer.groupId}/${answer.tag} is not a tag of the chosen group`);
+  if (field.relationTargets.length) {
+    const read = DEVICES.some(device => Object.values(needs[device].organisms).some(organism => organism.reads.some(path => field.relationTargets.some(target => path.startsWith(`${target}.`)))));
+    if (!read) throw new Error(`D2_FIELD_ORIGIN_TARGET_NOT_READ: ${field.pageId}/${field.path} points to ${field.relationTargets.join(', ')}, which the page does not read`);
+  }
+  const nextDefinitions = { ...definitions };
+  const nextNeeds = { ...needs };
+  let touched = false;
+  for (const device of DEVICES) {
+    const organism = needs[device].organisms[field.organismId];
+    if (!organism || definitions[device].organisms[field.organismId]?.kind !== 'form') continue;
+    touched = true;
+    nextNeeds[device] = { organisms: { ...needs[device].organisms, [field.organismId]: { ...organism,
+      reads: organism.reads.includes(field.path) ? organism.reads : [...organism.reads, field.path],
+      edits: organism.edits.includes(field.path) ? organism.edits : [...organism.edits, field.path] } } };
+    const roles = definitions[device].molecules[field.organismId] ?? [];
+    nextDefinitions[device] = { ...definitions[device], molecules: { ...definitions[device].molecules, [field.organismId]: [...roles, { role: field.description || field.path, preferred: answer.tag }] } };
+  }
+  if (!touched) throw new Error(`D2_FIELD_ORIGIN_ORGANISM: ${field.pageId}/${field.path} organism ${field.organismId} is not a form of the page`);
+  return { definitions: nextDefinitions, needs: nextNeeds };
+}
+
+/**
+ * Makes the group relevant for the organism, once. `organismId` is the id of the assessments (`organism<N>`, the position
+ * of the organism in the menu), not the name the page11 gives the organism.
+ */
+export function addGroupAssessment(assessments: readonly D2GroupAssessment[] | undefined, organismId: string, groupId: string): D2GroupAssessment[] {
+  if (!/^organism[1-9][0-9]*$/u.test(organismId)) throw new Error(`D2_FIELD_ORIGIN_ASSESSMENT_ORGANISM: ${organismId}`);
+  const rows = (assessments ?? []).map(item => ({ ...item, groups: item.groups.map(group => ({ ...group })) }));
+  const row = rows.find(item => item.organismId === organismId);
+  if (!row) return [...rows, { organismId, groups: [{ groupId, relevant: true }] }];
+  const group = row.groups.find(item => item.groupId === groupId);
+  if (!group) row.groups.push({ groupId, relevant: true });
+  else group.relevant = true;
+  return rows;
+}

@@ -14,6 +14,8 @@ import { d2BffL4Slice, type D2NeedPage } from '/_102020_/l2/agentDefsL2/helpers/
 import type { D2MoleculeInventory, D2MoleculeGroup } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeContext.js';
 import { gateD2MoleculeRoles, moleculeDecisionContext } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeSelection.js';
 import type { D2PageTemplateContext } from '/_102020_/l2/agentDefsL2/steps/pages50/templateContext.js';
+import { completeFormField, findUncoveredCreateFields, type D2UncoveredCreateField } from '/_102020_/l2/agentDefsL2/helpers/d2FieldOrigins.js';
+import { d2FieldOriginInputHash, type D2FieldOriginAnswers, type D2FieldOriginGroup, type D2FieldOriginRecord } from '/_102020_/l2/agentDefsL2/steps/pages50/fieldOrigins.js';
 
 export const D2_PAGES_VERSION = '2026-09-30-agent-defs-l2-pages-v2.1' as const;
 export const D2_PAGE11_NEEDS_VERSION = '2026-09-30-agent-defs-l2-page11-needs-v1' as const;
@@ -43,6 +45,8 @@ export interface D2PagesReceipt {
   needsHashes: Record<D2Page11Device, string>;
   sourceHashes: Record<D2Page11Device, string>;
   menuOrigins: Array<{ organismId: string; sourceIndex: number; kind: string; text: string }>;
+  /** d2_286: where each required create field the form does not edit comes from. Only when the page had such a field. */
+  fieldOrigins?: D2FieldOriginRecord[];
 }
 
 export interface D2PagesContext {
@@ -64,7 +68,7 @@ export interface D2PagesContext {
 
 function record(value: unknown): Record<string, unknown> { return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}; }
 function text(value: unknown): string { return typeof value === 'string' ? value.trim() : ''; }
-function menuOrigins(page: D2SelectedPage, definition?: D2Page11Definition): D2PagesReceipt['menuOrigins'] {
+export function menuOrigins(page: D2SelectedPage, definition?: D2Page11Definition): D2PagesReceipt['menuOrigins'] {
   const assigned = new Set<string>();
   return page.organisms.map((raw, sourceIndex) => {
     const item = record(raw);
@@ -353,7 +357,10 @@ export function d2KeptPage11Template(context: D2PagesContext, approved: D2Approv
   return { category: option.reference, experience: option.experience };
 }
 
-export async function approveD2PagesUnit(context: D2PagesContext, raw: D2PagesResponse, promptChars: number, repairPromptChars = 0, writer: D2PagesWriter = productionWriter, approved: D2ApprovedPage11 | null = null): Promise<D2PagesReceipt> {
+/** The page11 pair the answer builds: the template, the definitions and the needs, before any gate. */
+export interface D2PagesDraft { category: string; selectedTemplate: Awaited<ReturnType<D2PagesContext['template']['select']>>; definitions: Record<D2Page11Device, D2Page11Definition>; needs: Record<D2Page11Device, D2Page11Needs> }
+
+export async function d2PagesDraft(context: D2PagesContext, raw: D2PagesResponse, approved: D2ApprovedPage11 | null = null): Promise<D2PagesDraft> {
   const category = text(record(record(raw.desktop).definition).template && record(record(record(raw.desktop).definition).template).category);
   if (!category || category !== text(record(record(record(raw.mobile).definition).template).category)) throw new Error('D2_PAGE11_DEVICE_CATEGORY');
   if (!text(raw.categoryReason)) throw new Error('D2_PAGE11_CATEGORY_REASON');
@@ -370,9 +377,45 @@ export async function approveD2PagesUnit(context: D2PagesContext, raw: D2PagesRe
     desktop: buildD2Page11Needs(normalizeSubmitWrites(normalizeNeedsPaths(raw.desktop.needs, context.page, context.artifacts.entities, grants), writes)),
     mobile: buildD2Page11Needs(normalizeSubmitWrites(normalizeNeedsPaths(raw.mobile.needs, context.page, context.artifacts.entities, grants), writes)),
   };
-  if (!context.page.actors.length) throw new Error('D2_PAGE11_ACTOR_MISSING');
-  const issues = d2PageIssues(context, definitions, needs, Math.max(promptChars, repairPromptChars), category);
+  return { category, selectedTemplate, definitions, needs };
+}
+
+/** The gates refused the draft: one error naming every issue. */
+export function assertD2PagesIssues(issues: ReadonlyArray<{ code: string; message: string }>): void {
   if (issues.length) throw new Error(issues.map(issue => `${issue.code}: ${issue.message}`).join(' | '));
+}
+
+/** Required fields of a create that the form of the draft does not edit and nothing else supplies (d2_286). Empty for most pages. */
+export function d2PagesUncoveredFields(context: D2PagesContext, draft: Pick<D2PagesDraft, 'definitions' | 'needs'>): D2UncoveredCreateField[] {
+  return findUncoveredCreateFields({ pageId: context.page.pageId, definitions: draft.definitions, needs: draft.needs,
+    entities: context.artifacts.entities as Record<string, Ns5OntologyAnyEntity>, grants: (record(context.artifacts.access).grants as unknown[] | undefined) ?? [],
+    ancestors: context.page.ancestors, actors: context.page.actors });
+}
+
+/** What the origins stage hands to the approval: the answer of each uncovered field and the catalog its tags come from. */
+export interface D2PagesOrigins { answers: D2FieldOriginAnswers; groups: readonly D2FieldOriginGroup[] }
+
+export async function approveD2PagesUnit(context: D2PagesContext, raw: D2PagesResponse, promptChars: number, repairPromptChars = 0, writer: D2PagesWriter = productionWriter, approved: D2ApprovedPage11 | null = null, originsAnswered?: D2PagesOrigins): Promise<D2PagesReceipt> {
+  const draft = await d2PagesDraft(context, raw, approved);
+  const { category, selectedTemplate } = draft;
+  let { definitions, needs } = draft;
+  if (!context.page.actors.length) throw new Error('D2_PAGE11_ACTOR_MISSING');
+  // d2_286: a form that omits a required field of its create gets it from the answer of the origins stage. Without the
+  // stage (no `originsAnswered`) nothing here runs, so the page, the receipt and the hashes are exactly what they were.
+  let fieldOrigins: D2FieldOriginRecord[] | undefined;
+  if (originsAnswered) {
+    const records: D2FieldOriginRecord[] = [];
+    for (const field of d2PagesUncoveredFields(context, draft)) {
+      const answer = originsAnswered.answers[field.path];
+      if (!answer) throw new Error(`D2_FIELD_ORIGIN_MISSING: ${field.pageId}/${field.path} has no answer`);
+      ({ definitions, needs } = completeFormField(definitions, needs, field, answer, originsAnswered.groups));
+      if (!records.some(item => item.pageField === field.path)) records.push({ pageField: field.path, origin: answer.origin, reason: answer.reason, inputHash: await d2FieldOriginInputHash(field),
+        ...(answer.origin === 'form' ? { groupId: answer.groupId, tag: answer.tag } : {}) });
+    }
+    if (records.length) fieldOrigins = records;
+  }
+  const issues = d2PageIssues(context, definitions, needs, Math.max(promptChars, repairPromptChars), category);
+  assertD2PagesIssues(issues);
   const origins = menuOrigins(context.page, definitions.desktop);
   if (origins.some(origin => !origin.organismId)) throw new Error('D2_PAGE11_MENU_ORIGIN_MISSING');
   const sourcesText = Object.fromEntries((['desktop', 'mobile'] as const).map(device => [device, renderD2Page11Definition({ ...context.identity, pageId: context.page.pageId, device }, definitions[device])])) as Record<D2Page11Device, string>;
@@ -387,6 +430,7 @@ export async function approveD2PagesUnit(context: D2PagesContext, raw: D2PagesRe
     sourceHashes: { desktop: await sha256Text(sourcesText.desktop), mobile: await sha256Text(sourcesText.mobile) },
     needsHashes: { desktop: await sha256Text(needsText.desktop), mobile: await sha256Text(needsText.mobile) },
     menuOrigins: origins,
+    ...(fieldOrigins ? { fieldOrigins } : {}),
   };
   for (const device of ['desktop', 'mobile'] as const) {
     // The receipt hashes the definition alone (d2Page11Hash), so the history carried over does not change it.

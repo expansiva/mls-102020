@@ -1,0 +1,189 @@
+{
+  "controleEstoque/web/desktop/page11/produtos.defs.ts": "/// <mls fileReference=\"_102047_/l2/controleEstoque/web/desktop/page11/produtos.defs.ts\" enhancement=\"_blank\"/>\n\nexport const definition = {\n  \"template\": {\n    \"category\": \"_102020_/l4/collabux/templates/inventoryControl/page21.md\",\n    \"experience\": \"splitViewOperations\"\n  },\n  \"intent\": \"Acompanhar e cadastrar produtos.\",\n  \"sections\": [\n    {\n      \"id\": \"principal\",\n      \"priority\": \"main\",\n      \"purpose\": \"Acompanhar estoque.\",\n      \"organisms\": [\n        \"resumo\",\n        \"alertas\",\n        \"lista\",\n        \"detalhe\",\n        \"formProduto\",\n        \"acoesCadastro\"\n      ]\n    }\n  ],\n  \"organisms\": {\n    \"resumo\": {\n      \"kind\": \"summary\",\n      \"text\": \"Saldos atuais.\",\n      \"intents\": []\n    },\n    \"alertas\": {\n      \"kind\": \"highlights\",\n      \"text\": \"Abaixo do mínimo.\",\n      \"intents\": []\n    },\n    \"lista\": {\n      \"kind\": \"list\",\n      \"text\": \"Produtos.\",\n      \"intents\": []\n    },\n    \"detalhe\": {\n      \"kind\": \"detail\",\n      \"text\": \"Produto selecionado.\",\n      \"intents\": [\n        {\n          \"id\": \"registrarMovimentacao\",\n          \"kind\": \"navigate\",\n          \"to\": \"movimentacoes\"\n        }\n      ]\n    },\n    \"formProduto\": {\n      \"kind\": \"form\",\n      \"text\": \"Novo produto.\",\n      \"intents\": []\n    },\n    \"acoesCadastro\": {\n      \"kind\": \"actions\",\n      \"text\": \"Cadastrar.\",\n      \"intents\": [\n        {\n          \"id\": \"cadastrarProduto\",\n          \"kind\": \"submit\"\n        }\n      ]\n    }\n  },\n  \"molecules\": {}\n} as const;\n",
+  "controleEstoque/pipeline/agentDefsL2/page11Needs/produtosDesktop.json": {
+    "organisms": {
+      "resumo": {
+        "reads": [],
+        "edits": [],
+        "selects": "",
+        "submits": []
+      },
+      "alertas": {
+        "reads": [],
+        "edits": [],
+        "selects": "",
+        "submits": []
+      },
+      "lista": {
+        "reads": [],
+        "edits": [],
+        "selects": "",
+        "submits": []
+      },
+      "detalhe": {
+        "reads": [],
+        "edits": [],
+        "selects": "",
+        "submits": []
+      },
+      "formProduto": {
+        "reads": [],
+        "edits": [],
+        "selects": "",
+        "submits": []
+      },
+      "acoesCadastro": {
+        "reads": [],
+        "edits": [],
+        "selects": "",
+        "submits": [
+          {
+            "intentId": "cadastrarProduto",
+            "write": "Produto.create"
+          }
+        ]
+      }
+    }
+  },
+  "controleEstoque/web/mobile/page11/produtos.defs.ts": "/// <mls fileReference=\"_102047_/l2/controleEstoque/web/mobile/page11/produtos.defs.ts\" enhancement=\"_blank\"/>\n\nexport const definition = {\n  \"template\": {\n    \"category\": \"_102020_/l4/collabux/templates/inventoryControl/page21.md\",\n    \"experience\": \"splitViewOperations\"\n  },\n  \"intent\": \"Acompanhar e cadastrar produtos.\",\n  \"sections\": [\n    {\n      \"id\": \"principal\",\n      \"priority\": \"main\",\n      \"purpose\": \"Acompanhar estoque.\",\n      \"organisms\": [\n        \"resumo\",\n        \"alertas\",\n        \"lista\",\n        \"detalhe\",\n        \"formProduto\",\n        \"acoesCadastro\"\n      ]\n    }\n  ],\n  \"organisms\": {\n    \"resumo\": {\n      \"kind\": \"summary\",\n      \"text\": \"Saldos atuais.\",\n      \"intents\": []\n    },\n    \"alertas\": {\n      \"kind\": \"highlights\",\n      \"text\": \"Abaixo do mínimo.\",\n      \"intents\": []\n    },\n    \"lista\": {\n      \"kind\": \"list\",\n      \"text\": \"Produtos.\",\n      \"intents\": []\n    },\n    \"detalhe\": {\n      \"kind\": \"detail\",\n      \"text\": \"Produto selecionado.\",\n      \"intents\": [\n        {\n          \"id\": \"registrarMovimentacao\",\n          \"kind\": \"navigate\",\n          \"to\": \"movimentacoes\"\n        }\n      ]\n    },\n    \"formProduto\": {\n      \"kind\": \"form\",\n      \"text\": \"Novo produto.\",\n      \"intents\": []\n    },\n    \"acoesCadastro\": {\n      \"kind\": \"actions\",\n      \"text\": \"Cadastrar.\",\n      \"intents\": [\n        {\n          \"id\": \"cadastrarProduto\",\n          \"kind\": \"submit\"\n        }\n      ]\n    }\n  },\n  \"molecules\": {}\n} as const;\n",
+  "controleEstoque/pipeline/agentDefsL2/page11Needs/produtosMobile.json": {
+    "organisms": {
+      "resumo": {
+        "reads": [],
+        "edits": [],
+        "selects": "",
+        "submits": []
+      },
+      "alertas": {
+        "reads": [],
+        "edits": [],
+        "selects": "",
+        "submits": []
+      },
+      "lista": {
+        "reads": [],
+        "edits": [],
+        "selects": "",
+        "submits": []
+      },
+      "detalhe": {
+        "reads": [],
+        "edits": [],
+        "selects": "",
+        "submits": []
+      },
+      "formProduto": {
+        "reads": [],
+        "edits": [],
+        "selects": "",
+        "submits": []
+      },
+      "acoesCadastro": {
+        "reads": [],
+        "edits": [],
+        "selects": "",
+        "submits": [
+          {
+            "intentId": "cadastrarProduto",
+            "write": "Produto.create"
+          }
+        ]
+      }
+    }
+  },
+  "controleEstoque/pipeline/agentDefsL2/pages50/produtos.json": {
+    "schemaVersion": "2026-09-30-agent-defs-l2-pages-v2.1",
+    "needsVersion": "2026-09-30-agent-defs-l2-page11-needs-v1",
+    "project": 102047,
+    "module": "controleEstoque",
+    "pageId": "produtos",
+    "inputHash": "sha256:fixture",
+    "unitInputHash": "sha256:01fe80fda4493a428f2af019c0dcdd3c0438e0e1556530ddf0e7519a7fbd4ed0",
+    "template": {
+      "category": "inventoryControl",
+      "experience": "splitViewOperations",
+      "reason": "Inventory operations. Derived from page21.",
+      "reference": "_102020_/l4/collabux/templates/inventoryControl/page21.md",
+      "hash": "sha256:template",
+      "catalogHash": "sha256:c28489bf1bbeaf073239e389e3853fa9a72cc84be619676a15a058587992a4f2"
+    },
+    "moleculeInventoryHash": "sha256:inventory",
+    "moleculeHashes": {},
+    "moleculeGroupAssessments": [
+      {
+        "organismId": "organism1",
+        "groups": []
+      },
+      {
+        "organismId": "organism2",
+        "groups": []
+      },
+      {
+        "organismId": "organism3",
+        "groups": []
+      },
+      {
+        "organismId": "organism4",
+        "groups": []
+      },
+      {
+        "organismId": "organism5",
+        "groups": []
+      },
+      {
+        "organismId": "organism6",
+        "groups": []
+      }
+    ],
+    "skillHash": "sha256:9c53c074d7ac6a2728b638ac1f376c5fa9eb8f71603017c3ea638c2fd40548df",
+    "promptHash": "sha256:cf07194ee232eb531e15f690000d19846dea69cf05504782658afcfacb9228a2",
+    "promptChars": 1400,
+    "repairPromptChars": 0,
+    "sourceHashes": {
+      "desktop": "sha256:4e646cfa6ad0cdaa9486ce9db86d996a1816571da85703ed25ce452e734d42f2",
+      "mobile": "sha256:bb779a7d74d9f7b4f5efd6bbd7bc195c060614fa7d1ce8cad76bac9ea81d2a77"
+    },
+    "needsHashes": {
+      "desktop": "sha256:c8d77dee6d4deee1b8cee3acdad355ae4266d280cdf66f2cb2f1c05f711c198c",
+      "mobile": "sha256:c8d77dee6d4deee1b8cee3acdad355ae4266d280cdf66f2cb2f1c05f711c198c"
+    },
+    "menuOrigins": [
+      {
+        "organismId": "resumo",
+        "sourceIndex": 0,
+        "kind": "summary",
+        "text": "Vejo o saldo atual de cada produto do estoque."
+      },
+      {
+        "organismId": "alertas",
+        "sourceIndex": 1,
+        "kind": "highlights",
+        "text": "Identifico os produtos com saldo abaixo da quantidade mínima."
+      },
+      {
+        "organismId": "lista",
+        "sourceIndex": 2,
+        "kind": "list",
+        "text": "Localizo os produtos cadastrados no estoque."
+      },
+      {
+        "organismId": "detalhe",
+        "sourceIndex": 3,
+        "kind": "detail",
+        "text": "Consulto o produto, o saldo atual e a quantidade mínima."
+      },
+      {
+        "organismId": "formProduto",
+        "sourceIndex": 4,
+        "kind": "form",
+        "text": "Informo o produto e a quantidade mínima para acompanhamento do estoque."
+      },
+      {
+        "organismId": "acoesCadastro",
+        "sourceIndex": 5,
+        "kind": "actions",
+        "text": "Cadastro o produto."
+      }
+    ]
+  }
+}

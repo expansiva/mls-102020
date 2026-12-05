@@ -11,14 +11,19 @@ import { parseD2MoleculeGroupJudgment } from '/_102020_/l2/agentDefsL2/steps/pag
 import { loadD2PageTemplateContext } from '/_102020_/l2/agentDefsL2/steps/pages50/templateContext.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
 import { d2Page11WriteDuplicates } from '/_102020_/l2/agentDefsL2/helpers/page11Gate.js';
-import { d2LlmModelOf, d2LlmResponseInfo, recordD2LlmResponse, recordD2LlmVerdict, type D2LlmResponseRecord } from '/_102020_/l2/helpers/llmResponses.js';
+import { d2LlmModelOf, d2LlmResponseInfo, recordD2LlmResponse, recordD2LlmVerdict, type D2LlmResponseRecord, type D2LlmResponseWriter } from '/_102020_/l2/helpers/llmResponses.js';
 import { buildD2Page11Needs } from '/_102020_/l2/agentDefsL2/helpers/page11Needs.js';
 import { d2Page11Hash, parseD2Page11Definition } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
 import type { D2RecordOpenFacts } from '/_102020_/l2/agentDefsL2/helpers/recordOpens.js';
 import { parseD2SharedV2 } from '/_102020_/l2/helpers/sharedV2/format.js';
-import { approveD2PagesUnit, buildD2PagesDecisionPrompt, d2ChosenMolecules, d2PageChoiceEnums, type D2ApprovedPage11, type D2PageChoiceEnums, needsInfo, pageUnitInputHash, readD2PagesReceipt, sourceInfo, D2_PAGES_VERSION, D2_PAGE11_NEEDS_VERSION, type D2PagesContext, type D2PagesReceipt, type D2PagesResponse, D2_PAGES_PROMPT_LIMIT_CHARS } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
+import { approveD2PagesUnit, assertD2PagesIssues, buildD2PagesDecisionPrompt, d2ChosenMolecules, d2PageChoiceEnums, d2PageIssues, d2PagesDraft, d2PagesUncoveredFields, menuOrigins, type D2ApprovedPage11, type D2PageChoiceEnums, type D2PagesDraft, needsInfo, pageUnitInputHash, readD2PagesReceipt, sourceInfo, D2_PAGES_VERSION, D2_PAGE11_NEEDS_VERSION, type D2PagesContext, type D2PagesReceipt, type D2PagesResponse, type D2PagesWriter, D2_PAGES_PROMPT_LIMIT_CHARS } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
+import { addGroupAssessment, type D2UncoveredCreateField } from '/_102020_/l2/agentDefsL2/helpers/d2FieldOrigins.js';
+import { D2_FIELD_ORIGINS_SYSTEM_PROMPT, D2_FIELD_ORIGINS_TOOL, d2FieldOriginsPrompt, d2FieldOriginsSchema, parseD2FieldOrigins, partitionD2FieldOrigins, type D2FieldOriginAnswers } from '/_102020_/l2/agentDefsL2/steps/pages50/fieldOrigins.js';
+import type { D2MoleculeGroup } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeContext.js';
 
-interface Args { project: number; module: string; scope?: D2Scope; pageId: string; stage: 'groups' | 'decision'; attempt: 1 | 2; selectedGroups?: Record<string, string[]>; groupAssessments?: D2PagesContext['groupAssessments']; diagnostic?: string; previous?: unknown; repairPromptChars?: number }
+interface Args { project: number; module: string; scope?: D2Scope; pageId: string; stage: 'groups' | 'decision' | 'origins'; attempt: 1 | 2; selectedGroups?: Record<string, string[]>; groupAssessments?: D2PagesContext['groupAssessments']; diagnostic?: string; previous?: unknown; repairPromptChars?: number;
+  /** origins stage: the decision answer (lists already turned into maps) and the size of its prompt, kept until the origins are answered (d2_286). */
+  decision?: unknown; decisionPromptChars?: number }
 const GROUPS_SYSTEM_PROMPT = `<!-- modelType: reasoning -->
 <!-- reasoningEffort: low -->
 <!-- x-tool-strict: true -->
@@ -28,9 +33,10 @@ function parseArgs(raw: string): Args {
   let value: unknown; try { value = JSON.parse(raw); } catch { throw new Error('D2_PAGES_ARGS_INVALID'); }
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('D2_PAGES_ARGS_INVALID');
   const args = value as Args;
-  if (!Number.isSafeInteger(args.project) || args.project <= 0 || !moduleTokenOk(args.module) || !/^[a-z][A-Za-z0-9_]*$/u.test(args.pageId) || ![1, 2].includes(args.attempt) || !['groups', 'decision'].includes(args.stage)) throw new Error('D2_PAGES_ARGS_INVALID');
+  if (!Number.isSafeInteger(args.project) || args.project <= 0 || !moduleTokenOk(args.module) || !/^[a-z][A-Za-z0-9_]*$/u.test(args.pageId) || ![1, 2].includes(args.attempt) || !['groups', 'decision', 'origins'].includes(args.stage)) throw new Error('D2_PAGES_ARGS_INVALID');
   if (args.scope !== undefined && args.scope !== 'all' && args.scope !== 'pages') throw new Error('D2_PAGES_ARGS_INVALID');
-  if (args.stage === 'decision' && !args.selectedGroups) throw new Error('D2_PAGES_GROUPS_MISSING');
+  if (args.stage !== 'groups' && !args.selectedGroups) throw new Error('D2_PAGES_GROUPS_MISSING');
+  if (args.stage === 'origins' && (!args.decision || typeof args.decision !== 'object' || Array.isArray(args.decision))) throw new Error('D2_PAGES_ORIGINS_DECISION_MISSING');
   return args;
 }
 function organismSources(page: D2PagesContext['page']): Array<{ id: string; kind: string; text: string }> {
@@ -163,10 +169,21 @@ export async function approvedPageSeed(identity: { project: number; module: stri
   return { selectedGroups, groupAssessments: receipt.moleculeGroupAssessments };
 }
 
+/** What the origins stage reads outside the page: the whole molecule catalog (the choices of a `form` answer) and the receipt of the page (answers already given). */
+export interface D2PagesOriginsPort {
+  catalog(context: D2PagesContext): Promise<D2MoleculeGroup[]>;
+  receipt(identity: { project: number; module: string }, pageId: string): Promise<D2PagesReceipt | null>;
+}
+const originsPort: D2PagesOriginsPort = {
+  catalog: async context => (await readD2MoleculeShortlist(d2MoleculeCatalogPort, context.inventory, { all: context.inventory.groups.map(group => group.groupId) })).groups,
+  receipt: readD2PagesReceipt,
+};
+
 export interface D2PagesPromptPort {
   reusable(identity: { project: number; module: string }, pageId: string): Promise<boolean>;
   context(args: Args): Promise<D2PagesContext>;
   approved?(identity: { project: number; module: string }, pageId: string): Promise<D2ApprovedPage11 | null>;
+  origins?: D2PagesOriginsPort;
 }
 const promptPort: D2PagesPromptPort = { reusable: reusableD2Page, context: contextFor, approved: (identity, pageId) => readApprovedPage11(identity, pageId) };
 
@@ -180,29 +197,59 @@ export async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.Exec
     const data = await port.context(args);
     const isGroups = args.stage === 'groups';
     const approved = isGroups ? null : await (port.approved ?? (async () => null))(args, args.pageId);
+    if (args.stage === 'origins') {
+      const ask = await originsToAsk(data, args.decision, approved, port.origins ?? originsPort);
+      if (!ask.asked.length) throw new Error(`D2_FIELD_ORIGIN_NOTHING_TO_ASK: ${args.pageId}`);
+      const humanPrompt = d2FieldOriginsPrompt(ask.asked, ask.groups, args.diagnostic ? { diagnostic: args.diagnostic, previous: args.previous } : undefined);
+      return [promptReady(context, parentStep, step, hookSequential, D2_FIELD_ORIGINS_SYSTEM_PROMPT, humanPrompt, D2_FIELD_ORIGINS_TOOL, 'Say where each required create field the form does not edit comes from', d2FieldOriginsSchema(ask.asked, ask.groups))];
+    }
     const decision = isGroups ? null : buildD2PagesDecisionPrompt(data, args.diagnostic ? { diagnostic: args.diagnostic, previous: args.previous } : undefined, approved);
     const humanPrompt = isGroups ? `${moleculeGroupPrompt(data.inventory, organismSources(data.page))}${args.diagnostic ? `\nRepair: ${JSON.stringify({ diagnostic: args.diagnostic, previous: args.previous })}` : ''}` : decision!.prompt;
     const systemPrompt = isGroups ? GROUPS_SYSTEM_PROMPT : `${data.prompt}\n${data.skill}`;
     if (systemPrompt.length + humanPrompt.length > D2_PAGES_PROMPT_LIMIT_CHARS) throw new Error(`D2_PAGE11_PROMPT_LIMIT: ${systemPrompt.length + humanPrompt.length}`);
     const name = isGroups ? 'submitD2MoleculeGroups' : 'submitD2Pages';
     const parameters = isGroups ? groupSchema : await readPageSchema(d2PageChoiceEnums(data));
-    return [{ type: 'prompt_ready', args: step.prompt || '', messageId: context.message.orderAt, threadId: context.message.threadId,
-      taskId: context.task?.PK || '', hookSequential, parentStepId: parentStep.stepId, systemPrompt, humanPrompt,
-      tools: [{ type: 'function', function: { name, description: isGroups ? 'Select molecule catalog groups for each organism' : 'Define desktop and mobile page11 v2 and internal needs drafts', parameters } }],
-      toolChoice: { type: 'function', function: { name } } }];
+    return [promptReady(context, parentStep, step, hookSequential, systemPrompt, humanPrompt, name, isGroups ? 'Select molecule catalog groups for each organism' : 'Define desktop and mobile page11 v2 and internal needs drafts', parameters)];
   } catch (error) { return [updateD2Status(context, parentStep, step, hookSequential, 'failed', error instanceof Error ? error.message : String(error))]; }
 }
 
+function promptReady(context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, step: mls.msg.AIAgentStep, hookSequential: number, systemPrompt: string, humanPrompt: string, name: string, description: string, parameters: unknown): mls.msg.AgentIntentPromptReady {
+  return { type: 'prompt_ready', args: step.prompt || '', messageId: context.message.orderAt, threadId: context.message.threadId,
+    taskId: context.task?.PK || '', hookSequential, parentStepId: parentStep.stepId, systemPrompt, humanPrompt,
+    tools: [{ type: 'function', function: { name, description, parameters } }],
+    toolChoice: { type: 'function', function: { name } } } as mls.msg.AgentIntentPromptReady;
+}
+
+/** d2_286: the fields the decision leaves uncovered, split into those the receipt already answered (kept) and those still to ask. */
+interface OriginsToAsk { draft: D2PagesDraft; fields: D2UncoveredCreateField[]; asked: D2UncoveredCreateField[]; known: D2FieldOriginAnswers; groups: D2MoleculeGroup[] }
+async function originsToAsk(data: D2PagesContext, decision: unknown, approved: D2ApprovedPage11 | null, port: D2PagesOriginsPort): Promise<OriginsToAsk> {
+  const draft = await d2PagesDraft(data, decision as D2PagesResponse, approved);
+  const fields = d2PagesUncoveredFields(data, draft);
+  if (!fields.length) return { draft, fields, asked: [], known: {}, groups: [] };
+  const groups = await port.catalog(data);
+  const previous = (await port.receipt(data.identity, data.page.pageId))?.fieldOrigins;
+  return { draft, fields, groups, ...await partitionD2FieldOrigins(fields, previous, groups) };
+}
+
 /** Catalog, environment and input failures: the model cannot correct them, so attempt 1 ends. */
-const PAGES_NO_REPAIR = ['D2_PAGE11_ACTOR_DENIED', 'D2_PAGE11_NEEDS_ACTOR', 'D2_PAGES_INPUT_MISSING', 'D2_PAGES_PAGE_NOT_SELECTED', 'D2_PAGE11_TEMPLATE_MISSING', 'D2_PAGE11_CATEGORY_CATALOG_INVALID', 'D2_PAGE11_PROMPT_LIMIT', 'D2_MOLECULE_CATALOG_AMBIGUOUS', 'D2_MOLECULE_GROUP_DUPLICATE', 'D2_MOLECULE_GROUP_UNREADABLE', 'D2_MOLECULE_INDEX_EMPTY', 'D2_MOLECULE_INDEX_INVALID', 'D2_MOLECULE_PURPOSE_MISSING', 'D2_MOLECULE_SOURCE_UNREADABLE', 'D2_MOLECULE_STUDIO_UNAVAILABLE', 'D2_MOLECULE_TAG_DUPLICATE', 'D2_MOLECULE_ARRAY_UNCLOSED', 'D2_MOLECULE_REFERENCE'];
+const PAGES_NO_REPAIR = ['D2_PAGE11_ACTOR_DENIED', 'D2_PAGE11_NEEDS_ACTOR', 'D2_PAGES_INPUT_MISSING', 'D2_PAGES_PAGE_NOT_SELECTED', 'D2_PAGE11_TEMPLATE_MISSING', 'D2_PAGE11_CATEGORY_CATALOG_INVALID', 'D2_PAGE11_PROMPT_LIMIT', 'D2_MOLECULE_CATALOG_AMBIGUOUS', 'D2_MOLECULE_GROUP_DUPLICATE', 'D2_MOLECULE_GROUP_UNREADABLE', 'D2_MOLECULE_INDEX_EMPTY', 'D2_MOLECULE_INDEX_INVALID', 'D2_MOLECULE_PURPOSE_MISSING', 'D2_MOLECULE_SOURCE_UNREADABLE', 'D2_MOLECULE_STUDIO_UNAVAILABLE', 'D2_MOLECULE_TAG_DUPLICATE', 'D2_MOLECULE_ARRAY_UNCLOSED', 'D2_MOLECULE_REFERENCE', 'D2_FIELD_ORIGIN_TARGET_NOT_READ', 'D2_FIELD_ORIGIN_ORGANISM'];
 
 function pagesSkipsRepair(diagnostic: string): boolean {
   return PAGES_NO_REPAIR.some(code => diagnostic.startsWith(code));
 }
 
-export async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, step: mls.msg.AIAgentStep, hookSequential: number, load: (args: Args) => Promise<D2PagesContext> = contextFor): Promise<mls.msg.AgentIntent[]> {
+/** Everything `afterPromptStep` reads or writes outside the page, so a test can stand in for each (d2_286). All optional. */
+export interface D2PagesAfterPorts {
+  origins?: D2PagesOriginsPort;
+  writer?: D2PagesWriter;
+  llmWriter?: D2LlmResponseWriter;
+  approved?(identity: { project: number; module: string }, pageId: string): Promise<D2ApprovedPage11 | null>;
+  reusable?(identity: { project: number; module: string }, pageId: string): Promise<boolean>;
+}
+
+export async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, step: mls.msg.AIAgentStep, hookSequential: number, load: (args: Args) => Promise<D2PagesContext> = contextFor, ports: D2PagesAfterPorts = {}): Promise<mls.msg.AgentIntent[]> {
   const args = parseArgs(step.prompt || '');
-  const name = args.stage === 'groups' ? 'submitD2MoleculeGroups' : 'submitD2Pages';
+  const name = args.stage === 'groups' ? 'submitD2MoleculeGroups' : args.stage === 'origins' ? D2_FIELD_ORIGINS_TOOL : 'submitD2Pages';
   let response: unknown;
   let recorded: { info: ReturnType<typeof d2LlmResponseInfo>; record: D2LlmResponseRecord } | undefined;
   try {
@@ -210,25 +257,49 @@ export async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.Execu
     // The raw answer is kept before anything reads it (d2_69); each stage and repair is its own attempt.
     const attempt = `${args.stage}-${args.attempt}`;
     const info = d2LlmResponseInfo(args.project, `${args.module}/pipeline/agentDefsL2/pages50/responses`, args.pageId, attempt);
-    const approved = args.stage === 'groups' ? null : await readApprovedPage11(args, args.pageId);
-    const promptChars = args.stage === 'groups' ? 0 : data.prompt.length + 1 + data.skill.length + buildD2PagesDecisionPrompt(data, args.diagnostic ? { diagnostic: args.diagnostic, previous: args.previous } : undefined, approved).chars;
-    recorded = { info, record: await recordD2LlmResponse(info, { attempt, model: d2LlmModelOf(step), promptChars, receivedAt: new Date().toISOString(), raw: step.interaction?.payload?.[0] ?? null }) };
+    const approved = args.stage === 'groups' ? null : await (ports.approved ?? readApprovedPage11)(args, args.pageId);
+    const originsStage = args.stage === 'origins' ? await originsToAsk(data, args.decision, approved, ports.origins ?? originsPort) : null;
+    const repair = args.diagnostic ? { diagnostic: args.diagnostic, previous: args.previous } : undefined;
+    const promptChars = args.stage === 'groups' ? 0
+      : originsStage ? D2_FIELD_ORIGINS_SYSTEM_PROMPT.length + d2FieldOriginsPrompt(originsStage.asked, originsStage.groups, repair).length
+      : data.prompt.length + 1 + data.skill.length + buildD2PagesDecisionPrompt(data, repair, approved).chars;
+    recorded = { info, record: await recordD2LlmResponse(info, { attempt, model: d2LlmModelOf(step), promptChars, receivedAt: new Date().toISOString(), raw: step.interaction?.payload?.[0] ?? null }, ports.llmWriter) };
     response = toolPayload(step.interaction?.payload?.[0], name);
     if (args.stage === 'decision') response = fromDecisionLists(response);
     if (args.stage === 'groups') {
       const result = parseD2MoleculeGroupJudgment(response, organismSources(data.page).map(item => item.id), data.inventory);
       const selectedGroups = result.selected;
       await readD2MoleculeShortlist(d2MoleculeCatalogPort, data.inventory, selectedGroups);
-      await recordD2LlmVerdict(recorded.info, recorded.record, 'accepted');
+      await recordD2LlmVerdict(recorded.info, recorded.record, 'accepted', ports.llmWriter);
       const repairPromptChars = args.diagnostic ? GROUPS_SYSTEM_PROMPT.length + moleculeGroupPrompt(data.inventory, organismSources(data.page)).length + JSON.stringify({ diagnostic: args.diagnostic, previous: args.previous }).length + '\nRepair: '.length : 0;
       return [next(context, parentStep, { ...args, stage: 'decision', selectedGroups, groupAssessments: result.assessments, diagnostic: undefined, previous: undefined, repairPromptChars }),
         updateD2Status(context, parentStep, step, hookSequential, 'completed', `Molecule shortlist ready for ${args.pageId}.`)];
     }
-    const receipt = await approveD2PagesUnit(data, response as D2PagesResponse, promptChars, args.diagnostic ? promptChars : args.repairPromptChars ?? 0, undefined, approved);
-    await recordD2LlmVerdict(recorded.info, recorded.record, 'accepted');
+    let receipt: D2PagesReceipt;
+    if (originsStage) {
+      // The origins stage answers; the decision it carries is approved with the completed form.
+      const answers = { ...originsStage.known, ...parseD2FieldOrigins(response, originsStage.asked, originsStage.groups) };
+      receipt = await approveWithOrigins(args, data, originsStage, args.decision as D2PagesResponse, args.decisionPromptChars ?? 0, args.repairPromptChars ?? 0, approved, answers, load, ports);
+    } else {
+      const repairChars = args.diagnostic ? promptChars : args.repairPromptChars ?? 0;
+      const found = await originsToAsk(data, response, approved, ports.origins ?? originsPort);
+      if (!found.fields.length) receipt = await approveD2PagesUnit(data, response as D2PagesResponse, promptChars, repairChars, ports.writer, approved);
+      else {
+        // The gates of the decision itself stay with the decision: a refusal is repaired here, as for any page, before any question.
+        if (!data.page.actors.length) throw new Error('D2_PAGE11_ACTOR_MISSING');
+        assertD2PagesIssues(d2PageIssues(data, found.draft.definitions, found.draft.needs, Math.max(promptChars, repairChars), found.draft.category));
+        if (found.asked.length) {
+          await recordD2LlmVerdict(recorded.info, recorded.record, 'accepted', ports.llmWriter);
+          return [next(context, parentStep, { ...args, stage: 'origins', attempt: 1, diagnostic: undefined, previous: undefined, decision: response, decisionPromptChars: promptChars, repairPromptChars: repairChars }),
+            updateD2Status(context, parentStep, step, hookSequential, 'completed', `Origins of ${found.asked.length} required field(s) of ${args.pageId} asked.`)];
+        }
+        receipt = await approveWithOrigins(args, data, found, response as D2PagesResponse, promptChars, repairChars, approved, found.known, load, ports);
+      }
+    }
+    await recordD2LlmVerdict(recorded.info, recorded.record, 'accepted', ports.llmWriter);
     const ids = [...data.snapshot.selection.writePageIds].sort();
     let allReady = true;
-    for (const pageId of ids) if (!await reusableD2Page(data.identity, pageId)) { allReady = false; break; }
+    for (const pageId of ids) if (!await (ports.reusable ?? reusableD2Page)(data.identity, pageId)) { allReady = false; break; }
     if (allReady) {
       await markD2StepApproved(data.identity, 'pages50', ids.map(pageId => `l2/${data.identity.module}/pipeline/agentDefsL2/pages50/${pageId}.json`), data.snapshot.snapshotHash);
       return [addD2Step(context, parentStep.stepId, d2Result('Pages ready', JSON.stringify({ ...data.identity, completedStep: 'pages50', nextStep: d2PagesNextStep(args.scope === 'all' ? 'all' : 'pages'), pages: ids.length }), 'pages50-done')),
@@ -239,13 +310,36 @@ export async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.Execu
     const diagnostic = error instanceof Error ? error.message : String(error);
     if (diagnostic.startsWith('D2_LLM_RESPONSE_RECORD_FAILED')) return [updateD2Status(context, parentStep, step, hookSequential, 'failed', diagnostic)];
     if (recorded) {
-      try { await recordD2LlmVerdict(recorded.info, recorded.record, diagnostic); }
+      try { await recordD2LlmVerdict(recorded.info, recorded.record, diagnostic, ports.llmWriter); }
       catch (recordError) { return [updateD2Status(context, parentStep, step, hookSequential, 'failed', recordError instanceof Error ? recordError.message : String(recordError))]; }
     }
     if (args.attempt === 1 && !pagesSkipsRepair(diagnostic)) return [next(context, parentStep, { ...args, attempt: 2, diagnostic, previous: response }),
       updateD2Status(context, parentStep, step, hookSequential, 'completed', `One repair scheduled for ${args.pageId}: ${diagnostic}`)];
     return [updateD2Status(context, parentStep, step, hookSequential, 'failed', `D2_PAGES_REPAIR_LIMIT: ${diagnostic}`)];
   }
+}
+
+/**
+ * Approves the decision with the answer of each uncovered field. A `form` answer makes its molecule group relevant for the
+ * organism (receipt and context, so the molecule gates see the tag); the receipt keeps the answers.
+ */
+async function approveWithOrigins(args: Args, data: D2PagesContext, found: OriginsToAsk, decision: D2PagesResponse, promptChars: number, repairPromptChars: number,
+  approved: D2ApprovedPage11 | null, answers: D2FieldOriginAnswers, load: (args: Args) => Promise<D2PagesContext>, ports: D2PagesAfterPorts): Promise<D2PagesReceipt> {
+  const menu = menuOrigins(data.page, found.draft.definitions.desktop);
+  const selectedGroups: Record<string, string[]> = { ...data.selectedGroups };
+  let assessments = data.groupAssessments;
+  let widened = false;
+  for (const field of found.fields) {
+    const answer = answers[field.path];
+    if (answer?.origin !== 'form' || !answer.groupId) continue;
+    const origin = menu.find(item => item.organismId === field.organismId);
+    if (!origin) throw new Error(`D2_FIELD_ORIGIN_ORGANISM: ${field.pageId}/${field.path} organism ${field.organismId} is not in the menu of the page`);
+    const id = `organism${origin.sourceIndex + 1}`;
+    assessments = addGroupAssessment(assessments, id, answer.groupId);
+    if (!selectedGroups[id]?.includes(answer.groupId)) { selectedGroups[id] = [...(selectedGroups[id] ?? []), answer.groupId]; widened = true; }
+  }
+  const complete = widened ? await load({ ...args, stage: 'decision', selectedGroups, groupAssessments: assessments }) : data;
+  return approveD2PagesUnit(complete, decision, promptChars, repairPromptChars, ports.writer, approved, { answers, groups: found.groups });
 }
 
 function next(context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, args: Args): mls.msg.AgentIntentAddStep {
