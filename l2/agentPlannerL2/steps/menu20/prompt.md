@@ -43,8 +43,16 @@ For each journey × actor, pick one place. The signals are the ones already in t
 ## Node kinds
 
 - `hub`: the person picks a record of `context` (an l4 entity) before acting — the "Project". Has `text` and `children`. When the grant is anchored on the person themselves, the hub opens with that record already selected; say so in `text`.
-- `page`: a screen. No `text`. Has `organisms[]`. `icon` is a Lucide icon name that represents the screen, or `""` when none fits. Do not invent a name; an unknown name is dropped by the code.
+- `page`: a screen. No `text`. Has `organisms[]`. `icon` is a Lucide icon name that represents the screen, or `""` when none fits. Do not invent a name; an unknown name is dropped by the code. Set `actsOnChosen: true` only when the page shows or acts on **one** record of its hub's `context` that the person already chose (the tab of one table, one payer's statement). Leave it `false` or omit it on lists, panels and pages that act on the whole module.
 - `group`: a folder with no context. Use only when there are many leaves, except the one node below.
+
+## Hub selection
+
+The page that lists or creates a hub's `context` is that hub's selection. If no child creates the `context`, the code adds a selection page: do not repeat that list.
+
+An actor who has a journey with a `locate` step enters on a page with a `list` of what they locate, not only a `summary` or `highlights`.
+
+A journey that starts by choosing X (a `locate` step on X) goes to the page that **lists** X, not to the page of one record of X.
 
 ## Systems outside the module
 
