@@ -2,9 +2,14 @@
 
 import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 import type { D2ContractV2Definition, D2ContractV2Projection, D2ContractV2Route } from '/_102020_/l2/helpers/contractV2/types.js';
-import { d2BffTypeRoot, parseD2BffType, type D2BffDesign, type D2BffJsdoc, type D2BffLeaf } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
+import { parseD2WriteKey } from '/_102020_/l2/helpers/defsInput/writeKey.js';
+import type { D2FieldOrigin } from '/_102020_/l2/agentDefsL2/helpers/d2FieldOrigins.js';
+import { d2BffTypeRoot, parseD2BffType, type D2BffDesign, type D2BffEndpoint, type D2BffJsdoc, type D2BffLeaf } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
 
 export type { D2ContractV2Definition, D2ContractV2Projection, D2ContractV2Route } from '/_102020_/l2/helpers/contractV2/types.js';
+
+/** d2_286: where a required create field the form does not edit comes from, as the pages50 receipt recorded it (`Entity.path`). */
+export interface D2ContractFieldOrigin { pageField: string; origin: D2FieldOrigin }
 
 /**
  * E (d2_73): the contract keeps today's form. Interfaces are the named types of the approved BFF, one route per endpoint,
@@ -18,6 +23,7 @@ export function buildD2ContractFromBff(input: {
   access: { actors: string[]; grants: string[]; scope: string };
   entities: Record<string, Ns5OntologyAnyEntity>;
   userLanguage: string;
+  fieldOrigins?: readonly D2ContractFieldOrigin[];
 }): D2ContractV2Definition {
   const { design, entities } = input;
   const labels = d2JsdocLabels(input.userLanguage);
@@ -38,9 +44,25 @@ export function buildD2ContractFromBff(input: {
     meta: { output: {}, lists: {}, params: {} },
     rules: endpoint.rules,
     access: input.access,
-    jsdoc: { raw: keys.map((key, index) => `${labels[index]}: ${d2JsdocText(endpoint.jsdoc[key])}`).join('\n'), ...Object.fromEntries(keys.map(key => [key, d2JsdocText(endpoint.jsdoc[key])])) },
+    jsdoc: jsdocOf(endpoint, labels, keys, input.fieldOrigins),
   }));
   return { module: input.module, pageId: input.pageId, projections, routes };
+}
+
+/**
+ * The JSDoc of A. A create the system or the session fills a required field of (the origins stage of the pages50, d2_286)
+ * adds one line per field to its input: the caller does not send it. Without origins the text is A's alone.
+ */
+function jsdocOf(endpoint: D2BffEndpoint, labels: readonly string[], keys: ReadonlyArray<keyof D2BffJsdoc>, origins: readonly D2ContractFieldOrigin[] | undefined): D2ContractV2Route['jsdoc'] {
+  const notes = (origins ?? []).filter(item => (item.origin === 'system' || item.origin === 'session') && createsEntityOf(endpoint, item.pageField.split('.')[0]))
+    .map(item => `${item.pageField} is filled by the ${item.origin}, not by the caller.`);
+  const text = (key: keyof D2BffJsdoc) => d2JsdocText(key === 'input' && notes.length ? [endpoint.jsdoc.input, ...notes].filter(Boolean).join(' ') : endpoint.jsdoc[key]);
+  return { raw: keys.map((key, index) => `${labels[index]}: ${text(key)}`).join('\n'), ...Object.fromEntries(keys.map(key => [key, text(key)])) } as D2ContractV2Route['jsdoc'];
+}
+
+function createsEntityOf(endpoint: D2BffEndpoint, entityId: string): boolean {
+  if (endpoint.kind !== 'cmd' || !endpoint.writes) return false;
+  try { const write = parseD2WriteKey(endpoint.writes); return write.entity === entityId && write.operation === 'create'; } catch { return false; }
 }
 
 const LABELS: Record<string, [string, string, string, string]> = {

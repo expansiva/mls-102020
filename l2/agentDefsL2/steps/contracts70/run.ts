@@ -8,9 +8,10 @@ import type { D2RunIdentity } from '/_102020_/l2/helpers/defsInput/contracts.js'
 import { readD2Input, readD2InputBundle, assertD2InputSourcesStable } from '/_102020_/l2/helpers/defsInput/io.js';
 import { parseD2ContractV2, renderD2ContractV2 } from '/_102020_/l2/helpers/contractV2/render.js';
 import { d2BffAccess, type D2BffDesign, type D2Grant, type D2Menu, type D2NeedPage } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
-import { buildD2ContractFromBff } from '/_102020_/l2/agentDefsL2/helpers/d2ContractV2.js';
+import { buildD2ContractFromBff, type D2ContractFieldOrigin } from '/_102020_/l2/agentDefsL2/helpers/d2ContractV2.js';
 import { parseD2SharedV2 } from '/_102020_/l2/helpers/sharedV2/format.js';
 import { readD2BffRefusal, readUsableD2Bff } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
+import { readD2PagesReceipt } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
 import { readD2SharedReceipt, readD2SharedRefusal, sharedInfo, D2_SHARED_VERSION, type D2SharedReceipt } from '/_102020_/l2/agentDefsL2/steps/shared60/run.js';
 
 export const D2_CONTRACTS70_VERSION = '2026-10-04-agent-defs-l2-contracts-v3' as const;
@@ -35,6 +36,8 @@ export interface D2Contracts70Page {
   entities: Record<string, Ns5OntologyAnyEntity>;
   sharedSource: string;
   sharedReceipt: D2SharedReceipt | null;
+  /** d2_286: the origins the pages50 receipt recorded for the page. Absent when it recorded none. */
+  fieldOrigins?: D2ContractFieldOrigin[];
 }
 
 export interface D2Contracts70Existing {
@@ -79,7 +82,7 @@ export async function contractSourceFor(page: D2Contracts70Page): Promise<string
   if (requestIds.join('\n') !== endpointIds.join('\n')) throw new Error('D2_CONTRACTS_SHARED_REQUESTS: the shared requests are not the endpoints of the approved BFF.');
   if (!endpointIds.length) return renderEmptyD2Contract(page.identity, page.pageId);
   const location = { project: page.identity.project, module: page.identity.module, pageId: page.pageId };
-  const definition = buildD2ContractFromBff({ module: page.identity.module, pageId: page.pageId, design: page.design, access: page.access, entities: page.entities, userLanguage: page.userLanguage });
+  const definition = buildD2ContractFromBff({ module: page.identity.module, pageId: page.pageId, design: page.design, access: page.access, entities: page.entities, userLanguage: page.userLanguage, fieldOrigins: page.fieldOrigins });
   const source = renderD2ContractV2(location, definition);
   // The JSDoc must not change what the parser reads. access is left out: its actors regex is greedy on any contract.
   const readable = (routes: typeof definition.routes) => JSON.stringify(routes.map(({ access: _access, ...route }) => route));
@@ -167,12 +170,14 @@ export async function loadD2ContractsPage(identity: D2RunIdentity, pageId: strin
   const sharedSource = await readSourceText(sharedInfo(identity, pageId));
   if (!sharedSource) throw new Error('D2_CONTRACTS_SHARED_RECEIPT_MISSING');
   const menu = bundle.artifacts.menu as D2Menu;
+  const fieldOrigins = (await readD2PagesReceipt(identity, pageId))?.fieldOrigins?.map(({ pageField, origin }) => ({ pageField, origin }));
   return {
     identity, pageId, design,
     userLanguage: menu.userLanguage || (bundle.artifacts.module as { userLanguage?: string } | null)?.userLanguage || 'en',
     access: d2BffAccess(design, need, (bundle.artifacts.access as { grants?: D2Grant[] } | null)?.grants ?? []),
     entities,
     sharedSource, sharedReceipt: await readD2SharedReceipt(identity, pageId),
+    ...(fieldOrigins?.length ? { fieldOrigins } : {}),
   };
 }
 

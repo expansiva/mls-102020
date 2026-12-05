@@ -16,6 +16,8 @@ import type { D2ExternalCallSources } from '/_102020_/l2/helpers/defsInput/opera
 import type { D2PageRefusal } from '/_102020_/l2/agentDefsL2/helpers/d2PageSettle.js';
 import { d2SharedDeriveIssues, deriveD2Shared } from '/_102020_/l2/agentDefsL2/helpers/d2SharedDerive.js';
 import { d2JourneyUnserved } from '/_102020_/l2/agentDefsL2/helpers/d2SharedV2.js';
+import { readD2PagesReceipt } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
+import type { D2FieldOriginRecord } from '/_102020_/l2/agentDefsL2/steps/pages50/fieldOrigins.js';
 
 export const D2_BFF_VERSION = '2026-10-04-agent-defs-l2-bff-v2' as const;
 export const D2_BFF_REFUSAL_VERSION = '2026-10-04-agent-defs-l2-bff-refusal' as const;
@@ -23,6 +25,9 @@ export const D2_BFF_PROMPT_LIMIT_CHARS = 640_000;
 export const D2_BFF_SYSTEM_PREFIX = `<!-- modelType: reasoning -->
 <!-- reasoningEffort: medium -->
 <!-- x-tool-strict: true -->`;
+
+/** What the pages50 receipt says about where a required create field the form does not edit comes from (d2_286). */
+export type D2BffFieldOrigin = Pick<D2FieldOriginRecord, 'pageField' | 'origin' | 'reason'>;
 
 export interface D2BffContext {
   identity: D2RunIdentity;
@@ -45,6 +50,8 @@ export interface D2BffContext {
   prompt: string;
   /** The design approved before, when the page is redone (d2_71). */
   approved: D2BffDesign | null;
+  /** d2_286: the origins the pages50 receipt of this page recorded. Absent when it recorded none: nothing of it reaches the prompt. */
+  fieldOrigins?: D2BffFieldOrigin[];
 }
 
 export interface D2BffReceipt {
@@ -111,6 +118,8 @@ function unitInput(context: D2BffContext): Record<string, unknown> {
     journeySteps: d2PageJourneySteps(context.need, context.menu),
     menuPages: d2MenuPages(context.menu),
     grants: pageGrants(context),
+    // Only when the page had an origin to record: no key at all otherwise, so the hash and the prompt stay what they were.
+    ...(context.fieldOrigins?.length ? { fieldOrigins: context.fieldOrigins } : {}),
   };
 }
 
@@ -310,6 +319,7 @@ export async function loadD2BffContext(identity: D2RunIdentity, pageId: string):
   const artifacts = bundle.artifacts;
   const need = (artifacts.needs as { pages: D2NeedPage[] }).pages.find(item => item.pageId === pageId);
   if (!need) throw new Error(`D2_BFF_NEEDS_PAGE: ${pageId}`);
+  const fieldOrigins = (await readD2PagesReceipt(identity, pageId))?.fieldOrigins?.map(({ pageField, origin, reason }) => ({ pageField, origin, reason }));
   return {
     ...d2BffContextFrom({
       pageId, page11Text: { desktop: texts[0], mobile: texts[1] }, drafts: { desktop: drafts[0], mobile: drafts[1] },
@@ -318,6 +328,7 @@ export async function loadD2BffContext(identity: D2RunIdentity, pageId: string):
       integration: artifacts.integration, catalogs: artifacts.catalogs, catalogGaps: artifacts.catalogGaps,
     }),
     identity, inputHash: snapshot.snapshotHash, prompt, approved: await readApprovedD2Bff(identity, pageId),
+    ...(fieldOrigins?.length ? { fieldOrigins } : {}),
   };
 }
 
