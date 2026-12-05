@@ -105,7 +105,8 @@ export function d2PagesPromptOntology(context: D2PagesContext): Record<string, u
 export async function pageUnitInputHash(context: D2PagesContext): Promise<string> {
   const { page, artifacts } = context;
   const needsPage = (record(artifacts.needs).pages as unknown[] | undefined)?.find(item => text(record(item).pageId) === page.pageId) ?? null;
-  const promptPage = d2PagesPromptPage(context);
+  const promptPage = { ...d2PagesPromptPage(context) };
+  delete promptPage.opensRecordPages;
   const ontology = d2PagesPromptOntology(context);
   const journeys = Object.fromEntries(page.journeyRefs.map(id => [id, artifacts.journeys[id]]));
   const entityIds = new Set(Object.keys(ontology));

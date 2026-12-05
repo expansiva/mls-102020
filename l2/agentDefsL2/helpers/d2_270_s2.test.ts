@@ -7,7 +7,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { D2RecordOpenFacts } from '/_102020_/l2/agentDefsL2/helpers/recordOpens.js';
 import { opensRecordPagesFor } from '/_102020_/l2/agentDefsL2/helpers/recordOpens.js';
-import { d2PagesPromptPage, type D2PagesContext } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
+import { d2PagesPromptPage, pageUnitInputHash, type D2PagesContext } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
 
 const FIXTURE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures/d2_270');
 const json = <T>(mod: string, name: string): T => JSON.parse(readFileSync(path.join(FIXTURE, mod, name), 'utf8')) as T;
@@ -49,16 +49,21 @@ function contextOf(mod: string, pageId: string, facts?: D2RecordOpenFacts): D2Pa
   } as D2PagesContext;
 }
 
-void test('d2_270 s2: the list pages of the two modules receive the record page they can open', () => {
+void test('d2_270 s2: the list pages of the two modules receive the record page they can open', async () => {
   const dining = pack('comandaRestaurante');
   const host = pack('repoHost');
   assert.deepEqual(opensRecordPagesFor('inicio_garcom', dining.menu, dining.needs, dining.access, dining.facts).map(item => [item.page, item.entity]), [['comanda', 'Table']]);
   assert.deepEqual(opensRecordPagesFor('inicio_caixa', dining.menu, dining.needs, dining.access, dining.facts).map(item => [item.page, item.entity]), [['fechar_comanda', 'Tab']]);
   assert.deepEqual(opensRecordPagesFor('configuracao_repositorio', host.menu, host.needs, host.access, host.facts).map(item => [item.page, item.entity]), [['conteudo_repositorio', 'Repository']]);
   assert.deepEqual(opensRecordPagesFor('mudancas_repositorio', host.menu, host.needs, host.access, host.facts).map(item => [item.page, item.entity]), [['conteudo_repositorio', 'Repository']]);
-  const hinted = d2PagesPromptPage(contextOf('comandaRestaurante', 'inicio_garcom'));
+  const hintedContext = contextOf('comandaRestaurante', 'inicio_garcom');
+  const hinted = d2PagesPromptPage(hintedContext);
   const phrase = (hinted.opensRecordPages as { how: string }[])[0].how;
   assert.equal(phrase, "If this page lists Table records, each one opens comanda: the organism that lists them carries a navigate intent with to: comanda and the record's id. If this page does not list Table records, ignore this.");
+  const withoutKey = contextOf('comandaRestaurante', 'inicio_garcom');
+  delete withoutKey.recordOpenFacts;
+  assert.equal('opensRecordPages' in hinted, true);
+  assert.equal(await pageUnitInputHash(hintedContext), await pageUnitInputHash(withoutKey));
 });
 
 void test('d2_270 s2c: a list that requires a url param, named id or otherwise, receives nothing', () => {

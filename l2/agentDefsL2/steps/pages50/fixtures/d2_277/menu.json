@@ -1,0 +1,126 @@
+{
+  "schemaVersion": "2026-09-20-p2-menu-v2.2",
+  "moduleName": "controleEstoque",
+  "userLanguage": "pt-BR",
+  "device": "web",
+  "tree": [
+    {
+      "id": "produtos",
+      "kind": "hub",
+      "label": "Produtos",
+      "context": "Product",
+      "text": "Escolha um produto para consultar o saldo, registrar entradas e saídas e atender avisos de estoque mínimo.",
+      "children": [
+        {
+          "id": "produtos_lista",
+          "kind": "page",
+          "label": "Produtos",
+          "organisms": [
+            {
+              "kind": "list",
+              "text": "Lista de produtos cadastrados, com nome, SKU, saldo atual e situação de estoque mínimo."
+            }
+          ],
+          "icon": "package",
+          "action": "new"
+        },
+        {
+          "id": "produto_estoque",
+          "kind": "page",
+          "label": "Estoque do produto",
+          "organisms": [
+            {
+              "kind": "summary",
+              "text": "Saldo atual do produto e se está abaixo do estoque mínimo."
+            },
+            {
+              "kind": "detail",
+              "text": "Dados do produto: nome, SKU e saldo mínimo."
+            },
+            {
+              "kind": "list",
+              "text": "Movimentações de entrada e saída do produto, na ordem em que foram registradas."
+            },
+            {
+              "kind": "form",
+              "text": "Registrar uma entrada ou saída de itens do produto."
+            },
+            {
+              "kind": "actions",
+              "text": "Registrar a reposição do produto quando o saldo estiver abaixo do mínimo."
+            }
+          ],
+          "icon": "boxes",
+          "action": "new"
+        }
+      ],
+      "action": "new"
+    }
+  ],
+  "authorities": {
+    "actor:estoquista": [
+      "produtos",
+      "produtos_lista",
+      "produto_estoque"
+    ]
+  },
+  "meta": {
+    "journeys": {
+      "cadastrarProduto": [
+        "produtos_lista"
+      ],
+      "registrarEntrada": [
+        "produto_estoque"
+      ],
+      "registrarSaida": [
+        "produto_estoque"
+      ],
+      "consultarSaldoProduto": [
+        "produto_estoque"
+      ],
+      "atenderAvisoEstoqueMinimo": [
+        "produto_estoque"
+      ]
+    },
+    "processes": {},
+    "records": {},
+    "placements": [
+      {
+        "journeyId": "cadastrarProduto",
+        "actorRef": "estoquista",
+        "placement": "listWithAdd",
+        "pageId": "produtos_lista",
+        "reason": "O estoquista administra a lista de produtos e cadastra um novo produto pelo botão '+' da lista."
+      },
+      {
+        "journeyId": "registrarEntrada",
+        "actorRef": "estoquista",
+        "placement": "screenAction",
+        "pageId": "produto_estoque",
+        "reason": "A entrada é registrada a partir do produto selecionado, na tela de estoque do produto."
+      },
+      {
+        "journeyId": "registrarSaida",
+        "actorRef": "estoquista",
+        "placement": "screenAction",
+        "pageId": "produto_estoque",
+        "reason": "A saída é registrada a partir do produto selecionado, após conferir o saldo atual na tela de estoque."
+      },
+      {
+        "journeyId": "consultarSaldoProduto",
+        "actorRef": "estoquista",
+        "placement": "screenAction",
+        "pageId": "produto_estoque",
+        "reason": "O saldo atual e a situação de estoque mínimo são consultados na tela do produto selecionado."
+      },
+      {
+        "journeyId": "atenderAvisoEstoqueMinimo",
+        "actorRef": "estoquista",
+        "placement": "screenAction",
+        "pageId": "produto_estoque",
+        "reason": "O aviso de estoque mínimo é atendido registrando a reposição na tela do produto selecionado."
+      }
+    ],
+    "removed": []
+  }
+}

@@ -12,6 +12,8 @@ import { readD2BffRefusal } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
 import { contractInfo, contractReceiptInfo, readD2ContractsRefusal, type D2Contracts70Receipt } from '/_102020_/l2/agentDefsL2/steps/contracts70/run.js';
 import { compileD2FinalSources, type D2FinalSource } from '/_102020_/l2/agentDefsL2/steps/finalize60/compile.js';
 import type { D2CompileProof } from '/_102020_/l2/agentDefsL2/steps/finalize60/contracts.js';
+import { parseD2Page11Definition } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
+import { parseD2SharedV2 } from '/_102020_/l2/helpers/sharedV2/format.js';
 
 export const D2_PAGES_FINALIZE_VERSION = '2026-09-30-agent-defs-l2-finalize-v2' as const;
 
@@ -20,6 +22,11 @@ export interface D2PagesOwnership {
   project: number;
   module: string;
   artifacts: Array<{ pageId: string; kind: D2FinalSource['kind']; path: string; sha256: string }>;
+}
+export interface D2FinalizeWarning {
+  code: 'D2_FINALIZE_RECORD_PAGE_UNREACHABLE';
+  pageId: string;
+  message: string;
 }
 export interface D2PagesFinalizeReport {
   schemaVersion: typeof D2_PAGES_FINALIZE_VERSION;
@@ -31,6 +38,7 @@ export interface D2PagesFinalizeReport {
   artifactPaths: string[];
   compilation: D2CompileProof[];
   pending: string[];
+  warnings?: D2FinalizeWarning[];
 }
 export interface D2PagesFinalizePort {
   readInput?: typeof readD2Input;
@@ -89,6 +97,53 @@ async function writeChanged<T>(info: Ns5FileInfo, value: T, port: D2PagesFinaliz
   return true;
 }
 
+/** Same criterion as `m4PageNeedsRecord` / `paramsNeedRecord`: a required param whose name ends in `Id`. */
+function paramsNeedRecord(params: Record<string, { required?: boolean }>): boolean {
+  return Object.entries(params).some(([name, row]) => row?.required === true && name.endsWith('Id'));
+}
+
+function page11NavigatesTo(source: string, targetPageId: string): boolean {
+  try {
+    const organisms = parseD2Page11Definition(source).definition.organisms;
+    return Object.values(organisms).some(organism =>
+      organism.intents.some(intent => intent.kind === 'navigate' && intent.to === targetPageId));
+  } catch {
+    return false;
+  }
+}
+
+async function recordPageUnreachableWarnings(
+  identity: D2RunIdentity,
+  pageIds: string[],
+  approved: ReadonlySet<string>,
+  port: D2PagesFinalizePort,
+): Promise<D2FinalizeWarning[]> {
+  const navigated = new Set<string>();
+  for (const fromId of pageIds) {
+    for (const device of ['desktop', 'mobile'] as const) {
+      const read = await readOptionalSource(port, sourceInfo(identity, fromId, device));
+      if (!read.source) continue;
+      for (const toId of pageIds) {
+        if (toId === fromId) continue;
+        if (page11NavigatesTo(read.source, toId)) navigated.add(toId);
+      }
+    }
+  }
+  const warnings: D2FinalizeWarning[] = [];
+  for (const pageId of pageIds) {
+    if (!approved.has(pageId) || navigated.has(pageId)) continue;
+    const sharedRead = await readOptionalSource(port, sharedInfo(identity, pageId));
+    if (!sharedRead.source) continue;
+    let needsRecord = false;
+    try { needsRecord = paramsNeedRecord(parseD2SharedV2(sharedRead.source).definition.entry.params); } catch { continue; }
+    if (!needsRecord) continue;
+    const message = `Record page ${pageId} has no navigate from another page of the module.`;
+    warnings.push({ code: 'D2_FINALIZE_RECORD_PAGE_UNREACHABLE', pageId, message });
+    console.warn(`D2_FINALIZE_RECORD_PAGE_UNREACHABLE: ${pageId}: ${message}`);
+  }
+  return warnings;
+}
+
 export async function finalizeD2Pages(identity: D2RunIdentity & { scope?: D2Scope }, port: D2PagesFinalizePort = {}): Promise<{ report: D2PagesFinalizeReport; writes: number }> {
   const snapshot = await (port.readInput || readD2Input)(identity);
   if (!snapshot) throw new Error('D2_FINALIZE_INPUT_MISSING');
@@ -105,8 +160,10 @@ export async function finalizeD2Pages(identity: D2RunIdentity & { scope?: D2Scop
   const pageIds = [...snapshot.selection.writePageIds].sort();
   const sources: D2FinalSource[] = [];
   const artifacts: D2PagesOwnership['artifacts'] = [];
+  const approved = new Set<string>();
   for (const pageId of pageIds) {
     if (!await (port.reusable || reusableD2Page)(identity, pageId)) { pending.push(`D2_FINALIZE_PAGE_STALE: ${pageId}`); continue; }
+    approved.add(pageId);
     const receipt = await (port.readReceipt || readD2PagesReceipt)(identity, pageId);
     if (!receipt) { pending.push(`D2_FINALIZE_RECEIPT_MISSING: ${pageId}`); continue; }
     for (const device of ['desktop', 'mobile'] as const) {
@@ -171,8 +228,10 @@ export async function finalizeD2Pages(identity: D2RunIdentity & { scope?: D2Scop
     for (const proof of compilation.filter(item => item.status !== 'passed')) pending.push(`D2_FINALIZE_COMPILE_FAILED: ${proof.path}: ${proof.diagnostics.join('; ')}`);
   }
   if ((await (port.readInput || readD2Input)(identity))?.snapshotHash !== snapshot.snapshotHash) throw new Error('D2_FINALIZE_STALE_RUN');
+  const warnings = await recordPageUnreachableWarnings(identity, pageIds, approved, port);
   const report: D2PagesFinalizeReport = { schemaVersion: D2_PAGES_FINALIZE_VERSION, ...identity, snapshotHash: snapshot.snapshotHash,
-    status: pending.length ? 'blocked' : 'complete', pages: pageIds, artifactPaths: artifacts.map(item => item.path).sort(), compilation, pending };
+    status: pending.length ? 'blocked' : 'complete', pages: pageIds, artifactPaths: artifacts.map(item => item.path).sort(), compilation, pending,
+    ...(warnings.length ? { warnings } : {}) };
   if (pending.length) {
     const writes = Number(await writeChanged(file(identity, 'report'), report, port));
     await (port.markBlocked || markD2FinalizeBlocked)(identity, pending.join('; '), snapshot.snapshotHash);

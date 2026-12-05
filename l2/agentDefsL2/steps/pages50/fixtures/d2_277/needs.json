@@ -1,0 +1,122 @@
+{
+  "schemaVersion": "2026-09-21-p2-needs-v1",
+  "moduleName": "controleEstoque",
+  "device": "web",
+  "menuSchema": "2026-09-20-p2-menu-v2.2",
+  "pages": [
+    {
+      "pageId": "produtos_lista",
+      "actors": [
+        "estoquista"
+      ],
+      "reads": [
+        {
+          "entity": "Product",
+          "family": "mdm",
+          "scope": "organization",
+          "derived": [
+            "details.controleEstoque.belowMinimum",
+            "details.controleEstoque.currentStock"
+          ],
+          "from": [
+            "grant:operarEstoque",
+            "journey:cadastrarProduto/cadastrarProduto",
+            "journey:cadastrarProduto/localizarProduto",
+            "relationship:Product/stockMovementProduct",
+            "relationship:StockMovement/stockMovementProduct"
+          ]
+        },
+        {
+          "entity": "StockMovement",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:operarEstoque",
+            "journey:cadastrarProduto/cadastrarProduto",
+            "journey:cadastrarProduto/localizarProduto",
+            "relationship:Product/stockMovementProduct",
+            "relationship:StockMovement/stockMovementProduct"
+          ]
+        }
+      ],
+      "writes": [
+        {
+          "entity": "Product",
+          "operation": "create",
+          "transitionRef": "",
+          "from": [
+            "journey:cadastrarProduto/cadastrarProduto"
+          ]
+        }
+      ]
+    },
+    {
+      "pageId": "produto_estoque",
+      "actors": [
+        "estoquista"
+      ],
+      "reads": [
+        {
+          "entity": "Product",
+          "family": "mdm",
+          "scope": "organization",
+          "derived": [
+            "details.controleEstoque.belowMinimum",
+            "details.controleEstoque.currentStock"
+          ],
+          "from": [
+            "grant:operarEstoque",
+            "journey:atenderAvisoEstoqueMinimo/conferirSaldoMinimo",
+            "journey:atenderAvisoEstoqueMinimo/registrarReposicao",
+            "journey:consultarSaldoProduto/localizarProduto",
+            "journey:consultarSaldoProduto/verSaldoMinimo",
+            "journey:registrarEntrada/localizarProduto",
+            "journey:registrarEntrada/registrarEntrada",
+            "journey:registrarSaida/conferirSaldoAtual",
+            "journey:registrarSaida/localizarProduto",
+            "journey:registrarSaida/registrarSaida",
+            "relationship:Product/stockMovementProduct",
+            "relationship:StockMovement/stockMovementProduct"
+          ]
+        },
+        {
+          "entity": "StockMovement",
+          "family": "tdm",
+          "scope": "organization",
+          "derived": [],
+          "from": [
+            "grant:operarEstoque",
+            "journey:atenderAvisoEstoqueMinimo/conferirSaldoMinimo",
+            "journey:atenderAvisoEstoqueMinimo/registrarReposicao",
+            "journey:consultarSaldoProduto/localizarProduto",
+            "journey:consultarSaldoProduto/verSaldoMinimo",
+            "journey:registrarEntrada/localizarProduto",
+            "journey:registrarEntrada/registrarEntrada",
+            "journey:registrarSaida/conferirSaldoAtual",
+            "journey:registrarSaida/localizarProduto",
+            "journey:registrarSaida/registrarSaida",
+            "relationship:Product/stockMovementProduct",
+            "relationship:StockMovement/stockMovementProduct"
+          ]
+        }
+      ],
+      "writes": [
+        {
+          "entity": "StockMovement",
+          "operation": "create",
+          "transitionRef": "",
+          "from": [
+            "journey:atenderAvisoEstoqueMinimo/registrarReposicao",
+            "journey:registrarEntrada/registrarEntrada",
+            "journey:registrarSaida/registrarSaida"
+          ]
+        }
+      ]
+    }
+  ],
+  "meta": {
+    "sourceMenu": "pool/l2/web/menu.json",
+    "generatedAt": "2026-12-04T20:53:04.837Z"
+  }
+}
