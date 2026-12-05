@@ -34,17 +34,18 @@ const entities = (ownerField: Record<string, unknown> = field()) => ({
     } },
     lifecycleStates: [{ state: 'open' }, { state: 'closed' }],
   },
-  Owner: { schemaVersion: '2026-09-17-ns5-ontology-v3.1', entityId: 'Owner', record: { fields: { id: { type: 'string', required: true, derived: true }, name: { type: 'string', required: true } } } },
+  Owner: { schemaVersion: '2026-09-17-ns5-ontology-v3.1', entityId: 'Owner', displayField: 'name', record: { fields: { id: { type: 'string', required: true, derived: true }, name: { type: 'string', required: true } } } },
 }) as unknown as D2PagesContext['artifacts']['entities'];
 
 const identity = { project: 102047, module: 'orderDesk' };
 const organisms = [{ kind: 'list', text: 'Owners.' }, { kind: 'form', text: 'New order.' }];
 
-function orderContext(args: { selectedGroups?: Record<string, string[]>; groupAssessments?: D2PagesContext['groupAssessments'] } = {}, ownerField?: Record<string, unknown>): D2PagesContext {
+function orderContext(args: { selectedGroups?: Record<string, string[]>; groupAssessments?: D2PagesContext['groupAssessments'] } = {}, ownerField?: Record<string, unknown>, pageReadEntities: string[] = ['Owner']): D2PagesContext {
   const selectedGroups = args.selectedGroups ?? { organism1: [], organism2: ['groupa'] };
   const ids = new Set(Object.values(selectedGroups).flat());
   const writes = [{ entity: 'Order', operation: 'create', transitionRef: '', from: [] }];
-  const reads = [{ entity: 'Owner' }];
+  // The needs of the page in the L4 (`context.page.reads`): the entities it may read.
+  const reads = pageReadEntities.map(entity => ({ entity }));
   const page = { pageId: 'orders', label: 'Orders', actors: ['clerk'], authorityRefs: [], ancestors: [], journeyRefs: [], organisms, reads, writes,
     endpoints: [], usecases: [], destinations: [], status: 'toCreate' as const };
   const menu = { tree: [{ id: 'orders', kind: 'page', organisms }], authorities: { clerk: ['orders'] } };
@@ -141,7 +142,8 @@ void test('d2_286 s1b (i): a create form that leaves a required relation out get
   for (const device of ['Desktop', 'Mobile'] as const) {
     const unit = neededOf(h.writes, device).organisms.orderForm;
     assert.deepEqual(unit.edits, ['Order.title', 'Order.ownerId']);
-    assert.deepEqual(unit.reads, ['Order.title', 'Order.ownerId']);
+    // The relation brings the id and the displayField of its target, which the page needs read in the L4.
+    assert.deepEqual(unit.reads, ['Order.title', 'Order.ownerId', 'Owner.id', 'Owner.name']);
   }
   for (const device of ['desktop', 'mobile']) {
     const definition = parseD2Page11Definition(h.writes.get(`orderDesk/web/${device}/page11/orders.defs.ts`) as string).definition;
@@ -272,8 +274,8 @@ void test('d2_286 s1b (vi): a receipt that holds the answer for the same questio
   assert.equal(added(await gone.after(decisionArgs, orderDecision()))?.stage, 'origins');
 });
 
-void test('d2_286 s1b (vii): a relation the page does not read stops the page with the cause and is not repaired', async () => {
-  const h = harness();
+void test('d2_286 s1b (vii): a relation whose target is not in the needs of the page stops the page with the cause and is not repaired', async () => {
+  const h = harness({ build: args => orderContext(args as Parameters<typeof orderContext>[0], undefined, []) });
   const scheduled = added(await h.after(decisionArgs, orderDecision(false)))!;
   const stopped = await h.after(scheduled, ownerAnswer({}));
   assert.equal(added(stopped), undefined);

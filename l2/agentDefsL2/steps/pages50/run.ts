@@ -14,7 +14,7 @@ import { d2BffL4Slice, type D2NeedPage } from '/_102020_/l2/agentDefsL2/helpers/
 import type { D2MoleculeInventory, D2MoleculeGroup } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeContext.js';
 import { gateD2MoleculeRoles, moleculeDecisionContext } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeSelection.js';
 import type { D2PageTemplateContext } from '/_102020_/l2/agentDefsL2/steps/pages50/templateContext.js';
-import { completeFormField, findUncoveredCreateFields, type D2UncoveredCreateField } from '/_102020_/l2/agentDefsL2/helpers/d2FieldOrigins.js';
+import { completeFormField, d2PageReadEntities, findUncoveredCreateFields, type D2UncoveredCreateField } from '/_102020_/l2/agentDefsL2/helpers/d2FieldOrigins.js';
 import { d2FieldOriginInputHash, type D2FieldOriginAnswers, type D2FieldOriginGroup, type D2FieldOriginRecord } from '/_102020_/l2/agentDefsL2/steps/pages50/fieldOrigins.js';
 
 export const D2_PAGES_VERSION = '2026-09-30-agent-defs-l2-pages-v2.1' as const;
@@ -408,7 +408,8 @@ export async function approveD2PagesUnit(context: D2PagesContext, raw: D2PagesRe
     for (const field of d2PagesUncoveredFields(context, draft)) {
       const answer = originsAnswered.answers[field.path];
       if (!answer) throw new Error(`D2_FIELD_ORIGIN_MISSING: ${field.pageId}/${field.path} has no answer`);
-      ({ definitions, needs } = completeFormField(definitions, needs, field, answer, originsAnswered.groups));
+      ({ definitions, needs } = completeFormField(definitions, needs, field, answer, originsAnswered.groups,
+        { readEntities: d2PageReadEntities(context.page.reads), entities: context.artifacts.entities as Record<string, Ns5OntologyAnyEntity> }));
       if (!records.some(item => item.pageField === field.path)) records.push({ pageField: field.path, origin: answer.origin, reason: answer.reason, inputHash: await d2FieldOriginInputHash(field),
         ...(answer.origin === 'form' ? { groupId: answer.groupId, tag: answer.tag } : {}) });
     }

@@ -45,6 +45,8 @@ const input = (extra: Partial<D2FindUncoveredInput> = {}): D2FindUncoveredInput 
   entities, grants: [], ancestors: [], actors: ['clerk'], ...extra,
 });
 const groups = [{ groupId: 'groupa', tags: ['groupa--ml-a', 'groupa--ml-b'] }];
+// What the page needs read in the L4 (`context.page.reads`): the owner and the region.
+const page = { readEntities: ['Owner', 'Region'], entities };
 
 void test('d2_286 s1a (i): a required relation outside the edits, with no hub or grant covering it, is found', () => {
   const found = findUncoveredCreateFields(input());
@@ -85,17 +87,17 @@ void test('d2_286 s1a (v): fields of an optional group or of a collection are no
 void test('d2_286 s1a (vi): the answer form puts the field in the edits and reads of both devices, with a role of the chosen tag', () => {
   const state = input();
   const field = findUncoveredCreateFields(state)[0];
-  const done = completeFormField(state.definitions, state.needs, field, { origin: 'form', groupId: 'groupa', tag: 'groupa--ml-b' }, groups);
+  const done = completeFormField(state.definitions, state.needs, field, { origin: 'form', groupId: 'groupa', tag: 'groupa--ml-b' }, groups, page);
   for (const device of ['desktop', 'mobile'] as const) {
     assert.deepEqual(done.needs[device].organisms.orderForm.edits, ['Order.title', 'Order.ownerId']);
-    assert.deepEqual(done.needs[device].organisms.orderForm.reads, ['Order.title', 'Order.ownerId']);
+    assert.deepEqual(done.needs[device].organisms.orderForm.reads, ['Order.title', 'Order.ownerId', 'Owner.id']);
     assert.deepEqual(done.definitions[device].molecules.orderForm, [{ role: 'title', preferred: 'groupa--ml-a' }, { role: 'The owner the order belongs to.', preferred: 'groupa--ml-b' }]);
   }
   // the inputs are not mutated, and the field is not found again
   assert.deepEqual(state.needs.desktop, needs());
   assert.deepEqual(findUncoveredCreateFields({ ...state, definitions: done.definitions, needs: done.needs }).map(item => item.path), ['Order.regionId']);
   // a tag outside the chosen group is refused
-  assert.throws(() => completeFormField(state.definitions, state.needs, field, { origin: 'form', groupId: 'groupa', tag: 'groupb--ml-x' }, groups), /D2_FIELD_ORIGIN_TAG/u);
+  assert.throws(() => completeFormField(state.definitions, state.needs, field, { origin: 'form', groupId: 'groupa', tag: 'groupb--ml-x' }, groups, page), /D2_FIELD_ORIGIN_TAG/u);
   // the groups of the assessments gain the chosen one once
   const once = addGroupAssessment([{ organismId: 'organism1', groups: [{ groupId: 'groupz', relevant: true }] }], 'organism1', 'groupa');
   assert.deepEqual(once, [{ organismId: 'organism1', groups: [{ groupId: 'groupz', relevant: true }, { groupId: 'groupa', relevant: true }] }]);
@@ -108,15 +110,15 @@ void test('d2_286 s1a (vii): the answers context, session and system leave the f
   const field = findUncoveredCreateFields(state)[0];
   const before = JSON.stringify([state.definitions, state.needs]);
   for (const origin of ['context', 'session', 'system'] as const) {
-    const done = completeFormField(state.definitions, state.needs, field, { origin, reason: 'filled elsewhere' }, groups);
+    const done = completeFormField(state.definitions, state.needs, field, { origin, reason: 'filled elsewhere' }, groups, page);
     assert.equal(JSON.stringify([done.definitions, done.needs]), before);
   }
 });
 
-void test('d2_286 s1a (viii): a relation whose target the page does not read stops the page with the cause', () => {
-  const state = input({ needs: { desktop: needs([]), mobile: needs([]) } });
+void test('d2_286 s1a (viii): a relation whose target is not in the needs of the page (page.reads) stops the page with the cause', () => {
+  const state = input();
   const field = findUncoveredCreateFields(state)[0];
-  assert.throws(() => completeFormField(state.definitions, state.needs, field, { origin: 'form', groupId: 'groupa', tag: 'groupa--ml-a' }, groups),
+  assert.throws(() => completeFormField(state.definitions, state.needs, field, { origin: 'form', groupId: 'groupa', tag: 'groupa--ml-a' }, groups, { ...page, readEntities: ['Region'] }),
     /D2_FIELD_ORIGIN_TARGET_NOT_READ: orders\/Order\.ownerId/u);
 });
 

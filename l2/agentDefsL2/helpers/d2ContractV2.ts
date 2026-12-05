@@ -51,11 +51,11 @@ export function buildD2ContractFromBff(input: {
 
 /**
  * The JSDoc of A. A create the system or the session fills a required field of (the origins stage of the pages50, d2_286)
- * adds one line per field to its input: the caller does not send it. Without origins the text is A's alone.
+ * adds one line per field to its input: the origin the model answered (the code states no more than that). Without origins the text is A's alone.
  */
 function jsdocOf(endpoint: D2BffEndpoint, labels: readonly string[], keys: ReadonlyArray<keyof D2BffJsdoc>, origins: readonly D2ContractFieldOrigin[] | undefined): D2ContractV2Route['jsdoc'] {
   const notes = (origins ?? []).filter(item => (item.origin === 'system' || item.origin === 'session') && createsEntityOf(endpoint, item.pageField.split('.')[0]))
-    .map(item => `${item.pageField} is filled by the ${item.origin}, not by the caller.`);
+    .map(item => `${item.pageField}: origin answered by the model: ${item.origin}.`);
   const text = (key: keyof D2BffJsdoc) => d2JsdocText(key === 'input' && notes.length ? [endpoint.jsdoc.input, ...notes].filter(Boolean).join(' ') : endpoint.jsdoc[key]);
   return { raw: keys.map((key, index) => `${labels[index]}: ${text(key)}`).join('\n'), ...Object.fromEntries(keys.map(key => [key, text(key)])) } as D2ContractV2Route['jsdoc'];
 }

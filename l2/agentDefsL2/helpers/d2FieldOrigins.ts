@@ -187,20 +187,41 @@ export function findUncoveredCreateFields(input: D2FindUncoveredInput): D2Uncove
   return out;
 }
 
+/** What `completeFormField` reads about the page and the L4: the entities the page needs read (`context.page.reads`) and the L4 entities. */
+export interface D2FieldOriginPage { readEntities: readonly string[]; entities: Record<string, Ns5OntologyAnyEntity> }
+
+/** The entity of each row of `D2SelectedPage.reads` (the `needs.json` of the L4). */
+export function d2PageReadEntities(reads: readonly unknown[]): string[] {
+  return reads.map(row => (row as { entity?: unknown } | null)?.entity).filter((item): item is string => typeof item === 'string' && item.length > 0);
+}
+
+/** The read of the display field of the entity as the needs write it (`Entity.path`); null when the L4 entity has none. */
+function displayRead(entityId: string, entity: Ns5OntologyAnyEntity | undefined): string | null {
+  const displayField = (entity as { displayField?: unknown } | undefined)?.displayField;
+  if (typeof displayField !== 'string' || !displayField.trim()) return null;
+  const path = displayField.trim();
+  return path.startsWith(`${entityId}.`) ? path : `${entityId}.${path}`;
+}
+
 /**
  * The answer `form` puts the field in the edits and the reads of the form organism, in both devices, with a molecule role
  * whose tag is a tag of the chosen group (`groups` is the catalog the caller read). Any other answer returns the form
- * untouched (same objects). A relation whose target the page does not read stops the page: no read is invented.
+ * untouched (same objects). A relation puts in the reads of the form the id and the `displayField` of its target T, as
+ * the L4 gives it; it needs T in the needs of the page (`page.readEntities`), whose authority it uses. When the page does
+ * not need T the page stops: no read is invented.
  */
 export function completeFormField(definitions: Devices<D2Page11Definition>, needs: Devices<D2Page11Needs>, field: D2UncoveredCreateField, answer: D2FieldOriginAnswer,
-  groups: ReadonlyArray<{ groupId: string; tags: readonly string[] }>): { definitions: Devices<D2Page11Definition>; needs: Devices<D2Page11Needs> } {
+  groups: ReadonlyArray<{ groupId: string; tags: readonly string[] }>, page: D2FieldOriginPage): { definitions: Devices<D2Page11Definition>; needs: Devices<D2Page11Needs> } {
   if (answer.origin !== 'form') return { definitions, needs };
   if (!answer.groupId || !answer.tag) throw new Error(`D2_FIELD_ORIGIN_ANSWER: ${field.pageId}/${field.path} answered form without a molecule group and tag`);
   const group = groups.find(item => item.groupId === answer.groupId);
   if (!group || !group.tags.includes(answer.tag)) throw new Error(`D2_FIELD_ORIGIN_TAG: ${field.pageId}/${field.path} ${answer.groupId}/${answer.tag} is not a tag of the chosen group`);
+  const extraReads: string[] = [];
   if (field.relationTargets.length) {
-    const read = DEVICES.some(device => Object.values(needs[device].organisms).some(organism => organism.reads.some(path => field.relationTargets.some(target => path.startsWith(`${target}.`)))));
-    if (!read) throw new Error(`D2_FIELD_ORIGIN_TARGET_NOT_READ: ${field.pageId}/${field.path} points to ${field.relationTargets.join(', ')}, which the page does not read`);
+    const target = field.relationTargets.find(item => page.readEntities.includes(item));
+    if (!target) throw new Error(`D2_FIELD_ORIGIN_TARGET_NOT_READ: ${field.pageId}/${field.path} points to ${field.relationTargets.join(', ')}, which the page does not read`);
+    const display = displayRead(target, page.entities[target]);
+    extraReads.push(`${target}.id`, ...(display ? [display] : []));
   }
   const nextDefinitions = { ...definitions };
   const nextNeeds = { ...needs };
@@ -210,7 +231,7 @@ export function completeFormField(definitions: Devices<D2Page11Definition>, need
     if (!organism || definitions[device].organisms[field.organismId]?.kind !== 'form') continue;
     touched = true;
     nextNeeds[device] = { organisms: { ...needs[device].organisms, [field.organismId]: { ...organism,
-      reads: organism.reads.includes(field.path) ? organism.reads : [...organism.reads, field.path],
+      reads: [...organism.reads, ...[field.path, ...extraReads].filter((path, index, all) => !organism.reads.includes(path) && all.indexOf(path) === index)],
       edits: organism.edits.includes(field.path) ? organism.edits : [...organism.edits, field.path] } } };
     const roles = definitions[device].molecules[field.organismId] ?? [];
     nextDefinitions[device] = { ...definitions[device], molecules: { ...definitions[device].molecules, [field.organismId]: [...roles, { role: field.description || field.path, preferred: answer.tag }] } };

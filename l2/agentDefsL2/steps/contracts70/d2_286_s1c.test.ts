@@ -49,8 +49,8 @@ void test('d2_286 s1c: a system or session origin adds one line to the input of 
     { pageField: 'Item.label', origin: 'form' },
     { pageField: 'Third.stamp', origin: 'system' },
   ]));
-  assert.match(source, /\* Input: label\. Item\.createdBy is filled by the system, not by the caller\. Item\.ownerId is filled by the session, not by the caller\.\n/u);
-  assert.equal([...source.matchAll(/is filled by the/gu)].length, 2);
+  assert.match(source, /\* Input: label\. Item\.createdBy: origin answered by the model: system\. Item\.ownerId: origin answered by the model: session\.\n/u);
+  assert.equal([...source.matchAll(/origin answered by the model/gu)].length, 2);
   assert.doesNotMatch(source, /Item\.parentId|Third\.stamp/u);
   assert.match(source, /\* Input: None\.\n/u);
   assert.match(source, /\* Input: label\.\n[^\n]*\* Processing: Creates it\.\n[^\n]*\* Output: the new one\./u);
@@ -60,6 +60,6 @@ void test('d2_286 s1c: without origins, or with only context/form ones, the cont
   const plain = await contractSourceFor(await pageOf());
   assert.equal(await contractSourceFor(await pageOf([])), plain);
   assert.equal(await contractSourceFor(await pageOf([{ pageField: 'Item.parentId', origin: 'context' }, { pageField: 'Item.label', origin: 'form' }])), plain);
-  assert.doesNotMatch(plain, /is filled by/u);
+  assert.doesNotMatch(plain, /origin answered by the model/u);
   assert.equal(await sha256Text(plain), CONTRACT_BEFORE);
 });
