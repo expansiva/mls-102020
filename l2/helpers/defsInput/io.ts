@@ -87,9 +87,9 @@ export async function readD2InputBundle(identity: D2RunIdentity): Promise<D2Read
   const fixedInfos = sourceInfos(identity);
   const fixed = await Promise.all(fixedInfos.map(readOne));
   const parsed = new Map(fixed.map(source => [displayPath(source.info), source.parsed]));
-  const journeyIndex = record(parsed.get(`l4/${identity.module}/journeys/index.defs.ts`));
+  const journeyIndexRaw = record(parsed.get(`l4/${identity.module}/journeys/index.defs.ts`));
   const ontologyIndex = record(parsed.get(`l4/${identity.module}/ontology/index.defs.ts`));
-  const journeyIds = idList(journeyIndex.journeys, 'journeyId');
+  const journeyIds = idList(journeyIndexRaw.journeys, 'journeyId');
   const entityIds = idList(ontologyIndex.entities, 'entityId');
   const dynamicInfos = [
     ...journeyIds.map(id => defsInfo(identity, `${identity.module}/journeys`, id)),
@@ -101,7 +101,19 @@ export async function readD2InputBundle(identity: D2RunIdentity): Promise<D2Read
   const get = (path: string): unknown => byPath.get(path)?.parsed ?? null;
   const journeys: Record<string, unknown> = {};
   const entities: Record<string, unknown> = {};
-  for (const id of journeyIds) journeys[id] = get(`l4/${identity.module}/journeys/${id}.defs.ts`);
+  // An explain step is intent for the help text (help65), not an operation. What the defs read, and what their reuse
+  // hashes see, comes without it; a journey of explain steps only is left out of the index too. The digests in
+  // `sources` stay the raw file hash: a module without explain is byte for byte what it was.
+  const droppedJourneyIds = new Set<string>();
+  for (const id of journeyIds) {
+    const view = withoutExplain(get(`l4/${identity.module}/journeys/${id}.defs.ts`));
+    if (view.drop) droppedJourneyIds.add(id);
+    else journeys[id] = view.value;
+  }
+  const journeyIndex = droppedJourneyIds.size === 0 ? journeyIndexRaw : {
+    ...journeyIndexRaw,
+    journeys: (Array.isArray(journeyIndexRaw.journeys) ? journeyIndexRaw.journeys : []).filter(row => !droppedJourneyIds.has(text(record(row).journeyId))),
+  };
   for (const id of entityIds) entities[id] = get(`l4/${identity.module}/ontology/${id}.defs.ts`);
   const artifacts: D2InputArtifacts = {
     sources: all.map(source => source.digest),
@@ -230,6 +242,17 @@ function parseDefs(source: string, path: string): unknown {
   const parsed = parseNs4ClassicDefsSource<unknown>(source);
   if (!parsed) throw new Error(`INVALID_DEFS_SOURCE: ${path}`);
   return parsed;
+}
+
+/** The journey without its `explain` steps. `drop` only when it had steps and all of them were `explain`; a journey that had none stays. */
+function withoutExplain(journey: unknown): { drop: boolean; value: unknown } {
+  const root = record(journey);
+  const business = record(root.business);
+  if (!Array.isArray(business.steps)) return { drop: false, value: journey };
+  const steps = business.steps.filter(step => text(record(step).kind) !== 'explain');
+  if (steps.length === business.steps.length) return { drop: false, value: journey };
+  if (steps.length === 0) return { drop: true, value: journey };
+  return { drop: false, value: { ...root, business: { ...business, steps } } };
 }
 
 function idList(value: unknown, key: string): string[] {
