@@ -14,6 +14,7 @@ import {
     listEligibleProjects,
     listReadableProjects,
     listNs5ModuleSummaries,
+    type NewReleaseModuleData,
     type NewReleaseModuleSummary,
 } from '/_102035_/l2/newRelease/helpers/l4Reader.js';
 import { listReleaseChoices, revisionsForKnob, selectedRevisionIndex, type ReleaseChoice } from '/_102035_/l2/newRelease/helpers/revisionSelection.js';
@@ -49,6 +50,7 @@ const message_en = {
     history: 'Snapshot {{id}} · {{date}}',
     historyUnverified: 'Local base; publication not verified',
     loading: 'Loading release context…',
+    unsavedRequest: 'There is an unsaved request. The suggested adjustment was not pasted.',
     empty: 'No eligible project was found.',
     moduleMap: 'Module blueprint',
     moduleMapDescription: 'Review the business, follow generation and prepare the next version in one place.',
@@ -84,6 +86,7 @@ const messages: Record<string, MessageType> = {
         history: 'Snapshot {{id}} · {{date}}',
         historyUnverified: 'Base local; publicação não verificada',
         loading: 'Carregando o contexto da release…',
+        unsavedRequest: 'Há um pedido não salvo. O ajuste sugerido não foi colado.',
         empty: 'Nenhum projeto elegível foi encontrado.',
         moduleMap: 'Mapa do módulo',
         moduleMapDescription: 'Revise o negócio, acompanhe a geração e prepare a próxima versão em um só lugar.',
@@ -116,6 +119,7 @@ const messages: Record<string, MessageType> = {
         history: 'Instantánea {{id}} · {{date}}',
         historyUnverified: 'Base local; publicación no verificada',
         loading: 'Cargando el contexto de la release…',
+        unsavedRequest: 'Hay una solicitud sin guardar. No se pegó el ajuste sugerido.',
         empty: 'No se encontró ningún proyecto elegible.',
         moduleMap: 'Mapa del módulo',
         moduleMapDescription: 'Revise el negocio, acompañe la generación y prepare la próxima versión en un solo lugar.',
@@ -186,10 +190,12 @@ export class ServiceBehavior102020 extends ServiceBase {
     @state() private _copying = false;
     @state() private _catalogCopy: CatalogCopySelection | null = null;
     @state() private _creationFeedback = '';
+    @state() private _unsavedModuleRequest: string | null = null;
     @state() private _taskId = '';
     private _taskThreadId = '';
 
     private _loadToken = 0;
+    private _moduleRequestObserver?: MutationObserver;
     private readonly _preferredModules = new Map<number, string>();
 
     private get _project(): number {
@@ -220,10 +226,13 @@ export class ServiceBehavior102020 extends ServiceBase {
         super.connectedCallback();
         AuraInitState();
         window.addEventListener(NEW_RELEASE_TOBE_UPDATED_EVENT, this._onTobeUpdated as EventListener);
+        window.addEventListener('nr-open-module-request', this._onOpenModuleRequest);
     }
 
     disconnectedCallback() {
         window.removeEventListener(NEW_RELEASE_TOBE_UPDATED_EVENT, this._onTobeUpdated as EventListener);
+        window.removeEventListener('nr-open-module-request', this._onOpenModuleRequest);
+        this._moduleRequestObserver?.disconnect();
         super.disconnectedCallback();
     }
 
@@ -237,6 +246,55 @@ export class ServiceBehavior102020 extends ServiceBase {
         await this._loadModules(selected, token, detail.version === 'asis' ? 'asis' : 'tobe');
         if (token !== this._loadToken || this._project !== project || this._module?.name !== selected) return;
         this._announceContext();
+    };
+
+    private _onOpenModuleRequest = async (event: Event): Promise<void> => {
+        const detail = (event as CustomEvent<{ moduleName: string; text: string }>).detail;
+        const source = this._context();
+        if (!source || this._loading || this._copying || typeof detail?.text !== 'string' || !detail.text.trim()
+            || !this._modules.some(module => module.name === detail.moduleName)) return;
+
+        const root = document.querySelector<HTMLElement & NewReleaseContext & {
+            data: NewReleaseModuleData | null;
+            updateComplete: Promise<boolean>;
+        }>('new-release--widgets--index-102035');
+        if (!root || root.project !== source.project || root.moduleName !== source.moduleName || root.version !== source.version) return;
+        this._moduleRequestObserver?.disconnect();
+        this._unsavedModuleRequest = null;
+        const token = ++this._loadToken;
+        await this._loadModules(detail.moduleName, token);
+        const context = this._context();
+        if (token !== this._loadToken || !root.isConnected || context?.project !== source.project
+            || context.moduleName !== detail.moduleName) return;
+
+        this._selectedKnob = 'module';
+        // The mounted widget keeps request drafts for all contexts it has visited.
+        this._announceContext();
+        root.dispatchEvent(new CustomEvent('nr-navigate', { detail: { tab: 'general' } }));
+        await root.updateComplete;
+        if (token !== this._loadToken || !root.isConnected) return;
+
+        const deliverRequest = () => {
+            if (token !== this._loadToken || !root.isConnected || root.project !== context.project
+                || root.moduleName !== context.moduleName || root.version !== context.version) {
+                observer.disconnect();
+                return;
+            }
+            if (!root.data?.module || !root.querySelector('.nr-index[aria-busy="false"] #nr-tab-general[aria-selected="true"]')) return;
+            observer.disconnect();
+            const field = root.querySelector<HTMLTextAreaElement>('#nr-change-request');
+            if (!field || field.disabled) return;
+            if (field.value) {
+                this._unsavedModuleRequest = context.moduleName;
+                field.closest('details')?.setAttribute('open', '');
+                return;
+            }
+            root.dispatchEvent(new CustomEvent('nr-request-change', { detail: { text: detail.text } }));
+        };
+        const observer = new MutationObserver(deliverRequest);
+        this._moduleRequestObserver = observer;
+        observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-busy', 'aria-selected'] });
+        deliverRequest();
     };
 
     async onServiceClick(visible: boolean, _reinit: boolean, _el: IToolbarContent | null) {
@@ -301,6 +359,8 @@ export class ServiceBehavior102020 extends ServiceBase {
 
     private async _setKnobValue(key: ContextKey, value: number | null): Promise<void> {
         if (value === null || this._copying) return;
+        this._moduleRequestObserver?.disconnect();
+        this._unsavedModuleRequest = null;
         const previousContext = this._context();
         this._selectedKnob = key;
         if (key === 'project' && value !== this._projectValue) {
@@ -472,6 +532,7 @@ export class ServiceBehavior102020 extends ServiceBase {
                     ${this._projectEligible ? html`
                         ${this._renderNavigator()}
                         ${this._isNewModule ? this._renderNewModule() : this._renderContextCard()}
+                        ${this._unsavedModuleRequest === this._module?.name ? html`<p role="status">${this.msg.unsavedRequest}</p>` : nothing}
                     ` : this._renderCompatibilityCard()}
                 `}
             </section>
