@@ -130,12 +130,19 @@
       "planId": "help65",
       "agent": "agentM4Help",
       "status": "implemented",
-      "kind": "deterministic",
+      "kind": "llm",
       "dependsOn": [
         "m4-pages50-done"
       ],
-      "goal": "Read the L4 journeys with their explain steps and bind each one to a page from menu.json. No model call. A module with no explain step writes nothing. When --review is on, this step waits for review55.",
-      "outputs": [],
+      "tool": "submitHelp { pages: [{ pageId, steps: [{ stepId, title, text }] }] }",
+      "prompt": "steps/help65/prompt.md",
+      "repairPrompt": "steps/help65/promptRepair.md",
+      "gate": "steps/help65/text.ts",
+      "goal": "Bind each explain step to a page and write its help text from the L4 intent. One model call, one repair. A module with no explain step writes nothing. When --review is on, this step waits for review55.",
+      "outputs": [
+        "l2/<module>/web/help.json",
+        "l2/<module>/pipeline/agentMaterializeL2/help65.json"
+      ],
       "doneAnchor": "m4-help65-done"
     },
     {

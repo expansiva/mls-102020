@@ -300,6 +300,6 @@ export const M4_HELP = [
   'input20 always gates the whole module.',
   'Steps: entry10, input20 (validates the defs of every page and reads the L4 context of each one) and',
   'shared40 (one shared class per accepted page, compiled in the Studio, plus its declaration and findings).',
-  'pages50 (desktop and mobile page per accepted page, compiled in the Studio), help65 (binds explain steps to pages; no call when the module has none), finalize70 (registers the approved pages in l5/config.json). tests60',
+  'pages50 (desktop and mobile page per accepted page, compiled in the Studio), help65 (help text of each explain step; no call when the module has none), finalize70 (registers the approved pages in l5/config.json). tests60',
   'is planned (TASK-102020-agent-materialize-l2-v4).',
 ].join('\n');
