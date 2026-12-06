@@ -7,7 +7,7 @@
 
 import { displayPath, type Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 import { sha256Text } from '/_102020_/l2/agentMaterializeL2/helpers/hash.js';
-import { m4OwnedFile, type M4RunIdentity } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
+import { m4OwnedFile, type M4PipelineState, type M4RunIdentity } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { parseL2Page11 } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
 import { parseL2Shared } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
 import { m4DefsInfo } from '/_102020_/l2/agentMaterializeL2/steps/input20/io.js';
@@ -167,12 +167,22 @@ export async function runM4Finalize(identity: M4RunIdentity, port: M4FinalizePor
   return { receipt, path: displayPath(path) };
 }
 
-export function formatM4FinalizeReport(receipt: M4FinalizeReceipt): string {
+/**
+ * `help65 failed: <message>` when the pipeline holds a failed help65. finalize70 still runs without it (the text is
+ * accessory), so this line keeps the failure in the last line of the task: no silent error (l2_d2_292, planner).
+ */
+export function m4HelpFailureLine(pipeline: Pick<M4PipelineState, 'steps'> | null): string | null {
+  const help = pipeline?.steps.help65;
+  return help?.status === 'failed' ? `help65 failed: ${help.diagnostic ?? '(no message)'}` : null;
+}
+
+export function formatM4FinalizeReport(receipt: M4FinalizeReceipt, helpFailure: string | null = null): string {
   const lines = [
     `${receipt.module}: ${receipt.pages.length} page(s) registered in ${receipt.configPath}${receipt.written ? ` (changed: ${receipt.changes.join(', ')})` : ' (already up to date, nothing written)'}.`,
   ];
   lines.push(`navigation: added ${receipt.navigationAdded.join(', ') || 'none'}; kept ${receipt.navigationKept}.`);
   if (receipt.notApproved.length) lines.push(`Left out (no approved desktop page): ${receipt.notApproved.join(', ')}.`);
   if (receipt.problems?.length) lines.push(`Problems: ${receipt.problems.join(', ')}.`);
+  if (helpFailure) lines.push(helpFailure);
   return lines.join('\n');
 }

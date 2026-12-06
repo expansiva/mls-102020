@@ -1,9 +1,9 @@
 /// <mls fileReference="_102020_/l2/agentMaterializeL2/steps/finalize70/agentM4Finalize.ts" enhancement="_blank"/>
 
 import type { IAgentAsync, IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
-import { M4_FINALIZE_AGENT_NAME, m4DoneId, markM4Step, parseM4StepInvocation } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
+import { M4_FINALIZE_AGENT_NAME, m4DoneId, markM4Step, parseM4StepInvocation, readM4Pipeline } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { addAgentStep, agentResult, updateAgentStatus } from '/_102020_/l2/agentMaterializeL2/helpers/intents.js';
-import { formatM4FinalizeReport, runM4Finalize } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
+import { formatM4FinalizeReport, m4HelpFailureLine, runM4Finalize } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
 
 export function createAgent(): IAgentAsync {
   return { agentName: M4_FINALIZE_AGENT_NAME, agentProject: 102020, agentFolder: 'agentMaterializeL2/steps/finalize70', agentDescription: 'Register the approved pages of the module in l5/config.json, without an LLM call', visibility: 'private', beforePromptStep };
@@ -16,7 +16,8 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
   const identity = { project: invocation.project, module: invocation.module };
   try {
     const { receipt, path } = await runM4Finalize(identity);
-    const report = formatM4FinalizeReport(receipt);
+    // help65 can have failed earlier in this run without stopping the module: its message stays in the last line.
+    const report = formatM4FinalizeReport(receipt, m4HelpFailureLine(await readM4Pipeline(identity)));
     const approved = receipt.pages.length > 0;
     await markM4Step(identity, 'finalize70', approved
       ? { status: 'approved', artifactPaths: [path, receipt.configPath] }

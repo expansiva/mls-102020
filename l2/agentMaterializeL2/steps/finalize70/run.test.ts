@@ -8,7 +8,7 @@ import { m4OwnedFile } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { m4DefsInfo } from '/_102020_/l2/agentMaterializeL2/steps/input20/io.js';
 import { pageSourceInfo } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
 import { EXTERNAL_SYSTEM_MENU_NODE_MISSING } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/compose.js';
-import { configInfo, formatM4FinalizeReport, helpInfo, integrationDefsInfo, m4ExternalSystemIds, menuInfo, moduleDefsInfo, runM4Finalize, type M4FinalizePort, type M4FinalizeReceipt } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
+import { configInfo, formatM4FinalizeReport, helpInfo, m4HelpFailureLine, integrationDefsInfo, m4ExternalSystemIds, menuInfo, moduleDefsInfo, runM4Finalize, type M4FinalizePort, type M4FinalizeReceipt } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
 
 const root = new URL('./fixtures/reembolsoDespesas/', import.meta.url);
 const disk = (path: string) => readFileSync(new URL(path, root), 'utf8');
@@ -177,4 +177,15 @@ test('no approved page at all writes nothing', async () => {
   const { receipt } = await runM4Finalize(identity, port);
   assert.equal(receipt.written, false);
   assert.deepEqual(port.writes, []);
+});
+
+test('a failed help65 stays in the last line of the finalize70 report; without it the report is unchanged', async () => {
+  const port = await memory(['inicio']);
+  const { receipt } = await runM4Finalize(identity, port);
+  const plain = formatM4FinalizeReport(receipt);
+  assert.equal(formatM4FinalizeReport(receipt, m4HelpFailureLine({ steps: { help65: { status: 'approved', updatedAt: 't' } } })), plain);
+  assert.equal(formatM4FinalizeReport(receipt, m4HelpFailureLine(null)), plain);
+  const failed = m4HelpFailureLine({ steps: { help65: { status: 'failed', updatedAt: 't', diagnostic: 'HELP_LANG: why is missing pt.' } } });
+  assert.equal(failed, 'help65 failed: HELP_LANG: why is missing pt.');
+  assert.equal(formatM4FinalizeReport(receipt, failed).split('\n').at(-1), failed);
 });
