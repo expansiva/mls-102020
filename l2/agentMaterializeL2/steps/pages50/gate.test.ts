@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { parseL2Page11 } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
-import { gateM4PageSource, htmlTemplates, m4BoundEvents, m4DomProperties, m4MoleculeEvents, m4MoleculeImport, m4MoleculeDetailEvents, m4MoleculeProperties, m4MoleculeSurfaceLine, m4PageOnlyRequests, m4OwnEventDrops, m4PageClassName, m4PageHistory, m4PageMoleculeTags, m4PagePath, m4PageTag, m4PageConnectionRefusedIssues, m4PageNavIdIssues, withoutExpressions, type M4PageTarget } from '/_102020_/l2/agentMaterializeL2/steps/pages50/gate.js';
+import { gateM4PageSource, htmlTemplates, m4BoundEvents, m4DomProperties, m4MoleculeEvents, m4MoleculeImport, m4MoleculeDetailEvents, m4MoleculeProperties, m4MoleculeSurfaceLine, m4PageOnlyRequests, m4OwnEventDrops, m4PageClassName, m4PageHistory, m4PageMoleculeTags, m4PagePath, m4PageTag, m4PageConnectionRefusedIssues, m4PageNavIdIssues, m4PageRequiredInputs, withoutExpressions, type M4PageTarget } from '/_102020_/l2/agentMaterializeL2/steps/pages50/gate.js';
 import { parseL2Shared } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
 import { m4ConnectionCalls, m4RefusingConnections, m4ServedJourneySteps } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
 import type { L2ContractDefinition } from '/_102020_/l2/agentMaterializeL2/helpers/defs/contract.js';
@@ -594,4 +594,52 @@ test('bench: recorded pages of 102047, 102039 and 102056, catalogue 0fdb175 — 
     'mls-102047:l2/agents/web/mobile/page11/agent_simulation.ts [cm.simulateAgent]',
     'mls-102047:l2/agents/web/mobile/page11/draft_review.ts [cm.simulateAgent]',
   ]);
+});
+
+// d2_291 (06/12/2026): a plain state a command requires and only the person fills (entry param or command input, feeding a
+// form organism) must be set by the page; the input is only the `missing` list of the shared. Fixtures copied from 102047.
+interface RequiredFixture { module: string; pageId: string; sharedSource: string; sharedDefs: string; page11: Record<'desktop' | 'mobile', string>; page: Record<'desktop' | 'mobile', string>; expect: Record<string, string> }
+const requiredFixture = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/d2_291/${name}.json`, import.meta.url), 'utf8')) as RequiredFixture;
+function requiredTarget(fixture: RequiredFixture, device: 'desktop' | 'mobile'): M4PageTarget {
+  return {
+    project: 102047, module: fixture.module, pageId: fixture.pageId, device,
+    page11: parseL2Page11(fixture.page11[device]).definition,
+    sharedClassName: 'X', locales: ['pt-br'], tokens: TOKENS,
+    sharedSource: fixture.sharedSource, sharedDefs: parseL2Shared(fixture.sharedDefs).definition,
+  };
+}
+const unset = (source: string, at: M4PageTarget) => gateM4PageSource(source, at).filter(item => item.code === 'M4_PAGE_REQUIRED_INPUT_UNSET');
+
+test('a required plain state the page never sets is refused; a control that calls its setter passes (d2_291)', () => {
+  const fixture = requiredFixture('requiredInputUnset');
+  for (const device of ['desktop', 'mobile'] as const) {
+    const at = requiredTarget(fixture, device);
+    const inputs = m4PageRequiredInputs(at);
+    assert.deepEqual(inputs.map(item => `${item.command} ${item.state} ${item.organisms.join(',')}`), [`${fixture.expect.command} ${fixture.expect.state} ${fixture.expect.organism}`], `${device}: the draft keys follow the existing path; only the plain state counts`);
+    const refused = unset(fixture.page[device], at);
+    assert.deepEqual(refused.map(item => [item.severity, item.always]), [['error', true]], device);
+    const setter = inputs[0].setters[0];
+    assert.ok(refused[0].message.startsWith(`Command ${fixture.expect.command} requires ${fixture.expect.state}, but the page never sets it: give the form ${fixture.expect.organism} a control that calls this.${setter}(…) with the value the person picks, as its JSDoc in the shared declaration describes. The form has molecules the page does not render: <${fixture.expect.controlTag}> (`), refused[0].message);
+    const control = `<${fixture.expect.controlTag} .value=\${this.${fixture.expect.state}} @change=\${(e: CustomEvent<{ value: string | null }>) => this.${setter}(e.detail.value)}></${fixture.expect.controlTag}>\n`;
+    const wired = fixture.page[device].replace(fixture.expect.insertBefore, `${control}${fixture.expect.insertBefore}`);
+    assert.notEqual(wired, fixture.page[device], device);
+    assert.deepEqual(unset(wired, at), [], `${device}: the combobox sets the state`);
+    const reset = fixture.page[device].replace(fixture.expect.insertBefore, `<button @click=\${() => this.${setter}(null)}></button>\n${fixture.expect.insertBefore}`);
+    assert.equal(unset(reset, at).length, 1, `${device}: a reset to null does not set it`);
+    const noDefs = { ...at, sharedDefs: undefined };
+    assert.deepEqual(unset(fixture.page[device], noDefs), [], 'without the shared defs the check is skipped');
+  }
+});
+
+test('a field the shared fills from the journey is not in `missing`, so the page owes nothing for it (d2_291)', () => {
+  const fixture = requiredFixture('requiredByJourney');
+  const field = fixture.expect.journeyFixedField;
+  assert.match(fixture.sharedSource, new RegExp(`\\b${field}:\\s*'`, 'u'), 'the shared fixes the field itself');
+  assert.doesNotMatch(fixture.sharedSource, new RegExp(`missing\\.push\\([^)]*${field}`, 'u'));
+  for (const device of ['desktop', 'mobile'] as const) {
+    const at = requiredTarget(fixture, device);
+    assert.deepEqual(m4PageRequiredInputs(at).filter(item => item.state.includes(field)), [], device);
+    assert.deepEqual(unset(fixture.page[device], at), [], `${device}: the real page`);
+    assert.deepEqual(unset('', at).filter(item => item.message.includes(field)), [], `${device}: even a page that sets nothing`);
+  }
 });

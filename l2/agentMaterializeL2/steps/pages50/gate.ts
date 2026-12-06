@@ -8,7 +8,7 @@
 import type { L2ContractDefinition } from '/_102020_/l2/agentMaterializeL2/helpers/defs/contract.js';
 import type { L2Page11Definition, L2Page11Device } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
 import { L2_PRIMARY_GENOME, moleculeGroupFolder } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
-import type { L2SharedDefinition } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
+import { classifyL2StateSource, type L2SharedDefinition } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
 import { m4LocaleConst } from '/_102020_/l2/agentMaterializeL2/helpers/locale.js';
 import type { M4Navigation } from '/_102020_/l2/agentMaterializeL2/steps/input20/gate.js';
 import type { DefsHistoryEntry } from '/_102020_/l2/helpers/defsHistory/defsHistory.js';
@@ -40,6 +40,8 @@ export interface M4PageTarget {
   pageOnlyRequests?: M4PageOnlyRequest[];
   /** Shared .ts of this page. Absent skips the requiredMissing label check. */
   sharedSource?: string;
+  /** Shared defs of this page (entry, requests, states). Absent skips the required-input check (with sharedSource). */
+  sharedDefs?: L2SharedDefinition;
   /** The Studio edits to redo (m4PageHistory `kept`); absent = none. Its molecule swaps widen the allowed tags. */
   history?: DefsHistoryEntry[];
   /** Navigate intents (input20). Absent skips the navigation-id check. */
@@ -443,6 +445,19 @@ function isFormFieldKey(key: string): boolean {
  * A key counts when it names a draft (`…Draft.…`, or a leaf read as `draft.<leaf>` in the same method).
  */
 function m4RequiredMissingFormFields(sharedSource: string): Array<{ command: string; keys: string[] }> {
+  const found: Array<{ command: string; keys: string[] }> = [];
+  for (const { command, body, keys: all } of m4RequiredMissingLists(sharedSource)) {
+    const keys = all.filter(key => isFormFieldKey(key) && (key.includes('Draft') || new RegExp(`\\bdraft\\.${key.split('.').pop()}\\b`, 'u').test(body)));
+    if (keys.length >= 2) found.push({ command, keys });
+  }
+  return found;
+}
+
+/**
+ * Each command whose `missing` list publishes `client.requiredMissing`, with the method body that builds the list and
+ * every key it pushes, unfiltered. One entry per (method, command); a block inside a method may repeat its command.
+ */
+function m4RequiredMissingLists(sharedSource: string): Array<{ command: string; body: string; keys: string[] }> {
   const code = stripComments(sharedSource);
   const methods: Array<{ name: string; body: string }> = [];
   const decl = /(?:^|\n)[ \t]*(?:(?:public|private|protected|async)\s+)*(?:async\s+)?([A-Za-z_$][\w$]*)\s*\([^)]*\)\s*(?::[^{]+)?\{/gu;
@@ -451,14 +466,13 @@ function m4RequiredMissingFormFields(sharedSource: string): Array<{ command: str
     methods.push({ name: match[1], body: code.slice(open + 1, skipBalanced(code, open)) });
   }
   const helpers = new Set(methods.filter(method => /['"]client\.requiredMissing['"]/u.test(method.body) && /\bstateKeys\b/u.test(method.body)).map(method => method.name));
-  const found: Array<{ command: string; keys: string[] }> = [];
+  const found: Array<{ command: string; body: string; keys: string[] }> = [];
   for (const method of methods) {
-    const commands = new Map<string, string[]>();
+    const commands = new Set<string>();
     const note = (command: string) => {
       if (commands.has(command)) return;
-      const keys = [...method.body.matchAll(/\bmissing\.push\(\s*['"]([^'"]+)['"]\s*\)/gu)].map(item => item[1])
-        .filter(key => isFormFieldKey(key) && (key.includes('Draft') || new RegExp(`\\bdraft\\.${key.split('.').pop()}\\b`, 'u').test(method.body)));
-      if (keys.length >= 2) commands.set(command, keys);
+      commands.add(command);
+      found.push({ command, body: method.body, keys: [...method.body.matchAll(/\bmissing\.push\(\s*['"]([^'"]+)['"]\s*\)/gu)].map(item => item[1]) });
     };
     for (const match of method.body.matchAll(/this\.publish\(\s*['"]([A-Za-z_$][\w$]*)['"][\s\S]{0,500}?['"]client\.requiredMissing['"][\s\S]{0,240}?stateKeys:\s*missing\b/gu)) note(match[1].replace(/Error$/u, ''));
     for (const match of method.body.matchAll(/this\.publish\(\s*['"]([A-Za-z_$][\w$]*)['"]\s*,\s*this\.([A-Za-z_$][\w$]*)\(\s*missing\s*\)/gu)) {
@@ -467,9 +481,65 @@ function m4RequiredMissingFormFields(sharedSource: string): Array<{ command: str
     for (const match of method.body.matchAll(/this\.([A-Za-z_$][\w$]*)\(\s*['"]([A-Za-z_$][\w$]*)['"]\s*,\s*missing\s*\)/gu)) {
       if (helpers.has(match[1])) note(match[2]);
     }
-    for (const [command, keys] of commands) found.push({ command, keys });
   }
   return found;
+}
+
+/**
+ * The plain states a command requires that only the person fills, and the public shared methods that set each one (d2_291,
+ * decision of the L2 planner, 06/12/2026). Read only from the `missing` lists of the shared .ts; a key counts when
+ * (1) without the `ui.<module>.<page>.` prefix it is a state declared in the shared defs (draft fields and undeclared
+ * keys are skipped), (2) its source is `entry.params.*` or `<command>.input` (a loaded record, `<request>.<return>`, is
+ * context) and (3) it feeds a `kind: form` organism of this page11. A key with no public setter in the shared is skipped:
+ * the page cannot fix it. A setter publishes the state with something other than null / empty*().
+ */
+export function m4PageRequiredInputs(target: Pick<M4PageTarget, 'module' | 'pageId' | 'page11' | 'sharedSource' | 'sharedDefs'>): Array<{ command: string; state: string; organisms: string[]; setters: string[] }> {
+  if (!target.sharedSource || !target.sharedDefs) return [];
+  const shared = target.sharedDefs;
+  const code = stripComments(target.sharedSource);
+  const prefix = `ui.${target.module}.${target.pageId}.`;
+  const forms = new Set(Object.entries(target.page11.organisms).filter(([, organism]) => organism.kind === 'form').map(([id]) => id));
+  const publics: Array<{ name: string; body: string }> = [];
+  const decl = /(?:^|\n)[ \t]*((?:(?:public|private|protected|async|static)\s+)*)([A-Za-z_$][\w$]*)\s*\([^)]*\)\s*(?::[^{;]+)?\{/gu;
+  for (const match of code.matchAll(decl)) {
+    if (/\b(?:private|protected)\b/u.test(match[1]) || /^(?:if|for|while|switch|catch|function|constructor)$/u.test(match[2])) continue;
+    const open = match.index + match[0].length - 1;
+    publics.push({ name: match[2], body: code.slice(open + 1, skipBalanced(code, open)) });
+  }
+  const found: Array<{ command: string; state: string; organisms: string[]; setters: string[] }> = [];
+  const seen = new Set<string>();
+  for (const { command, keys } of m4RequiredMissingLists(target.sharedSource)) {
+    for (const key of keys) {
+      const state = key.startsWith(prefix) ? key.slice(prefix.length) : key;
+      const row = shared.states[state];
+      if (!row || seen.has(`${command}|${state}`)) continue;
+      const source = classifyL2StateSource(row.source, shared);
+      if (source.kind !== 'entryParam' && source.kind !== 'requestInput') continue;
+      const organisms = row.organisms.filter(organism => forms.has(organism));
+      if (!organisms.length) continue;
+      const sets = new RegExp(`\\bthis\\.publish\\(\\s*['"]${state}['"]\\s*,\\s*(?!null\\s*\\)|empty[A-Z]\\w*\\(\\s*\\)\\s*\\))`, 'u');
+      const setters = [...new Set(publics.filter(method => method.name !== command && sets.test(method.body)).map(method => method.name))];
+      if (!setters.length) continue;
+      seen.add(`${command}|${state}`);
+      found.push({ command, state, organisms, setters });
+    }
+  }
+  return found;
+}
+
+/** The page calls `this.<fn>(…)` with an argument that is not empty nor the literal null. */
+function m4CallsWithValue(code: string, fn: string, firstArg?: string): boolean {
+  for (const match of code.matchAll(new RegExp(`\\bthis\\.${fn}\\s*\\(`, 'gu'))) {
+    const open = match.index + match[0].length - 1;
+    let arg = code.slice(open + 1, skipBalanced(code, open) - 1).trim();
+    if (firstArg !== undefined) {
+      const head = new RegExp(`^['"]${firstArg}['"]\\s*,`, 'u').exec(arg);
+      if (!head) continue;
+      arg = arg.slice(head[0].length).trim();
+    }
+    if (arg && arg !== 'null') return true;
+  }
+  return false;
 }
 
 export function gateM4PageSource(source: string, target: M4PageTarget): M4PageIssue[] {
@@ -598,6 +668,17 @@ export function gateM4PageSource(source: string, target: M4PageTarget): M4PageIs
     const named = item.steps.map(step => `"${step}"`).join(', ');
     const forSteps = item.steps.length ? ` The journey step${item.steps.length > 1 ? 's' : ''} ${named} need${item.steps.length > 1 ? '' : 's'} it.` : '';
     issues.push({ code: 'M4_PAGE_REQUEST_UNCALLED', severity: 'error', always: true, message: `Nothing calls ${method}: the shared does not start it and the page never calls this.${method}(…).${forSteps} Wire it to the control that does it (picking a record, the typed value of a search field, a load-more action, a button), as its JSDoc in the shared declaration describes.` });
+  }
+
+  // A plain state the command requires and only the person fills, which the page never sets: the command always answers
+  // requiredMissing and the form has no control to fix it (d2_291, 06/12/2026). Enforced even while the rest of the gate is off.
+  for (const item of m4PageRequiredInputs(target)) {
+    if (item.setters.some(setter => m4CallsWithValue(code, setter)) || m4CallsWithValue(code, 'publish', item.state)) continue;
+    // Hint only (it never decides the error): the molecules of those organisms that the page renders with none of their tags.
+    const unrendered = item.organisms.flatMap(organism => (target.page11.molecules[organism] ?? [])
+      .filter(entry => ![entry.preferred, entry.alternative].some(tag => tag && code.includes(`<${tag}`)))
+      .map(entry => `<${entry.preferred}> (${entry.role})`));
+    issues.push({ code: 'M4_PAGE_REQUIRED_INPUT_UNSET', severity: 'error', always: true, message: `Command ${item.command} requires ${item.state}, but the page never sets it: give the form ${item.organisms.join(', ')} a control that calls this.${item.setters[0]}(…)${item.setters.length > 1 ? ` (or this.${item.setters.slice(1).join('(…), this.')}(…))` : ''} with the value the person picks, as its JSDoc in the shared declaration describes.${unrendered.length ? ` The form has molecules the page does not render: ${unrendered.join(', ')}.` : ''}` });
   }
 
   // A command that publishes client.requiredMissing for two or more form fields, while the page never

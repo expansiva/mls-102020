@@ -393,6 +393,7 @@ export async function buildM4PageContext(identity: M4RunIdentity, pageId: string
     moleculeEvents: await m4PageMoleculeEvents(tags, port),
     pageOnlyRequests,
     sharedSource: sharedText,
+    sharedDefs: shared,
     navigations: page.navigations ?? [],
     ...(refusingConnections.length ? { refusingConnections } : {}),
     contract: parseL2Contract(contractSource).definition,

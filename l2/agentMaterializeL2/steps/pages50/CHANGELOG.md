@@ -1,5 +1,7 @@
 # pages50 — CHANGELOG
 
+- 2026-12-06: **`M4_PAGE_REQUIRED_INPUT_UNSET`** (d2_291, always enforced, `m4PageRequiredInputs`, `target.sharedDefs`): a command of the shared pushes a plain state to its `missing` list, the state is declared in the shared defs with a source the person defines (`entry.params.*` or `<command>.input`) and feeds a `kind: form` organism, and the page never calls a public shared method that publishes it with a value. Read only from the `missing` lists; draft keys keep the existing path and `M4_PAGE_MOLECULE_UNUSED` stays an advisory.
+
 - 2026-11-26: **an existing page is checked, not regenerated, unless `--force`.** After the shared is kept or reused, each page `.ts` on disk is compiled against the current contract. Zero errors keeps it (`kept`); a current receipt is `reused`. Errors schedule one repair from that file, carrying the receipt design. A missing page is generated. `--force` still deletes the page and generates it from scratch. The same line as shared40 names each device `kept`, `repaired`, `generated` or `reused`.
 - 2026-10-05: created for agentMaterializeL2 (phase C), from the generic pages50 of agentMaterializeL2v2 (refactor of 05/10). It keeps the v2 features:
   - free design under a minimal contract;
