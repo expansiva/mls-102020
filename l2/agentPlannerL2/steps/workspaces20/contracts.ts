@@ -214,7 +214,10 @@ export function parseP2L4Sources(input: {
     };
   }).filter(entity => entity.entityId);
 
-  const journeys = input.journeys.map(item => parseJourney(item)).filter(journey => journey.journeyId);
+  const journeys = input.journeys
+    .filter(item => !isExplainOnlyJourney(item))
+    .map(item => parseJourney(item))
+    .filter(journey => journey.journeyId);
   const ontologyEntities = (input.ontologyEntities || []).filter(isOntologyEntity);
 
   return {
@@ -281,6 +284,12 @@ function createP2ArtifactTool(
   return { type: 'function', function: { name: toolName, description, parameters } } as mls.msg.LLMTool;
 }
 
+/** A journey whose steps are all `explain` (intent for the help text) is not a journey to plan. One that already had no steps stays. */
+function isExplainOnlyJourney(value: unknown): boolean {
+  const steps = list(record(record(value).business).steps).map(item => text(record(item).kind));
+  return steps.length > 0 && steps.every(kind => kind === 'explain');
+}
+
 function parseJourney(value: unknown): P2JourneyView {
   const source = record(value);
   const business = record(source.business);
@@ -298,7 +307,7 @@ function parseJourney(value: unknown): P2JourneyView {
         effect: text(step.effect) || undefined,
         transitionRef: memberId(text(step.transitionRef)) || undefined,
       };
-    }).filter(step => step.stepId),
+    }).filter(step => step.stepId && step.kind !== 'explain'),
   };
 }
 
