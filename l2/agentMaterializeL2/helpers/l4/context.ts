@@ -89,16 +89,20 @@ export function buildL4Module(
       fields: flattenFields(record(record(row.record).fields)), rules: strings(row.rules),
     })).filter(item => item.entityId),
     rules: Object.fromEntries(Object.entries(record(rulesRow?.rules)).filter(([, text]) => typeof text === 'string')) as Record<string, string>,
-    journeys: journeyRows.map(row => {
+    journeys: journeyRows.flatMap(row => {
       const business = record(row.business);
-      return {
-        journeyId: str(row.journeyId), actorRef: str(business.actorRef), title: str(business.title), goal: str(business.goal),
-        steps: (Array.isArray(business.steps) ? business.steps : []).map(item => {
-          const step = record(item);
-          return { stepId: str(step.stepId), kind: str(step.kind), entity: str(step.entity), title: str(step.title), description: str(step.description) };
-        }),
-      };
-    }).filter(item => item.journeyId),
+      const steps = (Array.isArray(business.steps) ? business.steps : []).map(item => {
+        const step = record(item);
+        return { stepId: str(step.stepId), kind: str(step.kind), entity: str(step.entity), title: str(step.title), description: str(step.description) };
+      });
+      const journeyId = str(row.journeyId);
+      // An explain step is intent for the help text (help65), not an operation. It never reaches shared40,
+      // pages50 or review55, so it cannot move their dataHash. A journey that is only explain steps leaves
+      // the context; a journey that already had no steps stays, so a module without explain is unchanged.
+      const kept = steps.filter(step => step.kind !== 'explain');
+      if (!journeyId || (steps.length > 0 && kept.length === 0)) return [];
+      return [{ journeyId, actorRef: str(business.actorRef), title: str(business.title), goal: str(business.goal), steps: kept }];
+    }),
     actors: (Array.isArray(accessRow?.actors) ? accessRow.actors as unknown[] : []).map(item => {
       const actor = record(item);
       return { actorId: str(actor.actorId), title: str(actor.title), description: str(actor.description) };

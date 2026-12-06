@@ -6,6 +6,9 @@ import test from 'node:test';
 import type { Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 import { parseL2Contract } from '/_102020_/l2/agentMaterializeL2/helpers/defs/contract.js';
 import { parseL2Shared } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
+import type { L2ContractDefinition } from '/_102020_/l2/agentMaterializeL2/helpers/defs/contract.js';
+import type { L2SharedDefinition } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
+import { sha256Text, stableJson } from '/_102020_/l2/agentMaterializeL2/helpers/hash.js';
 import { buildL4Module, l4RefsOf, parseL4Literal, readL4Module, renderL4Slice, resolveL4Refs, sliceL4ForPage, type L4Port } from '/_102020_/l2/agentMaterializeL2/helpers/l4/context.js';
 
 const root = new URL('../../../../../mls-102047/', import.meta.url);
@@ -124,6 +127,24 @@ test('the display mark of a field is written in the slice line; no mark: the lin
   assert.deepEqual(ignored.flagged, []);
   assert.equal(ignored.text, text(plain), 'a value outside the two is ignored');
   assert.ok(plain.entities.every(entity => entity.fields.every(field => field.display === undefined)));
+});
+
+test('explain steps leave the page context and its data hash; a module without them is unchanged', async () => {
+  const step = (kind: string, stepId: string) => ({ stepId, kind, entity: 'Despesa', title: stepId, description: kind === 'explain' ? 'the intent' : 'the operation' });
+  const journey = (journeyId: string, steps: ReturnType<typeof step>[]) => ({ journeyId, business: { actorRef: 'financeiro', title: journeyId, goal: 'pay', steps } });
+  const plainRows = [journey('pagar', [step('act', 'do')])];
+  const withExplain = [journey('pagar', [step('act', 'do'), step('explain', 'why')]), journey('soExplica', [step('explain', 'only')])];
+  const contract = { routes: [], projections: [] } as unknown as L2ContractDefinition;
+  const shared = { rules: [], journeys: [{ step: 'pagar/do' }], access: { actors: ['financeiro'] } } as unknown as L2SharedDefinition;
+  const page = (rows: Array<Record<string, unknown>>) => sliceL4ForPage(buildL4Module(null, [], null, rows, null), contract, shared);
+  const plain = page(plainRows);
+  const marked = page(withExplain);
+  assert.deepEqual(marked, plain, 'the page context is the same with and without explain');
+  assert.equal(await sha256Text(stableJson(marked)), await sha256Text(stableJson(plain)), 'the page data hash does not move');
+  assert.equal(marked.journeys[0].steps.some(item => item.kind === 'explain'), false);
+  assert.equal(buildL4Module(null, [], null, withExplain, null).journeys.some(item => item.journeyId === 'soExplica'), false, 'a journey that is only explain steps leaves the context');
+  const empty = [journey('vazia', [])];
+  assert.deepEqual(buildL4Module(null, [], null, empty, null).journeys.map(item => item.journeyId), ['vazia'], 'a journey that already had no steps stays');
 });
 
 test('a required field filled by the system is marked in the slice line as filled by the system and never in a form; without the mark the line is unchanged', () => {
