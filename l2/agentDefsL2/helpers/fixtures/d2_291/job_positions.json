@@ -1,0 +1,1040 @@
+{
+  "_": "d2_291 s1: the recorded job positions page of 102047@78e7471c (pages50 receipt, page11, page11Needs, bff design, shared defs, L4 entities and grants). recorded = what the generator wrote; the test rebuilds the draft before completeFormField by taking out the recorded fieldOrigins.",
+  "pageId": "job_positions",
+  "actors": [
+    "recruiter"
+  ],
+  "ancestors": [],
+  "pageReads": [
+    "Application",
+    "HiringManager",
+    "JobPosition"
+  ],
+  "grants": [
+    {
+      "grantId": "recruiterPipeline",
+      "actorRef": "recruiter",
+      "entityRefs": [
+        "Candidate",
+        "HiringManager",
+        "JobPosition",
+        "Application"
+      ],
+      "dataScope": {
+        "mode": "organization"
+      }
+    },
+    {
+      "grantId": "hiringManagerPipeline",
+      "actorRef": "hiringManager",
+      "entityRefs": [
+        "JobPosition",
+        "Application"
+      ],
+      "dataScope": {
+        "mode": "assigned",
+        "anchorEntity": "HiringManager"
+      }
+    },
+    {
+      "grantId": "hiringManagerCandidates",
+      "actorRef": "hiringManager",
+      "entityRefs": [
+        "Candidate"
+      ],
+      "dataScope": {
+        "mode": "assigned",
+        "anchorEntity": "HiringManager"
+      }
+    }
+  ],
+  "entities": {
+    "JobPosition": {
+      "displayField": "title",
+      "record": {
+        "fields": {
+          "id": {
+            "type": "uuid",
+            "required": true,
+            "derived": true,
+            "indexed": true,
+            "title": "Id"
+          },
+          "version": {
+            "type": "integer",
+            "required": true,
+            "derived": true
+          },
+          "title": {
+            "type": "string",
+            "required": true,
+            "indexed": true,
+            "title": "Title",
+            "description": "The title of the job opening, the name shown for the position and searched in lists.",
+            "maxLength": 200
+          },
+          "department": {
+            "type": "string",
+            "required": true,
+            "indexed": true,
+            "title": "Department",
+            "description": "The department the position belongs to; positions are filtered by it.",
+            "maxLength": 100
+          },
+          "hiringManagerId": {
+            "type": "record",
+            "required": true,
+            "indexed": true,
+            "to": [
+              "HiringManager"
+            ],
+            "title": "Hiring manager",
+            "description": "The hiring manager who owns this position and decides its offer and hired outcomes; the recruiter chooses them from the organization's users when opening the position."
+          },
+          "headcount": {
+            "type": "integer",
+            "required": true,
+            "indexed": true,
+            "title": "Headcount",
+            "description": "The number of openings for this position; the position closes when this many candidates are hired.",
+            "min": 1
+          },
+          "status": {
+            "type": "enum",
+            "required": true,
+            "indexed": true,
+            "filledBy": "system",
+            "values": [
+              {
+                "value": "open",
+                "title": "Open"
+              },
+              {
+                "value": "closed",
+                "title": "Closed"
+              }
+            ],
+            "title": "Status",
+            "description": "Open when created; closed by the process when the headcount is filled."
+          },
+          "details": {
+            "type": "object",
+            "required": true,
+            "fields": {
+              "description": {
+                "type": "text",
+                "required": true,
+                "title": "Description",
+                "description": "The description of the job opening."
+              },
+              "hiredCount": {
+                "type": "integer",
+                "derived": true,
+                "title": "Hired count",
+                "description": "The number of applications to this position that reached the hired stage; the position closes when this count reaches the headcount."
+              }
+            }
+          }
+        }
+      },
+      "lifecycleStates": [
+        {
+          "state": "open",
+          "reachedBy": "actor"
+        },
+        {
+          "state": "closed",
+          "reachedBy": "command"
+        }
+      ]
+    },
+    "HiringManager": {
+      "displayField": "details.identification.name",
+      "record": {
+        "fields": {
+          "id": {
+            "type": "uuid",
+            "required": true,
+            "indexed": true,
+            "derived": true,
+            "description": "mdmId; stable through promotion and merge."
+          }
+        }
+      }
+    }
+  },
+  "fieldOrigins": [
+    {
+      "pageField": "JobPosition.hiringManagerId",
+      "origin": "form",
+      "reason": "The recruiter chooses the hiring manager from the organization's users when opening the position, so the value is selected directly in this form.",
+      "inputHash": "sha256:738ce45d565a297953c5ecfa4892c7ab1ea3f4360c429103f1886feeec0a9747",
+      "groupId": "groupSelectOne",
+      "tag": "groupselectone--ml-combobox"
+    }
+  ],
+  "groups": [
+    {
+      "groupId": "groupSelectOne",
+      "tags": [
+        "groupselectone--ml-combobox"
+      ]
+    }
+  ],
+  "recorded": {
+    "page11": {
+      "desktop": {
+        "template": {
+          "category": "_102020_/l4/collabux/templates/entityRecordManagement/page21.md",
+          "experience": "focusedRecordForm"
+        },
+        "intent": "Let the recruiter browse job positions by title, department and status, review a selected position's details and hiring progress against headcount, open a new position, and see when a position closed automatically once its headcount was filled.",
+        "sections": [
+          {
+            "id": "positionsList",
+            "priority": "primary",
+            "purpose": "The entry list of positions the recruiter manages, with the Add action to open a position.",
+            "organisms": [
+              "positionList"
+            ]
+          },
+          {
+            "id": "positionRecord",
+            "priority": "main",
+            "purpose": "The selected position's record: its details and the lifecycle event that closed it.",
+            "organisms": [
+              "positionDetail",
+              "positionClosureTimeline"
+            ]
+          },
+          {
+            "id": "openPosition",
+            "priority": "secondary",
+            "purpose": "The form that opens a new position with title, department, description and headcount.",
+            "organisms": [
+              "openPositionForm"
+            ]
+          }
+        ],
+        "organisms": {
+          "positionList": {
+            "kind": "list",
+            "text": "Browse positions by title, department and status, or choose Add to open a position.",
+            "intents": []
+          },
+          "positionDetail": {
+            "kind": "detail",
+            "text": "Review the selected position's title, department, description, status and hired count against headcount.",
+            "intents": []
+          },
+          "openPositionForm": {
+            "kind": "form",
+            "text": "Open a position by entering its title, department, description and headcount.",
+            "intents": [
+              {
+                "id": "createJobPosition",
+                "kind": "submit"
+              }
+            ]
+          },
+          "positionClosureTimeline": {
+            "kind": "timeline",
+            "text": "See when the system automatically closed this position because its headcount was filled.",
+            "intents": []
+          }
+        },
+        "molecules": {
+          "positionList": [
+            {
+              "role": "collection",
+              "preferred": "groupviewdata--ml-vertical-record-list",
+              "alternative": "groupviewdata--ml-card-grid"
+            },
+            {
+              "role": "addAction",
+              "preferred": "grouptriggeraction--ml-button-standard",
+              "alternative": "grouptriggeraction--ml-icon-button"
+            }
+          ],
+          "positionDetail": [
+            {
+              "role": "recordCard",
+              "preferred": "groupviewcard--ml-vertical-card",
+              "alternative": "groupviewcard--ml-view-card-horizontal"
+            },
+            {
+              "role": "headcountMetric",
+              "preferred": "groupviewmetric--ml-metric-gauge",
+              "alternative": "groupviewmetric--ml-metric-card"
+            }
+          ],
+          "openPositionForm": [
+            {
+              "role": "titleInput",
+              "preferred": "groupentertext--ml-enter-text",
+              "alternative": "groupentertext--ml-floating-text-input"
+            },
+            {
+              "role": "departmentInput",
+              "preferred": "groupentertext--ml-enter-text",
+              "alternative": "groupentertext--ml-floating-text-input"
+            },
+            {
+              "role": "descriptionInput",
+              "preferred": "groupentertext--ml-multiline-text",
+              "alternative": "groupentertext--ml-enter-text"
+            },
+            {
+              "role": "headcountInput",
+              "preferred": "groupenternumber--ml-number-input",
+              "alternative": "groupenternumber--ml-number-stepper"
+            },
+            {
+              "role": "submitAction",
+              "preferred": "grouptriggeraction--ml-button-standard",
+              "alternative": "grouptriggeraction--ml-icon-button"
+            },
+            {
+              "role": "The hiring manager who owns this position and decides its offer and hired outcomes; the recruiter chooses them from the organization's users when opening the position.",
+              "preferred": "groupselectone--ml-combobox"
+            }
+          ]
+        }
+      },
+      "mobile": {
+        "template": {
+          "category": "_102020_/l4/collabux/templates/entityRecordManagement/page21.md",
+          "experience": "focusedRecordForm"
+        },
+        "intent": "On a fluid narrow phone layout around 390px, still usable at 360px and 430px, let the recruiter browse positions, review a selected position's details and closure, and open a new position in a single stacked column.",
+        "sections": [
+          {
+            "id": "positionsList",
+            "priority": "primary",
+            "purpose": "The fluid entry list of positions on a narrow screen, with Add at hand to open a position.",
+            "organisms": [
+              "positionList"
+            ]
+          },
+          {
+            "id": "positionRecord",
+            "priority": "main",
+            "purpose": "The selected position's record stacked for narrow reading: details first, then its closure event.",
+            "organisms": [
+              "positionDetail",
+              "positionClosureTimeline"
+            ]
+          },
+          {
+            "id": "openPosition",
+            "priority": "secondary",
+            "purpose": "The full-width form for opening a new position, stacked for thumb entry on a narrow screen.",
+            "organisms": [
+              "openPositionForm"
+            ]
+          }
+        ],
+        "organisms": {
+          "positionList": {
+            "kind": "list",
+            "text": "Browse positions by title, department and status, or choose Add to open a position.",
+            "intents": []
+          },
+          "positionDetail": {
+            "kind": "detail",
+            "text": "Review the selected position's title, department, description, status and hired count against headcount.",
+            "intents": []
+          },
+          "openPositionForm": {
+            "kind": "form",
+            "text": "Open a position by entering its title, department, description and headcount.",
+            "intents": [
+              {
+                "id": "createJobPosition",
+                "kind": "submit"
+              }
+            ]
+          },
+          "positionClosureTimeline": {
+            "kind": "timeline",
+            "text": "See when the system automatically closed this position because its headcount was filled.",
+            "intents": []
+          }
+        },
+        "molecules": {
+          "positionList": [
+            {
+              "role": "collection",
+              "preferred": "groupviewdata--ml-vertical-record-list",
+              "alternative": "groupviewdata--ml-card-grid"
+            },
+            {
+              "role": "addAction",
+              "preferred": "grouptriggeraction--ml-button-standard",
+              "alternative": "grouptriggeraction--ml-icon-button"
+            }
+          ],
+          "positionDetail": [
+            {
+              "role": "recordCard",
+              "preferred": "groupviewcard--ml-vertical-card",
+              "alternative": "groupviewcard--ml-view-card-horizontal"
+            },
+            {
+              "role": "headcountMetric",
+              "preferred": "groupviewmetric--ml-metric-gauge",
+              "alternative": "groupviewmetric--ml-metric-card"
+            }
+          ],
+          "openPositionForm": [
+            {
+              "role": "titleInput",
+              "preferred": "groupentertext--ml-enter-text",
+              "alternative": "groupentertext--ml-floating-text-input"
+            },
+            {
+              "role": "departmentInput",
+              "preferred": "groupentertext--ml-enter-text",
+              "alternative": "groupentertext--ml-floating-text-input"
+            },
+            {
+              "role": "descriptionInput",
+              "preferred": "groupentertext--ml-multiline-text",
+              "alternative": "groupentertext--ml-enter-text"
+            },
+            {
+              "role": "headcountInput",
+              "preferred": "groupenternumber--ml-number-input",
+              "alternative": "groupenternumber--ml-number-stepper"
+            },
+            {
+              "role": "submitAction",
+              "preferred": "grouptriggeraction--ml-button-standard",
+              "alternative": "grouptriggeraction--ml-icon-button"
+            },
+            {
+              "role": "The hiring manager who owns this position and decides its offer and hired outcomes; the recruiter chooses them from the organization's users when opening the position.",
+              "preferred": "groupselectone--ml-combobox"
+            }
+          ]
+        }
+      }
+    },
+    "needs": {
+      "desktop": {
+        "organisms": {
+          "positionList": {
+            "reads": [
+              "JobPosition.id",
+              "JobPosition.title",
+              "JobPosition.department",
+              "JobPosition.status"
+            ],
+            "edits": [],
+            "selects": "positionDetail",
+            "submits": []
+          },
+          "positionDetail": {
+            "reads": [
+              "JobPosition.title",
+              "JobPosition.department",
+              "JobPosition.details.description",
+              "JobPosition.status",
+              "JobPosition.headcount",
+              "JobPosition.details.hiredCount"
+            ],
+            "edits": [],
+            "selects": "",
+            "submits": []
+          },
+          "openPositionForm": {
+            "reads": [
+              "JobPosition.title",
+              "JobPosition.department",
+              "JobPosition.details.description",
+              "JobPosition.headcount",
+              "JobPosition.hiringManagerId",
+              "HiringManager.id",
+              "HiringManager.details.identification.name"
+            ],
+            "edits": [
+              "JobPosition.title",
+              "JobPosition.department",
+              "JobPosition.details.description",
+              "JobPosition.headcount",
+              "JobPosition.hiringManagerId"
+            ],
+            "selects": "",
+            "submits": [
+              {
+                "intentId": "createJobPosition",
+                "write": "JobPosition.create"
+              }
+            ]
+          },
+          "positionClosureTimeline": {
+            "reads": [
+              "JobPosition.status",
+              "JobPosition.headcount",
+              "JobPosition.details.hiredCount"
+            ],
+            "edits": [],
+            "selects": "",
+            "submits": []
+          }
+        }
+      },
+      "mobile": {
+        "organisms": {
+          "positionList": {
+            "reads": [
+              "JobPosition.id",
+              "JobPosition.title",
+              "JobPosition.department",
+              "JobPosition.status"
+            ],
+            "edits": [],
+            "selects": "positionDetail",
+            "submits": []
+          },
+          "positionDetail": {
+            "reads": [
+              "JobPosition.title",
+              "JobPosition.department",
+              "JobPosition.details.description",
+              "JobPosition.status",
+              "JobPosition.headcount",
+              "JobPosition.details.hiredCount"
+            ],
+            "edits": [],
+            "selects": "",
+            "submits": []
+          },
+          "openPositionForm": {
+            "reads": [
+              "JobPosition.title",
+              "JobPosition.department",
+              "JobPosition.details.description",
+              "JobPosition.headcount",
+              "JobPosition.hiringManagerId",
+              "HiringManager.id",
+              "HiringManager.details.identification.name"
+            ],
+            "edits": [
+              "JobPosition.title",
+              "JobPosition.department",
+              "JobPosition.details.description",
+              "JobPosition.headcount",
+              "JobPosition.hiringManagerId"
+            ],
+            "selects": "",
+            "submits": [
+              {
+                "intentId": "createJobPosition",
+                "write": "JobPosition.create"
+              }
+            ]
+          },
+          "positionClosureTimeline": {
+            "reads": [
+              "JobPosition.status",
+              "JobPosition.headcount",
+              "JobPosition.details.hiredCount"
+            ],
+            "edits": [],
+            "selects": "",
+            "submits": []
+          }
+        }
+      }
+    },
+    "sharedStates": {
+      "listPositionsItems": {
+        "source": "listPositions.items",
+        "description": "the list of A job position with its id, title, department and status.",
+        "organisms": [
+          "positionList"
+        ]
+      },
+      "position": {
+        "source": "getPosition.position",
+        "description": "A job position record: identification, department, hiring manager, status, headcount and its descriptive details.",
+        "organisms": [
+          "positionClosureTimeline",
+          "positionDetail"
+        ]
+      },
+      "listHiringManagersItems": {
+        "source": "listHiringManagers.items",
+        "description": "the list of A hiring manager option: the id and name of an organization user the recruiter can pick.",
+        "organisms": [
+          "openPositionForm"
+        ]
+      },
+      "selectedJobPosition": {
+        "source": "entry.params.jobPositionId",
+        "description": "the id of the JobPosition selected in positionList",
+        "organisms": [
+          "positionDetail",
+          "positionList"
+        ]
+      },
+      "selectedHiringManager": {
+        "source": "entry.params.hiringManagerId",
+        "description": "the id of the HiringManager selected in openPositionForm",
+        "organisms": [
+          "openPositionForm"
+        ]
+      }
+    },
+    "access": {
+      "actors": [
+        "recruiter"
+      ],
+      "grants": [
+        "recruiterPipeline"
+      ]
+    }
+  },
+  "design": {
+    "types": [
+      {
+        "name": "PositionListItem",
+        "description": "A job position with its id, title, department and status.",
+        "fields": [
+          {
+            "name": "id",
+            "type": "string",
+            "origin": {
+              "kind": "field",
+              "paths": [
+                "JobPosition.id"
+              ]
+            }
+          },
+          {
+            "name": "title",
+            "type": "string",
+            "origin": {
+              "kind": "field",
+              "paths": [
+                "JobPosition.title"
+              ]
+            }
+          },
+          {
+            "name": "department",
+            "type": "string",
+            "origin": {
+              "kind": "field",
+              "paths": [
+                "JobPosition.department"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "type": "'open' | 'closed'",
+            "origin": {
+              "kind": "field",
+              "paths": [
+                "JobPosition.status"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "PositionDetails",
+        "description": "The descriptive block of a job position: its description and derived hired count.",
+        "fields": [
+          {
+            "name": "description",
+            "type": "string",
+            "origin": {
+              "kind": "field",
+              "paths": [
+                "JobPosition.details.description"
+              ]
+            }
+          },
+          {
+            "name": "hiredCount",
+            "type": "number",
+            "origin": {
+              "kind": "field",
+              "paths": [
+                "JobPosition.details.hiredCount"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "PositionDetailsInput",
+        "description": "The descriptive block entered for a new job position.",
+        "fields": [
+          {
+            "name": "description",
+            "type": "string",
+            "origin": {
+              "kind": "field",
+              "paths": [
+                "JobPosition.details.description"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "Position",
+        "description": "A job position record: identification, department, hiring manager, status, headcount and its descriptive details.",
+        "fields": [
+          {
+            "name": "id",
+            "type": "string",
+            "origin": {
+              "kind": "field",
+              "paths": [
+                "JobPosition.id"
+              ]
+            }
+          },
+          {
+            "name": "version",
+            "type": "number",
+            "origin": {
+              "kind": "field",
+              "paths": [
+                "JobPosition.version"
+              ]
+            }
+          },
+          {
+            "name": "title",
+            "type": "string",
+            "origin": {
+              "kind": "field",
+              "paths": [
+                "JobPosition.title"
+              ]
+            }
+          },
+          {
+            "name": "department",
+            "type": "string",
+            "origin": {
+              "kind": "field",
+              "paths": [
+                "JobPosition.department"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "type": "'open' | 'closed'",
+            "origin": {
+              "kind": "field",
+              "paths": [
+                "JobPosition.status"
+              ]
+            }
+          },
+          {
+            "name": "headcount",
+            "type": "number",
+            "origin": {
+              "kind": "field",
+              "paths": [
+                "JobPosition.headcount"
+              ]
+            }
+          },
+          {
+            "name": "hiringManagerId",
+            "type": "string",
+            "origin": {
+              "kind": "field",
+              "paths": [
+                "JobPosition.hiringManagerId"
+              ]
+            }
+          },
+          {
+            "name": "details",
+            "type": "PositionDetails"
+          }
+        ]
+      },
+      {
+        "name": "HiringManagerOption",
+        "description": "A hiring manager option: the id and name of an organization user the recruiter can pick.",
+        "fields": [
+          {
+            "name": "id",
+            "type": "string",
+            "origin": {
+              "kind": "field",
+              "paths": [
+                "HiringManager.id"
+              ]
+            }
+          },
+          {
+            "name": "details.identification.name",
+            "type": "string",
+            "origin": {
+              "kind": "field",
+              "paths": [
+                "HiringManager.details.identification.name"
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "endpoints": [
+      {
+        "id": "listPositions",
+        "kind": "qry",
+        "when": "onLoad",
+        "input": [
+          {
+            "name": "search",
+            "type": "string",
+            "optional": true,
+            "origin": {
+              "kind": "context",
+              "paths": []
+            }
+          },
+          {
+            "name": "department",
+            "type": "string",
+            "optional": true,
+            "origin": {
+              "kind": "context",
+              "paths": []
+            }
+          },
+          {
+            "name": "status",
+            "type": "'open' | 'closed'",
+            "optional": true,
+            "origin": {
+              "kind": "context",
+              "paths": []
+            }
+          },
+          {
+            "name": "page",
+            "type": "number",
+            "origin": {
+              "kind": "context",
+              "paths": []
+            }
+          },
+          {
+            "name": "pageSize",
+            "type": "number",
+            "origin": {
+              "kind": "context",
+              "paths": []
+            }
+          }
+        ],
+        "output": [
+          {
+            "name": "items",
+            "type": "PositionListItem[]",
+            "paginated": true
+          }
+        ],
+        "rules": [],
+        "jsdoc": {
+          "purpose": "Loads the entry list of job positions the recruiter browses, filtered by department and status and searched by title, as one page of results.",
+          "input": "search is free text matched against the position title; department and status are optional exact filters; page is the 1-based page number and pageSize the number of items per page.",
+          "processing": "Filters the recruiter's positions by department and status when provided, applies a case-insensitive contains match on title for search, orders the result by title, and pages it. No rule text binds the filtering.",
+          "output": "A page of position list items (id, title, department, status) with the echoed page and pageSize and a hasMore flag computed from whether further matched positions remain."
+        }
+      },
+      {
+        "id": "getPosition",
+        "kind": "qry",
+        "when": "interaction",
+        "input": [
+          {
+            "name": "id",
+            "type": "string",
+            "origin": {
+              "kind": "field",
+              "paths": [
+                "JobPosition.id"
+              ]
+            }
+          }
+        ],
+        "output": [
+          {
+            "name": "position",
+            "type": "Position"
+          }
+        ],
+        "rules": [
+          "closeWhenHeadcountFilled"
+        ],
+        "jsdoc": {
+          "purpose": "Loads one job position for the selected position's detail and its closure timeline.",
+          "input": "id is the JobPosition.id of the position the recruiter selected in the list.",
+          "processing": "Reads the position by id. Computes the derived details.hiredCount as the number of its applications at the hired stage, and returns the status that rule closeWhenHeadcountFilled has produced: open until hiredCount reaches headcount, then closed.",
+          "output": "The position record in its current state: id, version, title, department, hiringManagerId, status, headcount and details with description and hired count."
+        }
+      },
+      {
+        "id": "listHiringManagers",
+        "kind": "qry",
+        "when": "interaction",
+        "input": [],
+        "output": [
+          {
+            "name": "items",
+            "type": "HiringManagerOption[]"
+          }
+        ],
+        "rules": [],
+        "jsdoc": {
+          "purpose": "Loads the organization users the recruiter can pick as the hiring manager when opening a position.",
+          "input": "Takes no input; the list is scoped to the recruiter's organization.",
+          "processing": "Lists the people who already have a platform login in the recruiter's organization and returns each one's id and name. No rule text binds this list.",
+          "output": "A list of hiring manager options, each with id and name."
+        }
+      },
+      {
+        "id": "createPosition",
+        "kind": "cmd",
+        "when": "createJobPosition",
+        "writes": "JobPosition.create",
+        "input": [
+          {
+            "name": "title",
+            "type": "string",
+            "origin": {
+              "kind": "field",
+              "paths": [
+                "JobPosition.title"
+              ]
+            }
+          },
+          {
+            "name": "department",
+            "type": "string",
+            "origin": {
+              "kind": "field",
+              "paths": [
+                "JobPosition.department"
+              ]
+            }
+          },
+          {
+            "name": "headcount",
+            "type": "number",
+            "origin": {
+              "kind": "field",
+              "paths": [
+                "JobPosition.headcount"
+              ]
+            }
+          },
+          {
+            "name": "hiringManagerId",
+            "type": "string",
+            "origin": {
+              "kind": "field",
+              "paths": [
+                "JobPosition.hiringManagerId"
+              ]
+            }
+          },
+          {
+            "name": "details",
+            "type": "PositionDetailsInput"
+          }
+        ],
+        "output": [
+          {
+            "name": "position",
+            "type": "Position"
+          }
+        ],
+        "rules": [],
+        "jsdoc": {
+          "purpose": "Opens a new job position from the recruiter's form.",
+          "input": "title, department and headcount are the position's basic fields; hiringManagerId is the organization user the recruiter selected as the position's owner; details.description is the job opening description.",
+          "processing": "Creates the position with status open and derived details.hiredCount 0, assigning id and version. The new position is open because the hired count 0 has not reached the headcount (rule closeWhenHeadcountFilled).",
+          "output": "The created position in its new state: id, version, title, department, hiringManagerId, status open, headcount and details with the entered description and hired count 0."
+        }
+      }
+    ],
+    "bindings": {
+      "organisms": [
+        {
+          "organism": "positionList",
+          "reads": "listPositions.items"
+        },
+        {
+          "organism": "positionDetail",
+          "reads": "getPosition.position"
+        },
+        {
+          "organism": "positionClosureTimeline",
+          "reads": "getPosition.position"
+        },
+        {
+          "organism": "openPositionForm",
+          "reads": "listHiringManagers.items"
+        }
+      ],
+      "commands": [
+        {
+          "endpoint": "createPosition",
+          "refreshes": [
+            "listPositions"
+          ]
+        }
+      ],
+      "selections": [
+        {
+          "organism": "positionList",
+          "via": {
+            "query": "getPosition"
+          }
+        },
+        {
+          "organism": "openPositionForm",
+          "via": {
+            "list": "listHiringManagers.items"
+          }
+        }
+      ],
+      "journeys": [
+        {
+          "step": "openJobPosition/createJobPosition",
+          "organisms": [
+            "openPositionForm"
+          ],
+          "endpoints": [
+            "createPosition",
+            "listHiringManagers"
+          ]
+        }
+      ],
+      "updates": [
+        {
+          "endpoint": "listPositions",
+          "state": "listPositions.items",
+          "mode": "replace"
+        }
+      ]
+    }
+  }
+}

@@ -91,7 +91,7 @@ void test('d2_286 s1a (vi): the answer form puts the field in the edits and read
   for (const device of ['desktop', 'mobile'] as const) {
     assert.deepEqual(done.needs[device].organisms.orderForm.edits, ['Order.title', 'Order.ownerId']);
     assert.deepEqual(done.needs[device].organisms.orderForm.reads, ['Order.title', 'Order.ownerId', 'Owner.id']);
-    assert.deepEqual(done.definitions[device].molecules.orderForm, [{ role: 'title', preferred: 'groupa--ml-a' }, { role: 'The owner the order belongs to.', preferred: 'groupa--ml-b' }]);
+    assert.deepEqual(done.definitions[device].molecules.orderForm, [{ role: 'title', preferred: 'groupa--ml-a' }, { role: 'Order.ownerId', preferred: 'groupa--ml-b' }]);
   }
   // the inputs are not mutated, and the field is not found again
   assert.deepEqual(state.needs.desktop, needs());

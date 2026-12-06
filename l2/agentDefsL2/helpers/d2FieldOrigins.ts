@@ -207,7 +207,7 @@ function displayRead(entityId: string, entity: Ns5OntologyAnyEntity | undefined)
  * The answer `form` puts the field in the edits and the reads of the form organism, in both devices, with a molecule role
  * whose tag is a tag of the chosen group (`groups` is the catalog the caller read). Any other answer returns the form
  * untouched (same objects). A relation puts in the reads of the form the id and the `displayField` of its target T, as
- * the L4 gives it; it needs T in the needs of the page (`page.readEntities`), whose authority it uses. When the page does
+ * the L4 gives it; the role of the molecule is the field (`Entity.path`), not its description (d2_291). It needs T in the needs of the page (`page.readEntities`), whose authority it uses. When the page does
  * not need T the page stops: no read is invented.
  */
 export function completeFormField(definitions: Devices<D2Page11Definition>, needs: Devices<D2Page11Needs>, field: D2UncoveredCreateField, answer: D2FieldOriginAnswer,
@@ -234,7 +234,7 @@ export function completeFormField(definitions: Devices<D2Page11Definition>, need
       reads: [...organism.reads, ...[field.path, ...extraReads].filter((path, index, all) => !organism.reads.includes(path) && all.indexOf(path) === index)],
       edits: organism.edits.includes(field.path) ? organism.edits : [...organism.edits, field.path] } } };
     const roles = definitions[device].molecules[field.organismId] ?? [];
-    nextDefinitions[device] = { ...definitions[device], molecules: { ...definitions[device].molecules, [field.organismId]: [...roles, { role: field.description || field.path, preferred: answer.tag }] } };
+    nextDefinitions[device] = { ...definitions[device], molecules: { ...definitions[device].molecules, [field.organismId]: [...roles, { role: field.path, preferred: answer.tag }] } };
   }
   if (!touched) throw new Error(`D2_FIELD_ORIGIN_ORGANISM: ${field.pageId}/${field.path} organism ${field.organismId} is not a form of the page`);
   return { definitions: nextDefinitions, needs: nextNeeds };
