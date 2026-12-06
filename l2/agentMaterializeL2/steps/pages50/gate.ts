@@ -490,8 +490,9 @@ function m4RequiredMissingLists(sharedSource: string): Array<{ command: string; 
  * decision of the L2 planner, 06/12/2026). Read only from the `missing` lists of the shared .ts; a key counts when
  * (1) without the `ui.<module>.<page>.` prefix it is a state declared in the shared defs (draft fields and undeclared
  * keys are skipped), (2) its source is `entry.params.*` or `<command>.input` (a loaded record, `<request>.<return>`, is
- * context) and (3) it feeds a `kind: form` organism of this page11. A key with no public setter in the shared is skipped:
- * the page cannot fix it. A setter publishes the state with something other than null / empty*().
+ * context) and (3) it feeds a `kind: form` organism of this page11. A key with no public setter in the shared comes back
+ * with `setters: []` (the page cannot fix it; the gate records an advisory, s2b). A setter publishes the state with
+ * something other than null / empty*().
  */
 export function m4PageRequiredInputs(target: Pick<M4PageTarget, 'module' | 'pageId' | 'page11' | 'sharedSource' | 'sharedDefs'>): Array<{ command: string; state: string; organisms: string[]; setters: string[] }> {
   if (!target.sharedSource || !target.sharedDefs) return [];
@@ -519,7 +520,6 @@ export function m4PageRequiredInputs(target: Pick<M4PageTarget, 'module' | 'page
       if (!organisms.length) continue;
       const sets = new RegExp(`\\bthis\\.publish\\(\\s*['"]${state}['"]\\s*,\\s*(?!null\\s*\\)|empty[A-Z]\\w*\\(\\s*\\)\\s*\\))`, 'u');
       const setters = [...new Set(publics.filter(method => method.name !== command && sets.test(method.body)).map(method => method.name))];
-      if (!setters.length) continue;
       seen.add(`${command}|${state}`);
       found.push({ command, state, organisms, setters });
     }
@@ -673,6 +673,11 @@ export function gateM4PageSource(source: string, target: M4PageTarget): M4PageIs
   // A plain state the command requires and only the person fills, which the page never sets: the command always answers
   // requiredMissing and the form has no control to fix it (d2_291, 06/12/2026). Enforced even while the rest of the gate is off.
   for (const item of m4PageRequiredInputs(target)) {
+    // No public setter: the shared, not the page, is wrong; recorded, never a refusal (d2_291 s2b).
+    if (!item.setters.length) {
+      advise('M4_PAGE_REQUIRED_INPUT_NO_SETTER', `Command ${item.command} requires ${item.state}, but the shared gives the person no way to fill it: no public method of the shared sets ${item.state}, so the form ${item.organisms.join(', ')} cannot offer a control for it.`);
+      continue;
+    }
     if (item.setters.some(setter => m4CallsWithValue(code, setter)) || m4CallsWithValue(code, 'publish', item.state)) continue;
     // Hint only (it never decides the error): the molecules of those organisms that the page renders with none of their tags.
     const unrendered = item.organisms.flatMap(organism => (target.page11.molecules[organism] ?? [])

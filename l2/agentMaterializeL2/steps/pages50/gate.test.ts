@@ -628,6 +628,26 @@ test('a required plain state the page never sets is refused; a control that call
     assert.equal(unset(reset, at).length, 1, `${device}: a reset to null does not set it`);
     const noDefs = { ...at, sharedDefs: undefined };
     assert.deepEqual(unset(fixture.page[device], noDefs), [], 'without the shared defs the check is skipped');
+    assert.deepEqual(noSetter(fixture.page[device], at), [], `${device}: with a setter there is no advisory`);
+  }
+});
+
+const noSetter = (source: string, at: M4PageTarget) => gateM4PageSource(source, at).filter(item => item.code === 'M4_PAGE_REQUIRED_INPUT_NO_SETTER');
+
+test('a required plain state with no public setter in the shared is an advisory, never an error (d2_291 s2b)', () => {
+  const fixture = requiredFixture('requiredInputUnset');
+  for (const device of ['desktop', 'mobile'] as const) {
+    const at = requiredTarget(fixture, device);
+    const setters = m4PageRequiredInputs(at)[0].setters;
+    assert.ok(setters.length > 0, device);
+    // Every setter declaration (with or without `public`) becomes private; the calls `this.<setter>(` stay.
+    const sharedSource = setters.reduce((source, name) => source.replace(new RegExp(`(^|\\n)([ \\t]*)(?:public\\s+)?${name}\\s*\\(`, 'gu'), `$1$2private ${name}(`), fixture.sharedSource);
+    const hidden: M4PageTarget = { ...at, sharedSource };
+    assert.deepEqual(m4PageRequiredInputs(hidden).map(item => [item.command, item.state, item.setters]), [[fixture.expect.command, fixture.expect.state, []]], `${device}: the key still passes the 3 criteria, now with no setter`);
+    const advisories = noSetter(fixture.page[device], hidden);
+    assert.deepEqual(advisories.map(item => [item.severity, item.always]), [['advisory', undefined]], device);
+    assert.equal(advisories[0].message, `Command ${fixture.expect.command} requires ${fixture.expect.state}, but the shared gives the person no way to fill it: no public method of the shared sets ${fixture.expect.state}, so the form ${fixture.expect.organism} cannot offer a control for it.`);
+    assert.deepEqual(unset(fixture.page[device], hidden), [], `${device}: no error`);
   }
 });
 
