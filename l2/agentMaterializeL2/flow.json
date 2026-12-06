@@ -127,6 +127,18 @@
       "doneAnchor": "m4-review55-done"
     },
     {
+      "planId": "help65",
+      "agent": "agentM4Help",
+      "status": "implemented",
+      "kind": "deterministic",
+      "dependsOn": [
+        "m4-pages50-done"
+      ],
+      "goal": "Read the L4 journeys with their explain steps and bind each one to a page from menu.json. No model call. A module with no explain step writes nothing. When --review is on, this step waits for review55.",
+      "outputs": [],
+      "doneAnchor": "m4-help65-done"
+    },
+    {
       "planId": "tests60",
       "status": "planned",
       "kind": "llm-fanout",
@@ -140,11 +152,11 @@
       "status": "implemented",
       "kind": "deterministic",
       "dependsOn": [
-        "m4-pages50-done"
+        "m4-help65-done"
       ],
-      "goal": "Register the approved pages of the module in mls-<client>/l5/config.json (navigation, landings, frontend.pages, languages), from the pages50 receipts, the planning menu.json and the L4 module; only the frontend fields of the module entry, written only when they change. Depends on review55-done when --review plans it; tests60, when built, comes before it.",
+      "goal": "Register the approved pages of the module in mls-<client>/l5/config.json (navigation, landings, frontend.pages, languages), from the pages50 receipts, the planning menu.json and the L4 module; only the frontend fields of the module entry, written only when they change. help65 waits for review55 when --review plans it; tests60, when built, comes before finalize70.",
       "agent": "agentM4Finalize"
     }
   ],
-  "chain": "One chain per page (05/10/2026): shared40 dispatches each page shared; an approved shared adds that page desktop/mobile workers at once; an approved page adds its review (with --review). shared40-done is emitted when every chain in scope is settled. pages50 and review55 stay planned as sweepers: they dispatch only what a chain left behind (a resumed run) and never re-apply --force."
+  "chain": "One chain per page (05/10/2026): shared40 dispatches each page shared; an approved shared adds that page desktop/mobile workers at once; an approved page adds its review (with --review). shared40-done is emitted when every chain in scope is settled. pages50 and review55 stay planned as sweepers: they dispatch only what a chain left behind (a resumed run) and never re-apply --force. help65 runs after pages50 (after review55 when --review plans it) and before finalize70."
 }
