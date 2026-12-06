@@ -51,6 +51,7 @@ const message_en = {
     historyUnverified: 'Local base; publication not verified',
     loading: 'Loading release context…',
     unsavedRequest: 'There is an unsaved request. The suggested adjustment was not pasted.',
+    busyRequest: 'New Release is busy in this module. The suggested adjustment was not pasted.',
     empty: 'No eligible project was found.',
     moduleMap: 'Module blueprint',
     moduleMapDescription: 'Review the business, follow generation and prepare the next version in one place.',
@@ -87,6 +88,7 @@ const messages: Record<string, MessageType> = {
         historyUnverified: 'Base local; publicação não verificada',
         loading: 'Carregando o contexto da release…',
         unsavedRequest: 'Há um pedido não salvo. O ajuste sugerido não foi colado.',
+        busyRequest: 'O New Release deste módulo está ocupado. O ajuste sugerido não foi colado.',
         empty: 'Nenhum projeto elegível foi encontrado.',
         moduleMap: 'Mapa do módulo',
         moduleMapDescription: 'Revise o negócio, acompanhe a geração e prepare a próxima versão em um só lugar.',
@@ -120,6 +122,7 @@ const messages: Record<string, MessageType> = {
         historyUnverified: 'Base local; publicación no verificada',
         loading: 'Cargando el contexto de la release…',
         unsavedRequest: 'Hay una solicitud sin guardar. No se pegó el ajuste sugerido.',
+        busyRequest: 'New Release está ocupado en este módulo. No se pegó el ajuste sugerido.',
         empty: 'No se encontró ningún proyecto elegible.',
         moduleMap: 'Mapa del módulo',
         moduleMapDescription: 'Revise el negocio, acompañe la generación y prepare la próxima versión en un solo lugar.',
@@ -191,6 +194,7 @@ export class ServiceBehavior102020 extends ServiceBase {
     @state() private _catalogCopy: CatalogCopySelection | null = null;
     @state() private _creationFeedback = '';
     @state() private _unsavedModuleRequest: string | null = null;
+    @state() private _busyModuleRequest: string | null = null;
     @state() private _taskId = '';
     private _taskThreadId = '';
 
@@ -256,11 +260,13 @@ export class ServiceBehavior102020 extends ServiceBase {
 
         const root = document.querySelector<HTMLElement & NewReleaseContext & {
             data: NewReleaseModuleData | null;
+            requestBusy: boolean;
             updateComplete: Promise<boolean>;
         }>('new-release--widgets--index-102035');
         if (!root || root.project !== source.project || root.moduleName !== source.moduleName || root.version !== source.version) return;
         this._moduleRequestObserver?.disconnect();
         this._unsavedModuleRequest = null;
+        this._busyModuleRequest = null;
         const token = ++this._loadToken;
         await this._loadModules(detail.moduleName, token);
         const context = this._context();
@@ -280,10 +286,21 @@ export class ServiceBehavior102020 extends ServiceBase {
                 observer.disconnect();
                 return;
             }
-            if (!root.data?.module || !root.querySelector('.nr-index[aria-busy="false"] #nr-tab-general[aria-selected="true"]')) return;
-            observer.disconnect();
+            if (!root.data?.module) return;
+            if (root.requestBusy) {
+                observer.disconnect();
+                this._busyModuleRequest = context.moduleName;
+                return;
+            }
             const field = root.querySelector<HTMLTextAreaElement>('#nr-change-request');
-            if (!field || field.disabled) return;
+            if (field?.disabled) {
+                observer.disconnect();
+                this._busyModuleRequest = context.moduleName;
+                return;
+            }
+            if (!root.querySelector('.nr-index[aria-busy="false"] #nr-tab-general[aria-selected="true"]')) return;
+            observer.disconnect();
+            if (!field) return;
             if (field.value) {
                 this._unsavedModuleRequest = context.moduleName;
                 field.closest('details')?.setAttribute('open', '');
@@ -361,6 +378,7 @@ export class ServiceBehavior102020 extends ServiceBase {
         if (value === null || this._copying) return;
         this._moduleRequestObserver?.disconnect();
         this._unsavedModuleRequest = null;
+        this._busyModuleRequest = null;
         const previousContext = this._context();
         this._selectedKnob = key;
         if (key === 'project' && value !== this._projectValue) {
@@ -533,6 +551,7 @@ export class ServiceBehavior102020 extends ServiceBase {
                         ${this._renderNavigator()}
                         ${this._isNewModule ? this._renderNewModule() : this._renderContextCard()}
                         ${this._unsavedModuleRequest === this._module?.name ? html`<p role="status">${this.msg.unsavedRequest}</p>` : nothing}
+                        ${this._busyModuleRequest === this._module?.name ? html`<p role="status">${this.msg.busyRequest}</p>` : nothing}
                     ` : this._renderCompatibilityCard()}
                 `}
             </section>
