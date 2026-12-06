@@ -30,6 +30,15 @@ export function help65AfterGate(attempt: number, errors: readonly string[]): 'ac
   return attempt >= 2 ? 'fail' : 'repair';
 }
 
+/**
+ * A help failure never stops the module (l2_d2_292, planner, 06/12): the text is accessory, so finalize70 still
+ * registers the pages with the help.json that exists (the previous one, or none). The failure is not silent: the
+ * pipeline step stays `failed` with the message, and the last line of the task says `help65 failed: <message>`.
+ */
+export function help65Failure(diagnostic: string): { report: string; step: { status: 'failed'; diagnostic: string } } {
+  return { report: `help65 failed: ${diagnostic}`, step: { status: 'failed', diagnostic } };
+}
+
 export function helpFactsFromDefs(
   pageId: string,
   label: string,

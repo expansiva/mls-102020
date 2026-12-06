@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { help65SkipsCall } from '/_102020_/l2/agentMaterializeL2/steps/help65/plan.js';
 import {
-  HELP_TEXT_MAX, gateHelp, help65AfterGate, help65Usage, helpFactsFromDefs, helpFileFromAnswer, parseHelpTool, type HelpStepText,
+  HELP_TEXT_MAX, gateHelp, help65AfterGate, help65Failure, help65Usage, helpFactsFromDefs, helpFileFromAnswer, parseHelpTool, type HelpStepText,
 } from '/_102020_/l2/agentMaterializeL2/steps/help65/text.js';
 
 const linked = [{
@@ -82,4 +82,13 @@ test('the tool answer is read from a flexible payload and usage is optional', ()
   assert.deepEqual(help65Usage({ usage: { cost: 0.01, total_tokens: 40 } }), { cost: 0.01, tokens: 40 });
   assert.deepEqual(help65Usage({}), { cost: 0, tokens: 0 });
   assert.equal('error' in parseHelpTool({ type: 'flexible', result: { toolName: 'other', arguments: {} } }), true);
+});
+
+test('a failure after the one repair is named and does not stop the module', () => {
+  const errors = gateHelp(linked, languages, answer([step({ text: { en: 'Only English.', pt: '' } })]));
+  assert.equal(help65AfterGate(2, errors), 'fail');
+  const failure = help65Failure(errors.join(' '));
+  assert.match(failure.report, /^help65 failed: HELP_LANG: why is missing pt/u);
+  assert.equal(failure.step.status, 'failed');
+  assert.equal(failure.step.diagnostic, errors.join(' '));
 });

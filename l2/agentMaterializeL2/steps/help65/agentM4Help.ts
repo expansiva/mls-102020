@@ -12,7 +12,7 @@ import { studioPagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/ru
 import { helpInfo, m4ModuleLanguages, menuInfo, moduleDefsInfo } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
 import { collectExplainSteps, help65DataHash, help65SkipsCall, helpPageFacts, linkExplainSteps, type HelpJourney, type HelpJourneyStep, type HelpModelInput, type HelpPlan } from '/_102020_/l2/agentMaterializeL2/steps/help65/plan.js';
 import {
-  HELP_TOOL, gateHelp, help65AfterGate, help65HumanPrompt, help65RepairHuman, help65Usage, helpFactsFromDefs, helpFileFromAnswer, helpToolSchema, parseHelpTool, type HelpFile,
+  HELP_TOOL, gateHelp, help65AfterGate, help65Failure, help65HumanPrompt, help65RepairHuman, help65Usage, helpFactsFromDefs, helpFileFromAnswer, helpToolSchema, parseHelpTool, type HelpFile,
 } from '/_102020_/l2/agentMaterializeL2/steps/help65/text.js';
 
 const promptInfo: Ns5FileInfo = { project: 102020, level: 2, folder: 'agentMaterializeL2/steps/help65', shortName: 'prompt', extension: '.md' };
@@ -170,9 +170,7 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
     const human = repair ? help65RepairHuman(input, repair.diagnostic, repair.refused) : help65HumanPrompt(input);
     return [promptReady(context, parentStep, step, hookSequential, promptText, human)];
   } catch (error) {
-    const diagnostic = error instanceof Error ? error.message : String(error);
-    try { await markM4Step(identity, 'help65', { status: 'failed', diagnostic }); } catch { /* the pipeline itself is missing */ }
-    return [updateAgentStatus(context, parentStep, step, hookSequential, 'failed', diagnostic)];
+    return failedHelp(identity, context, parentStep, step, hookSequential, error instanceof Error ? error.message : String(error));
   }
 }
 
@@ -202,11 +200,7 @@ async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCon
         updateAgentStatus(context, parentStep, step, hookSequential, 'completed', `Repair scheduled: ${call.diagnostic}`),
       ];
     }
-    if (decision === 'fail') {
-      const diagnostic = errors.join(' ');
-      try { await markM4Step(identity, 'help65', { status: 'failed', diagnostic }); } catch { /* pipeline missing */ }
-      return [updateAgentStatus(context, parentStep, step, hookSequential, 'failed', diagnostic)];
-    }
+    if (decision === 'fail') return failedHelp(identity, context, parentStep, step, hookSequential, errors.join(' '));
     if ('error' in parsed) throw new Error(parsed.error);
     const file: HelpFile = helpFileFromAnswer(plan.pages, parsed);
     const previous = studioPagePort.exists(helpInfo(identity)) ? await studioPagePort.readJson<HelpFile>(helpInfo(identity)) : null;
@@ -226,8 +220,16 @@ async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCon
       updateAgentStatus(context, parentStep, step, hookSequential, 'completed', report),
     ];
   } catch (error) {
-    const diagnostic = error instanceof Error ? error.message : String(error);
-    try { await markM4Step(identity, 'help65', { status: 'failed', diagnostic }); } catch { /* pipeline missing */ }
-    return [updateAgentStatus(context, parentStep, step, hookSequential, 'failed', diagnostic)];
+    return failedHelp(identity, context, parentStep, step, hookSequential, error instanceof Error ? error.message : String(error));
   }
+}
+
+/** The step fails in the pipeline and in the report, and still emits its done marker so finalize70 runs. */
+async function failedHelp(identity: M4RunIdentity, context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, step: mls.msg.AIAgentStep, hookSequential: number, diagnostic: string): Promise<mls.msg.AgentIntent[]> {
+  const failure = help65Failure(diagnostic);
+  try { await markM4Step(identity, 'help65', failure.step); } catch { /* the pipeline itself is missing */ }
+  return [
+    addAgentStep(context, parentStep.stepId, agentResult('Help', failure.report, m4DoneId('help65'))),
+    updateAgentStatus(context, parentStep, step, hookSequential, 'completed', failure.report),
+  ];
 }
