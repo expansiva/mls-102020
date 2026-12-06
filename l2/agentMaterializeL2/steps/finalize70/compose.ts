@@ -27,6 +27,8 @@
 // - designSystems: the names of the project's DS, in designSystem.ts order (what the boot picks by name, the header's
 //   DS select and Ctrl+Alt+D cycle) — the L5 → UI save keeps it in step afterwards;
 // - variants (page21…) are not pages: the shell swaps them on the same route.
+// - help: l2/<module>/web/help.json, when the run read one. Each page gets that page's list, unchanged.
+//   A page with no list has no `help` key. No file: the key is left as it is.
 
 import { m4PageTag } from '/_102020_/l2/agentMaterializeL2/steps/pages50/gate.js';
 
@@ -57,6 +59,12 @@ export interface M4FinalizeSources {
   externalSystemIds?: string[];
   /** actorId → title from l4 access.defs.ts. Missing title: the actorId is used. Absent: every suffix is the actorId. */
   actorTitles?: Readonly<Record<string, string>>;
+  /**
+   * Parsed l2/<module>/web/help.json. Absent: `help` on each page stays as it is.
+   * Present: `pages[pageId]` is copied onto that frontend page; any other page loses the key.
+   * A page id that is not in the module entry is ignored.
+   */
+  help?: unknown;
 }
 
 /** Stable id of the admin link to the platform screen. Not a page of the module. */
@@ -78,6 +86,29 @@ export interface M4FinalizeResult {
 
 /** The module declares an outside system and the menu plan has no usable `external_systems` group. */
 export const EXTERNAL_SYSTEM_MENU_NODE_MISSING = 'EXTERNAL_SYSTEM_MENU_NODE_MISSING';
+
+/** Lists from help.json, or undefined when the file was not read. A page missing from the map has no text. */
+function m4HelpLists(help: unknown): Map<string, unknown[]> | undefined {
+  if (help == null) return undefined;
+  const pages = (help as { pages?: unknown }).pages;
+  const lists = new Map<string, unknown[]>();
+  if (!pages || typeof pages !== 'object' || Array.isArray(pages)) return lists;
+  for (const [pageId, list] of Object.entries(pages as Record<string, unknown>)) {
+    if (Array.isArray(list) && list.length > 0) lists.set(pageId, list);
+  }
+  return lists;
+}
+
+/** Copy each page's help list as it is. No file: leave every page alone. */
+function applyPageHelp(pages: Array<Record<string, unknown>>, help: unknown): void {
+  const lists = m4HelpLists(help);
+  if (!lists) return;
+  for (const page of pages) {
+    const list = lists.get(String(page.pageId));
+    if (list) page.help = structuredClone(list);
+    else delete page.help;
+  }
+}
 
 interface MenuNode { id?: unknown; kind?: unknown; label?: unknown; text?: unknown; icon?: unknown; children?: unknown }
 
@@ -336,6 +367,7 @@ export function composeM4ModuleEntry(sources: M4FinalizeSources, current?: Recor
   navigation = applied.navigation;
   const problems = applied.problems;
   disambiguateRepeatedLabels(navigation, pages, sources.actorTitles);
+  applyPageHelp(pages, sources.help);
 
   const before = current ?? {};
   const entry: Record<string, unknown> = current ? structuredClone(current) : { moduleId: module };

@@ -8,7 +8,7 @@ import { m4OwnedFile } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { m4DefsInfo } from '/_102020_/l2/agentMaterializeL2/steps/input20/io.js';
 import { pageSourceInfo } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
 import { EXTERNAL_SYSTEM_MENU_NODE_MISSING } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/compose.js';
-import { configInfo, formatM4FinalizeReport, integrationDefsInfo, m4ExternalSystemIds, menuInfo, moduleDefsInfo, runM4Finalize, type M4FinalizePort, type M4FinalizeReceipt } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
+import { configInfo, formatM4FinalizeReport, helpInfo, integrationDefsInfo, m4ExternalSystemIds, menuInfo, moduleDefsInfo, runM4Finalize, type M4FinalizePort, type M4FinalizeReceipt } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
 
 const root = new URL('./fixtures/reembolsoDespesas/', import.meta.url);
 const disk = (path: string) => readFileSync(new URL(path, root), 'utf8');
@@ -62,6 +62,7 @@ test('registers a desktop page that exists and has no receipt; keeps the line en
   assert.deepEqual(modules[0], { moduleId: 'outro', basePath: '/outro' }, 'another module is untouched');
   assert.equal(modules[1].backendControllers, './l1/x', 'the L1 field stays');
   assert.equal(modules[1].frontend.pages.length, 4);
+  assert.equal(modules[1].frontend.pages.every((page: { help?: unknown }) => !('help' in page)), true);
   assert.deepEqual(modules[1].languages, ['pt-BR', 'en-US', 'es-ES']);
   const second = await runM4Finalize(identity, port);
   assert.equal(second.receipt.written, false);
@@ -110,6 +111,17 @@ test('a registered page that left accepted stays in the config', async () => {
   const entry = JSON.parse(port.files.get('102047/l5//config.json')!).projects['102047'].modules[1];
   assert.deepEqual(entry.navigation.map((item: { id: string }) => item.id), registered);
   assert.match(formatM4FinalizeReport(receipt), /navigation: added none; kept 3\./u);
+});
+
+test('help.json is copied onto the named page; an unknown page id is ignored', async () => {
+  const step = { stepId: 'why', title: { 'pt-BR': 'Por quê' }, text: { 'pt-BR': 'Texto.' } };
+  const port = await memory(['inicio']);
+  port.files.set(key(helpInfo(identity)), JSON.stringify({ schemaVersion: 'v', pages: { inicio: [step], nao_existe: [step] } }));
+  await runM4Finalize(identity, port);
+  const pages = JSON.parse(port.files.get('102047/l5//config.json')!).projects['102047'].modules[1].frontend.pages as Array<{ pageId: string; help?: unknown }>;
+  assert.deepEqual(pages.find(page => page.pageId === 'inicio')!.help, [step]);
+  assert.equal(pages.some(page => page.pageId === 'nao_existe'), false);
+  assert.equal(pages.filter(page => page.pageId !== 'inicio').every(page => !('help' in page)), true);
 });
 
 test('the report names the navigation ids appended and how many stayed', () => {

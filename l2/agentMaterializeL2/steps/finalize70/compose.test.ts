@@ -333,3 +333,22 @@ test('designSystems: the project DS names go in after languages; without names t
   assert.deepEqual(kept.entry.designSystems, ['Old'], 'no names read = no change to the list');
   assert.equal(kept.changes.includes('designSystems'), false);
 });
+
+test('help.json is copied onto the pages it names, and a page it does not name has no help key', () => {
+  const src = sources('reembolsoDespesas', ['inicio', 'minhas_despesas']);
+  const steps = {
+    inicio: [{ stepId: 'why', title: { 'pt-BR': 'Por quê', 'en-US': 'Why' }, text: { 'pt-BR': 'Texto.', 'en-US': 'Text.' } }],
+  };
+  const withHelp = composeM4ModuleEntry({ ...src, help: { schemaVersion: 'v', pages: { ...steps, nao_existe: [{ stepId: 'x', title: { 'pt-BR': 'X' }, text: { 'pt-BR': 'Y' } }] } } });
+  const pages = (withHelp.entry.frontend as { pages: Array<{ pageId: string; help?: unknown }> }).pages;
+  assert.deepEqual(pages.find(item => item.pageId === 'inicio')!.help, steps.inicio);
+  assert.equal('help' in pages.find(item => item.pageId === 'minhas_despesas')!, false);
+  assert.equal(pages.some(item => item.pageId === 'nao_existe'), false);
+  const without = composeM4ModuleEntry(src);
+  assert.equal((without.entry.frontend as { pages: Array<Record<string, unknown>> }).pages.some(item => 'help' in item), false, 'no help.json: no page gets a help key');
+  assert.deepEqual(without.entry, composeM4ModuleEntry({ ...src, help: undefined }).entry);
+  const hand = { pageId: 'inicio', route: '/reembolsoDespesas/inicio', title: 'Começo', help: [{ stepId: 'mao', title: { 'pt-BR': 'Mão' }, text: { 'pt-BR': 'Fica.' } }] };
+  const kept = composeM4ModuleEntry(src, { frontend: { pages: [hand] }, navigation: [], landings: [] });
+  const keptPage = (kept.entry.frontend as { pages: Array<{ pageId: string; help?: unknown }> }).pages.find(item => item.pageId === 'inicio')!;
+  assert.deepEqual(keptPage.help, hand.help);
+});
