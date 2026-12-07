@@ -12,9 +12,9 @@ import { sha256Text } from '/_102020_/l2/agentMaterializeL2/helpers/hash.js';
 import { readL4Module, renderL4Slice, resolveL4Refs } from '/_102020_/l2/agentMaterializeL2/helpers/l4/context.js';
 import { compileWithDeclaration } from '/_102020_/l2/agentMaterializeL2/helpers/studioDeclaration.js';
 import { m4LocaleKey } from '/_102020_/l2/agentMaterializeL2/helpers/locale.js';
-import { L2_PRIMARY_GENOME, moleculeGroupFolder, parseL2Page11, type L2Page11Device } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
-import { parseL2Shared } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
-import { parseL2Contract } from '/_102020_/l2/agentMaterializeL2/helpers/defs/contract.js';
+import { L2_PRIMARY_GENOME, moleculeGroupFolder, parseL2Page11, type L2Page11Definition, type L2Page11Device } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
+import { parseL2Shared, type L2SharedDefinition } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
+import { parseL2Contract, typeMembers, type L2ContractDefinition, type L2ContractRoute } from '/_102020_/l2/agentMaterializeL2/helpers/defs/contract.js';
 import { m4OwnedFile, type M4RunIdentity } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import type { M4InputSnapshot } from '/_102020_/l2/agentMaterializeL2/steps/input20/run.js';
 import { loadMoleculeCatalog, m4DefsInfo, moleculeIndexInfo, templateInfo, type M4InputPort } from '/_102020_/l2/agentMaterializeL2/steps/input20/io.js';
@@ -91,6 +91,11 @@ export interface M4PageReceipt {
   advisories: Array<{ code: string; message: string }>;
   /** The Studio edit history the page was generated with (28/10/2026); absent when the page11 has none. */
   history?: M4PageHistoryReport;
+  /**
+   * Form fields of this page, `command:path:type:required`, sorted. Absent on receipts written before
+   * that list existed; those stay on the old check and gain the list the next time the receipt is written.
+   */
+  formFields?: string[];
 }
 
 export interface M4PageDesign { concept: string; views: Array<{ id: string; purpose: string }>; decisions: string }
@@ -372,7 +377,11 @@ export async function buildM4PageContext(identity: M4RunIdentity, pageId: string
   }
 
   const l4Context = page.l4 ? await readL4Module(identity.project, identity.module, { listDefs: (project, folder) => port.listDefs(project, folder, 4), exists: port.exists, read: port.read }) : null;
-  const l4 = l4Context && page.l4 ? renderL4Slice(resolveL4Refs(l4Context, page.l4)) : '';
+  const l4Slice = l4Context && page.l4 ? resolveL4Refs(l4Context, page.l4) : null;
+  const l4 = l4Slice ? renderL4Slice(l4Slice) : '';
+  const l4Fields = l4Slice && !l4Slice.wide
+    ? l4Slice.entities.flatMap(entity => entity.fields.filter(field => field.title).map(field => ({ entityId: entity.entityId, path: field.path, title: field.title })))
+    : [];
   const integrationText = await readOptional(port, integrationDefsInfo(identity));
   const journeySteps = m4ServedJourneySteps(shared.journeys);
   const outsideSystems = m4OutsideSystemsSection(identity.module, pageId, await readOptional(port, backendPlanInfo(identity)), integrationText);
@@ -438,6 +447,7 @@ export async function buildM4PageContext(identity: M4RunIdentity, pageId: string
     '# Design tokens (color)',
     tokens.length ? tokens.join(', ') : '(no design system: use neutral structural utilities only)',
     '',
+    ...m4FormFieldsSection({ page11: target.page11, contract: target.contract, sharedDefs: target.sharedDefs, l4Fields }),
     '# Molecules of this page',
     ...(tags.length ? (await Promise.all(tags.map(async tag => {
       const info = { ...moleculeIndexInfo(tag), shortName: tag.slice(tag.indexOf('--') + 2), extension: '.ts' };
@@ -531,6 +541,168 @@ export function m4RouteOutputs(contractSource: string): string {
   const { definition } = parseL2Contract(contractSource);
   if (!definition.routes.length) return '';
   return definition.routes.map(route => `// Output<'${route.route}'> (${route.kind})\n${route.output}`).join('\n\n');
+}
+
+/** One field the person types in a form, taken from the command input of the contract. */
+export interface M4FormField {
+  command: string;
+  organism: string;
+  path: string;
+  type: string;
+  required: boolean;
+  title?: string;
+  molecule?: string;
+}
+
+/** Titles of L4 fields, so a form field can carry the label when the ontology has one. */
+export interface M4FormFieldTitle { entityId: string; path: string; title: string }
+
+export interface M4FormFieldSource {
+  page11: L2Page11Definition;
+  contract?: L2ContractDefinition;
+  sharedDefs?: L2SharedDefinition;
+  l4Fields?: readonly M4FormFieldTitle[];
+}
+
+/**
+ * The fields a person fills, one list per form command (a `kind: form` organism and its submit intent).
+ * `id` and `version`, and a member that arrives from the page selection (`contextInputs`), are not fields.
+ */
+export function m4FormFields(target: M4FormFieldSource): M4FormField[] {
+  const shared = target.sharedDefs;
+  const contract = target.contract;
+  if (!shared || !contract) return [];
+  const found: M4FormField[] = [];
+  for (const [organism, row] of Object.entries(target.page11.organisms)) {
+    if (row.kind !== 'form') continue;
+    for (const intent of row.intents) {
+      if (intent.kind !== 'submit') continue;
+      const requestId = formRequestKey(shared, intent.id);
+      if (!requestId || shared.requests[requestId]?.kind !== 'cmd') continue;
+      const route = contract.routes.find(item => item.requestId === requestId);
+      if (!route) continue;
+      const entityId = route.writes?.split('.')[0] ?? '';
+      const hidden = contextMemberNames(shared, route);
+      for (const leaf of inputLeaves(route.input)) {
+        if (leaf.path === 'id' || leaf.path === 'version' || hidden.has(leaf.path.split('.')[0])) continue;
+        const title = target.l4Fields?.find(field => field.path === leaf.path && (!entityId || field.entityId === entityId))?.title;
+        const molecule = moleculeFor(target.page11, organism, entityId, leaf.path);
+        found.push({
+          command: requestId, organism, path: leaf.path, type: leaf.type, required: !leaf.optional,
+          ...(title ? { title } : {}),
+          ...(molecule ? { molecule } : {}),
+        });
+      }
+    }
+  }
+  return found;
+}
+
+/** Stable ordered signature of the form fields. Title and molecule are not part of it. */
+export function m4FormFieldSignatures(fields: readonly M4FormField[]): string[] {
+  return fields.map(field => `${field.command}:${field.path}:${field.type}:${field.required}`).sort();
+}
+
+/**
+ * What changed between a receipt that already stored `formFields` and today's signature.
+ * `null` when the receipt has no list, or the lists match. A missing list is not a change.
+ */
+export function m4FormFieldsDrift(saved: readonly string[] | undefined, today: readonly string[]): string | null {
+  if (!saved) return null;
+  const previous = [...saved].sort();
+  const current = [...today].sort();
+  if (previous.join('\n') === current.join('\n')) return null;
+  const commandOf = (item: string) => item.slice(0, Math.max(item.indexOf(':'), 0));
+  const restOf = (item: string) => item.slice(commandOf(item).length + 1);
+  const commands = [...new Set([...previous, ...current].map(commandOf))].filter(Boolean).sort();
+  const parts = commands.flatMap(command => {
+    const before = previous.filter(item => commandOf(item) === command).map(restOf);
+    const after = current.filter(item => commandOf(item) === command).map(restOf);
+    const added = after.filter(item => !before.includes(item));
+    const removed = before.filter(item => !after.includes(item));
+    if (!added.length && !removed.length) return [];
+    return [`${command} added ${added.join(', ')}, removed ${removed.join(', ')}`];
+  });
+  return `the form fields changed: ${parts.join('; ')}`;
+}
+
+function pageFormSignatures(target: M4PageTarget): string[] {
+  return m4FormFieldSignatures(m4FormFields({ page11: target.page11, contract: target.contract, sharedDefs: target.sharedDefs }));
+}
+
+/** The prompt section, or [] when the page has no form field (the rest of the prompt stays as it is). */
+export function m4FormFieldsSection(target: M4FormFieldSource): string[] {
+  const fields = m4FormFields(target);
+  if (!fields.length) return [];
+  const groups = new Map<string, M4FormField[]>();
+  for (const field of fields) {
+    const key = `${field.command}\0${field.organism}`;
+    groups.set(key, [...(groups.get(key) ?? []), field]);
+  }
+  const lines = ['# Form fields (from the contract): every one needs a control in its form'];
+  for (const list of groups.values()) {
+    const head = list[0];
+    lines.push(`- ${head.command} (${head.organism}): ${list.map(formFieldPhrase).join('; ')}`);
+  }
+  lines.push('');
+  return lines;
+}
+
+function formFieldPhrase(field: M4FormField): string {
+  const notes: string[] = [];
+  if (field.title) notes.push(`"${field.title}"`);
+  if (field.molecule) notes.push(`molecule ${field.molecule}`);
+  const tail = notes.length ? ` (${notes.join('; ')})` : '';
+  return `${field.path} — ${formFieldType(field.type)}, ${field.required ? 'required' : 'optional'}${tail}`;
+}
+
+/** `string` is text; a union of string literals is `one of a|b`; every other type is written as the contract has it. */
+function formFieldType(type: string): string {
+  const trimmed = type.trim();
+  if (trimmed === 'string') return 'text';
+  const parts = trimmed.split('|').map(part => part.trim());
+  if (parts.length > 1 && parts.every(part => /^'(?:[^'\\]|\\.)*'$/u.test(part))) return `one of ${parts.map(part => part.slice(1, -1)).join('|')}`;
+  return trimmed;
+}
+
+function formRequestKey(shared: L2SharedDefinition, ref: string): string | null {
+  if (shared.requests[ref]) return ref;
+  return Object.entries(shared.requests).find(([, request]) => request.trigger === ref)?.[0] ?? null;
+}
+
+/** Top-level input members that the page already has from a `select:` entry param (the person does not type them). */
+function contextMemberNames(shared: L2SharedDefinition, route: L2ContractRoute): Set<string> {
+  const names = new Set<string>();
+  for (const member of route.inputMembers) {
+    const param = shared.entry.params[member.name];
+    if (!param?.effect.startsWith('select:')) continue;
+    const state = Object.entries(shared.states).find(([, item]) => item.source === `entry.params.${member.name}`)?.[0];
+    if (state) names.add(member.name);
+  }
+  return names;
+}
+
+function moleculeFor(page11: L2Page11Definition, organism: string, entityId: string, path: string): string | undefined {
+  const rows = page11.molecules[organism] ?? [];
+  const match = rows.find(row => row.role === path) ?? (entityId ? rows.find(row => row.role === `${entityId}.${path}`) : undefined);
+  return match?.preferred;
+}
+
+interface InputLeaf { path: string; type: string; optional: boolean }
+
+/** Leaves of an inline input type, nested objects by dotted path. A `?` on the leaf or on an ancestor makes it optional. */
+function inputLeaves(typeText: string, prefix = '', ancestorOptional = false): InputLeaf[] {
+  const trimmed = typeText.trim();
+  if (!trimmed.startsWith('{')) return [];
+  const out: InputLeaf[] = [];
+  for (const member of typeMembers(trimmed)) {
+    const path = prefix ? `${prefix}.${member.name}` : member.name;
+    const optional = ancestorOptional || member.optional;
+    const nested = member.type.trim();
+    if (nested.startsWith('{')) out.push(...inputLeaves(nested, path, optional));
+    else out.push({ path, type: member.type.trim(), optional });
+  }
+  return out;
 }
 
 function m4RouteOutputsSection(pageId: string, routeOutputs: string): string[] {
@@ -687,6 +859,7 @@ export async function approveM4Page(context: M4PageContext, source: unknown, att
       ...issues.filter(item => !M4_PAGE_GATE_ENFORCED || item.severity === 'advisory').map(item => ({ code: item.code, message: `${item.severity === 'error' ? '[contract] ' : ''}${item.message}` })),
     ],
     ...(context.history ? { history: context.history } : {}),
+    formFields: pageFormSignatures(context.target),
   };
   await port.writeJson(pageReceiptInfo(context.identity, context.pageId, context.device, context.genome), receipt);
   // The review receipt is the review's own artifact. Dropping it is what sends this page back to review.
@@ -735,6 +908,9 @@ export async function m4CheckExistingPage(identity: M4RunIdentity, pageId: strin
   const receipt = await port.readJson<M4PageReceipt>(pageReceiptInfo(identity, pageId, device, genome));
   const context = await buildM4PageContext(identity, pageId, device, port, snapshot, genome);
   const design = receipt?.design ?? null;
+  // A receipt that already recorded form fields is never `kept` once that list differs. The reuse key stays `dataHash`.
+  const drift = m4FormFieldsDrift(receipt?.formFields, pageFormSignatures(context.target));
+  if (drift) return { verdict: 'repair', diagnostic: drift, previous, design };
   try {
     await approveM4Page(context, previous, receipt?.attempt ?? 1, port, design);
     return { verdict: 'kept' };

@@ -10,11 +10,13 @@ import { approveM4Shared, buildM4SharedContext } from '/_102020_/l2/agentMateria
 import { M4_REUSE_FINGERPRINT } from '/_102020_/l2/agentMaterializeL2/steps/shared40/run.js';
 import { reviewReceiptInfo } from '/_102020_/l2/agentMaterializeL2/steps/review55/run.js';
 import {
-  M4_CONNECTION_REFUSED_LINE, M4_PAGE_GATE_ENFORCED, approveM4Page, buildM4PageContext, buildM4PagePrompt, buildM4PageRepairPrompt, designTokenNames, m4CheckExistingPage, m4ConnectionCallsSection, m4MoveI18nBeforeClass, m4PageCurrent, m4PlatformTypes, m4PageDesign, m4PageEnvironmentFailure, m4PageToolAnswer, m4RouteOutputs, m4ServedJourneySteps, pageReceiptInfo, productLocales, reusableM4Page, studioPagePort, type M4PagePort,
+  M4_CONNECTION_REFUSED_LINE, M4_PAGE_GATE_ENFORCED, approveM4Page, buildM4PageContext, buildM4PagePrompt, buildM4PageRepairPrompt, designTokenNames, m4CheckExistingPage, m4ConnectionCallsSection, m4FormFields, m4FormFieldSignatures, m4FormFieldsDrift, m4FormFieldsSection, m4MoveI18nBeforeClass, m4PageCurrent, m4PlatformTypes, m4PageDesign, m4PageEnvironmentFailure, m4PageToolAnswer, m4RouteOutputs, m4ServedJourneySteps, pageReceiptInfo, pageSourceInfo, productLocales, reusableM4Page, studioPagePort, type M4PagePort, type M4PageReceipt,
 } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
 import { createAgent as createPageAgent } from '/_102020_/l2/agentMaterializeL2/steps/pages50/agentM4PagesPage.js';
 import { gateM4PageSource, m4MoleculeSurfaceLine } from '/_102020_/l2/agentMaterializeL2/steps/pages50/gate.js';
-import { parseL2Page11 } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
+import { parseL2Page11, type L2Page11Definition } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
+import type { L2ContractDefinition } from '/_102020_/l2/agentMaterializeL2/helpers/defs/contract.js';
+import type { L2SharedDefinition } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
 import { parseL2Shared } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
 import { sha256Text } from '/_102020_/l2/agentMaterializeL2/helpers/hash.js';
 import { defsWithoutHistory, withDefsHistory, type DefsHistoryEntry } from '/_102020_/l2/helpers/defsHistory/defsHistory.js';
@@ -622,4 +624,144 @@ test('the page prompt shows what each route returns, under the Output type the d
   assert.ok(!bare.humanPrompt.includes('# Route outputs'), 'a contract with no route adds no section');
   const bareRepair = await buildM4PageRepairPrompt(bare, { diagnostic: 'x', previous: 'y' }, port);
   assert.ok(!bareRepair.humanPrompt.includes('# Route outputs'));
+});
+
+test('form fields are the contract leaves a person types; a page without a form adds no section (d2_302)', () => {
+  const page11: L2Page11Definition = {
+    template: { category: 'record', experience: 'record' },
+    intent: 'keep the item',
+    sections: [{ id: 'main', priority: 'primary', purpose: 'edit', organisms: ['editor'] }],
+    organisms: {
+      editor: { kind: 'form', text: 'edit the item', intents: [{ id: 'saveItem', kind: 'submit' }, { id: 'loadItem', kind: 'submit' }] },
+      board: { kind: 'list', text: 'the items', intents: [] },
+    },
+    molecules: {
+      editor: [
+        { role: 'Item.name', preferred: 'groupentertext--ml-enter-text' },
+        { role: 'note', preferred: 'groupentertext--ml-multiline-text' },
+      ],
+    },
+  };
+  const input = "{ id: string; version: number; pickedId: string; name: string; kind: 'one' | 'two'; note?: string; details: { value: number } }";
+  const contract: L2ContractDefinition = {
+    contractsInterface: 'ItemContracts',
+    projections: [],
+    routes: [
+      { route: 'sample.item.saveItem', requestId: 'saveItem', kind: 'cmd', writes: 'Item.update', input, output: '{ item: Item }', inputMembers: [
+        { name: 'id', optional: false, type: 'string' },
+        { name: 'version', optional: false, type: 'number' },
+        { name: 'pickedId', optional: false, type: 'string' },
+        { name: 'name', optional: false, type: 'string' },
+        { name: 'kind', optional: false, type: "'one' | 'two'" },
+        { name: 'note', optional: true, type: 'string' },
+        { name: 'details', optional: false, type: '{ value: number }' },
+      ], outputMembers: [], rules: [], access: { actors: [], grants: [], scope: 'organization' } },
+      { route: 'sample.item.loadItem', requestId: 'loadItem', kind: 'qry', input: '{ id: string }', output: '{ item: Item }', inputMembers: [], outputMembers: [], rules: [], access: { actors: [], grants: [], scope: 'organization' } },
+    ],
+  };
+  const shared: L2SharedDefinition = {
+    entry: { params: { pickedId: { type: 'string', sources: ['url'], effect: 'select:board', persist: true, required: true } } },
+    requests: {
+      saveItem: { kind: 'cmd', trigger: 'submitSave', returns: ['item'], writes: 'Item.update' },
+      loadItem: { kind: 'qry', trigger: 'loadItem', returns: ['item'] },
+    },
+    states: { chosen: { source: 'entry.params.pickedId', description: 'the chosen item', organisms: ['board'] } },
+    journeys: [],
+    rules: [],
+    access: { actors: [], grants: [] },
+  };
+  const source = { page11, contract, sharedDefs: shared, l4Fields: [{ entityId: 'Item', path: 'name', title: 'Name' }] };
+  const fields = m4FormFields(source);
+  assert.deepEqual(fields.map(field => ({ path: field.path, type: field.type, required: field.required, title: field.title, molecule: field.molecule })), [
+    { path: 'name', type: 'string', required: true, title: 'Name', molecule: 'groupentertext--ml-enter-text' },
+    { path: 'kind', type: "'one' | 'two'", required: true, title: undefined, molecule: undefined },
+    { path: 'note', type: 'string', required: false, title: undefined, molecule: 'groupentertext--ml-multiline-text' },
+    { path: 'details.value', type: 'number', required: true, title: undefined, molecule: undefined },
+  ]);
+  assert.equal(fields.some(field => field.path === 'id' || field.path === 'version' || field.path === 'pickedId'), false);
+  assert.equal(fields.some(field => field.command !== 'saveItem'), false, 'a query submit is not a form command');
+  const section = m4FormFieldsSection(source);
+  assert.deepEqual(section, [
+    '# Form fields (from the contract): every one needs a control in its form',
+    '- saveItem (editor): name — text, required ("Name"; molecule groupentertext--ml-enter-text); kind — one of one|two, required; note — text, optional (molecule groupentertext--ml-multiline-text); details.value — number, required',
+    '',
+  ]);
+  const bare = { ...source, page11: { ...page11, organisms: { board: page11.organisms.board } } };
+  assert.deepEqual(m4FormFields(bare), []);
+  assert.deepEqual(m4FormFieldsSection(bare), []);
+  const signed = m4FormFieldSignatures(fields);
+  assert.deepEqual(signed, [
+    "saveItem:details.value:number:true",
+    "saveItem:kind:'one' | 'two':true",
+    'saveItem:name:string:true',
+    'saveItem:note:string:false',
+  ]);
+  const relabeled = fields.map(field => ({ ...field, title: field.title ? 'Other' : undefined, molecule: field.molecule ? 'groupentertext--ml-other' : undefined }));
+  assert.deepEqual(m4FormFieldSignatures(relabeled), signed, 'a title or molecule change is not part of the signature');
+  assert.equal(m4FormFieldsDrift(signed, m4FormFieldSignatures(relabeled)), null);
+});
+
+test('a receipt whose form fields changed is repaired; an old receipt is kept and gains the list (d2_302)', async () => {
+  const port = await studio();
+  const pageId = 'produtos';
+  const snapshot = await port.readJson<M4InputSnapshot>({ project: identity.project, level: 2, folder: `${identity.module}/pipeline/agentMaterializeL2`, shortName: 'input', extension: '.json' });
+  if (!snapshot) throw new Error('input snapshot missing');
+  const sharedDefsInfo = { project: identity.project, level: 2, folder: `${identity.module}/web/shared`, shortName: pageId, extension: '.defs.ts' };
+  const command = Object.entries(parseL2Shared(port.files.get(key(sharedDefsInfo))!).definition.requests).find(([, request]) => request.kind === 'cmd')?.[0];
+  assert.ok(command);
+  const page11Info = { project: identity.project, level: 2, folder: `${identity.module}/web/desktop/page11`, shortName: pageId, extension: '.defs.ts' };
+  const page11Text = port.files.get(key(page11Info))!;
+  const withSubmit = page11Text.replace(/"kind": "form",([\s\S]*?)"intents": \[\]/u, `"kind": "form",$1"intents": [{ "id": "${command}", "kind": "submit" }]`);
+  assert.notEqual(withSubmit, page11Text);
+  port.files.set(key(page11Info), withSubmit);
+  const page = snapshot.pages.find(item => item.pageId === pageId);
+  if (!page?.inputs.desktop) throw new Error('desktop input missing');
+  page.inputs.desktop.sha256 = await sha256Text(defsWithoutHistory(withSubmit));
+
+  const fieldsOf = (context: Awaited<ReturnType<typeof buildM4PageContext>>) => m4FormFieldSignatures(m4FormFields({
+    page11: context.target.page11, contract: context.target.contract, sharedDefs: context.target.sharedDefs,
+  }));
+  const context = await buildM4PageContext(identity, pageId, 'desktop', port, snapshot);
+  const today = fieldsOf(context);
+  assert.ok(today.length > 0);
+  const receipt = await approveM4Page(context, pageRef.source, 1, port);
+  assert.deepEqual(receipt.formFields, today);
+  assert.equal(await m4PageCurrent(identity, pageId, 'desktop', 'page11', port, snapshot), true, 'recording form fields does not move dataHash');
+  const receiptInfo = pageReceiptInfo(identity, pageId, 'desktop');
+  const pageKey = key(pageSourceInfo(identity, pageId, 'desktop'));
+  const stale = () => {
+    const stored = JSON.parse(port.files.get(key(receiptInfo))!) as M4PageReceipt;
+    port.files.set(key(receiptInfo), JSON.stringify({ ...stored, dataHash: 'sha256:stale' }));
+  };
+
+  stale();
+  const kept = await m4CheckExistingPage(identity, pageId, 'desktop', 'page11', port, snapshot);
+  assert.equal(kept.verdict, 'kept');
+  assert.deepEqual(JSON.parse(port.files.get(key(receiptInfo))!).formFields, today);
+
+  const stored = JSON.parse(port.files.get(key(receiptInfo))!) as M4PageReceipt;
+  const { formFields: _dropped, ...withoutFields } = stored;
+  port.files.set(key(receiptInfo), JSON.stringify({ ...withoutFields, dataHash: 'sha256:stale' }));
+  const adopted = await m4CheckExistingPage(identity, pageId, 'desktop', 'page11', port, snapshot);
+  assert.equal(adopted.verdict, 'kept', 'a receipt without formFields follows the old check');
+  assert.deepEqual(JSON.parse(port.files.get(key(receiptInfo))!).formFields, today, 'the next write records the list');
+
+  const contractInfo = { project: identity.project, level: 2, folder: `${identity.module}/web/contracts`, shortName: pageId, extension: '.defs.ts' };
+  const contractText = port.files.get(key(contractInfo))!;
+  const at = contractText.indexOf(`.${command}'`);
+  const inputAt = contractText.indexOf('input: {', at);
+  assert.ok(at > 0 && inputAt > at);
+  port.files.set(key(contractInfo), `${contractText.slice(0, inputAt + 'input: {'.length)} extraNote?: string;${contractText.slice(inputAt + 'input: {'.length)}`);
+  const grown = fieldsOf(await buildM4PageContext(identity, pageId, 'desktop', port, snapshot));
+  assert.deepEqual(grown, [...today, `${command}:extraNote:string:false`].sort());
+  stale();
+  const compiled = port.compiled.length;
+  const disk = port.files.get(pageKey);
+  const repair = await m4CheckExistingPage(identity, pageId, 'desktop', 'page11', port, snapshot);
+  assert.equal(repair.verdict, 'repair');
+  assert.equal(repair.diagnostic, `the form fields changed: ${command} added extraNote:string:false, removed `);
+  assert.equal(repair.previous, disk);
+  assert.equal(port.compiled.length, compiled, 'a form-field change is not kept by compiling');
+  assert.equal(port.files.get(pageKey), disk);
+  assert.equal(JSON.parse(port.files.get(key(receiptInfo))!).dataHash, 'sha256:stale');
 });
