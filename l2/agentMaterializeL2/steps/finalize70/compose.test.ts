@@ -352,3 +352,69 @@ test('help.json is copied onto the pages it names, and a page it does not name h
   const keptPage = (kept.entry.frontend as { pages: Array<{ pageId: string; help?: unknown }> }).pages.find(item => item.pageId === 'inicio')!;
   assert.deepEqual(keptPage.help, hand.help);
 });
+
+test('navigation.json copies labels, descriptions and titles when the source text still matches', () => {
+  const src = sources('reembolsoDespesas', ['inicio', 'minhas_despesas']);
+  const plain = composeM4ModuleEntry(src);
+  const nav = plain.entry.navigation as Array<{ id: string; label: string; description: string }>;
+  const pages = (plain.entry.frontend as { pages: Array<{ pageId: string; title: string }> }).pages;
+  const lang = src.userLanguage;
+  const item = nav[0];
+  const other = nav[1];
+  const page = pages.find(row => row.pageId === item.id)!;
+  const otherPage = pages.find(row => row.pageId === other.id)!;
+  const labels = { [lang]: item.label, en: 'Start' };
+  const descriptions = { [lang]: item.description, en: 'Open it.' };
+  const titles = { [lang]: page.title, en: 'Start' };
+  const file = {
+    items: {
+      [item.id]: { label: labels, description: descriptions },
+      [other.id]: { label: { [lang]: other.label, en: 'Mine' }, description: { [lang]: 'não é mais esta', en: 'Stale.' } },
+      fora: { label: { [lang]: 'Fora', en: 'Out' }, description: { [lang]: 'X', en: 'Y' } },
+    },
+    pages: {
+      [page.pageId]: { title: titles },
+      [otherPage.pageId]: { title: { [lang]: `${otherPage.title} velho`, en: 'Old' } },
+      outra: { title: { [lang]: 'Outra', en: 'Other' } },
+    },
+  };
+  const withText = composeM4ModuleEntry({ ...src, navigationText: file });
+  const writtenNav = withText.entry.navigation as Array<{ id: string; labels?: unknown; descriptions?: unknown }>;
+  const writtenPages = (withText.entry.frontend as { pages: Array<{ pageId: string; titles?: unknown }> }).pages;
+  assert.deepEqual(writtenNav.find(row => row.id === item.id)!.labels, labels);
+  assert.deepEqual(writtenNav.find(row => row.id === item.id)!.descriptions, descriptions);
+  assert.deepEqual(writtenPages.find(row => row.pageId === page.pageId)!.titles, titles);
+  assert.equal('labels' in writtenNav.find(row => row.id === other.id)!, true, 'the label source still matches');
+  assert.equal('descriptions' in writtenNav.find(row => row.id === other.id)!, false, 'a description that moved is not copied');
+  assert.equal('titles' in writtenPages.find(row => row.pageId === otherPage.pageId)!, false);
+  assert.equal(writtenNav.some(row => row.id === 'fora'), false, 'an id that is not in the module is ignored');
+  assert.equal(writtenPages.some(row => row.pageId === 'outra'), false);
+
+  const current = structuredClone(plain.entry) as Record<string, unknown>;
+  const currentNav = current.navigation as Array<Record<string, unknown>>;
+  currentNav[0].labels = { [lang]: 'mapa velho' };
+  currentNav[0].descriptions = { [lang]: 'mapa velho' };
+  const currentPages = (current.frontend as { pages: Array<Record<string, unknown>> }).pages;
+  currentPages.find(row => row.pageId === otherPage.pageId)!.titles = { [lang]: 'mapa velho' };
+  const stale = composeM4ModuleEntry({
+    ...src,
+    navigationText: {
+      items: { [item.id]: { label: { [lang]: `${item.label} mudou` }, description: { [lang]: 'mudou' } } },
+      pages: { [otherPage.pageId]: { title: { [lang]: `${otherPage.title} mudou` } } },
+    },
+  }, current);
+  const staleNav = (stale.entry.navigation as Array<Record<string, unknown>>).find(row => row.id === item.id)!;
+  const stalePage = (stale.entry.frontend as { pages: Array<Record<string, unknown>> }).pages.find(row => row.pageId === otherPage.pageId)!;
+  assert.equal(staleNav.label, item.label, 'the item label stays');
+  assert.equal('labels' in staleNav, false, 'a stale label map is dropped');
+  assert.equal('descriptions' in staleNav, false, 'a stale description map is dropped');
+  assert.equal('titles' in stalePage, false, 'a stale title map is dropped');
+
+  const keptMaps = structuredClone(plain.entry) as Record<string, unknown>;
+  (keptMaps.navigation as Array<Record<string, unknown>>)[0].labels = { [lang]: item.label, en: 'Kept' };
+  const noFile = composeM4ModuleEntry(src, keptMaps);
+  const noFileExplicit = composeM4ModuleEntry({ ...src, navigationText: undefined }, keptMaps);
+  assert.deepEqual(noFile.entry, noFileExplicit.entry);
+  assert.deepEqual((noFile.entry.navigation as Array<{ labels?: unknown }>)[0].labels, { [lang]: item.label, en: 'Kept' }, 'no file: the maps stay');
+  assert.deepEqual(composeM4ModuleEntry(src).entry, composeM4ModuleEntry({ ...src, navigationText: undefined }).entry);
+});

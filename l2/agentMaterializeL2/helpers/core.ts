@@ -29,12 +29,13 @@ export const M4_PAGES_PAGE_AGENT_NAME = 'agentM4PagesPage' as const;
 export const M4_REVIEW_AGENT_NAME = 'agentM4Review' as const;
 export const M4_REVIEW_PAGE_AGENT_NAME = 'agentM4ReviewPage' as const;
 export const M4_HELP_AGENT_NAME = 'agentM4Help' as const;
+export const M4_NAV_AGENT_NAME = 'agentM4Nav' as const;
 export const M4_FINALIZE_AGENT_NAME = 'agentM4Finalize' as const;
 export const M4_FLOW_ID = 'agentMaterializeL2' as const;
 export const M4_PIPELINE_VERSION = '2026-10-05-materialize-l2-v4-pipeline-v1' as const;
 
 /** Implemented steps, in order. review55 is planned only with --review. tests60 joins when it is built (before finalize70). */
-export const M4_FLOW_STEP_IDS = ['entry10', 'input20', 'shared40', 'pages50', 'review55', 'help65', 'finalize70'] as const;
+export const M4_FLOW_STEP_IDS = ['entry10', 'input20', 'shared40', 'pages50', 'review55', 'help65', 'nav67', 'finalize70'] as const;
 export type M4StepId = typeof M4_FLOW_STEP_IDS[number];
 
 /**
@@ -54,7 +55,8 @@ export const M4_STEP_DEPENDS_ON: Record<M4StepId, readonly string[]> = {
   review55: [m4DoneId('pages50')],
   // After review55 when the run plans it (createM4AgentStep).
   help65: [m4DoneId('pages50')],
-  finalize70: [m4DoneId('help65')],
+  nav67: [m4DoneId('help65')],
+  finalize70: [m4DoneId('nav67')],
 };
 
 export const M4_STEP_AGENTS: Record<M4StepId, string> = {
@@ -64,6 +66,7 @@ export const M4_STEP_AGENTS: Record<M4StepId, string> = {
   pages50: M4_PAGES_AGENT_NAME,
   review55: M4_REVIEW_AGENT_NAME,
   help65: M4_HELP_AGENT_NAME,
+  nav67: M4_NAV_AGENT_NAME,
   finalize70: M4_FINALIZE_AGENT_NAME,
 };
 
@@ -74,6 +77,7 @@ export const M4_STEP_TITLES: Record<M4StepId, string> = {
   pages50: 'Check desktop and mobile pages',
   review55: 'Check the page reviews',
   help65: 'Bind explain steps to pages',
+  nav67: 'List the menu texts to translate',
   finalize70: 'Register the pages in the project config',
 };
 
@@ -300,6 +304,6 @@ export const M4_HELP = [
   'input20 always gates the whole module.',
   'Steps: entry10, input20 (validates the defs of every page and reads the L4 context of each one) and',
   'shared40 (one shared class per accepted page, compiled in the Studio, plus its declaration and findings).',
-  'pages50 (desktop and mobile page per accepted page, compiled in the Studio), help65 (help text of each explain step; no call when the module has none), finalize70 (registers the approved pages in l5/config.json). tests60',
+  'pages50 (desktop and mobile page per accepted page, compiled in the Studio), help65 (help text of each explain step; no call when the module has none), nav67 (menu texts in the user language; no call when one language, an empty list, or a matching navigation.json), finalize70 (registers the approved pages in l5/config.json). tests60',
   'is planned (TASK-102020-agent-materialize-l2-v4).',
 ].join('\n');

@@ -21,6 +21,7 @@ import '/_102020_/l2/agentMaterializeL2/steps/pages50/agentM4PagesPage.js';
 import '/_102020_/l2/agentMaterializeL2/steps/review55/agentM4Review.js';
 import '/_102020_/l2/agentMaterializeL2/steps/review55/agentM4ReviewPage.js';
 import '/_102020_/l2/agentMaterializeL2/steps/help65/agentM4Help.js';
+import '/_102020_/l2/agentMaterializeL2/steps/nav67/agentM4Nav.js';
 import '/_102020_/l2/agentMaterializeL2/steps/finalize70/agentM4Finalize.js';
 
 export function createAgent(): IAgentAsync {

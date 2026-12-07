@@ -63,6 +63,9 @@ export function accessDefsInfo(identity: M4RunIdentity): Ns5FileInfo {
 export function helpInfo(identity: M4RunIdentity): Ns5FileInfo {
   return { project: identity.project, level: 2, folder: `${identity.module}/web`, shortName: 'help', extension: '.json' };
 }
+export function navigationTextInfo(identity: M4RunIdentity): Ns5FileInfo {
+  return { project: identity.project, level: 2, folder: `${identity.module}/web`, shortName: 'navigation', extension: '.json' };
+}
 
 /** actorId → title from l4/<module>/access.defs.ts. Missing file or unreadable export: none (the actorId is the suffix). */
 export function m4ActorTitles(source: string): Record<string, string> {
@@ -110,7 +113,41 @@ async function desktopApproved(identity: M4RunIdentity, pageId: string, port: M4
   return port.exists(pageSourceInfo(identity, pageId, 'desktop'));
 }
 
-export async function runM4Finalize(identity: M4RunIdentity, port: M4FinalizePort = studioPagePort): Promise<{ receipt: M4FinalizeReceipt; path: string }> {
+export interface M4ConfigFile {
+  projects?: Record<string, { modules?: Array<Record<string, unknown>> }>;
+}
+
+/** Sources of one module entry, the compose result, and the config in memory. Nothing is written. */
+export interface M4FinalizeLoaded {
+  pages: M4FinalizePage[];
+  notApproved: string[];
+  kept: string[];
+  menu: unknown;
+  languages: { productLanguages: string[]; userLanguage: string };
+  externalSystemIds: string[];
+  actorTitles: Record<string, string>;
+  help?: unknown;
+  navigationText?: unknown;
+  designSystems: string[];
+  info: Ns5FileInfo;
+  raw: string;
+  eol: '\r\n' | '\n';
+  config: M4ConfigFile;
+  /** The `modules` array of the project inside `config` (the same array); the caller sets the entry in it. */
+  modules: Array<Record<string, unknown>>;
+  index: number;
+  entry: Record<string, unknown>;
+  changes: string[];
+  navigationAdded: string[];
+  navigationKept: number;
+  problems: string[];
+}
+
+/**
+ * Assemble the sources and call composeM4ModuleEntry. The caller writes l5/config.json.
+ * nav67 reads the same entry (l2_d2_297 s1).
+ */
+export async function loadM4Finalize(identity: M4RunIdentity, port: M4FinalizePort = studioPagePort): Promise<M4FinalizeLoaded> {
   const snapshot = await readM4Snapshot(identity, port);
   const pages: M4FinalizePage[] = [];
   const notApproved: string[] = [];
@@ -127,6 +164,8 @@ export async function runM4Finalize(identity: M4RunIdentity, port: M4FinalizePor
   const actorTitles = port.exists(accessDefsInfo(identity)) ? m4ActorTitles(await port.read(accessDefsInfo(identity))) : {};
   const helpFile = helpInfo(identity);
   const help = port.exists(helpFile) ? await port.readJson<unknown>(helpFile) : undefined;
+  const navigationTextFile = navigationTextInfo(identity);
+  const navigationText = port.exists(navigationTextFile) ? await port.readJson<unknown>(navigationTextFile) : undefined;
   // The project's DS, by name: the module's list in the published app (no file / unreadable = left as it is).
   const dsSource = port.exists(designSystemInfo(identity.project)) ? await port.read(designSystemInfo(identity.project)) : '';
   const designSystems = designSystemNames(themesFromSource(dsSource) ?? []);
@@ -134,13 +173,13 @@ export async function runM4Finalize(identity: M4RunIdentity, port: M4FinalizePor
   const info = configInfo(identity.project);
   if (!port.exists(info)) throw new Error(`M4_FINALIZE_CONFIG_MISSING: ${displayPath(info)} does not exist.`);
   const raw = await port.read(info);
-  const eol = raw.includes('\r\n') ? '\r\n' : '\n';
-  const config = JSON.parse(raw.replace(/\r\n/gu, '\n')) as { projects?: Record<string, { modules?: Array<Record<string, unknown>> }> };
+  const eol = raw.includes('\r\n') ? '\r\n' as const : '\n' as const;
+  const config = JSON.parse(raw.replace(/\r\n/gu, '\n')) as M4ConfigFile;
   const client = config.projects?.[String(identity.project)];
   if (!client) throw new Error(`M4_FINALIZE_PROJECT_MISSING: ${displayPath(info)} has no projects["${identity.project}"].`);
-  client.modules ??= [];
-  const index = client.modules.findIndex(item => item.moduleId === identity.module);
-  const current = index >= 0 ? client.modules[index] : undefined;
+  const modules = (client.modules ??= []);
+  const index = modules.findIndex(item => item.moduleId === identity.module);
+  const current = index >= 0 ? modules[index] : undefined;
   const registered = new Set<string>();
   if (Array.isArray(current?.navigation)) {
     for (const item of current.navigation as Array<{ id?: unknown }>) {
@@ -152,9 +191,17 @@ export async function runM4Finalize(identity: M4RunIdentity, port: M4FinalizePor
     for (const item of currentFrontend.pages as Array<{ pageId?: unknown }>) if (typeof item?.pageId === 'string') registered.add(item.pageId);
   }
   const kept = notApproved.filter(pageId => registered.has(pageId));
-  const { entry, changes, navigationAdded, navigationKept, problems } = composeM4ModuleEntry({ ...identity, pages, keepPageIds: kept, menu, ...languages, designSystems, externalSystemIds, actorTitles, ...(help !== undefined ? { help } : {}) }, current);
-  if (index >= 0) client.modules[index] = entry;
-  else client.modules.push(entry);
+  const composed = composeM4ModuleEntry({ ...identity, pages, keepPageIds: kept, menu, ...languages, designSystems, externalSystemIds, actorTitles, ...(help !== undefined ? { help } : {}), ...(navigationText !== undefined ? { navigationText } : {}) }, current);
+  return { pages, notApproved, kept, menu, languages, externalSystemIds, actorTitles, ...(help !== undefined ? { help } : {}), ...(navigationText !== undefined ? { navigationText } : {}), designSystems, info, raw, eol, config, modules, index, ...composed };
+}
+
+export async function runM4Finalize(identity: M4RunIdentity, port: M4FinalizePort = studioPagePort): Promise<{ receipt: M4FinalizeReceipt; path: string }> {
+  const loaded = await loadM4Finalize(identity, port);
+  const { info, eol, config, modules, index, entry, changes, navigationAdded, navigationKept, problems, pages, notApproved, kept, menu, languages, externalSystemIds, actorTitles } = loaded;
+  const help = loaded.help;
+  const navigationText = loaded.navigationText;
+  if (index >= 0) modules[index] = entry;
+  else modules.push(entry);
 
   const written = changes.length > 0 && pages.length > 0;
   if (written) await port.writeText(info, `${JSON.stringify(config, null, 2)}\n`.replace(/\n/gu, eol));
@@ -163,7 +210,7 @@ export async function runM4Finalize(identity: M4RunIdentity, port: M4FinalizePor
     pages: pages.map(page => page.pageId), notApproved, kept, navigationAdded, navigationKept, changes: written ? changes : [], written, problems,
   };
   const path = m4OwnedFile(identity, 'finalize70');
-  await port.writeJson(path, { ...receipt, sourcesHash: await sha256Text(JSON.stringify({ pages, menu, languages, externalSystemIds, actorTitles, ...(help !== undefined ? { help } : {}) })) });
+  await port.writeJson(path, { ...receipt, sourcesHash: await sha256Text(JSON.stringify({ pages, menu, languages, externalSystemIds, actorTitles, ...(help !== undefined ? { help } : {}), ...(navigationText !== undefined ? { navigationText } : {}) })) });
   return { receipt, path: displayPath(path) };
 }
 

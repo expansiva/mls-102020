@@ -29,6 +29,10 @@
 // - variants (page21…) are not pages: the shell swaps them on the same route.
 // - help: l2/<module>/web/help.json, when the run read one. Each page gets that page's list, unchanged.
 //   A page with no list has no `help` key. No file: the key is left as it is.
+// - navigation text: l2/<module>/web/navigation.json, when the run read one (l2_d2_297). An item gets `labels`
+//   when items[id].label[userLanguage] is still the item's label; the same check copies `descriptions` and
+//   frontend.pages[].titles. A source text that moved drops that key. No file: the keys stay as they are.
+//   An id in the file that is not in the module is ignored. label and description of an existing item stay.
 
 import { m4PageTag } from '/_102020_/l2/agentMaterializeL2/steps/pages50/gate.js';
 
@@ -65,12 +69,28 @@ export interface M4FinalizeSources {
    * A page id that is not in the module entry is ignored.
    */
   help?: unknown;
+  /**
+   * Parsed l2/<module>/web/navigation.json. Absent: `labels`, `descriptions` and `titles` stay as they are.
+   * Present: a map is copied only when its userLanguage text is still the source string on the item or page.
+   * A different source drops that key. An id that is not in the module is ignored.
+   */
+  navigationText?: unknown;
 }
 
 /** Stable id of the admin link to the platform screen. Not a page of the module. */
 export const M4_EXTERNAL_SYSTEMS_NAV_ID = 'external_systems';
 
-export interface M4NavigationItem { id: string; label: string; href: string; description: string; actors: string[]; icon?: string; landing?: true }
+export interface M4NavigationItem {
+  id: string;
+  label: string;
+  href: string;
+  description: string;
+  actors: string[];
+  icon?: string;
+  landing?: true;
+  labels?: Record<string, string>;
+  descriptions?: Record<string, string>;
+}
 export interface M4FinalizeResult {
   entry: Record<string, unknown>;
   /** The top-level keys whose value changed (empty: nothing to write). */
@@ -107,6 +127,49 @@ function applyPageHelp(pages: Array<Record<string, unknown>>, help: unknown): vo
     const list = lists.get(String(page.pageId));
     if (list) page.help = structuredClone(list);
     else delete page.help;
+  }
+}
+
+/** A language map of strings, or undefined when the value is not one. */
+function m4LangMap(value: unknown): Record<string, string> | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const out: Record<string, string> = {};
+  for (const [language, text] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof text !== 'string') return undefined;
+    out[language] = text;
+  }
+  return out;
+}
+
+/**
+ * Copy navigation.json onto the items and pages whose source text is still the userLanguage value.
+ * No file: leave every key. An id the module does not have is never read back.
+ */
+function applyNavText(navigation: M4NavigationItem[], pages: Array<Record<string, unknown>>, file: unknown, userLanguage: string): void {
+  if (file == null) return;
+  const row = file as { items?: unknown; pages?: unknown };
+  const items = row.items && typeof row.items === 'object' && !Array.isArray(row.items)
+    ? row.items as Record<string, { label?: unknown; description?: unknown }>
+    : {};
+  const pageMaps = row.pages && typeof row.pages === 'object' && !Array.isArray(row.pages)
+    ? row.pages as Record<string, { title?: unknown }>
+    : {};
+  for (const item of navigation) {
+    const stored = items[item.id];
+    if (!stored) continue;
+    const labels = m4LangMap(stored.label);
+    if (labels && labels[userLanguage] === item.label) item.labels = labels;
+    else delete item.labels;
+    const descriptions = m4LangMap(stored.description);
+    if (descriptions && descriptions[userLanguage] === item.description) item.descriptions = descriptions;
+    else delete item.descriptions;
+  }
+  for (const page of pages) {
+    const stored = pageMaps[String(page.pageId)];
+    if (!stored) continue;
+    const titles = m4LangMap(stored.title);
+    if (titles && titles[userLanguage] === page.title) page.titles = titles;
+    else delete page.titles;
   }
 }
 
@@ -368,6 +431,7 @@ export function composeM4ModuleEntry(sources: M4FinalizeSources, current?: Recor
   const problems = applied.problems;
   disambiguateRepeatedLabels(navigation, pages, sources.actorTitles);
   applyPageHelp(pages, sources.help);
+  applyNavText(navigation, pages, sources.navigationText, sources.userLanguage);
 
   const before = current ?? {};
   const entry: Record<string, unknown> = current ? structuredClone(current) : { moduleId: module };

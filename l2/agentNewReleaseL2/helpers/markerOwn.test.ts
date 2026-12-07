@@ -26,7 +26,7 @@ void test('d2_245: the materialize steps still go one after another by their own
   const byId = new Map(steps.map(step => [String(step.planning?.planId), step]));
   const completed = new Set(defsMarkers);
   // the marker that unlocks a step is what it depends on; finalize70 waits on the pages marker
-  const chain: [string, string][] = [['entry10', 'input20'], ['input20', 'shared40'], ['shared40', 'pages50'], ['pages50', 'help65'], ['help65', 'finalize70']];
+  const chain: [string, string][] = [['entry10', 'input20'], ['input20', 'shared40'], ['shared40', 'pages50'], ['pages50', 'help65'], ['help65', 'nav67'], ['nav67', 'finalize70']];
   for (const [done, next] of chain) {
     const nextStep = byId.get(next)!;
     assert.equal(unlocked(nextStep, completed), false, `${next} waits for ${done}`);

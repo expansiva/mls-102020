@@ -146,6 +146,24 @@
       "doneAnchor": "m4-help65-done"
     },
     {
+      "planId": "nav67",
+      "agent": "agentM4Nav",
+      "status": "implemented",
+      "kind": "llm",
+      "dependsOn": [
+        "m4-help65-done"
+      ],
+      "tool": "submitNavText { items: { <id>: { label, description? } }, pages: { <pageId>: { title } } }",
+      "prompt": "steps/nav67/prompt.md",
+      "repairPrompt": "steps/nav67/promptRepair.md",
+      "gate": "steps/nav67/text.ts",
+      "goal": "Translate each navigation label and description (including external_systems) and each frontend page title into the languages the module is still missing. The user-language text is copied by code. No model call and no new file when the module has one language, the list is empty, or l2/<module>/web/navigation.json already has the same languages and the same source text. One repair. A gate failure still lets finalize70 run.",
+      "outputs": [
+        "l2/<module>/web/navigation.json"
+      ],
+      "doneAnchor": "m4-nav67-done"
+    },
+    {
       "planId": "tests60",
       "status": "planned",
       "kind": "llm-fanout",
@@ -159,11 +177,11 @@
       "status": "implemented",
       "kind": "deterministic",
       "dependsOn": [
-        "m4-help65-done"
+        "m4-nav67-done"
       ],
-      "goal": "Register the approved pages of the module in mls-<client>/l5/config.json (navigation, landings, frontend.pages, languages), from the pages50 receipts, the planning menu.json and the L4 module; only the frontend fields of the module entry, written only when they change. help65 waits for review55 when --review plans it; tests60, when built, comes before finalize70.",
+      "goal": "Register the approved pages of the module in mls-<client>/l5/config.json (navigation, landings, frontend.pages, languages), from the pages50 receipts, the planning menu.json and the L4 module; only the frontend fields of the module entry, written only when they change. help65 waits for review55 when --review plans it; nav67 waits for help65; tests60, when built, comes before finalize70.",
       "agent": "agentM4Finalize"
     }
   ],
-  "chain": "One chain per page (05/10/2026): shared40 dispatches each page shared; an approved shared adds that page desktop/mobile workers at once; an approved page adds its review (with --review). shared40-done is emitted when every chain in scope is settled. pages50 and review55 stay planned as sweepers: they dispatch only what a chain left behind (a resumed run) and never re-apply --force. help65 runs after pages50 (after review55 when --review plans it) and before finalize70."
+  "chain": "One chain per page (05/10/2026): shared40 dispatches each page shared; an approved shared adds that page desktop/mobile workers at once; an approved page adds its review (with --review). shared40-done is emitted when every chain in scope is settled. pages50 and review55 stay planned as sweepers: they dispatch only what a chain left behind (a resumed run) and never re-apply --force. help65 runs after pages50 (after review55 when --review plans it). nav67 runs after help65 and before finalize70."
 }

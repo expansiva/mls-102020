@@ -51,19 +51,21 @@ async function studio() {
 }
 
 test('review55 is planned only with --review (Guilherme, 05/10: off by default)', () => {
-  assert.deepEqual(m4PlannedStepIds({}), ['entry10', 'input20', 'shared40', 'pages50', 'help65', 'finalize70']);
-  assert.deepEqual(m4PlannedStepIds({ review: true }), ['entry10', 'input20', 'shared40', 'pages50', 'review55', 'help65', 'finalize70']);
+  assert.deepEqual(m4PlannedStepIds({}), ['entry10', 'input20', 'shared40', 'pages50', 'help65', 'nav67', 'finalize70']);
+  assert.deepEqual(m4PlannedStepIds({ review: true }), ['entry10', 'input20', 'shared40', 'pages50', 'review55', 'help65', 'nav67', 'finalize70']);
   const parsed = parseM4MessageInvocation('@@agentMaterializeL2 comandaRestaurante --review --page mesas', 102047);
   assert.deepEqual(parsed, { kind: 'run', project: 102047, module: 'comandaRestaurante', scope: { review: true, pages: ['mesas'] } });
-  // help65 sits after review55 when it is planned, and after pages50 otherwise. finalize70 waits for help65.
+  // help65 sits after review55 when it is planned, and after pages50 otherwise. nav67 waits for help65. finalize70 waits for nav67.
   if (parsed.kind === 'run') {
     const steps = buildM4PlannedSteps(parsed, parsed.scope);
-    assert.deepEqual(steps.slice(-3).map(step => step.planning?.planId), ['review55', 'help65', 'finalize70']);
-    assert.deepEqual(steps.at(-2)?.planning?.dependsOn, ['m4-review55-done']);
-    assert.deepEqual(steps.at(-1)?.planning?.dependsOn, ['m4-help65-done']);
+    assert.deepEqual(steps.slice(-4).map(step => step.planning?.planId), ['review55', 'help65', 'nav67', 'finalize70']);
+    assert.deepEqual(steps.at(-3)?.planning?.dependsOn, ['m4-review55-done']);
+    assert.deepEqual(steps.at(-2)?.planning?.dependsOn, ['m4-help65-done']);
+    assert.deepEqual(steps.at(-1)?.planning?.dependsOn, ['m4-nav67-done']);
   }
-  assert.deepEqual(buildM4PlannedSteps({ project: 102047, module: 'x' }).at(-2)?.planning?.dependsOn, ['m4-pages50-done']);
-  assert.deepEqual(buildM4PlannedSteps({ project: 102047, module: 'x' }).at(-1)?.planning?.dependsOn, ['m4-help65-done']);
+  assert.deepEqual(buildM4PlannedSteps({ project: 102047, module: 'x' }).at(-3)?.planning?.dependsOn, ['m4-pages50-done']);
+  assert.deepEqual(buildM4PlannedSteps({ project: 102047, module: 'x' }).at(-2)?.planning?.dependsOn, ['m4-help65-done']);
+  assert.deepEqual(buildM4PlannedSteps({ project: 102047, module: 'x' }).at(-1)?.planning?.dependsOn, ['m4-nav67-done']);
 });
 
 test('the review prompt carries the page file, the design answer, the definition, the template and the declaration', async () => {
