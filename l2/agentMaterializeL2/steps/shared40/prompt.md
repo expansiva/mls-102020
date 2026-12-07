@@ -136,6 +136,10 @@ The pages can only do what the shared exposes. When the defs describe a behavior
 ## Navigations
 
 - **Every navigate intent** is a public method named exactly the intent id. It takes what the person picks for it (the row they open) and carries it into the entry params of the target page (listed under Navigations): only values this page holds that mean the same thing there (the record the person picked → the param that selects it on the target). A navigation that carries nothing just opens the page. Refuse with `client.preconditionMissing` when a value it must carry is null. Otherwise call `auraNavigate('/<module>/<target>?<param>=<encodeURIComponent(value)>&…', { basePath: '/<module>' })`.
+  - A page that opens another page on the record the reader is on carries the target param whose effect filters the target list by that record (`filter:<list>`).
+  - A `select:<x>` param opens one record of `<x>` by its own id.
+  - A `prefill:` param fills a form.
+  - Carry only params the target lists, and only ones it reads from the url.
   - `auraNavigate` (imported from `/_102033_/l2/shared/layout/auraNavigate.js`) is the **only** way to change page. `window.location.assign`, `location.href = …`, `location.replace` and `history.pushState`/`replaceState` are refused, except the `history.replaceState` that keeps a URL-only param in the query (Entry params), which does not change page. Reading `window.location.search` for entry params is fine.
   - The exact shape:
     ```ts

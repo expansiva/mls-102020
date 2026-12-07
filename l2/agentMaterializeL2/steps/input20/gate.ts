@@ -85,12 +85,21 @@ export interface M4ParsedPage {
  * A navigate intent of page11. The frozen shared has no function for it (13/10/2026): the shared exposes a public
  * method named after the intent that calls auraNavigate to the target page, carrying what that page reads.
  */
+/** One entry param of the page a navigation opens: what it does there, and where the page reads it. */
+export interface M4TargetParam {
+  name: string;
+  effect: string;
+  sources: readonly string[];
+}
+
 export interface M4Navigation {
   method: string;
   organism: string;
   to: string;
   /** The entry params of the target page: the only values a navigation can carry. */
   targetParams: string[];
+  /** Effect and sources of each entry param of the target, in the same order as `targetParams`. */
+  targetParamDetails?: M4TargetParam[];
   /** Params the destination requires from the url whose name ends in `Id` (`draftId`). A filter id (`produtoId`, `required: false`) is not one. */
   requiredIdParams: string[];
 }
@@ -321,7 +330,8 @@ function checkPage(page: M4ParsedPage, all: Record<string, M4ParsedPage>, knownP
           if (!page.navigations.some(item => item.method === intent.id)) {
             const params = all[to]?.shared.entry.params ?? {};
             const requiredIdParams = Object.entries(params).filter(([name, row]) => row.required === true && name.endsWith('Id') && row.sources.includes('url')).map(([name]) => name);
-            page.navigations.push({ method: intent.id, organism, to, targetParams: Object.keys(params), requiredIdParams });
+            const targetParamDetails = Object.entries(params).map(([name, row]) => ({ name, effect: row.effect, sources: row.sources }));
+            page.navigations.push({ method: intent.id, organism, to, targetParams: Object.keys(params), targetParamDetails, requiredIdParams });
           }
           continue;
         }

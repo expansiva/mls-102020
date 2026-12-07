@@ -195,6 +195,7 @@ export function gateM4SharedSource(source: string, target: M4SharedTarget): M4Sh
     // (a path segment, a literal argument). What it carries is the generator's call, among the target's params.
     if (!new RegExp(`(?<![\\w$])${nav.to}(?![\\w$])`, 'u').test(body)) push('M4_SHARED_NAVIGATE', `${nav.method} must navigate to /${target.module}/${nav.to}.`);
   }
+  for (const issue of m4SharedNavigateParamIssues(code, target.navigations ?? [])) push(issue.code, issue.message);
   for (const issue of m4SharedNavIdIssues(code, target.navigations ?? [], target.contract)) push(issue.code, issue.message);
 
   for (const literal of stringLiterals(code)) {
@@ -277,6 +278,69 @@ export function reachableBody(code: string, name: string): string {
     for (const call of body.matchAll(/(?:\bthis\.|(?<![.\w]))([A-Za-z_$][\w$]*)\s*(?:<[^>\n]*>)?\s*\(/gu)) queue.push(call[1]);
   }
   return parts.join('\n');
+}
+
+/**
+ * Each query param a navigation method writes must be an entry param of the target that the target reads from
+ * the url. Read only in the method's own body, not in a helper it calls: `?name=` / `&name=` inside
+ * `auraNavigate(...)`, `searchParams.set('name', …)` and `navigateWith(to, 'name', …)`. A name held in a
+ * variable is not read, and is not refused. A helper that rewrites the current page url stays out on purpose.
+ */
+export function m4SharedNavigateParamIssues(code: string, navigations: readonly M4Navigation[]): M4SharedIssue[] {
+  const issues: M4SharedIssue[] = [];
+  for (const nav of navigations) {
+    const body = methodBody(code, nav.method);
+    if (!body) continue;
+    const details = nav.targetParamDetails;
+    const allowed = new Set(details ? details.map(param => param.name) : nav.targetParams);
+    const urlParams = details
+      ? details.filter(param => param.sources.includes('url'))
+      : nav.targetParams.map(name => ({ name, effect: '' }));
+    const listed = urlParams.length
+      ? urlParams.map(param => param.effect ? `${param.name} — ${param.effect}` : param.name).join(', ')
+      : 'none';
+    for (const param of literalQueryParams(body)) {
+      const row = details?.find(item => item.name === param);
+      if (row?.sources.includes('url')) continue;
+      if (!details && allowed.has(param)) continue;
+      issues.push({
+        code: 'M4_SHARED_NAVIGATE_PARAM',
+        message: `${nav.method} puts ${param} on ${nav.to}; that query param must be an entry param of ${nav.to} read from the url. URL params of ${nav.to}: ${listed}.`,
+      });
+    }
+  }
+  return issues;
+}
+
+/** Literal query names the gate can see. A name in a variable (`?${name}=`, `set(name, …)`) is left out. */
+function literalQueryParams(body: string): string[] {
+  const found: string[] = [];
+  const seen = new Set<string>();
+  const add = (name: string) => { if (!seen.has(name)) { seen.add(name); found.push(name); } };
+  for (const slice of callArgumentTexts(body, 'auraNavigate')) {
+    for (const match of slice.matchAll(/[?&]([A-Za-z_][\w]*)=/gu)) add(match[1]);
+  }
+  for (const match of body.matchAll(/\bsearchParams\.set\s*\(\s*(['"`])([A-Za-z_][\w]*)\1/gu)) add(match[2]);
+  for (const match of body.matchAll(/\bnavigateWith\s*\(\s*[^,\n]+,\s*(['"`])([A-Za-z_][\w]*)\1/gu)) add(match[2]);
+  return found;
+}
+
+/** The text inside each `name(...)` call, parentheses balanced. */
+function callArgumentTexts(code: string, name: string): string[] {
+  const slices: string[] = [];
+  const head = new RegExp(`\\b${name}\\s*\\(`, 'gu');
+  for (const match of code.matchAll(head)) {
+    let i = (match.index ?? 0) + match[0].length;
+    let depth = 1;
+    const start = i;
+    while (i < code.length && depth > 0) {
+      if (code[i] === '(') depth += 1;
+      else if (code[i] === ')') depth -= 1;
+      i += 1;
+    }
+    slices.push(code.slice(start, i - 1));
+  }
+  return slices;
 }
 
 const SHARED_DISPLAY_ARG = new Set(['name', 'title', 'label']);

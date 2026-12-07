@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { gateM4Input } from '/_102020_/l2/agentMaterializeL2/steps/input20/gate.js';
-import { gateM4SharedSource, m4FillStateJsdoc, m4SharedClassName, m4SharedNavIdIssues, m4SharedUiMethods, methodBody, type M4SharedTarget } from '/_102020_/l2/agentMaterializeL2/steps/shared40/gate.js';
+import { gateM4SharedSource, m4FillStateJsdoc, m4SharedClassName, m4SharedNavIdIssues, m4SharedNavigateParamIssues, m4SharedUiMethods, methodBody, type M4SharedTarget } from '/_102020_/l2/agentMaterializeL2/steps/shared40/gate.js';
+import type { M4Navigation } from '/_102020_/l2/agentMaterializeL2/steps/input20/gate.js';
 
 interface InputFixture {
   project: number; module: string; defsPipelineStatus: string; knownMolecules: string[]; knownTemplates: string[];
@@ -112,14 +113,66 @@ test('header and class name are exact', () => {
 });
 
 test('a navigate intent is a method that calls auraNavigate to its target page', () => {
-  assert.deepEqual(target().navigations, [{ method: 'abrirMovimentacoes', organism: 'detalheProduto', to: 'movimentacoes', targetParams: ['produtoId', 'page'], requiredIdParams: [] }]);
+  assert.deepEqual(target().navigations, [{
+    method: 'abrirMovimentacoes', organism: 'detalheProduto', to: 'movimentacoes',
+    targetParams: ['produtoId', 'page'],
+    targetParamDetails: [
+      { name: 'produtoId', effect: 'filter:historicoMovimentacoes', sources: ['url', 'localStorage'] },
+      { name: 'page', effect: 'filter:historicoMovimentacoes', sources: ['url', 'localStorage'] },
+    ],
+    requiredIdParams: [],
+  }]);
   const wrongPage = reference.replace('movimentacoes?produtoId=${', 'produtos?produtoId=${');
   assert.deepEqual(codes(wrongPage), ['M4_SHARED_NAVIGATE']);
-  // what it carries is the generator's call (the defs no longer declare carries)
-  assert.deepEqual(codes(reference.replace('movimentacoes?produtoId=${', 'movimentacoes?id=${')), []);
+  // a query name the target does not list is refused (d2_298)
+  assert.deepEqual(codes(reference.replace('movimentacoes?produtoId=${', 'movimentacoes?id=${')), ['M4_SHARED_NAVIGATE_PARAM']);
   const noMethod = reference.replace('  abrirMovimentacoes(): void {', '  irParaMovimentacoes(): void {');
   assert.notEqual(noMethod, reference);
   assert.ok(codes(noMethod).includes('M4_SHARED_METHOD_MISSING'));
+});
+
+test('a navigation query param must be a url entry param of the target (d2_298)', () => {
+  const nav = (sources: readonly string[]): M4Navigation => ({
+    method: 'openList', organism: 'row', to: 'records',
+    targetParams: ['itemId', 'note'],
+    targetParamDetails: [
+      { name: 'itemId', effect: 'filter:recordList', sources },
+      { name: 'note', effect: 'prefill:draft', sources: ['localStorage'] },
+    ],
+    requiredIdParams: [],
+  });
+  const source = (body: string) => `export class ListShared {\n  openList(): void {\n    ${body}\n  }\n}\n`;
+  const issues = (body: string, sources: readonly string[] = ['url']) => m4SharedNavigateParamIssues(source(body), [nav(sources)]);
+  assert.deepEqual(issues("auraNavigate(`/app/records?itemId=${encodeURIComponent(row.id)}`, { basePath: '/app' });"), []);
+  const missing = issues("auraNavigate(`/app/records?otherId=${encodeURIComponent(row.id)}`, { basePath: '/app' });");
+  assert.equal(missing.length, 1);
+  assert.equal(missing[0].code, 'M4_SHARED_NAVIGATE_PARAM');
+  assert.match(missing[0].message, /openList puts otherId on records/u);
+  assert.match(missing[0].message, /itemId — filter:recordList/u);
+  assert.doesNotMatch(missing[0].message, /note —/u);
+  const noUrl = issues("auraNavigate(`/app/records?note=${encodeURIComponent(row.note)}`, { basePath: '/app' });");
+  assert.equal(noUrl.length, 1);
+  assert.match(noUrl[0].message, /puts note on records/u);
+  assert.deepEqual(issues("const searchParams = new URLSearchParams(); searchParams.set('itemId', row.id); auraNavigate(`/app/records?${searchParams}`, { basePath: '/app' });"), []);
+  assert.deepEqual(issues("navigateWith(target, 'itemId', row.id);"), []);
+  assert.match(issues("auraNavigate('/app/records?missing=', { basePath: '/app' });")[0].message, /puts missing on records/u);
+  assert.match(issues("searchParams.set('missing', row.id);")[0].message, /puts missing on records/u);
+  assert.match(issues("navigateWith(target, 'missing', row.id);")[0].message, /puts missing on records/u);
+  assert.deepEqual(issues('auraNavigate(`/app/records?${name}=${encodeURIComponent(row.id)}`, { basePath: \'/app\' });'), [], 'a name held in a variable is not checked');
+  assert.deepEqual(issues('searchParams.set(name, row.id); navigateWith(target, name, row.id);'), []);
+  const helperRewritesCurrentPage = `export class ListShared {
+  openList(): void {
+    this.publish('itemId', row.id);
+    auraNavigate('/app/records', { basePath: '/app' });
+  }
+  private publish(name: string, value: string): void {
+    const searchParams = new URLSearchParams(window.location.search);
+    searchParams.set('draftId', value);
+    history.replaceState(null, '', '?' + searchParams);
+  }
+}
+`;
+  assert.deepEqual(m4SharedNavigateParamIssues(helperRewritesCurrentPage, [nav(['url'])]), [], 'a helper that rewrites the current page url is not read');
 });
 
 test('rules are met through delegation to a private method or a module function (first Studio run, 30/09)', () => {

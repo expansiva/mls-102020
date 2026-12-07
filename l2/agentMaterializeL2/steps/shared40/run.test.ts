@@ -82,6 +82,10 @@ test('an empty draft stays quiet and a reference list loads whole', () => {
     'A paged query whose state feeds the options of a selector',
     'loads **every page** on open, up to 500 items',
     "searches on the server through that query's own search parameter",
+    'carries the target param whose effect filters the target list by that record (`filter:<list>`)',
+    'A `select:<x>` param opens one record of `<x>` by its own id.',
+    'A `prefill:` param fills a form.',
+    'Carry only params the target lists, and only ones it reads from the url.',
   ]) assert.ok(promptText.includes(needle), needle);
 });
 
@@ -102,7 +106,9 @@ test('the prompt carries target, contract, shared, organisms, the methods the pa
     '- cadastrarProduto',
     '- abrirMovimentacoes',
     '# Navigations',
-    '- abrirMovimentacoes (organism detalheProduto) → /controleEstoque/movimentacoes; entry params of movimentacoes: produtoId, page',
+    '- abrirMovimentacoes (organism detalheProduto) → /controleEstoque/movimentacoes',
+    '  - produtoId — filter:historicoMovimentacoes (url, localStorage)',
+    '  - page — filter:historicoMovimentacoes (url, localStorage)',
     '# Business context (L4)',
     '## Entities (meaning and field titles)',
     '# Notes on the defs',
@@ -144,6 +150,37 @@ test('an Id param is carried from the item; a navigation without one stays the p
     assert.ok(humanPrompt.includes('- openPlain (organism agentsList) → /agents/tool_catalog; entry params of tool_catalog: page\n'), 'no Id param');
     assert.equal(humanPrompt.includes('carry the item\'s page field'), false);
   }
+});
+
+test('each target param is one line of name, effect and sources; no navigation stays none', async () => {
+  const port = await studio();
+  const base = await buildM4SharedContext(identity, 'produtos', port);
+  const withParams = {
+    ...base,
+    target: {
+      ...base.target,
+      navigations: [{
+        method: 'openRecord', organism: 'rows', to: 'record',
+        targetParams: ['listKey', 'recordId', 'title'],
+        targetParamDetails: [
+          { name: 'listKey', effect: 'filter:records', sources: ['url', 'localStorage'] },
+          { name: 'recordId', effect: 'select:record', sources: ['url'] },
+          { name: 'title', effect: 'prefill:recordForm', sources: ['url'] },
+        ],
+        requiredIdParams: [] as string[],
+      }],
+    },
+  };
+  const shown = await buildM4SharedPrompt(withParams, port);
+  for (const needle of [
+    '- openRecord (organism rows) → /controleEstoque/record',
+    '  - listKey — filter:records (url, localStorage)',
+    '  - recordId — select:record (url)',
+    '  - title — prefill:recordForm (url)',
+  ]) assert.ok(shown.humanPrompt.includes(needle), needle);
+  const quiet = await buildM4SharedPrompt({ ...base, target: { ...base.target, navigations: [] } }, port);
+  assert.ok(quiet.humanPrompt.includes('# Navigations\n- none\n'));
+  assert.equal(quiet.humanPrompt.includes('filter:records'), false);
 });
 
 test('a repair is a focused fix (agentFix style): errors, refused file, its import declarations, ids to keep', async () => {
