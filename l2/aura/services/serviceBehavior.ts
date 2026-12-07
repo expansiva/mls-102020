@@ -668,7 +668,7 @@ export class ServiceBehavior102020 extends ServiceBase {
                 <button type="button" @click=${() => { this._creationMode = 'prompt'; }}>${this.msg.promptMode}</button>
                 <button type="button" @click=${() => { this._creationMode = 'search'; }}>${this.msg.copyMode}</button>
             </div>` : html`
-                <button type="button" ?disabled=${this._creating || this._copying} @click=${() => { this._creationMode = 'choices'; }}>${this.msg.back}</button>
+                <button type="button" class=${this._creationMode === 'search' ? 'nr-service__catalog-back' : nothing} ?disabled=${this._creating || this._copying} @click=${() => { this._creationMode = 'choices'; }}>${this.msg.back}</button>
                 ${this._creationMode === 'prompt' ? html`
                     <label>${this.msg.promptLabel}<textarea .value=${this._description} @input=${(event: Event) => { this._description = (event.target as HTMLTextAreaElement).value; }}></textarea></label>
                     ${hasNs5ControlToken(this._description) ? html`<p role="alert">${this.msg.controlToken}</p>` : nothing}

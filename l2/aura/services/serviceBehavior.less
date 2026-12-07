@@ -114,6 +114,19 @@ aura--services--service-behavior-102020 {
     .nr-service__create button:disabled { cursor: default; opacity: .5; }
     .nr-service__create p { margin: 0; color: var(--text-muted, #96a3b3); }
 
+    .nr-service__create > .nr-service__catalog-back {
+        min-height: 44px;
+        border: 1px solid var(--border-default, #3a4351);
+        border-radius: .45rem;
+        background: var(--status-neutral-bg, #29313b);
+        color: var(--text-strong, #f0f4f8);
+    }
+
+    .nr-service__catalog-back:focus-visible {
+        outline: 2px solid var(--focus-ring, #3b6f9f);
+        outline-offset: 2px;
+    }
+
     .nr-service__compatibility {
         display: grid;
         gap: .55rem;
