@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs';
 import test from 'node:test';
 import { help65SkipsCall } from '/_102020_/l2/agentMaterializeL2/steps/help65/plan.js';
 import {
-  HELP_TEXT_MAX, gateHelp, help65AfterGate, help65Failure, help65Usage, helpFactsFromDefs, helpFileFromAnswer, helpToolSchema, parseHelpTool, type HelpStepText,
+  HELP_TEXT_MAX, gateHelp, help65AfterGate, help65Failure, help65Usage, helpFactsFromDefs, help65AttemptRecord, helpFileFromAnswer, helpToolSchema, parseHelpTool, type HelpStepText,
 } from '/_102020_/l2/agentMaterializeL2/steps/help65/text.js';
 
 const linked = [{
@@ -78,8 +78,12 @@ test('page facts come from the desktop page definition and the shared', () => {
 });
 
 test('the tool answer is read from a flexible payload and usage is optional', () => {
-  const parsed = parseHelpTool({ type: 'flexible', result: { toolName: 'submitHelp', arguments: answer() } });
+  const args = { pages: { pageA: { why: { title: { en: 'Why', pt: 'Por que' }, text: { en: 'Because.', pt: 'Porque.' } } } } };
+  const parsed = parseHelpTool({ type: 'flexible', result: { toolName: 'submitHelp', arguments: args } });
   assert.ok(!('error' in parsed));
+  assert.deepEqual((parsed as { pages: Array<{ pageId: string; steps: HelpStepText[] }> }).pages.map(page => [page.pageId, page.steps.map(item => item.stepId)]), [['pageA', ['why']]]);
+  assert.equal('error' in parseHelpTool({ type: 'flexible', result: { toolName: 'submitHelp', arguments: { pages: [] } } }), true, 'a list of pages is refused: pages is an object');
+  assert.equal('error' in parseHelpTool({ type: 'flexible', result: { toolName: 'submitHelp', arguments: { pages: { pageA: { why: { title: { en: 'x' } } } } } } }), true, 'a step without text is refused');
   assert.deepEqual(help65Usage({ usage: { cost: 0.01, total_tokens: 40 } }), { cost: 0.01, tokens: 40 });
   assert.deepEqual(help65Usage({}), { cost: 0, tokens: 0 });
   assert.equal('error' in parseHelpTool({ type: 'flexible', result: { toolName: 'other', arguments: {} } }), true);
@@ -119,22 +123,90 @@ function strictProblems(node: unknown, at = '$'): string[] {
 
 const PLATFORM_STRICT = new URL('../../../../../../../collab-workspace/collab-llm/src/helpers/strictToolSchema.ts', import.meta.url);
 
-test('the submitHelp schema lists the module languages and is strict-ready, for one and for two languages', async () => {
-  for (const languages of [['en'], ['en', 'pt-BR']]) {
-    const schema = helpToolSchema(languages) as unknown as Record<string, unknown>;
-    assert.deepEqual(strictProblems(schema), [], `strict-ready for ${languages.join(',')}`);
-    const step = (((schema.properties as Record<string, any>).pages.items.properties.steps.items) as Record<string, any>).properties;
-    assert.deepEqual(Object.keys(step.title.properties), languages);
-    assert.deepEqual(Object.keys(step.text.properties), languages);
-    assert.deepEqual(step.title.required, languages);
-    assert.equal(step.text.additionalProperties, false);
+function schemaErrors(schema: any, value: unknown, at = '$'): string[] {
+  if (schema.type === 'string') return typeof value === 'string' ? [] : [`${at}: not a string`];
+  if (schema.type === 'object') {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return [`${at}: not an object`];
+    const row = value as Record<string, unknown>;
+    const errors: string[] = [];
+    for (const key of schema.required ?? []) if (!(key in row)) errors.push(`${at}: missing ${key}`);
+    for (const key of Object.keys(row)) {
+      if (!(key in (schema.properties ?? {}))) { if (schema.additionalProperties === false) errors.push(`${at}: unexpected ${key}`); continue; }
+      errors.push(...schemaErrors(schema.properties[key], row[key], `${at}.${key}`));
+    }
+    return errors;
+  }
+  return [`${at}: schema type ${schema.type} not handled by the test`];
+}
+
+const planOf = (pages: Record<string, string[]>) => Object.entries(pages).map(([pageId, ids]) => ({ pageId, steps: ids.map(stepId => ({ stepId })) }));
+const stepAnswer = (languages: string[]) => ({ title: Object.fromEntries(languages.map(l => [l, `title ${l}`])), text: Object.fromEntries(languages.map(l => [l, `text ${l}`])) });
+const answerFor = (pages: Record<string, string[]>, languages: string[]) => ({ pages: Object.fromEntries(Object.entries(pages).map(([pageId, ids]) => [pageId, Object.fromEntries(ids.map(id => [id, stepAnswer(languages)]))])) });
+
+test('the submitHelp schema is built from the link and the module languages, and is strict-ready', async () => {
+  const cases: Array<[string[], Record<string, string[]>]> = [
+    [['en'], { bot: ['a', 'b', 'c'], conversations: ['d'] }],
+    [['en', 'pt-BR'], { bot: ['a', 'b', 'c'], conversations: ['d'] }],
+    [['en', 'pt-BR'], { pageA: ['s1', 's2', 's3', 's4'], pageB: ['s5', 's6', 's7', 's8'] }],
+  ];
+  for (const [languages, pages] of cases) {
+    const schema = helpToolSchema(languages, planOf(pages)) as any;
+    assert.deepEqual(strictProblems(schema), [], `strict-ready for ${languages.join(',')} ${Object.keys(pages).join(',')}`);
+    assert.deepEqual(schema.properties.pages.required, Object.keys(pages));
+    assert.equal(schema.properties.pages.type, 'object');
+    for (const [pageId, ids] of Object.entries(pages)) {
+      const page = schema.properties.pages.properties[pageId];
+      assert.deepEqual(page.required, ids);
+      assert.equal(page.additionalProperties, false);
+      for (const id of ids) {
+        assert.deepEqual(Object.keys(page.properties[id].properties.title.properties), languages);
+        assert.deepEqual(page.properties[id].properties.text.required, languages);
+      }
+    }
     // The platform's own check (collab-llm), the one that printed "schema not strict-ready", when this checkout has it.
     if (existsSync(PLATFORM_STRICT)) {
       const { strictIncompatibilityReason } = await import(PLATFORM_STRICT.href) as { strictIncompatibilityReason: (schema: Record<string, unknown>) => string | null };
       assert.equal(strictIncompatibilityReason(schema), null, `collab-llm accepts the schema for ${languages.join(',')}`);
     }
+    // The full answer passes the schema.
+    assert.deepEqual(schemaErrors(schema, answerFor(pages, languages)), []);
   }
-  assert.deepEqual(Object.keys((helpToolSchema(['en', 'en']) as any).properties.pages.items.properties.steps.items.properties.title.properties), ['en']);
+  assert.deepEqual(Object.keys((helpToolSchema(['en', 'en'], planOf({ p: ['s'] })) as any).properties.pages.properties.p.properties.s.properties.title.properties), ['en']);
+});
+
+test('an empty answer, a missing page, a missing step or a missing language cannot satisfy the schema', () => {
+  const pages = { bot: ['a', 'b', 'c'], conversations: ['d'] };
+  const languages = ['en', 'pt-BR'];
+  const schema = helpToolSchema(languages, planOf(pages)) as any;
+  const full = answerFor(pages, languages) as any;
+  assert.deepEqual(schemaErrors(schema, full), []);
+  // the answer the slack gave on 06/12: only `bot`, with no steps
+  assert.notDeepEqual(schemaErrors(schema, { pages: { bot: {} } }), []);
+  assert.match(schemaErrors(schema, { pages: { bot: {} } }).join('\n'), /missing a/u);
+  assert.match(schemaErrors(schema, { pages: [] }).join('\n'), /not an object/u);
+  const noPage = structuredClone(full); delete noPage.pages.conversations;
+  assert.match(schemaErrors(schema, noPage).join('\n'), /missing conversations/u);
+  const noStep = structuredClone(full); delete noStep.pages.bot.b;
+  assert.match(schemaErrors(schema, noStep).join('\n'), /missing b/u);
+  const noLanguage = structuredClone(full); delete noLanguage.pages.bot.a.text['pt-BR'];
+  assert.match(schemaErrors(schema, noLanguage).join('\n'), /missing pt-BR/u);
+  const extra = structuredClone(full); extra.pages.bot.zzz = stepAnswer(languages);
+  assert.match(schemaErrors(schema, extra).join('\n'), /unexpected zzz/u);
+});
+
+test('every raw answer is recorded, also the one the gate refuses', () => {
+  const identity = { project: 102047, module: 'slack' };
+  const refused = { type: 'flexible', result: { toolName: 'submitHelp', arguments: { pages: { bot: {} } } } };
+  const one = help65AttemptRecord(identity, 1, refused, ['HELP_STEP_TEXT: a has no text.'], '2026-12-07T00:00:00.000Z');
+  assert.equal(one.folder, 'slack/pipeline/agentMaterializeL2/help65/responses');
+  assert.equal(one.shortName, 'attempt-1');
+  assert.deepEqual(one.value.raw, refused);
+  assert.equal(one.value.gate, 'refused');
+  assert.deepEqual(one.value.errors, ['HELP_STEP_TEXT: a has no text.']);
+  const two = help65AttemptRecord(identity, 2, undefined, [], '2026-12-07T00:00:01.000Z');
+  assert.equal(two.shortName, 'attempt-2');
+  assert.equal(two.value.gate, 'accepted');
+  assert.equal(two.value.raw, null);
 });
 
 test('the tokens sum every provider call of the trace, a fallback included', () => {

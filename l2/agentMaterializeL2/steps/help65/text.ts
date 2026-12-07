@@ -114,20 +114,18 @@ export function parseHelpTool(payload: unknown): { pages: Array<{ pageId: string
     try { args = JSON.parse(args); } catch { return { error: 'HELP_TOOL_JSON: the tool arguments are not JSON.' }; }
   }
   const value = asRecord(args);
-  const pages = value && Array.isArray(value.pages) ? value.pages : null;
-  if (!pages) return { error: 'HELP_TOOL: pages must be an array.' };
+  const pages = asRecord(value?.pages);
+  if (!pages) return { error: 'HELP_TOOL: pages must be an object with one key per linked page.' };
   const parsed: Array<{ pageId: string; steps: HelpStepText[] }> = [];
-  for (const item of pages) {
-    const page = asRecord(item);
-    const pageId = typeof page?.pageId === 'string' ? page.pageId.trim() : '';
-    if (!pageId || !Array.isArray(page?.steps)) return { error: 'HELP_TOOL: each page needs a pageId and steps.' };
+  for (const [pageId, rawPage] of Object.entries(pages)) {
+    const page = asRecord(rawPage);
+    if (!page) return { error: `HELP_TOOL: page ${pageId} must be an object with one key per linked step.` };
     const steps: HelpStepText[] = [];
-    for (const rawStep of page.steps) {
+    for (const [stepId, rawStep] of Object.entries(page)) {
       const step = asRecord(rawStep);
-      const stepId = typeof step?.stepId === 'string' ? step.stepId.trim() : '';
       const title = langMap(step?.title);
       const text = langMap(step?.text);
-      if (!stepId || !title || !text) return { error: `HELP_TOOL: step ${stepId || '(missing)'} needs stepId, title and text.` };
+      if (!title || !text) return { error: `HELP_TOOL: step ${stepId} needs title and text.` };
       steps.push({ stepId, title, text });
     }
     parsed.push({ pageId, steps });
@@ -213,11 +211,12 @@ export function helpFileFromAnswer(
 }
 
 /**
- * The `submitHelp` schema, strict-ready (collab-llm `strictIncompatibilityReason` returns null): no open map. `title` and
- * `text` list the module's product languages in `properties` and `required`, with `additionalProperties: false`, like the other
- * steps that make the code-known ids an enum. The languages come from `module.defs.ts`, never "pt and en" fixed.
+ * The `submitHelp` schema, built from the link (`linkExplainSteps`) and the module languages, strict-ready
+ * (collab-llm `strictIncompatibilityReason` returns null) and with nothing open. `pages` is an OBJECT with every linked page as a
+ * required property; a page is an object with every linked step as a required property; a step has `title` and `text`, each with
+ * every product language required. An empty answer, a missing page or a missing step cannot satisfy it. No list is open-ended.
  */
-export function helpToolSchema(languages: readonly string[]) {
+export function helpToolSchema(languages: readonly string[], linked: ReadonlyArray<{ pageId: string; steps: ReadonlyArray<{ stepId: string }> }>) {
   const keys = [...new Set(languages)];
   const perLanguage = (description: string) => ({
     type: 'object',
@@ -226,35 +225,46 @@ export function helpToolSchema(languages: readonly string[]) {
     properties: Object.fromEntries(keys.map(key => [key, { type: 'string' }])),
     description,
   });
+  const step = () => ({
+    type: 'object',
+    additionalProperties: false,
+    required: ['title', 'text'],
+    properties: {
+      title: perLanguage('One short line per product language.'),
+      text: perLanguage('Plain paragraphs separated by a blank line, per product language. Why, what the person sees, and what to do when it goes wrong, with no labels.'),
+    },
+  });
+  const page = (steps: ReadonlyArray<{ stepId: string }>) => {
+    const ids = steps.map(item => item.stepId);
+    return { type: 'object', additionalProperties: false, required: ids, properties: Object.fromEntries(ids.map(id => [id, step()])) };
+  };
+  const pageIds = linked.map(item => item.pageId);
   return {
     type: 'object',
     additionalProperties: false,
     required: ['pages'],
     properties: {
       pages: {
-        type: 'array',
-        items: {
-          type: 'object',
-          additionalProperties: false,
-          required: ['pageId', 'steps'],
-          properties: {
-            pageId: { type: 'string' },
-            steps: {
-              type: 'array',
-              items: {
-                type: 'object',
-                additionalProperties: false,
-                required: ['stepId', 'title', 'text'],
-                properties: {
-                  stepId: { type: 'string' },
-                  title: perLanguage('One short line per product language.'),
-                  text: perLanguage('Plain paragraphs separated by a blank line, per product language. Why, what the person sees, and what to do when it goes wrong, with no labels.'),
-                },
-              },
-            },
-          },
-        },
+        type: 'object',
+        additionalProperties: false,
+        required: pageIds,
+        properties: Object.fromEntries(linked.map(item => [item.pageId, page(item.steps)])),
       },
     },
   } as const;
+}
+
+/** One recorded model answer, kept also when the gate refuses it (as the bff55 `responses/`). */
+export function help65AttemptRecord(
+  identity: { project: number; module: string },
+  attempt: number,
+  payload: unknown,
+  errors: readonly string[],
+  receivedAt: string,
+): { folder: string; shortName: string; value: Record<string, unknown> } {
+  return {
+    folder: `${identity.module}/pipeline/agentMaterializeL2/help65/responses`,
+    shortName: `attempt-${attempt}`,
+    value: { schemaVersion: HELP_SCHEMA_VERSION, project: identity.project, module: identity.module, attempt, receivedAt, gate: errors.length ? 'refused' : 'accepted', errors: [...errors], raw: payload ?? null },
+  };
 }

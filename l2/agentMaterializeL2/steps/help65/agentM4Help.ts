@@ -12,7 +12,7 @@ import { studioPagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/ru
 import { helpInfo, m4ModuleLanguages, menuInfo, moduleDefsInfo } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
 import { collectExplainSteps, help65DataHash, help65SkipsCall, helpPageFacts, linkExplainSteps, type HelpJourney, type HelpJourneyStep, type HelpModelInput, type HelpPlan } from '/_102020_/l2/agentMaterializeL2/steps/help65/plan.js';
 import {
-  HELP_TOOL, gateHelp, help65AfterGate, help65Failure, help65HumanPrompt, help65RepairHuman, help65Usage, helpFactsFromDefs, helpFileFromAnswer, helpToolSchema, parseHelpTool, type HelpFile,
+  HELP_TOOL, gateHelp, help65AfterGate, help65Failure, help65HumanPrompt, help65RepairHuman, help65Usage, helpFactsFromDefs, help65AttemptRecord, helpFileFromAnswer, helpToolSchema, parseHelpTool, type HelpFile,
 } from '/_102020_/l2/agentMaterializeL2/steps/help65/text.js';
 
 const promptInfo: Ns5FileInfo = { project: 102020, level: 2, folder: 'agentMaterializeL2/steps/help65', shortName: 'prompt', extension: '.md' };
@@ -109,12 +109,12 @@ async function modelInput(identity: M4RunIdentity, plan: HelpPlan, promptText: s
   };
 }
 
-function promptReady(context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, step: mls.msg.AIAgentStep, hookSequential: number, systemPrompt: string, humanPrompt: string, languages: readonly string[]): mls.msg.AgentIntent {
+function promptReady(context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, step: mls.msg.AIAgentStep, hookSequential: number, systemPrompt: string, humanPrompt: string, languages: readonly string[], linked: HelpPlan['pages']): mls.msg.AgentIntent {
   return {
     type: 'prompt_ready', args: step.prompt || '', messageId: context.message.orderAt, threadId: context.message.threadId,
     taskId: context.task?.PK || '', hookSequential, parentStepId: parentStep.stepId,
     systemPrompt, humanPrompt,
-    tools: [{ type: 'function', function: { name: HELP_TOOL, description: 'Return the help title and text of each linked explain step, in every product language.', parameters: helpToolSchema(languages) } }],
+    tools: [{ type: 'function', function: { name: HELP_TOOL, description: 'Return the help title and text of each linked explain step, in every product language.', parameters: helpToolSchema(languages, linked) } }],
     toolChoice: { type: 'function', function: { name: HELP_TOOL } },
   } as mls.msg.AgentIntent;
 }
@@ -168,7 +168,7 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
       ];
     }
     const human = repair ? help65RepairHuman(input, repair.diagnostic, repair.refused) : help65HumanPrompt(input);
-    return [promptReady(context, parentStep, step, hookSequential, promptText, human, input.languages)];
+    return [promptReady(context, parentStep, step, hookSequential, promptText, human, input.languages, plan.pages)];
   } catch (error) {
     return failedHelp(identity, context, parentStep, step, hookSequential, error instanceof Error ? error.message : String(error));
   }
@@ -191,6 +191,9 @@ async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCon
     const parsed = parseHelpTool(payload);
     const errors = 'error' in parsed ? [parsed.error] : gateHelp(plan.pages, input.languages, parsed);
     const decision = help65AfterGate(attempt, errors);
+    // Every raw answer is kept, also when the gate refuses it, for the diagnosis (never read back by the agent).
+    const record = help65AttemptRecord(identity, attempt, payload, errors, new Date().toISOString());
+    await studioPagePort.writeJson({ project: identity.project, level: 2, folder: record.folder, shortName: record.shortName, extension: '.json' }, record.value);
     const usage = help65Usage(payload, step.interaction);
     const spent = { cost: (repair?.spent.cost ?? 0) + usage.cost, tokens: (repair?.spent.tokens ?? 0) + usage.tokens };
     if (decision === 'repair') {
