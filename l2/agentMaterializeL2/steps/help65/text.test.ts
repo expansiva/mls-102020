@@ -92,3 +92,10 @@ test('a failure after the one repair is named and does not stop the module', () 
   assert.equal(failure.step.status, 'failed');
   assert.equal(failure.step.diagnostic, errors.join(' '));
 });
+
+test('the cost and tokens come from the step interaction (the real trace line), and the payload usage is the fallback', () => {
+  const trace = ['starting at 2026-12-07T00:17:59.766Z', "provider: anthropic model:claude-sonnet-5-5 alias:general stage:primary user:'someone' inputTokens:3141 outputTokens:1162 cost:$0.0215 llmTime: 00:00:09.046"];
+  assert.deepEqual(help65Usage({}, { cost: 0.0215, trace }), { cost: 0.0215, tokens: 4303 });
+  assert.deepEqual(help65Usage({ usage: { cost: 0.01, total_tokens: 40 } }, { trace: [] }), { cost: 0.01, tokens: 40 });
+  assert.deepEqual(help65Usage({ pages: [] }, null), { cost: 0, tokens: 0 });
+});

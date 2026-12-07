@@ -135,12 +135,19 @@ export function parseHelpTool(payload: unknown): { pages: Array<{ pageId: string
   return { pages: parsed };
 }
 
-export function help65Usage(payload: unknown): HelpCallUsage {
+/**
+ * What the call cost. The platform puts it on `step.interaction`: `cost` (US$) and a trace line
+ * `provider: … inputTokens:N outputTokens:M cost:$X …`. The tool answer (`payload`) carries a `usage` only on some providers,
+ * so it is the fallback.
+ */
+export function help65Usage(payload: unknown, interaction?: { cost?: unknown; trace?: unknown } | null): HelpCallUsage {
   const root = asRecord(payload) ?? {};
   const usage = asRecord(root.usage) ?? {};
-  const cost = typeof root.cost === 'number' ? root.cost : typeof usage.cost === 'number' ? usage.cost : 0;
-  const tokens = typeof usage.total_tokens === 'number' ? usage.total_tokens
-    : (typeof usage.prompt_tokens === 'number' ? usage.prompt_tokens : 0) + (typeof usage.completion_tokens === 'number' ? usage.completion_tokens : 0);
+  const traced = (Array.isArray(interaction?.trace) ? interaction!.trace as unknown[] : []).map(line => (typeof line === 'string' ? /inputTokens:(\d+)\s+outputTokens:(\d+)/u.exec(line) : null)).find(match => match !== null);
+  const cost = typeof interaction?.cost === 'number' ? interaction.cost : typeof root.cost === 'number' ? root.cost : typeof usage.cost === 'number' ? usage.cost : 0;
+  const tokens = traced ? Number(traced[1]) + Number(traced[2])
+    : typeof usage.total_tokens === 'number' ? usage.total_tokens
+      : (typeof usage.prompt_tokens === 'number' ? usage.prompt_tokens : 0) + (typeof usage.completion_tokens === 'number' ? usage.completion_tokens : 0);
   return { cost, tokens };
 }
 

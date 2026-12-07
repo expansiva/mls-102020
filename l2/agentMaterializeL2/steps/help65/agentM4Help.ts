@@ -191,7 +191,7 @@ async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCon
     const parsed = parseHelpTool(payload);
     const errors = 'error' in parsed ? [parsed.error] : gateHelp(plan.pages, input.languages, parsed);
     const decision = help65AfterGate(attempt, errors);
-    const usage = help65Usage(payload);
+    const usage = help65Usage(payload, step.interaction);
     const spent = { cost: (repair?.spent.cost ?? 0) + usage.cost, tokens: (repair?.spent.tokens ?? 0) + usage.tokens };
     if (decision === 'repair') {
       const call: HelpRepairCall = { helpRepair: true, ...identity, attempt: 2, diagnostic: errors.join(' '), refused: payload ?? null, spent };
