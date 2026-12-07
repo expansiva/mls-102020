@@ -47,6 +47,37 @@ test('rule 2: an explain-only journey of actor A and entity E goes to the first 
   assert.deepEqual(plan.pages[0].steps.map(item => item.stepId), ['about']);
 });
 
+test('rule 2 by count: an entity shared by two pages goes to the page that more journeys of the actor use it in', () => {
+  const m = menu() as { meta: { journeys: Record<string, string[]> } };
+  m.meta.journeys = { multi: ['pageA', 'pageB'], o1: ['pageB'], o2: ['pageB'], x: ['pageA'] };
+  const work = [
+    { journeyId: 'multi', actorRef: 'A', steps: [step('s1', 'submit', 'Order'), step('s2', 'submit', 'Other')] },
+    { journeyId: 'o1', actorRef: 'A', steps: [step('s3', 'submit', 'Order')] },
+    { journeyId: 'o2', actorRef: 'A', steps: [step('s4', 'submit', 'Order')] },
+    { journeyId: 'x', actorRef: 'A', steps: [step('s5', 'submit', 'Other')] },
+  ] satisfies HelpJourney[];
+  const aboutOrder: HelpJourney = { journeyId: 'aboutOrder', actorRef: 'A', steps: [step('whyOrder', 'explain', 'Order')] };
+  const aboutOther: HelpJourney = { journeyId: 'aboutOther', actorRef: 'A', steps: [step('whyOther', 'explain', 'Other')] };
+  // Order: pageA 1 (multi), pageB 3 (multi, o1, o2). Other: pageA 2 (multi, x), pageB 1 (multi). The first page in tree order is not always the winner.
+  const plan = linkExplainSteps([...work, aboutOrder, aboutOther], m);
+  assert.deepEqual(plan.findings, []);
+  assert.deepEqual(plan.pages.map(page => [page.pageId, page.steps.map(item => item.stepId)]), [['pageA', ['whyOther']], ['pageB', ['whyOrder']]]);
+});
+
+test('rule 2 by count: a tie goes to the first page in tree order, and no point at all is HELP_STEP_NO_PAGE', () => {
+  const m = menu() as { meta: { journeys: Record<string, string[]> } };
+  m.meta.journeys = { t1: ['pageB'], t2: ['pageA'] };
+  const work = [
+    { journeyId: 't1', actorRef: 'A', steps: [step('s1', 'submit', 'Order')] },
+    { journeyId: 't2', actorRef: 'A', steps: [step('s2', 'submit', 'Order')] },
+  ] satisfies HelpJourney[];
+  const tied = linkExplainSteps([...work, only], m);
+  assert.deepEqual(tied.pages.map(page => page.pageId), ['pageA']);
+  const none = linkExplainSteps([{ journeyId: 't1', actorRef: 'A', steps: [step('s1', 'submit', 'Order')] }, { ...only, journeyId: 'noOne', steps: [step('lost', 'explain', 'Nothing')] }], m);
+  assert.deepEqual(none.pages, []);
+  assert.deepEqual(none.findings, [{ code: HELP_STEP_NO_PAGE, journeyId: 'noOne', stepId: 'lost' }]);
+});
+
 test('rule 3: a step with no page stays out and records HELP_STEP_NO_PAGE', () => {
   const orphan: HelpJourney = { journeyId: 'orphan', actorRef: 'A', steps: [step('lost', 'explain', 'Missing')] };
   const plan = linkExplainSteps([orphan], menu());

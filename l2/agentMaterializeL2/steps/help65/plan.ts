@@ -134,14 +134,21 @@ function pageOfMixedJourney(journey: HelpJourney, menu: unknown, tree: string[])
   return firstListedInTree(journeyPageIds(menu, journey.journeyId), tree);
 }
 
+/**
+ * A journey of explain steps only, actor A, entity E: each page of A scores 1 per journey of A with a step other than
+ * `explain` on E that `meta.journeys` gives to that page. The page with the most points wins; a tie goes to the first
+ * in tree order; no point at all: no page.
+ */
 function pageOfExplainOnly(step: HelpLinkedStep, journeys: readonly HelpJourney[], menu: unknown): string | null {
+  const own = journeys.filter(journey => journey.actorRef === step.actorRef
+    && journey.steps.some(item => item.kind !== 'explain' && item.entity === step.entity));
+  let best: string | null = null;
+  let bestPoints = 0;
   for (const pageId of helpActorPages(menu, step.actorRef)) {
-    const hit = journeys.some(journey => journey.actorRef === step.actorRef
-      && journey.steps.some(item => item.kind !== 'explain' && item.entity === step.entity)
-      && journeyPageIds(menu, journey.journeyId).includes(pageId));
-    if (hit) return pageId;
+    const points = own.filter(journey => journeyPageIds(menu, journey.journeyId).includes(pageId)).length;
+    if (points > bestPoints) { best = pageId; bestPoints = points; }
   }
-  return null;
+  return best;
 }
 
 /** Explain steps of the module, in the order of `journeys` and of each journey. */
@@ -167,8 +174,8 @@ export function collectExplainSteps(journeys: readonly HelpJourney[]): HelpLinke
 /**
  * Bind each explain step to a page.
  * 1. A journey that also has other steps: the first of its `meta.journeys` pages in tree order.
- * 2. A journey of only explain steps, actor A and entity E: the first page of A (authorities, tree order)
- *    that `meta.journeys` gives to a journey of A with a non-explain step on E.
+ * 2. A journey of only explain steps, actor A and entity E: the page of A (authorities) with the most journeys of A
+ *    that have a non-explain step on E and that `meta.journeys` gives to it; a tie goes to the first in tree order.
  * 3. No page: the step stays out, with `HELP_STEP_NO_PAGE`. The run does not fail.
  */
 export function linkExplainSteps(journeys: readonly HelpJourney[], menu: unknown): HelpPlan {
