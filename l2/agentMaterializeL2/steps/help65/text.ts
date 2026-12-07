@@ -137,15 +137,16 @@ export function parseHelpTool(payload: unknown): { pages: Array<{ pageId: string
 
 /**
  * What the call cost. The platform puts it on `step.interaction`: `cost` (US$) and a trace line
- * `provider: … inputTokens:N outputTokens:M cost:$X …`. The tool answer (`payload`) carries a `usage` only on some providers,
+ * `provider: … inputTokens:N outputTokens:M cost:$X …` (one per provider call, a fallback adds one). The tool answer (`payload`) carries a `usage` only on some providers,
  * so it is the fallback.
  */
 export function help65Usage(payload: unknown, interaction?: { cost?: unknown; trace?: unknown } | null): HelpCallUsage {
   const root = asRecord(payload) ?? {};
   const usage = asRecord(root.usage) ?? {};
-  const traced = (Array.isArray(interaction?.trace) ? interaction!.trace as unknown[] : []).map(line => (typeof line === 'string' ? /inputTokens:(\d+)\s+outputTokens:(\d+)/u.exec(line) : null)).find(match => match !== null);
+  // A call the platform retried on a fallback model leaves one line per provider call: all of them were paid, so all are summed.
+  const lines = (Array.isArray(interaction?.trace) ? interaction!.trace as unknown[] : []).map(line => (typeof line === 'string' ? /inputTokens:(\d+)\s+outputTokens:(\d+)/u.exec(line) : null)).filter((match): match is RegExpExecArray => match !== null);
   const cost = typeof interaction?.cost === 'number' ? interaction.cost : typeof root.cost === 'number' ? root.cost : typeof usage.cost === 'number' ? usage.cost : 0;
-  const tokens = traced ? Number(traced[1]) + Number(traced[2])
+  const tokens = lines.length ? lines.reduce((sum, match) => sum + Number(match[1]) + Number(match[2]), 0)
     : typeof usage.total_tokens === 'number' ? usage.total_tokens
       : (typeof usage.prompt_tokens === 'number' ? usage.prompt_tokens : 0) + (typeof usage.completion_tokens === 'number' ? usage.completion_tokens : 0);
   return { cost, tokens };
@@ -211,34 +212,49 @@ export function helpFileFromAnswer(
   return { schemaVersion: HELP_SCHEMA_VERSION, pages };
 }
 
-export const helpToolSchema = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['pages'],
-  properties: {
-    pages: {
-      type: 'array',
-      items: {
-        type: 'object',
-        additionalProperties: false,
-        required: ['pageId', 'steps'],
-        properties: {
-          pageId: { type: 'string' },
-          steps: {
-            type: 'array',
-            items: {
-              type: 'object',
-              additionalProperties: false,
-              required: ['stepId', 'title', 'text'],
-              properties: {
-                stepId: { type: 'string' },
-                title: { type: 'object', additionalProperties: { type: 'string' }, description: 'One short line per product language. Keys are the module languages.' },
-                text: { type: 'object', additionalProperties: { type: 'string' }, description: 'Plain paragraphs separated by a blank line, per product language. Why, what the person sees, and what to do when it goes wrong, with no labels.' },
+/**
+ * The `submitHelp` schema, strict-ready (collab-llm `strictIncompatibilityReason` returns null): no open map. `title` and
+ * `text` list the module's product languages in `properties` and `required`, with `additionalProperties: false`, like the other
+ * steps that make the code-known ids an enum. The languages come from `module.defs.ts`, never "pt and en" fixed.
+ */
+export function helpToolSchema(languages: readonly string[]) {
+  const keys = [...new Set(languages)];
+  const perLanguage = (description: string) => ({
+    type: 'object',
+    additionalProperties: false,
+    required: keys,
+    properties: Object.fromEntries(keys.map(key => [key, { type: 'string' }])),
+    description,
+  });
+  return {
+    type: 'object',
+    additionalProperties: false,
+    required: ['pages'],
+    properties: {
+      pages: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['pageId', 'steps'],
+          properties: {
+            pageId: { type: 'string' },
+            steps: {
+              type: 'array',
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['stepId', 'title', 'text'],
+                properties: {
+                  stepId: { type: 'string' },
+                  title: perLanguage('One short line per product language.'),
+                  text: perLanguage('Plain paragraphs separated by a blank line, per product language. Why, what the person sees, and what to do when it goes wrong, with no labels.'),
+                },
               },
             },
           },
         },
       },
     },
-  },
-} as const;
+  } as const;
+}

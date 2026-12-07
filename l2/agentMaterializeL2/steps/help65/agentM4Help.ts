@@ -109,12 +109,12 @@ async function modelInput(identity: M4RunIdentity, plan: HelpPlan, promptText: s
   };
 }
 
-function promptReady(context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, step: mls.msg.AIAgentStep, hookSequential: number, systemPrompt: string, humanPrompt: string): mls.msg.AgentIntent {
+function promptReady(context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, step: mls.msg.AIAgentStep, hookSequential: number, systemPrompt: string, humanPrompt: string, languages: readonly string[]): mls.msg.AgentIntent {
   return {
     type: 'prompt_ready', args: step.prompt || '', messageId: context.message.orderAt, threadId: context.message.threadId,
     taskId: context.task?.PK || '', hookSequential, parentStepId: parentStep.stepId,
     systemPrompt, humanPrompt,
-    tools: [{ type: 'function', function: { name: HELP_TOOL, description: 'Return the help title and text of each linked explain step, in every product language.', parameters: helpToolSchema } }],
+    tools: [{ type: 'function', function: { name: HELP_TOOL, description: 'Return the help title and text of each linked explain step, in every product language.', parameters: helpToolSchema(languages) } }],
     toolChoice: { type: 'function', function: { name: HELP_TOOL } },
   } as mls.msg.AgentIntent;
 }
@@ -168,7 +168,7 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
       ];
     }
     const human = repair ? help65RepairHuman(input, repair.diagnostic, repair.refused) : help65HumanPrompt(input);
-    return [promptReady(context, parentStep, step, hookSequential, promptText, human)];
+    return [promptReady(context, parentStep, step, hookSequential, promptText, human, input.languages)];
   } catch (error) {
     return failedHelp(identity, context, parentStep, step, hookSequential, error instanceof Error ? error.message : String(error));
   }

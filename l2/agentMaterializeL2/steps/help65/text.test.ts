@@ -1,10 +1,11 @@
 /// <mls fileReference="_102020_/l2/agentMaterializeL2/steps/help65/text.test.ts" enhancement="_blank"/>
 
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import test from 'node:test';
 import { help65SkipsCall } from '/_102020_/l2/agentMaterializeL2/steps/help65/plan.js';
 import {
-  HELP_TEXT_MAX, gateHelp, help65AfterGate, help65Failure, help65Usage, helpFactsFromDefs, helpFileFromAnswer, parseHelpTool, type HelpStepText,
+  HELP_TEXT_MAX, gateHelp, help65AfterGate, help65Failure, help65Usage, helpFactsFromDefs, helpFileFromAnswer, helpToolSchema, parseHelpTool, type HelpStepText,
 } from '/_102020_/l2/agentMaterializeL2/steps/help65/text.js';
 
 const linked = [{
@@ -98,4 +99,48 @@ test('the cost and tokens come from the step interaction (the real trace line), 
   assert.deepEqual(help65Usage({}, { cost: 0.0215, trace }), { cost: 0.0215, tokens: 4303 });
   assert.deepEqual(help65Usage({ usage: { cost: 0.01, total_tokens: 40 } }, { trace: [] }), { cost: 0.01, tokens: 40 });
   assert.deepEqual(help65Usage({ pages: [] }, null), { cost: 0, tokens: 0 });
+});
+
+/** Strict-ready by hand: every object closes with `additionalProperties: false`, declares `properties` and lists them all in `required`. */
+function strictProblems(node: unknown, at = '$'): string[] {
+  if (Array.isArray(node)) return node.flatMap((item, index) => strictProblems(item, `${at}[${index}]`));
+  if (!node || typeof node !== 'object') return [];
+  const schema = node as Record<string, unknown>;
+  const problems: string[] = [];
+  if (schema.type === 'object') {
+    const properties = schema.properties as Record<string, unknown> | undefined;
+    if (!properties) problems.push(`${at}: object without properties`);
+    if (schema.additionalProperties !== false) problems.push(`${at}: additionalProperties is not false`);
+    if (properties && JSON.stringify([...(schema.required as string[] ?? [])].sort()) !== JSON.stringify(Object.keys(properties).sort())) problems.push(`${at}: required is not every property`);
+  }
+  for (const [key, value] of Object.entries(schema)) problems.push(...strictProblems(value, `${at}.${key}`));
+  return problems;
+}
+
+const PLATFORM_STRICT = new URL('../../../../../../../collab-workspace/collab-llm/src/helpers/strictToolSchema.ts', import.meta.url);
+
+test('the submitHelp schema lists the module languages and is strict-ready, for one and for two languages', async () => {
+  for (const languages of [['en'], ['en', 'pt-BR']]) {
+    const schema = helpToolSchema(languages) as unknown as Record<string, unknown>;
+    assert.deepEqual(strictProblems(schema), [], `strict-ready for ${languages.join(',')}`);
+    const step = (((schema.properties as Record<string, any>).pages.items.properties.steps.items) as Record<string, any>).properties;
+    assert.deepEqual(Object.keys(step.title.properties), languages);
+    assert.deepEqual(Object.keys(step.text.properties), languages);
+    assert.deepEqual(step.title.required, languages);
+    assert.equal(step.text.additionalProperties, false);
+    // The platform's own check (collab-llm), the one that printed "schema not strict-ready", when this checkout has it.
+    if (existsSync(PLATFORM_STRICT)) {
+      const { strictIncompatibilityReason } = await import(PLATFORM_STRICT.href) as { strictIncompatibilityReason: (schema: Record<string, unknown>) => string | null };
+      assert.equal(strictIncompatibilityReason(schema), null, `collab-llm accepts the schema for ${languages.join(',')}`);
+    }
+  }
+  assert.deepEqual(Object.keys((helpToolSchema(['en', 'en']) as any).properties.pages.items.properties.steps.items.properties.title.properties), ['en']);
+});
+
+test('the tokens sum every provider call of the trace, a fallback included', () => {
+  const trace = [
+    "provider: anthropic model:claude-sonnet-5-5 alias:general stage:primary user:'someone' inputTokens:2101 outputTokens:1505 cost:$0.0231 ERROR(TOOL_ARGS_SCHEMA) llmTime: 00:00:11.898",
+    "provider: openrouter model:x-ai/grok-4.7 alias:general_high stage:fallback user:'someone' inputTokens:1253 outputTokens:3709 cost:$0.0313 llmTime: 00:00:11.937",
+  ];
+  assert.deepEqual(help65Usage({}, { cost: 0.0544, trace }), { cost: 0.0544, tokens: 2101 + 1505 + 1253 + 3709 });
 });
