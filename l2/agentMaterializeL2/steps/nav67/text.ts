@@ -7,10 +7,14 @@
 import { createHash } from 'node:crypto';
 import type { Nav67List } from '/_102020_/l2/agentMaterializeL2/steps/nav67/list.js';
 
+import { readPageMessageConsts } from '/_102020_/l2/agentMaterializeL2/helpers/addLanguageBlock.js';
+import { m4LocaleConst, m4LocaleKey } from '/_102020_/l2/agentMaterializeL2/helpers/locale.js';
+
 export const NAV_SCHEMA_VERSION = '2026-12-07-nav-v1' as const;
-export const NAV_TOOL = 'submitNavText' as const;
 /** Proposed ceiling (s2). A label is one to three words, plus an optional ` · <actor>` suffix. */
 export const NAV_LABEL_MAX = 80;
+/** Echoed by the translator and unused: the navigation file is written by this step. */
+export const NAV_FILE_REFERENCE = 'l2/web/navigation.json';
 
 export interface NavLangMap { [language: string]: string }
 export interface NavItemText { label: NavLangMap; description?: NavLangMap }
@@ -49,27 +53,48 @@ export function nav67Failure(diagnostic: string): { report: string; step: { stat
   return { report: `nav67 failed: ${diagnostic}`, step: { status: 'failed', diagnostic } };
 }
 
-export function nav67HumanPrompt(input: NavModelInput): string {
-  const lines = [
-    `# Module`,
-    `${input.moduleTitle || '(no title)'}`,
-    `User language (already written, do not return it): ${input.userLanguage || '(none)'}`,
-    `Missing languages: ${input.missing.join(', ') || '(none)'}`,
-    '',
-    '# Navigation',
-  ];
+function propName(name: string): string {
+  return /^[A-Za-z_][A-Za-z0-9_]*$/u.test(name) ? name : JSON.stringify(name);
+}
+
+/** The source catalogue, one key per label, description and page title. The translator adds the missing languages. */
+export function nav67SourceBlock(input: NavModelInput): string {
+  const key = m4LocaleKey(input.userLanguage);
+  const suffix = m4LocaleConst(key);
+  const name = `pageMessage_${suffix}`;
+  const lines = [`const ${name} = {`];
   for (const item of input.items) {
-    lines.push(`- ${item.id}: ${item.label}${item.description ? ` — ${item.description}` : ''}`);
+    lines.push(`${propName(`${item.id}Label`)}: ${JSON.stringify(item.label)},`);
+    if (item.description) lines.push(`${propName(`${item.id}Description`)}: ${JSON.stringify(item.description)},`);
   }
-  lines.push('', '# Pages');
-  for (const page of input.pages) {
-    lines.push(`- ${page.pageId}: ${page.title}`, `  Intent: ${page.intent || '(none)'}`);
-  }
-  return lines.join('\n');
+  for (const page of input.pages) lines.push(`${propName(`${page.pageId}Title`)}: ${JSON.stringify(page.title)},`);
+  lines.push('};');
+  return [
+    '/// **collab_i18n_start**',
+    lines.join('\n'),
+    `type PageMessageType = typeof ${name};`,
+    `const pageMessages: Record<string, PageMessageType> = { '${key}': ${name} };`,
+    '/// **collab_i18n_end**',
+  ].join('\n');
+}
+
+/** The human message of agentAddLanguage: the languages to add and the block to translate. */
+export function nav67HumanPrompt(input: NavModelInput): string {
+  return [
+    `Add languages: ${input.missing.join(', ')}`,
+    '',
+    `##File Reference: ${NAV_FILE_REFERENCE}`,
+    '',
+    '## Actual i18n:',
+    '```typescript',
+    nav67SourceBlock(input),
+    '```',
+    '',
+  ].join('\n');
 }
 
 export function nav67RepairHuman(input: NavModelInput, diagnostic: string, refused: unknown): string {
-  return [nav67HumanPrompt(input), '', '# Gate', diagnostic, '', '# Refused submitNavText', JSON.stringify(refused ?? null, null, 2)].join('\n');
+  return [nav67HumanPrompt(input), '', '# Gate', diagnostic, '', '# Refused i18n', JSON.stringify(refused ?? null, null, 2)].join('\n');
 }
 
 export async function nav67DataHash(input: NavModelInput, promptText: string): Promise<string> {
@@ -81,56 +106,51 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
 }
 
-function langMap(value: unknown): Record<string, string> | null {
-  const row = asRecord(value);
-  if (!row) return null;
-  const out: Record<string, string> = {};
-  for (const [key, item] of Object.entries(row)) {
-    if (typeof item !== 'string') return null;
-    out[key] = item.trim();
-  }
-  return out;
-}
-
 export interface NavAnswer {
   items: Record<string, NavItemText>;
   pages: Record<string, NavPageText>;
 }
 
-/** The tool arguments, or a parse error that goes to the same one repair as a gate miss. */
-export function parseNavTool(payload: unknown): NavAnswer | { error: string } {
+function i18nText(payload: unknown): string | { error: string } {
   const root = asRecord(payload) ?? {};
   const result = root.type === 'flexible' ? asRecord(root.result) : null;
-  if (result && result.toolName !== NAV_TOOL) return { error: `NAV_TOOL: expected ${NAV_TOOL}.` };
-  let args: unknown = result ? result.arguments : root.arguments ?? root.payload ?? root;
-  if (typeof args === 'string') {
-    try { args = JSON.parse(args); } catch { return { error: 'NAV_TOOL_JSON: the tool arguments are not JSON.' }; }
-  }
-  const value = asRecord(args);
-  const items = asRecord(value?.items);
-  const pages = asRecord(value?.pages);
-  if (!items || !pages) return { error: 'NAV_TOOL: items and pages must be objects.' };
-  const parsedItems: Record<string, NavItemText> = {};
-  for (const [id, raw] of Object.entries(items)) {
-    const row = asRecord(raw);
-    const label = langMap(row?.label);
-    if (!label) return { error: `NAV_TOOL: item ${id} needs a label.` };
-    const item: NavItemText = { label };
-    if (row && 'description' in row) {
-      const description = langMap(row.description);
-      if (!description) return { error: `NAV_TOOL: item ${id} has a description that is not text.` };
-      item.description = description;
+  if (!result || typeof result.i18n !== 'string' || !result.i18n.trim()) return { error: 'NAV_BLOCK: the answer has no i18n block.' };
+  return result.i18n;
+}
+
+/**
+ * The translated block, read back into the maps the gate already checks.
+ * The user language is not taken from the model. A missing const or key is a hole the gate names.
+ */
+export function parseNavBlock(payload: unknown, list: Nav67List, missing: readonly string[]): NavAnswer | { error: string } {
+  const i18n = i18nText(payload);
+  if (typeof i18n !== 'string') return i18n;
+  const consts = readPageMessageConsts(i18n);
+  const bySuffix = new Map(consts.map(row => [row.suffix, row.values]));
+  const items: Record<string, NavItemText> = {};
+  for (const item of list.items) {
+    const label: NavLangMap = {};
+    const description: NavLangMap = {};
+    for (const language of missing) {
+      const values = bySuffix.get(m4LocaleConst(m4LocaleKey(language)));
+      if (!values) continue;
+      if (typeof values[`${item.id}Label`] === 'string') label[language] = values[`${item.id}Label`].trim();
+      if (item.description && typeof values[`${item.id}Description`] === 'string') description[language] = values[`${item.id}Description`].trim();
     }
-    parsedItems[id] = item;
+    const stored: NavItemText = { label };
+    if (item.description) stored.description = description;
+    items[item.id] = stored;
   }
-  const parsedPages: Record<string, NavPageText> = {};
-  for (const [pageId, raw] of Object.entries(pages)) {
-    const row = asRecord(raw);
-    const title = langMap(row?.title);
-    if (!title) return { error: `NAV_TOOL: page ${pageId} needs a title.` };
-    parsedPages[pageId] = { title };
+  const pages: Record<string, NavPageText> = {};
+  for (const page of list.pages) {
+    const title: NavLangMap = {};
+    for (const language of missing) {
+      const values = bySuffix.get(m4LocaleConst(m4LocaleKey(language)));
+      if (values && typeof values[`${page.pageId}Title`] === 'string') title[language] = values[`${page.pageId}Title`].trim();
+    }
+    pages[page.pageId] = { title };
   }
-  return { items: parsedItems, pages: parsedPages };
+  return { items, pages };
 }
 
 export function nav67Usage(payload: unknown, interaction?: { cost?: unknown; trace?: unknown } | null): NavCallUsage {
@@ -214,54 +234,6 @@ export function navFileFromAnswer(
     pages[page.pageId] = { title: { ...(answer.pages[page.pageId]?.title ?? {}), [userLanguage]: page.title } };
   }
   return { schemaVersion: NAV_SCHEMA_VERSION, languages: [...productLanguages], userLanguage, items, pages };
-}
-
-/** The `submitNavText` schema. Each id and each missing language is required. No open property. An item without a description has no description key. */
-export function navToolSchema(missing: readonly string[], list: Nav67List) {
-  const keys = [...new Set(missing)];
-  const perLanguage = (description: string) => ({
-    type: 'object',
-    additionalProperties: false,
-    required: keys,
-    properties: Object.fromEntries(keys.map(key => [key, { type: 'string' }])),
-    description,
-  });
-  const itemSchema = (hasDescription: boolean) => ({
-    type: 'object',
-    additionalProperties: false,
-    required: hasDescription ? ['label', 'description'] : ['label'],
-    properties: {
-      label: perLanguage('The label in each missing language. One to three words. Keep a trailing ` · <actor>`.'),
-      ...(hasDescription ? { description: perLanguage('The description in each missing language. As short as the source.') } : {}),
-    },
-  });
-  const pageSchema = () => ({
-    type: 'object',
-    additionalProperties: false,
-    required: ['title'],
-    properties: { title: perLanguage('The page title in each missing language.') },
-  });
-  const itemIds = list.items.map(item => item.id);
-  const pageIds = list.pages.map(page => page.pageId);
-  return {
-    type: 'object',
-    additionalProperties: false,
-    required: ['items', 'pages'],
-    properties: {
-      items: {
-        type: 'object',
-        additionalProperties: false,
-        required: itemIds,
-        properties: Object.fromEntries(list.items.map(item => [item.id, itemSchema(Boolean(item.description))])),
-      },
-      pages: {
-        type: 'object',
-        additionalProperties: false,
-        required: pageIds,
-        properties: Object.fromEntries(list.pages.map(page => [page.pageId, pageSchema()])),
-      },
-    },
-  } as const;
 }
 
 export function nav67AttemptRecord(

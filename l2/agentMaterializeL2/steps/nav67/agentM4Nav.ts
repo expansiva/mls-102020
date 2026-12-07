@@ -1,19 +1,16 @@
 /// <mls fileReference="_102020_/l2/agentMaterializeL2/steps/nav67/agentM4Nav.ts" enhancement="_blank"/>
 
-import type { Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 import type { IAgentAsync, IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
 import { M4_NAV_AGENT_NAME, m4DoneId, m4OwnedFile, markM4Step, parseM4StepInvocation, type M4RunIdentity } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { parseL4Literal } from '/_102020_/l2/agentMaterializeL2/helpers/l4/context.js';
 import { addAgentStep, agentResult, updateAgentStatus } from '/_102020_/l2/agentMaterializeL2/helpers/intents.js';
 import { loadM4Finalize, moduleDefsInfo } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
 import { studioPagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
+import { navAddLanguageSystemPrompt } from '/_102020_/l2/agentMaterializeL2/helpers/addLanguageBlock.js';
 import { nav67ListFromEntry, nav67Skip, navigationInfo } from '/_102020_/l2/agentMaterializeL2/steps/nav67/list.js';
 import {
-  NAV_TOOL, gateNav, nav67AfterGate, nav67AttemptRecord, nav67DataHash, nav67Failure, nav67HumanPrompt, nav67MissingLanguages, nav67RepairHuman, nav67Usage, navFileFromAnswer, navToolSchema, parseNavTool, type NavFile, type NavModelInput,
+  gateNav, nav67AfterGate, nav67AttemptRecord, nav67DataHash, nav67Failure, nav67HumanPrompt, nav67MissingLanguages, nav67RepairHuman, nav67Usage, navFileFromAnswer, parseNavBlock, type NavFile, type NavModelInput,
 } from '/_102020_/l2/agentMaterializeL2/steps/nav67/text.js';
-
-const promptInfo: Ns5FileInfo = { project: 102020, level: 2, folder: 'agentMaterializeL2/steps/nav67', shortName: 'prompt', extension: '.md' };
-const repairPromptInfo: Ns5FileInfo = { ...promptInfo, shortName: 'promptRepair' };
 
 export function createAgent(): IAgentAsync {
   return { agentName: M4_NAV_AGENT_NAME, agentProject: 102020, agentFolder: 'agentMaterializeL2/steps/nav67', agentDescription: 'Translate the menu and page titles into the languages the module is still missing.', visibility: 'private', beforePromptStep, afterPromptStep };
@@ -69,13 +66,11 @@ async function modelInput(identity: M4RunIdentity): Promise<{ input: NavModelInp
   };
 }
 
-function promptReady(context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, step: mls.msg.AIAgentStep, hookSequential: number, systemPrompt: string, humanPrompt: string, input: NavModelInput): mls.msg.AgentIntent {
+function promptReady(context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, step: mls.msg.AIAgentStep, hookSequential: number, humanPrompt: string): mls.msg.AgentIntent {
   return {
     type: 'prompt_ready', args: step.prompt || '', messageId: context.message.orderAt, threadId: context.message.threadId,
     taskId: context.task?.PK || '', hookSequential, parentStepId: parentStep.stepId,
-    systemPrompt, humanPrompt,
-    tools: [{ type: 'function', function: { name: NAV_TOOL, description: 'Return the menu and page texts in every missing language.', parameters: navToolSchema(input.missing, { items: input.items, pages: input.pages.map(page => ({ pageId: page.pageId, title: page.title })) }) } }],
-    toolChoice: { type: 'function', function: { name: NAV_TOOL } },
+    systemPrompt: navAddLanguageSystemPrompt(), humanPrompt,
   } as mls.msg.AgentIntent;
 }
 
@@ -102,9 +97,8 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
         updateAgentStatus(context, parentStep, step, hookSequential, 'completed', report),
       ];
     }
-    const promptText = await studioPagePort.read(repair ? repairPromptInfo : promptInfo);
     const human = repair ? nav67RepairHuman(built.input, repair.diagnostic, repair.refused) : nav67HumanPrompt(built.input);
-    return [promptReady(context, parentStep, step, hookSequential, promptText, human, built.input)];
+    return [promptReady(context, parentStep, step, hookSequential, human)];
   } catch (error) {
     return failedNav(identity, context, parentStep, step, hookSequential, error instanceof Error ? error.message : String(error));
   }
@@ -127,7 +121,7 @@ async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCon
       ];
     }
     const payload = step.interaction?.payload?.[0];
-    const parsed = parseNavTool(payload);
+    const parsed = parseNavBlock(payload, built.list, built.input.missing);
     const errors = 'error' in parsed ? [parsed.error] : gateNav(built.list, built.input.missing, parsed);
     const decision = nav67AfterGate(attempt, errors);
     const record = nav67AttemptRecord(identity, attempt, payload, errors, new Date().toISOString());
@@ -144,7 +138,7 @@ async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCon
     if (decision === 'fail') return failedNav(identity, context, parentStep, step, hookSequential, errors.join(' '));
     if ('error' in parsed) throw new Error(parsed.error);
     const file: NavFile = navFileFromAnswer(built.productLanguages, built.input.userLanguage, built.list, parsed);
-    const promptText = await studioPagePort.read(promptInfo);
+    const promptText = navAddLanguageSystemPrompt();
     await studioPagePort.writeJson(navigationInfo(identity), file);
     await studioPagePort.writeJson(m4OwnedFile(identity, 'nav67'), {
       schemaVersion: file.schemaVersion,
