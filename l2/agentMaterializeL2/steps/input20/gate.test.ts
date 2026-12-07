@@ -53,6 +53,17 @@ test('reembolsoDespesas as generated on 13/10: every page is accepted, with no r
   assert.equal(result.problems.filter(item => item.page === '*').length, 0);
 });
 
+test('a request whose id is also a state is served by f_<id> in page.methods', () => {
+  const result = gateM4Input(input(pages => {
+    pages.minhas_despesas.shared = editDefinition(pages.minhas_despesas.shared!, definition => {
+      const states = definition.states as Record<string, unknown>;
+      states.registrarDespesa = Object.values(states)[0];
+    });
+  }));
+  assert.equal(result.parsed.minhas_despesas.methods.registrarDespesa, 'f_registrarDespesa');
+  assert.equal(result.parsed.minhas_despesas.methods.salvarCorrecao, 'salvarCorrecao');
+});
+
 test('methods: every submit intent resolves to the request of its id', () => {
   const result = gateM4Input(input());
   assert.deepEqual(result.parsed.minhas_despesas.methods, {

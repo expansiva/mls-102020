@@ -317,6 +317,8 @@ test('a request only the page can start must be called by the page; onLoad, the 
     ],
   };
   const sharedSource = 'public selecionar(id: string): void { void this.detalhar(id); }';
+  const collided = { ...shared, states: { ...shared.states, buscar: shared.states.pacientes } };
+  assert.deepEqual(m4PageOnlyRequests(collided, sharedSource, ['f_buscar', 'agendar']).map(item => item.fn), ['exportar'], 'the colliding request is the method f_buscar');
   assert.deepEqual(m4PageOnlyRequests(shared, sharedSource, ['agendar']), [
     { fn: 'buscar', steps: ['agendar/localizarPaciente', 'agendar/conferir'] },
     { fn: 'exportar', steps: [] },

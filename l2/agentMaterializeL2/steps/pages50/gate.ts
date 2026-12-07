@@ -9,6 +9,7 @@ import type { L2ContractDefinition } from '/_102020_/l2/agentMaterializeL2/helpe
 import type { L2Page11Definition, L2Page11Device } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
 import { L2_PRIMARY_GENOME, moleculeGroupFolder } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
 import { classifyL2StateSource, type L2SharedDefinition } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
+import { m4RequestMethod } from '/_102020_/l2/agentMaterializeL2/helpers/requestMethod.js';
 import { m4LocaleConst } from '/_102020_/l2/agentMaterializeL2/helpers/locale.js';
 import type { M4Navigation } from '/_102020_/l2/agentMaterializeL2/steps/input20/gate.js';
 import type { DefsHistoryEntry } from '/_102020_/l2/helpers/defsHistory/defsHistory.js';
@@ -68,11 +69,12 @@ export interface M4PageOnlyRequest { fn: string; steps: string[] }
 export function m4PageOnlyRequests(shared: Pick<L2SharedDefinition, 'requests' | 'states' | 'journeys'>, sharedSource: string, intentMethods: string[] = []): M4PageOnlyRequest[] {
   const found: M4PageOnlyRequest[] = [];
   for (const [id, request] of Object.entries(shared.requests)) {
-    if (request.trigger === 'onLoad' || intentMethods.includes(id)) continue;
-    if (new RegExp(`\\bthis\\.${id}\\s*(?:<[^>\\n]*>)?\\s*\\(`, 'u').test(sharedSource)) continue;
+    const method = m4RequestMethod(shared, id);
+    if (request.trigger === 'onLoad' || intentMethods.includes(method)) continue;
+    if (new RegExp(`\\bthis\\.${method}\\s*(?:<[^>\\n]*>)?\\s*\\(`, 'u').test(sharedSource)) continue;
     const organisms = new Set(Object.values(shared.states).filter(state => state.source.startsWith(`${id}.`)).flatMap(state => state.organisms));
     const steps = shared.journeys.filter(journey => journey.organisms.some(organism => organisms.has(organism))).map(journey => journey.step);
-    found.push({ fn: id, steps: [...new Set(steps)] });
+    found.push({ fn: method, steps: [...new Set(steps)] });
   }
   return found.sort((a, b) => a.fn.localeCompare(b.fn));
 }

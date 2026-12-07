@@ -17,6 +17,7 @@
 import { L2_PRIMARY_GENOME, moleculeGroupFolder, parseL2Page11, type L2Page11Definition, type L2Page11Device } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
 import { l2TemplateForbiddenGroups } from '/_102020_/l2/agentMaterializeL2/helpers/templateRules.js';
 import { classifyL2StateSource, parseL2Shared, type L2SharedDefinition } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
+import { m4RequestMethod } from '/_102020_/l2/agentMaterializeL2/helpers/requestMethod.js';
 import { parseL2Contract, type L2ContractDefinition } from '/_102020_/l2/agentMaterializeL2/helpers/defs/contract.js';
 
 export type M4InputKind = 'contract' | 'shared' | L2Page11Device;
@@ -118,13 +119,19 @@ export interface M4GateResult {
   parsed: Record<string, M4ParsedPage>;
 }
 
-/**
- * The shared method (a request id) that serves `ref`, which may name a request or a request trigger; null when
- * nothing serves it. Every request is served by a public method of its own id.
- */
-export function m4ResolveMethod(shared: L2SharedDefinition, ref: string): string | null {
+/** The request id that serves `ref` (the ref itself, or the request whose trigger is the ref). */
+function m4RequestKey(shared: L2SharedDefinition, ref: string): string | null {
   if (shared.requests[ref]) return ref;
   return Object.entries(shared.requests).find(([, request]) => request.trigger === ref)?.[0] ?? null;
+}
+
+/**
+ * The shared method that serves `ref`, which may name a request or a request trigger; null when nothing serves it.
+ * The method is the request id, or `f_<id>` when that id is also a state (m4RequestMethod).
+ */
+export function m4ResolveMethod(shared: L2SharedDefinition, ref: string): string | null {
+  const requestId = m4RequestKey(shared, ref);
+  return requestId === null ? null : m4RequestMethod(shared, requestId);
 }
 
 export function gateM4Input(input: M4GateInput): M4GateResult {
@@ -382,9 +389,10 @@ export function m4ContextInputs(page: Pick<M4ParsedPage, 'shared' | 'contract' |
   for (const def of Object.values(page.page11)) {
     for (const [organism, row] of Object.entries(def.organisms)) {
       for (const intent of row.intents) {
-        const method = intent.kind === 'submit' ? m4ResolveMethod(shared, intent.id) : null;
-        if (!method || shared.requests[method].kind !== 'cmd') continue;
-        const route = contract.routes.find(item => item.requestId === method);
+        const requestId = intent.kind === 'submit' ? m4RequestKey(shared, intent.id) : null;
+        if (!requestId || shared.requests[requestId].kind !== 'cmd') continue;
+        const method = m4RequestMethod(shared, requestId);
+        const route = contract.routes.find(item => item.requestId === requestId);
         if (!route) continue;
         for (const member of route.inputMembers) {
           const param = shared.entry.params[member.name];

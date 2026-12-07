@@ -18,6 +18,7 @@ import { m4OwnedFile, type M4RunIdentity } from '/_102020_/l2/agentMaterializeL2
 import type { M4InputSnapshot } from '/_102020_/l2/agentMaterializeL2/steps/input20/run.js';
 import { m4DefsInfo } from '/_102020_/l2/agentMaterializeL2/steps/input20/io.js';
 import { readL4Module, renderL4Slice, resolveL4Refs } from '/_102020_/l2/agentMaterializeL2/helpers/l4/context.js';
+import { m4RequestMethod } from '/_102020_/l2/agentMaterializeL2/helpers/requestMethod.js';
 import { gateM4SharedSource, m4ContractImport, m4FillStateJsdoc, m4SharedClassName, m4SharedPath, type M4SharedTarget } from '/_102020_/l2/agentMaterializeL2/steps/shared40/gate.js';
 import { m4GuardRebuiltConnected } from '/_102020_/l2/agentMaterializeL2/steps/shared40/rebuildGuard.js';
 
@@ -219,7 +220,7 @@ export async function buildM4SharedRepairPrompt(context: M4SharedContext, repair
     '',
     '# Ids to keep',
     `- states: ${Object.keys(target.shared.states).join(', ')}, scenary`,
-    `- methods: ${[...Object.keys(target.shared.requests), ...(target.navigations ?? []).map(nav => nav.method)].join(', ')}, setScenario`,
+    `- methods: ${[...Object.keys(target.shared.requests).map(id => m4RequestMethod(target.shared, id)), ...(target.navigations ?? []).map(nav => nav.method)].join(', ')}, setScenario`,
     `- routes: ${target.contract.routes.map(route => route.route).join(', ')}`,
     '',
     '# Errors',
@@ -453,7 +454,7 @@ export function m4AddedMemberFindings(declaration: string, target: M4SharedTarge
   const body = open < 0 || close < 0 ? '' : declaration.slice(open + 1, close);
   const requests = Object.keys(target.shared.requests);
   const known = new Set([
-    ...Object.keys(target.shared.states), ...Object.keys(target.shared.requests), ...(target.navigations ?? []).map(nav => nav.method), ...Object.values(target.methods ?? {}),
+    ...Object.keys(target.shared.states), ...requests.map(id => m4RequestMethod(target.shared, id)), ...(target.navigations ?? []).map(nav => nav.method), ...Object.values(target.methods ?? {}),
     ...requests.flatMap(id => [`${id}Status`, `${id}Error`]),
     'scenary', 'setScenario', 'pageStatus', 'connectedCallback', 'disconnectedCallback', 'handleIcaStateChange',
   ]);

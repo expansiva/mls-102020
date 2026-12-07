@@ -166,6 +166,21 @@ test('a repair is a focused fix (agentFix style): errors, refused file, its impo
     '/_102029_/l2/bffClient.js', '/_102029_/l2/collabState.js', '/_102029_/l2/interactionRuntime.js', '/_102029_/l2/stateLitElement.js',
     '/_102033_/l2/shared/layout/auraNavigate.js', '/_102047_/l2/controleEstoque/web/contracts/produtos.defs.js',
   ], 'the imports of the refused file, read from its source');
+  const sample = Object.values(context.target.shared.states)[0];
+  const collided = await buildM4SharedRepairPrompt({
+    ...context,
+    target: { ...context.target, shared: { ...context.target.shared, states: { ...context.target.shared.states, load: sample } } },
+  }, { diagnostic, previous: reference }, port);
+  assert.match(collided.humanPrompt, /- methods: f_load, cadastrarProduto, abrirMovimentacoes, setScenario/u);
+  const declaration = [
+    'export declare class ControleEstoqueProdutosShared {',
+    '    load: string;',
+    '    f_load(): Promise<void>;',
+    '    loadStatus: string;',
+    '    loadError: string | null;',
+    '}',
+  ].join('\n');
+  assert.deepEqual(m4AddedMemberFindings(declaration, { ...context.target, shared: { ...context.target.shared, states: { ...context.target.shared.states, load: sample }, requests: { load: context.target.shared.requests.load } } }), []);
   assert.match(repairText, /^<!-- modelType: code -->/u);
   assert.match(repairText, /TS2540[\s\S]*keyof <ClassName>/u);
 });

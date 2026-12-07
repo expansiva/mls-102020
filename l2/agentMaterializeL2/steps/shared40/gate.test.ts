@@ -38,6 +38,24 @@ test('the reference produtos shared passes the gate with no issue', () => {
   assert.deepEqual(gateM4SharedSource(reference, target()), []);
 });
 
+test('a request whose id is also a state must be the method f_<id>, next to the state field', () => {
+  const base = target();
+  const sample = Object.values(base.shared.states)[0];
+  const colliding = { ...base, shared: { ...base.shared, states: { ...base.shared.states, load: sample } } };
+  const renamed = reference.replace('async load(', 'async f_load(').replaceAll('this.load(', 'this.f_load(');
+  const accepted = renamed.replace(
+    '@property({ attribute: false }) filtroBuscaProdutos',
+    '@property({ attribute: false }) filtroBuscaProdutos\n\n  /** state load — source fixture */\n  @property({ attribute: false }) load: unknown = null;',
+  );
+  assert.notEqual(accepted, reference);
+  assert.deepEqual(gateM4SharedSource(accepted, colliding), []);
+  const missing = gateM4SharedSource(accepted.replace('async f_load(', 'async load('), colliding);
+  const methodMissing = missing.filter(item => item.code === 'M4_SHARED_METHOD_MISSING');
+  assert.equal(methodMissing.length, 1);
+  assert.match(methodMissing[0].message, /named exactly f_load/u);
+  assert.ok(!m4SharedUiMethods(accepted, colliding).includes('f_load'));
+});
+
 test('a missing state, request method or method the pages call is named', () => {
   const noState = reference.replace('@property({ attribute: false }) filtroBuscaProdutos', 'filtroBuscaProdutos');
   assert.deepEqual(codes(noState), ['M4_SHARED_STATE_MISSING']);
@@ -231,7 +249,7 @@ test('within a visit, every setter, selection and scene change resets the comman
   assert.equal(issues.length, 1);
   assert.match(issues[0].message, /^setProdutoCadastro changes what the commands act on .*: cadastrarProdutoStatus, cadastrarProdutoError/u);
   // a private helper is not a page entry point, and a bare call is not a method
-  assert.ok(!m4SharedUiMethods('class X {\n  private helper(): void {}\n  run(): void {\n    helper(1);\n  }\n}', { shared: { requests: {} } }).includes('helper'));
+  assert.ok(!m4SharedUiMethods('class X {\n  private helper(): void {}\n  run(): void {\n    helper(1);\n  }\n}', { shared: { requests: {}, states: {} } }).includes('helper'));
 });
 
 test('entry params are applied again when the person comes back through the history', () => {
