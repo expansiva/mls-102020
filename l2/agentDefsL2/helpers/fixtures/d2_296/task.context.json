@@ -1,0 +1,3346 @@
+{
+ "pageId": "task",
+ "userLanguage": "en",
+ "page11": {
+  "desktop": {
+   "template": {
+    "category": "_102020_/l4/collabux/templates/entityRecordManagement/page21.md",
+    "experience": "focusedRecordForm"
+   },
+   "intent": "Open one task from my tasks or the follow-up and show what is needed to understand and act on it: its fields and situation, the checklist results, the fields to edit, the lifecycle actions the role allows, and the history of situation changes.",
+   "sections": [
+    {
+     "id": "taskOverview",
+     "priority": "primary",
+     "purpose": "Show the task's identity and checklist state at a glance so the reader knows what the task is and where it stands.",
+     "organisms": [
+      "taskDetail",
+      "checklistSummary"
+     ]
+    },
+    {
+     "id": "taskWorkspace",
+     "priority": "main",
+     "purpose": "Let the reader edit the task fields and checklist and trigger the lifecycle transitions their role allows.",
+     "organisms": [
+      "taskEditor",
+      "taskActions"
+     ]
+    },
+    {
+     "id": "taskHistory",
+     "priority": "secondary",
+     "purpose": "Show the situation changes, notifications and reassignments over the life of the task.",
+     "organisms": [
+      "taskTimeline"
+     ]
+    }
+   ],
+   "organisms": {
+    "taskDetail": {
+     "kind": "detail",
+     "text": "The task with its title, description, priority, due date, list, responsible person, creator, labels, parent task, subtasks and situation; when it was returned, the reason",
+     "intents": [
+      {
+       "id": "openMyTasks",
+       "kind": "navigate",
+       "to": "my_tasks"
+      },
+      {
+       "id": "openFollowUp",
+       "kind": "navigate",
+       "to": "follow_up"
+      },
+      {
+       "id": "openRelatedTask",
+       "kind": "navigate",
+       "to": "task"
+      }
+     ]
+    },
+    "checklistSummary": {
+     "kind": "summary",
+     "text": "How many checklist items passed, failed and were not tested, and who acts now",
+     "intents": []
+    },
+    "taskEditor": {
+     "kind": "form",
+     "text": "Write or edit the task fields and its checklist items without changing its situation; set the result and note of each item while the task is in progress",
+     "intents": [
+      {
+       "id": "saveTaskFields",
+       "kind": "submit"
+      },
+      {
+       "id": "saveChecklistResult",
+       "kind": "submit"
+      }
+     ]
+    },
+    "taskActions": {
+     "kind": "actions",
+     "text": "Start, send to review, accept or return with a reason, reassign the responsible person, or cancel, as my role on this task allows",
+     "intents": [
+      {
+       "id": "startTask",
+       "kind": "submit"
+      },
+      {
+       "id": "sendToReview",
+       "kind": "submit"
+      },
+      {
+       "id": "acceptTask",
+       "kind": "submit"
+      },
+      {
+       "id": "returnTask",
+       "kind": "submit"
+      },
+      {
+       "id": "reassignResponsible",
+       "kind": "submit"
+      },
+      {
+       "id": "cancelTask",
+       "kind": "submit"
+      }
+     ]
+    },
+    "taskTimeline": {
+     "kind": "timeline",
+     "text": "Each change of situation, who was told and when, and reassignments of the task",
+     "intents": []
+    }
+   },
+   "molecules": {
+    "taskDetail": [
+     {
+      "role": "taskIdentityCard",
+      "preferred": "groupviewcard--ml-view-card-horizontal",
+      "alternative": "groupviewcard--ml-vertical-card"
+     },
+     {
+      "role": "taskFieldSections",
+      "preferred": "groupexpandcontent--ml-collapsible-panel",
+      "alternative": "groupexpandcontent--ml-accordion"
+     }
+    ],
+    "checklistSummary": [
+     {
+      "role": "checklistCounts",
+      "preferred": "groupviewmetric--ml-metric-card",
+      "alternative": "groupviewmetric--ml-metric-big-number"
+     }
+    ],
+    "taskEditor": [
+     {
+      "role": "titleInput",
+      "preferred": "groupentertext--ml-enter-text",
+      "alternative": "groupentertext--ml-floating-text-input"
+     },
+     {
+      "role": "descriptionInput",
+      "preferred": "groupentertext--ml-multiline-text",
+      "alternative": "groupentertext--ml-enter-text"
+     },
+     {
+      "role": "prioritySelect",
+      "preferred": "groupselectone--ml-segmented-control",
+      "alternative": "groupselectone--ml-select-dropdown"
+     },
+     {
+      "role": "dueDateInput",
+      "preferred": "groupenterdate--ml-date-picker",
+      "alternative": "groupenterdate--ml-compact-calendar"
+     },
+     {
+      "role": "listSelect",
+      "preferred": "groupselectone--ml-select",
+      "alternative": "groupselectone--ml-select-dropdown"
+     },
+     {
+      "role": "labelsInput",
+      "preferred": "groupentertext--ml-tag-input",
+      "alternative": "groupentertext--ml-enter-text"
+     },
+     {
+      "role": "checklistResultSelect",
+      "preferred": "groupselectone--ml-radio-group",
+      "alternative": "groupselectone--ml-segmented-control"
+     },
+     {
+      "role": "checklistNoteInput",
+      "preferred": "groupentertext--ml-multiline-text",
+      "alternative": "groupentertext--ml-enter-text"
+     },
+     {
+      "role": "saveButton",
+      "preferred": "grouptriggeraction--ml-button-standard",
+      "alternative": "grouptriggeraction--ml-button-group"
+     }
+    ],
+    "taskActions": [
+     {
+      "role": "lifecycleActions",
+      "preferred": "grouptriggeraction--ml-button-standard",
+      "alternative": "grouptriggeraction--ml-button-group"
+     },
+     {
+      "role": "returnReasonInput",
+      "preferred": "groupentertext--ml-multiline-text",
+      "alternative": "groupentertext--ml-enter-text"
+     },
+     {
+      "role": "reassignPersonSelect",
+      "preferred": "groupselectone--ml-select-one-autocomplete",
+      "alternative": "groupselectone--ml-select"
+     }
+    ],
+    "taskTimeline": [
+     {
+      "role": "historyTimeline",
+      "preferred": "groupviewdata--ml-timeline-view",
+      "alternative": "groupviewdata--ml-vertical-record-list"
+     }
+    ]
+   }
+  },
+  "mobile": {
+   "template": {
+    "category": "_102020_/l4/collabux/templates/entityRecordManagement/page21.md",
+    "experience": "focusedRecordForm"
+   },
+   "intent": "Open one task on a fluid narrow screen around 390px wide (usable at 360px and 430px) and show, stacked top to bottom, the task's fields and situation, the allowed lifecycle actions, the checklist counts and edit form, and the history of situation changes.",
+   "sections": [
+    {
+     "id": "taskDetail",
+     "priority": "primary",
+     "purpose": "Show the task identity first in a fluid narrow layout so the reader knows what is open.",
+     "organisms": [
+      "taskDetail"
+     ]
+    },
+    {
+     "id": "taskActions",
+     "priority": "main",
+     "purpose": "Surface the allowed lifecycle actions early so the reader can act without scrolling far.",
+     "organisms": [
+      "taskActions"
+     ]
+    },
+    {
+     "id": "taskProgress",
+     "priority": "main",
+     "purpose": "Show the checklist counts and let the reader edit fields and checklist results in a fluid narrow layout.",
+     "organisms": [
+      "checklistSummary",
+      "taskEditor"
+     ]
+    },
+    {
+     "id": "taskHistory",
+     "priority": "secondary",
+     "purpose": "Show the situation changes and reassignments over time.",
+     "organisms": [
+      "taskTimeline"
+     ]
+    }
+   ],
+   "organisms": {
+    "taskDetail": {
+     "kind": "detail",
+     "text": "The task with its title, description, priority, due date, list, responsible person, creator, labels, parent task, subtasks and situation; when it was returned, the reason",
+     "intents": [
+      {
+       "id": "openMyTasks",
+       "kind": "navigate",
+       "to": "my_tasks"
+      },
+      {
+       "id": "openFollowUp",
+       "kind": "navigate",
+       "to": "follow_up"
+      },
+      {
+       "id": "openRelatedTask",
+       "kind": "navigate",
+       "to": "task"
+      }
+     ]
+    },
+    "checklistSummary": {
+     "kind": "summary",
+     "text": "How many checklist items passed, failed and were not tested, and who acts now",
+     "intents": []
+    },
+    "taskEditor": {
+     "kind": "form",
+     "text": "Write or edit the task fields and its checklist items without changing its situation; set the result and note of each item while the task is in progress",
+     "intents": [
+      {
+       "id": "saveTaskFields",
+       "kind": "submit"
+      },
+      {
+       "id": "saveChecklistResult",
+       "kind": "submit"
+      }
+     ]
+    },
+    "taskActions": {
+     "kind": "actions",
+     "text": "Start, send to review, accept or return with a reason, reassign the responsible person, or cancel, as my role on this task allows",
+     "intents": [
+      {
+       "id": "startTask",
+       "kind": "submit"
+      },
+      {
+       "id": "sendToReview",
+       "kind": "submit"
+      },
+      {
+       "id": "acceptTask",
+       "kind": "submit"
+      },
+      {
+       "id": "returnTask",
+       "kind": "submit"
+      },
+      {
+       "id": "reassignResponsible",
+       "kind": "submit"
+      },
+      {
+       "id": "cancelTask",
+       "kind": "submit"
+      }
+     ]
+    },
+    "taskTimeline": {
+     "kind": "timeline",
+     "text": "Each change of situation, who was told and when, and reassignments of the task",
+     "intents": []
+    }
+   },
+   "molecules": {
+    "taskDetail": [
+     {
+      "role": "taskIdentityCard",
+      "preferred": "groupviewcard--ml-view-card-horizontal",
+      "alternative": "groupviewcard--ml-vertical-card"
+     },
+     {
+      "role": "taskFieldSections",
+      "preferred": "groupexpandcontent--ml-collapsible-panel",
+      "alternative": "groupexpandcontent--ml-accordion"
+     }
+    ],
+    "checklistSummary": [
+     {
+      "role": "checklistCounts",
+      "preferred": "groupviewmetric--ml-metric-card",
+      "alternative": "groupviewmetric--ml-metric-big-number"
+     }
+    ],
+    "taskEditor": [
+     {
+      "role": "titleInput",
+      "preferred": "groupentertext--ml-enter-text",
+      "alternative": "groupentertext--ml-floating-text-input"
+     },
+     {
+      "role": "descriptionInput",
+      "preferred": "groupentertext--ml-multiline-text",
+      "alternative": "groupentertext--ml-enter-text"
+     },
+     {
+      "role": "prioritySelect",
+      "preferred": "groupselectone--ml-segmented-control",
+      "alternative": "groupselectone--ml-select-dropdown"
+     },
+     {
+      "role": "dueDateInput",
+      "preferred": "groupenterdate--ml-date-picker",
+      "alternative": "groupenterdate--ml-compact-calendar"
+     },
+     {
+      "role": "listSelect",
+      "preferred": "groupselectone--ml-select",
+      "alternative": "groupselectone--ml-select-dropdown"
+     },
+     {
+      "role": "labelsInput",
+      "preferred": "groupentertext--ml-tag-input",
+      "alternative": "groupentertext--ml-enter-text"
+     },
+     {
+      "role": "checklistResultSelect",
+      "preferred": "groupselectone--ml-radio-group",
+      "alternative": "groupselectone--ml-segmented-control"
+     },
+     {
+      "role": "checklistNoteInput",
+      "preferred": "groupentertext--ml-multiline-text",
+      "alternative": "groupentertext--ml-enter-text"
+     },
+     {
+      "role": "saveButton",
+      "preferred": "grouptriggeraction--ml-button-standard",
+      "alternative": "grouptriggeraction--ml-button-group"
+     }
+    ],
+    "taskActions": [
+     {
+      "role": "lifecycleActions",
+      "preferred": "grouptriggeraction--ml-button-standard",
+      "alternative": "grouptriggeraction--ml-button-group"
+     },
+     {
+      "role": "returnReasonInput",
+      "preferred": "groupentertext--ml-multiline-text",
+      "alternative": "groupentertext--ml-enter-text"
+     },
+     {
+      "role": "reassignPersonSelect",
+      "preferred": "groupselectone--ml-select-one-autocomplete",
+      "alternative": "groupselectone--ml-select"
+     }
+    ],
+    "taskTimeline": [
+     {
+      "role": "historyTimeline",
+      "preferred": "groupviewdata--ml-timeline-view",
+      "alternative": "groupviewdata--ml-vertical-record-list"
+     }
+    ]
+   }
+  }
+ },
+ "page11Text": {
+  "desktop": "/// <mls fileReference=\"_102047_/l2/tarefas/web/desktop/page11/task.defs.ts\" enhancement=\"_blank\"/>\n\nexport const definition = {\n  \"template\": {\n    \"category\": \"_102020_/l4/collabux/templates/entityRecordManagement/page21.md\",\n    \"experience\": \"focusedRecordForm\"\n  },\n  \"intent\": \"Open one task from my tasks or the follow-up and show what is needed to understand and act on it: its fields and situation, the checklist results, the fields to edit, the lifecycle actions the role allows, and the history of situation changes.\",\n  \"sections\": [\n    {\n      \"id\": \"taskOverview\",\n      \"priority\": \"primary\",\n      \"purpose\": \"Show the task's identity and checklist state at a glance so the reader knows what the task is and where it stands.\",\n      \"organisms\": [\n        \"taskDetail\",\n        \"checklistSummary\"\n      ]\n    },\n    {\n      \"id\": \"taskWorkspace\",\n      \"priority\": \"main\",\n      \"purpose\": \"Let the reader edit the task fields and checklist and trigger the lifecycle transitions their role allows.\",\n      \"organisms\": [\n        \"taskEditor\",\n        \"taskActions\"\n      ]\n    },\n    {\n      \"id\": \"taskHistory\",\n      \"priority\": \"secondary\",\n      \"purpose\": \"Show the situation changes, notifications and reassignments over the life of the task.\",\n      \"organisms\": [\n        \"taskTimeline\"\n      ]\n    }\n  ],\n  \"organisms\": {\n    \"taskDetail\": {\n      \"kind\": \"detail\",\n      \"text\": \"The task with its title, description, priority, due date, list, responsible person, creator, labels, parent task, subtasks and situation; when it was returned, the reason\",\n      \"intents\": [\n        {\n          \"id\": \"openMyTasks\",\n          \"kind\": \"navigate\",\n          \"to\": \"my_tasks\"\n        },\n        {\n          \"id\": \"openFollowUp\",\n          \"kind\": \"navigate\",\n          \"to\": \"follow_up\"\n        },\n        {\n          \"id\": \"openRelatedTask\",\n          \"kind\": \"navigate\",\n          \"to\": \"task\"\n        }\n      ]\n    },\n    \"checklistSummary\": {\n      \"kind\": \"summary\",\n      \"text\": \"How many checklist items passed, failed and were not tested, and who acts now\",\n      \"intents\": []\n    },\n    \"taskEditor\": {\n      \"kind\": \"form\",\n      \"text\": \"Write or edit the task fields and its checklist items without changing its situation; set the result and note of each item while the task is in progress\",\n      \"intents\": [\n        {\n          \"id\": \"saveTaskFields\",\n          \"kind\": \"submit\"\n        },\n        {\n          \"id\": \"saveChecklistResult\",\n          \"kind\": \"submit\"\n        }\n      ]\n    },\n    \"taskActions\": {\n      \"kind\": \"actions\",\n      \"text\": \"Start, send to review, accept or return with a reason, reassign the responsible person, or cancel, as my role on this task allows\",\n      \"intents\": [\n        {\n          \"id\": \"startTask\",\n          \"kind\": \"submit\"\n        },\n        {\n          \"id\": \"sendToReview\",\n          \"kind\": \"submit\"\n        },\n        {\n          \"id\": \"acceptTask\",\n          \"kind\": \"submit\"\n        },\n        {\n          \"id\": \"returnTask\",\n          \"kind\": \"submit\"\n        },\n        {\n          \"id\": \"reassignResponsible\",\n          \"kind\": \"submit\"\n        },\n        {\n          \"id\": \"cancelTask\",\n          \"kind\": \"submit\"\n        }\n      ]\n    },\n    \"taskTimeline\": {\n      \"kind\": \"timeline\",\n      \"text\": \"Each change of situation, who was told and when, and reassignments of the task\",\n      \"intents\": []\n    }\n  },\n  \"molecules\": {\n    \"taskDetail\": [\n      {\n        \"role\": \"taskIdentityCard\",\n        \"preferred\": \"groupviewcard--ml-view-card-horizontal\",\n        \"alternative\": \"groupviewcard--ml-vertical-card\"\n      },\n      {\n        \"role\": \"taskFieldSections\",\n        \"preferred\": \"groupexpandcontent--ml-collapsible-panel\",\n        \"alternative\": \"groupexpandcontent--ml-accordion\"\n      }\n    ],\n    \"checklistSummary\": [\n      {\n        \"role\": \"checklistCounts\",\n        \"preferred\": \"groupviewmetric--ml-metric-card\",\n        \"alternative\": \"groupviewmetric--ml-metric-big-number\"\n      }\n    ],\n    \"taskEditor\": [\n      {\n        \"role\": \"titleInput\",\n        \"preferred\": \"groupentertext--ml-enter-text\",\n        \"alternative\": \"groupentertext--ml-floating-text-input\"\n      },\n      {\n        \"role\": \"descriptionInput\",\n        \"preferred\": \"groupentertext--ml-multiline-text\",\n        \"alternative\": \"groupentertext--ml-enter-text\"\n      },\n      {\n        \"role\": \"prioritySelect\",\n        \"preferred\": \"groupselectone--ml-segmented-control\",\n        \"alternative\": \"groupselectone--ml-select-dropdown\"\n      },\n      {\n        \"role\": \"dueDateInput\",\n        \"preferred\": \"groupenterdate--ml-date-picker\",\n        \"alternative\": \"groupenterdate--ml-compact-calendar\"\n      },\n      {\n        \"role\": \"listSelect\",\n        \"preferred\": \"groupselectone--ml-select\",\n        \"alternative\": \"groupselectone--ml-select-dropdown\"\n      },\n      {\n        \"role\": \"labelsInput\",\n        \"preferred\": \"groupentertext--ml-tag-input\",\n        \"alternative\": \"groupentertext--ml-enter-text\"\n      },\n      {\n        \"role\": \"checklistResultSelect\",\n        \"preferred\": \"groupselectone--ml-radio-group\",\n        \"alternative\": \"groupselectone--ml-segmented-control\"\n      },\n      {\n        \"role\": \"checklistNoteInput\",\n        \"preferred\": \"groupentertext--ml-multiline-text\",\n        \"alternative\": \"groupentertext--ml-enter-text\"\n      },\n      {\n        \"role\": \"saveButton\",\n        \"preferred\": \"grouptriggeraction--ml-button-standard\",\n        \"alternative\": \"grouptriggeraction--ml-button-group\"\n      }\n    ],\n    \"taskActions\": [\n      {\n        \"role\": \"lifecycleActions\",\n        \"preferred\": \"grouptriggeraction--ml-button-standard\",\n        \"alternative\": \"grouptriggeraction--ml-button-group\"\n      },\n      {\n        \"role\": \"returnReasonInput\",\n        \"preferred\": \"groupentertext--ml-multiline-text\",\n        \"alternative\": \"groupentertext--ml-enter-text\"\n      },\n      {\n        \"role\": \"reassignPersonSelect\",\n        \"preferred\": \"groupselectone--ml-select-one-autocomplete\",\n        \"alternative\": \"groupselectone--ml-select\"\n      }\n    ],\n    \"taskTimeline\": [\n      {\n        \"role\": \"historyTimeline\",\n        \"preferred\": \"groupviewdata--ml-timeline-view\",\n        \"alternative\": \"groupviewdata--ml-vertical-record-list\"\n      }\n    ]\n  }\n} as const;\n",
+  "mobile": "/// <mls fileReference=\"_102047_/l2/tarefas/web/mobile/page11/task.defs.ts\" enhancement=\"_blank\"/>\n\nexport const definition = {\n  \"template\": {\n    \"category\": \"_102020_/l4/collabux/templates/entityRecordManagement/page21.md\",\n    \"experience\": \"focusedRecordForm\"\n  },\n  \"intent\": \"Open one task on a fluid narrow screen around 390px wide (usable at 360px and 430px) and show, stacked top to bottom, the task's fields and situation, the allowed lifecycle actions, the checklist counts and edit form, and the history of situation changes.\",\n  \"sections\": [\n    {\n      \"id\": \"taskDetail\",\n      \"priority\": \"primary\",\n      \"purpose\": \"Show the task identity first in a fluid narrow layout so the reader knows what is open.\",\n      \"organisms\": [\n        \"taskDetail\"\n      ]\n    },\n    {\n      \"id\": \"taskActions\",\n      \"priority\": \"main\",\n      \"purpose\": \"Surface the allowed lifecycle actions early so the reader can act without scrolling far.\",\n      \"organisms\": [\n        \"taskActions\"\n      ]\n    },\n    {\n      \"id\": \"taskProgress\",\n      \"priority\": \"main\",\n      \"purpose\": \"Show the checklist counts and let the reader edit fields and checklist results in a fluid narrow layout.\",\n      \"organisms\": [\n        \"checklistSummary\",\n        \"taskEditor\"\n      ]\n    },\n    {\n      \"id\": \"taskHistory\",\n      \"priority\": \"secondary\",\n      \"purpose\": \"Show the situation changes and reassignments over time.\",\n      \"organisms\": [\n        \"taskTimeline\"\n      ]\n    }\n  ],\n  \"organisms\": {\n    \"taskDetail\": {\n      \"kind\": \"detail\",\n      \"text\": \"The task with its title, description, priority, due date, list, responsible person, creator, labels, parent task, subtasks and situation; when it was returned, the reason\",\n      \"intents\": [\n        {\n          \"id\": \"openMyTasks\",\n          \"kind\": \"navigate\",\n          \"to\": \"my_tasks\"\n        },\n        {\n          \"id\": \"openFollowUp\",\n          \"kind\": \"navigate\",\n          \"to\": \"follow_up\"\n        },\n        {\n          \"id\": \"openRelatedTask\",\n          \"kind\": \"navigate\",\n          \"to\": \"task\"\n        }\n      ]\n    },\n    \"checklistSummary\": {\n      \"kind\": \"summary\",\n      \"text\": \"How many checklist items passed, failed and were not tested, and who acts now\",\n      \"intents\": []\n    },\n    \"taskEditor\": {\n      \"kind\": \"form\",\n      \"text\": \"Write or edit the task fields and its checklist items without changing its situation; set the result and note of each item while the task is in progress\",\n      \"intents\": [\n        {\n          \"id\": \"saveTaskFields\",\n          \"kind\": \"submit\"\n        },\n        {\n          \"id\": \"saveChecklistResult\",\n          \"kind\": \"submit\"\n        }\n      ]\n    },\n    \"taskActions\": {\n      \"kind\": \"actions\",\n      \"text\": \"Start, send to review, accept or return with a reason, reassign the responsible person, or cancel, as my role on this task allows\",\n      \"intents\": [\n        {\n          \"id\": \"startTask\",\n          \"kind\": \"submit\"\n        },\n        {\n          \"id\": \"sendToReview\",\n          \"kind\": \"submit\"\n        },\n        {\n          \"id\": \"acceptTask\",\n          \"kind\": \"submit\"\n        },\n        {\n          \"id\": \"returnTask\",\n          \"kind\": \"submit\"\n        },\n        {\n          \"id\": \"reassignResponsible\",\n          \"kind\": \"submit\"\n        },\n        {\n          \"id\": \"cancelTask\",\n          \"kind\": \"submit\"\n        }\n      ]\n    },\n    \"taskTimeline\": {\n      \"kind\": \"timeline\",\n      \"text\": \"Each change of situation, who was told and when, and reassignments of the task\",\n      \"intents\": []\n    }\n  },\n  \"molecules\": {\n    \"taskDetail\": [\n      {\n        \"role\": \"taskIdentityCard\",\n        \"preferred\": \"groupviewcard--ml-view-card-horizontal\",\n        \"alternative\": \"groupviewcard--ml-vertical-card\"\n      },\n      {\n        \"role\": \"taskFieldSections\",\n        \"preferred\": \"groupexpandcontent--ml-collapsible-panel\",\n        \"alternative\": \"groupexpandcontent--ml-accordion\"\n      }\n    ],\n    \"checklistSummary\": [\n      {\n        \"role\": \"checklistCounts\",\n        \"preferred\": \"groupviewmetric--ml-metric-card\",\n        \"alternative\": \"groupviewmetric--ml-metric-big-number\"\n      }\n    ],\n    \"taskEditor\": [\n      {\n        \"role\": \"titleInput\",\n        \"preferred\": \"groupentertext--ml-enter-text\",\n        \"alternative\": \"groupentertext--ml-floating-text-input\"\n      },\n      {\n        \"role\": \"descriptionInput\",\n        \"preferred\": \"groupentertext--ml-multiline-text\",\n        \"alternative\": \"groupentertext--ml-enter-text\"\n      },\n      {\n        \"role\": \"prioritySelect\",\n        \"preferred\": \"groupselectone--ml-segmented-control\",\n        \"alternative\": \"groupselectone--ml-select-dropdown\"\n      },\n      {\n        \"role\": \"dueDateInput\",\n        \"preferred\": \"groupenterdate--ml-date-picker\",\n        \"alternative\": \"groupenterdate--ml-compact-calendar\"\n      },\n      {\n        \"role\": \"listSelect\",\n        \"preferred\": \"groupselectone--ml-select\",\n        \"alternative\": \"groupselectone--ml-select-dropdown\"\n      },\n      {\n        \"role\": \"labelsInput\",\n        \"preferred\": \"groupentertext--ml-tag-input\",\n        \"alternative\": \"groupentertext--ml-enter-text\"\n      },\n      {\n        \"role\": \"checklistResultSelect\",\n        \"preferred\": \"groupselectone--ml-radio-group\",\n        \"alternative\": \"groupselectone--ml-segmented-control\"\n      },\n      {\n        \"role\": \"checklistNoteInput\",\n        \"preferred\": \"groupentertext--ml-multiline-text\",\n        \"alternative\": \"groupentertext--ml-enter-text\"\n      },\n      {\n        \"role\": \"saveButton\",\n        \"preferred\": \"grouptriggeraction--ml-button-standard\",\n        \"alternative\": \"grouptriggeraction--ml-button-group\"\n      }\n    ],\n    \"taskActions\": [\n      {\n        \"role\": \"lifecycleActions\",\n        \"preferred\": \"grouptriggeraction--ml-button-standard\",\n        \"alternative\": \"grouptriggeraction--ml-button-group\"\n      },\n      {\n        \"role\": \"returnReasonInput\",\n        \"preferred\": \"groupentertext--ml-multiline-text\",\n        \"alternative\": \"groupentertext--ml-enter-text\"\n      },\n      {\n        \"role\": \"reassignPersonSelect\",\n        \"preferred\": \"groupselectone--ml-select-one-autocomplete\",\n        \"alternative\": \"groupselectone--ml-select\"\n      }\n    ],\n    \"taskTimeline\": [\n      {\n        \"role\": \"historyTimeline\",\n        \"preferred\": \"groupviewdata--ml-timeline-view\",\n        \"alternative\": \"groupviewdata--ml-vertical-record-list\"\n      }\n    ]\n  }\n} as const;\n"
+ },
+ "drafts": {
+  "desktop": {
+   "organisms": {
+    "taskDetail": {
+     "reads": [
+      "Tarefa.id",
+      "Tarefa.titulo",
+      "Tarefa.details.descricao",
+      "Tarefa.prioridade",
+      "Tarefa.dataVencimento",
+      "Tarefa.listaId",
+      "Tarefa.responsavelId",
+      "Tarefa.criadorId",
+      "Tarefa.details.etiquetas",
+      "Tarefa.tarefaPaiId",
+      "Tarefa.status",
+      "Tarefa.details.motivoDevolucao",
+      "Participante.details.identification.name"
+     ],
+     "edits": [],
+     "selects": "",
+     "submits": []
+    },
+    "checklistSummary": {
+     "reads": [
+      "Tarefa.details.itensAprovados",
+      "Tarefa.details.itensReprovados",
+      "Tarefa.details.itensNaoTestados",
+      "Tarefa.details.quemAgeAgora",
+      "Participante.details.identification.name"
+     ],
+     "edits": [],
+     "selects": "",
+     "submits": []
+    },
+    "taskEditor": {
+     "reads": [
+      "Tarefa.titulo",
+      "Tarefa.details.descricao",
+      "Tarefa.prioridade",
+      "Tarefa.dataVencimento",
+      "Tarefa.listaId",
+      "Tarefa.details.etiquetas",
+      "Tarefa.tarefaPaiId",
+      "ChecklistItem.id",
+      "ChecklistItem.texto",
+      "ChecklistItem.resultado",
+      "ChecklistItem.details.nota",
+      "ChecklistItem.details.ordem"
+     ],
+     "edits": [
+      "Tarefa.titulo",
+      "Tarefa.details.descricao",
+      "Tarefa.prioridade",
+      "Tarefa.dataVencimento",
+      "Tarefa.listaId",
+      "Tarefa.details.etiquetas",
+      "ChecklistItem.texto",
+      "ChecklistItem.resultado",
+      "ChecklistItem.details.nota"
+     ],
+     "selects": "",
+     "submits": [
+      {
+       "intentId": "saveTaskFields",
+       "write": "Tarefa.update"
+      },
+      {
+       "intentId": "saveChecklistResult",
+       "write": "ChecklistItem.update"
+      }
+     ]
+    },
+    "taskActions": {
+     "reads": [
+      "Tarefa.status",
+      "Tarefa.criadorId",
+      "Tarefa.responsavelId"
+     ],
+     "edits": [
+      "Tarefa.responsavelId",
+      "Tarefa.details.motivoDevolucao"
+     ],
+     "selects": "",
+     "submits": [
+      {
+       "intentId": "startTask",
+       "write": "Tarefa.iniciar"
+      },
+      {
+       "intentId": "sendToReview",
+       "write": "Tarefa.enviarRevisao"
+      },
+      {
+       "intentId": "acceptTask",
+       "write": "Tarefa.aceitar"
+      },
+      {
+       "intentId": "returnTask",
+       "write": "Tarefa.devolver"
+      },
+      {
+       "intentId": "reassignResponsible",
+       "write": "Tarefa.update+notifyPerson"
+      },
+      {
+       "intentId": "cancelTask",
+       "write": "Tarefa.cancelar+notifyPerson"
+      }
+     ]
+    },
+    "taskTimeline": {
+     "reads": [
+      "Tarefa.status",
+      "Tarefa.version",
+      "Tarefa.responsavelId",
+      "Tarefa.criadorId",
+      "Participante.details.identification.name"
+     ],
+     "edits": [],
+     "selects": "",
+     "submits": []
+    }
+   }
+  },
+  "mobile": {
+   "organisms": {
+    "taskDetail": {
+     "reads": [
+      "Tarefa.id",
+      "Tarefa.titulo",
+      "Tarefa.details.descricao",
+      "Tarefa.prioridade",
+      "Tarefa.dataVencimento",
+      "Tarefa.listaId",
+      "Tarefa.responsavelId",
+      "Tarefa.criadorId",
+      "Tarefa.details.etiquetas",
+      "Tarefa.tarefaPaiId",
+      "Tarefa.status",
+      "Tarefa.details.motivoDevolucao",
+      "Participante.details.identification.name"
+     ],
+     "edits": [],
+     "selects": "",
+     "submits": []
+    },
+    "checklistSummary": {
+     "reads": [
+      "Tarefa.details.itensAprovados",
+      "Tarefa.details.itensReprovados",
+      "Tarefa.details.itensNaoTestados",
+      "Tarefa.details.quemAgeAgora",
+      "Participante.details.identification.name"
+     ],
+     "edits": [],
+     "selects": "",
+     "submits": []
+    },
+    "taskEditor": {
+     "reads": [
+      "Tarefa.titulo",
+      "Tarefa.details.descricao",
+      "Tarefa.prioridade",
+      "Tarefa.dataVencimento",
+      "Tarefa.listaId",
+      "Tarefa.details.etiquetas",
+      "Tarefa.tarefaPaiId",
+      "ChecklistItem.id",
+      "ChecklistItem.texto",
+      "ChecklistItem.resultado",
+      "ChecklistItem.details.nota",
+      "ChecklistItem.details.ordem"
+     ],
+     "edits": [
+      "Tarefa.titulo",
+      "Tarefa.details.descricao",
+      "Tarefa.prioridade",
+      "Tarefa.dataVencimento",
+      "Tarefa.listaId",
+      "Tarefa.details.etiquetas",
+      "ChecklistItem.texto",
+      "ChecklistItem.resultado",
+      "ChecklistItem.details.nota"
+     ],
+     "selects": "",
+     "submits": [
+      {
+       "intentId": "saveTaskFields",
+       "write": "Tarefa.update"
+      },
+      {
+       "intentId": "saveChecklistResult",
+       "write": "ChecklistItem.update"
+      }
+     ]
+    },
+    "taskActions": {
+     "reads": [
+      "Tarefa.status",
+      "Tarefa.criadorId",
+      "Tarefa.responsavelId"
+     ],
+     "edits": [
+      "Tarefa.responsavelId",
+      "Tarefa.details.motivoDevolucao"
+     ],
+     "selects": "",
+     "submits": [
+      {
+       "intentId": "startTask",
+       "write": "Tarefa.iniciar"
+      },
+      {
+       "intentId": "sendToReview",
+       "write": "Tarefa.enviarRevisao"
+      },
+      {
+       "intentId": "acceptTask",
+       "write": "Tarefa.aceitar"
+      },
+      {
+       "intentId": "returnTask",
+       "write": "Tarefa.devolver"
+      },
+      {
+       "intentId": "reassignResponsible",
+       "write": "Tarefa.update+notifyPerson"
+      },
+      {
+       "intentId": "cancelTask",
+       "write": "Tarefa.cancelar+notifyPerson"
+      }
+     ]
+    },
+    "taskTimeline": {
+     "reads": [
+      "Tarefa.status",
+      "Tarefa.version",
+      "Tarefa.responsavelId",
+      "Tarefa.criadorId",
+      "Participante.details.identification.name"
+     ],
+     "edits": [],
+     "selects": "",
+     "submits": []
+    }
+   }
+  }
+ },
+ "draftText": {
+  "desktop": "{\"organisms\":{\"taskDetail\":{\"reads\":[\"Tarefa.id\",\"Tarefa.titulo\",\"Tarefa.details.descricao\",\"Tarefa.prioridade\",\"Tarefa.dataVencimento\",\"Tarefa.listaId\",\"Tarefa.responsavelId\",\"Tarefa.criadorId\",\"Tarefa.details.etiquetas\",\"Tarefa.tarefaPaiId\",\"Tarefa.status\",\"Tarefa.details.motivoDevolucao\",\"Participante.details.identification.name\"],\"edits\":[],\"selects\":\"\",\"submits\":[]},\"checklistSummary\":{\"reads\":[\"Tarefa.details.itensAprovados\",\"Tarefa.details.itensReprovados\",\"Tarefa.details.itensNaoTestados\",\"Tarefa.details.quemAgeAgora\",\"Participante.details.identification.name\"],\"edits\":[],\"selects\":\"\",\"submits\":[]},\"taskEditor\":{\"reads\":[\"Tarefa.titulo\",\"Tarefa.details.descricao\",\"Tarefa.prioridade\",\"Tarefa.dataVencimento\",\"Tarefa.listaId\",\"Tarefa.details.etiquetas\",\"Tarefa.tarefaPaiId\",\"ChecklistItem.id\",\"ChecklistItem.texto\",\"ChecklistItem.resultado\",\"ChecklistItem.details.nota\",\"ChecklistItem.details.ordem\"],\"edits\":[\"Tarefa.titulo\",\"Tarefa.details.descricao\",\"Tarefa.prioridade\",\"Tarefa.dataVencimento\",\"Tarefa.listaId\",\"Tarefa.details.etiquetas\",\"ChecklistItem.texto\",\"ChecklistItem.resultado\",\"ChecklistItem.details.nota\"],\"selects\":\"\",\"submits\":[{\"intentId\":\"saveTaskFields\",\"write\":\"Tarefa.update\"},{\"intentId\":\"saveChecklistResult\",\"write\":\"ChecklistItem.update\"}]},\"taskActions\":{\"reads\":[\"Tarefa.status\",\"Tarefa.criadorId\",\"Tarefa.responsavelId\"],\"edits\":[\"Tarefa.responsavelId\",\"Tarefa.details.motivoDevolucao\"],\"selects\":\"\",\"submits\":[{\"intentId\":\"startTask\",\"write\":\"Tarefa.iniciar\"},{\"intentId\":\"sendToReview\",\"write\":\"Tarefa.enviarRevisao\"},{\"intentId\":\"acceptTask\",\"write\":\"Tarefa.aceitar\"},{\"intentId\":\"returnTask\",\"write\":\"Tarefa.devolver\"},{\"intentId\":\"reassignResponsible\",\"write\":\"Tarefa.update+notifyPerson\"},{\"intentId\":\"cancelTask\",\"write\":\"Tarefa.cancelar+notifyPerson\"}]},\"taskTimeline\":{\"reads\":[\"Tarefa.status\",\"Tarefa.version\",\"Tarefa.responsavelId\",\"Tarefa.criadorId\",\"Participante.details.identification.name\"],\"edits\":[],\"selects\":\"\",\"submits\":[]}}}",
+  "mobile": "{\"organisms\":{\"taskDetail\":{\"reads\":[\"Tarefa.id\",\"Tarefa.titulo\",\"Tarefa.details.descricao\",\"Tarefa.prioridade\",\"Tarefa.dataVencimento\",\"Tarefa.listaId\",\"Tarefa.responsavelId\",\"Tarefa.criadorId\",\"Tarefa.details.etiquetas\",\"Tarefa.tarefaPaiId\",\"Tarefa.status\",\"Tarefa.details.motivoDevolucao\",\"Participante.details.identification.name\"],\"edits\":[],\"selects\":\"\",\"submits\":[]},\"checklistSummary\":{\"reads\":[\"Tarefa.details.itensAprovados\",\"Tarefa.details.itensReprovados\",\"Tarefa.details.itensNaoTestados\",\"Tarefa.details.quemAgeAgora\",\"Participante.details.identification.name\"],\"edits\":[],\"selects\":\"\",\"submits\":[]},\"taskEditor\":{\"reads\":[\"Tarefa.titulo\",\"Tarefa.details.descricao\",\"Tarefa.prioridade\",\"Tarefa.dataVencimento\",\"Tarefa.listaId\",\"Tarefa.details.etiquetas\",\"Tarefa.tarefaPaiId\",\"ChecklistItem.id\",\"ChecklistItem.texto\",\"ChecklistItem.resultado\",\"ChecklistItem.details.nota\",\"ChecklistItem.details.ordem\"],\"edits\":[\"Tarefa.titulo\",\"Tarefa.details.descricao\",\"Tarefa.prioridade\",\"Tarefa.dataVencimento\",\"Tarefa.listaId\",\"Tarefa.details.etiquetas\",\"ChecklistItem.texto\",\"ChecklistItem.resultado\",\"ChecklistItem.details.nota\"],\"selects\":\"\",\"submits\":[{\"intentId\":\"saveTaskFields\",\"write\":\"Tarefa.update\"},{\"intentId\":\"saveChecklistResult\",\"write\":\"ChecklistItem.update\"}]},\"taskActions\":{\"reads\":[\"Tarefa.status\",\"Tarefa.criadorId\",\"Tarefa.responsavelId\"],\"edits\":[\"Tarefa.responsavelId\",\"Tarefa.details.motivoDevolucao\"],\"selects\":\"\",\"submits\":[{\"intentId\":\"startTask\",\"write\":\"Tarefa.iniciar\"},{\"intentId\":\"sendToReview\",\"write\":\"Tarefa.enviarRevisao\"},{\"intentId\":\"acceptTask\",\"write\":\"Tarefa.aceitar\"},{\"intentId\":\"returnTask\",\"write\":\"Tarefa.devolver\"},{\"intentId\":\"reassignResponsible\",\"write\":\"Tarefa.update+notifyPerson\"},{\"intentId\":\"cancelTask\",\"write\":\"Tarefa.cancelar+notifyPerson\"}]},\"taskTimeline\":{\"reads\":[\"Tarefa.status\",\"Tarefa.version\",\"Tarefa.responsavelId\",\"Tarefa.criadorId\",\"Participante.details.identification.name\"],\"edits\":[],\"selects\":\"\",\"submits\":[]}}}"
+ },
+ "need": {
+  "pageId": "task",
+  "actors": [
+   "gestor",
+   "membroEquipe"
+  ],
+  "reads": [
+   {
+    "entity": "ChecklistItem",
+    "family": "tdm",
+    "scope": "organization",
+    "derived": [],
+    "from": [
+     "grant:gestorTarefas",
+     "grant:membroMinhasTarefas",
+     "journey:cancelOwnTask/cancelCreated",
+     "journey:cancelOwnTask/findToCancel",
+     "journey:cancelTask/cancelAny",
+     "journey:cancelTask/findTaskCancel",
+     "journey:createTask/fillTask",
+     "journey:editTask/findTaskEdit",
+     "journey:editTask/updateFields",
+     "journey:followAllTasks/openFollowUp",
+     "journey:followAllTasks/openOneTask",
+     "journey:followAllTasks/viewBoard",
+     "journey:followMyTasks/openMyTasks",
+     "journey:followMyTasks/viewTask",
+     "journey:reassignOwnTask/checkCurrentResponsible",
+     "journey:reassignOwnTask/findCreated",
+     "journey:reassignOwnTask/reassignCreated",
+     "journey:reassignTask/findTaskReassign",
+     "journey:reassignTask/reassignResponsible",
+     "journey:reviewTask/acceptTask",
+     "journey:reviewTask/checkResults",
+     "journey:reviewTask/openReview",
+     "journey:reviewTask/returnTask",
+     "journey:reworkReturnedTask/openReturned",
+     "journey:reworkReturnedTask/readReason",
+     "journey:reworkReturnedTask/resendReview",
+     "journey:reworkReturnedTask/updateResults",
+     "journey:workOnTask/inspectTask",
+     "journey:workOnTask/markChecklist",
+     "journey:workOnTask/openMyTask",
+     "journey:workOnTask/sendToReview",
+     "journey:workOnTask/startTask",
+     "relationship:ChecklistItem/checklistItemTarefa",
+     "relationship:Tarefa/checklistItemTarefa"
+    ]
+   },
+   {
+    "entity": "Participante",
+    "family": "mdm",
+    "scope": "organization",
+    "derived": [],
+    "from": [
+     "grant:gestorParticipantes",
+     "grant:membroParticipantes",
+     "journey:cancelOwnTask/cancelCreated",
+     "journey:cancelOwnTask/findToCancel",
+     "journey:cancelTask/cancelAny",
+     "journey:cancelTask/findTaskCancel",
+     "journey:createTask/fillTask",
+     "journey:editTask/findTaskEdit",
+     "journey:editTask/updateFields",
+     "journey:followAllTasks/openFollowUp",
+     "journey:followAllTasks/openOneTask",
+     "journey:followAllTasks/viewBoard",
+     "journey:followMyTasks/openMyTasks",
+     "journey:followMyTasks/viewTask",
+     "journey:reassignOwnTask/checkCurrentResponsible",
+     "journey:reassignOwnTask/findCreated",
+     "journey:reassignOwnTask/reassignCreated",
+     "journey:reassignTask/findTaskReassign",
+     "journey:reassignTask/reassignResponsible",
+     "journey:reviewTask/acceptTask",
+     "journey:reviewTask/checkResults",
+     "journey:reviewTask/openReview",
+     "journey:reviewTask/returnTask",
+     "journey:reworkReturnedTask/openReturned",
+     "journey:reworkReturnedTask/readReason",
+     "journey:reworkReturnedTask/resendReview",
+     "journey:reworkReturnedTask/updateResults",
+     "journey:workOnTask/inspectTask",
+     "journey:workOnTask/markChecklist",
+     "journey:workOnTask/openMyTask",
+     "journey:workOnTask/sendToReview",
+     "journey:workOnTask/startTask",
+     "relationship:Participante/tarefaCriador",
+     "relationship:Participante/tarefaResponsavel",
+     "relationship:Tarefa/tarefaCriador",
+     "relationship:Tarefa/tarefaResponsavel"
+    ]
+   },
+   {
+    "entity": "Tarefa",
+    "family": "tdm",
+    "scope": "organization",
+    "derived": [
+     "details.itensAprovados",
+     "details.itensNaoTestados",
+     "details.itensReprovados",
+     "details.quemAgeAgora",
+     "details.vencidaOuHoje"
+    ],
+    "from": [
+     "grant:gestorTarefas",
+     "grant:membroMinhasTarefas",
+     "journey:cancelOwnTask/cancelCreated",
+     "journey:cancelOwnTask/findToCancel",
+     "journey:cancelTask/cancelAny",
+     "journey:cancelTask/findTaskCancel",
+     "journey:createTask/fillTask",
+     "journey:editTask/findTaskEdit",
+     "journey:editTask/updateFields",
+     "journey:followAllTasks/openFollowUp",
+     "journey:followAllTasks/openOneTask",
+     "journey:followAllTasks/viewBoard",
+     "journey:followMyTasks/openMyTasks",
+     "journey:followMyTasks/viewTask",
+     "journey:reassignOwnTask/checkCurrentResponsible",
+     "journey:reassignOwnTask/findCreated",
+     "journey:reassignOwnTask/reassignCreated",
+     "journey:reassignTask/findTaskReassign",
+     "journey:reassignTask/reassignResponsible",
+     "journey:reviewTask/acceptTask",
+     "journey:reviewTask/checkResults",
+     "journey:reviewTask/openReview",
+     "journey:reviewTask/returnTask",
+     "journey:reworkReturnedTask/openReturned",
+     "journey:reworkReturnedTask/readReason",
+     "journey:reworkReturnedTask/resendReview",
+     "journey:reworkReturnedTask/updateResults",
+     "journey:workOnTask/inspectTask",
+     "journey:workOnTask/markChecklist",
+     "journey:workOnTask/openMyTask",
+     "journey:workOnTask/sendToReview",
+     "journey:workOnTask/startTask",
+     "relationship:ChecklistItem/checklistItemTarefa",
+     "relationship:Participante/tarefaCriador",
+     "relationship:Participante/tarefaResponsavel",
+     "relationship:Tarefa/checklistItemTarefa",
+     "relationship:Tarefa/tarefaCriador",
+     "relationship:Tarefa/tarefaResponsavel"
+    ]
+   }
+  ],
+  "writes": [
+   {
+    "entity": "ChecklistItem",
+    "operation": "update",
+    "transitionRef": "",
+    "from": [
+     "journey:reworkReturnedTask/updateResults",
+     "journey:workOnTask/markChecklist"
+    ]
+   },
+   {
+    "entity": "Tarefa",
+    "operation": "create",
+    "transitionRef": "",
+    "from": [
+     "journey:createTask/fillTask"
+    ]
+   },
+   {
+    "entity": "Tarefa",
+    "operation": "transition",
+    "transitionRef": "aceitar",
+    "from": [
+     "journey:reviewTask/acceptTask"
+    ]
+   },
+   {
+    "entity": "Tarefa",
+    "operation": "transition",
+    "transitionRef": "cancelar",
+    "from": [
+     "journey:reviewTask/decideReview"
+    ]
+   },
+   {
+    "entity": "Tarefa",
+    "operation": "transition",
+    "transitionRef": "cancelar",
+    "from": [
+     "journey:cancelOwnTask/cancelCreated",
+     "journey:cancelTask/cancelAny"
+    ],
+    "calls": [
+     "notifyPerson"
+    ]
+   },
+   {
+    "entity": "Tarefa",
+    "operation": "transition",
+    "transitionRef": "devolver",
+    "from": [
+     "journey:reviewTask/returnTask"
+    ]
+   },
+   {
+    "entity": "Tarefa",
+    "operation": "transition",
+    "transitionRef": "enviarRevisao",
+    "from": [
+     "journey:reworkReturnedTask/resendReview",
+     "journey:workOnTask/sendToReview"
+    ]
+   },
+   {
+    "entity": "Tarefa",
+    "operation": "transition",
+    "transitionRef": "iniciar",
+    "from": [
+     "journey:workOnTask/startTask"
+    ]
+   },
+   {
+    "entity": "Tarefa",
+    "operation": "update",
+    "transitionRef": "",
+    "from": [
+     "journey:editTask/updateFields"
+    ]
+   },
+   {
+    "entity": "Tarefa",
+    "operation": "update",
+    "transitionRef": "",
+    "from": [
+     "journey:reassignOwnTask/reassignCreated",
+     "journey:reassignTask/reassignResponsible"
+    ],
+    "calls": [
+     "notifyPerson"
+    ]
+   }
+  ]
+ },
+ "menu": {
+  "schemaVersion": "2026-09-20-p2-menu-v2.2",
+  "moduleName": "tarefas",
+  "userLanguage": "en",
+  "device": "web",
+  "tree": [
+   {
+    "id": "my_space",
+    "kind": "hub",
+    "label": "My work",
+    "context": "Participante",
+    "text": "Opens with you already selected as the participant, showing the tasks you are responsible for, the ones you created and what depends on you now.",
+    "children": [
+     {
+      "id": "my_tasks",
+      "kind": "page",
+      "label": "My tasks",
+      "organisms": [
+       {
+        "kind": "highlights",
+        "text": "My tasks due today or late, and the ones where I am the one who acts now"
+       },
+       {
+        "kind": "alerts",
+        "text": "The 8:00 notice with my open tasks due today or late; open each one from here"
+       },
+       {
+        "kind": "inbox",
+        "text": "What waits for me: tasks to start and send to review, tasks returned to me to rework, and tasks I created that are in review for me to accept or return"
+       },
+       {
+        "kind": "list",
+        "text": "Tasks I am responsible for and tasks I created, with list, priority, due date, situation and who acts now; an empty list and an error are shown apart"
+       },
+       {
+        "kind": "actions",
+        "text": "Create a new task with its checklist and choose the responsible person by name"
+       }
+      ],
+      "icon": "list-checks",
+      "action": "new"
+     }
+    ],
+    "action": "new"
+   },
+   {
+    "id": "task",
+    "kind": "page",
+    "label": "Task",
+    "organisms": [
+     {
+      "kind": "detail",
+      "text": "The task with its title, description, priority, due date, list, responsible person, creator, labels, parent task, subtasks and situation; when it was returned, the reason"
+     },
+     {
+      "kind": "summary",
+      "text": "How many checklist items passed, failed and were not tested, and who acts now"
+     },
+     {
+      "kind": "form",
+      "text": "Write or edit the task fields and its checklist items without changing its situation; set the result and note of each item while the task is in progress"
+     },
+     {
+      "kind": "actions",
+      "text": "Start, send to review, accept or return with a reason, reassign the responsible person, or cancel, as my role on this task allows"
+     },
+     {
+      "kind": "timeline",
+      "text": "Each change of situation, who was told and when, and reassignments of the task"
+     }
+    ],
+    "icon": "square-check",
+    "action": "new"
+   },
+   {
+    "id": "follow_up",
+    "kind": "page",
+    "label": "All tasks",
+    "organisms": [
+     {
+      "kind": "summary",
+      "text": "Tasks due today or late, who acts now on each task, and checklist items passed, failed and not tested"
+     },
+     {
+      "kind": "list",
+      "text": "Every task in a list or a board by situation, filtered by list, responsible person, creator, priority, due date and situation; an empty list and an error are shown apart"
+     },
+     {
+      "kind": "actions",
+      "text": "Open a task, reassign its responsible person or cancel it"
+     }
+    ],
+    "icon": "kanban",
+    "action": "new"
+   },
+   {
+    "id": "lists",
+    "kind": "page",
+    "label": "Lists",
+    "organisms": [
+     {
+      "kind": "list",
+      "text": "The lists that group tasks by project or area"
+     },
+     {
+      "kind": "form",
+      "text": "Create a list or edit its name"
+     }
+    ],
+    "icon": "folder-kanban",
+    "action": "new"
+   },
+   {
+    "id": "participants",
+    "kind": "page",
+    "label": "Participants",
+    "organisms": [
+     {
+      "kind": "list",
+      "text": "Organization users taking part, with whether each one accepts tasks and may create tasks"
+     },
+     {
+      "kind": "form",
+      "text": "Add a user of the organization and mark whether they accept tasks and may create tasks"
+     }
+    ],
+    "icon": "users",
+    "action": "new"
+   }
+  ],
+  "authorities": {
+   "actor:membroEquipe": [
+    "my_space",
+    "task"
+   ],
+   "actor:gestor": [
+    "follow_up",
+    "task",
+    "lists",
+    "participants"
+   ]
+  },
+  "meta": {
+   "journeys": {
+    "configureParticipants": [
+     "participants"
+    ],
+    "keepLists": [
+     "lists"
+    ],
+    "createTask": [
+     "my_tasks",
+     "task"
+    ],
+    "workOnTask": [
+     "my_tasks",
+     "task"
+    ],
+    "reworkReturnedTask": [
+     "my_tasks",
+     "task"
+    ],
+    "reviewTask": [
+     "my_tasks",
+     "task"
+    ],
+    "followMyTasks": [
+     "my_tasks",
+     "task"
+    ],
+    "dailyDueNotice": [
+     "my_tasks"
+    ],
+    "editTask": [
+     "my_tasks",
+     "task"
+    ],
+    "reassignOwnTask": [
+     "my_tasks",
+     "task"
+    ],
+    "cancelOwnTask": [
+     "my_tasks",
+     "task"
+    ],
+    "followAllTasks": [
+     "follow_up",
+     "task"
+    ],
+    "reassignTask": [
+     "follow_up",
+     "task"
+    ],
+    "cancelTask": [
+     "follow_up",
+     "task"
+    ]
+   },
+   "processes": {
+    "tarefa": [
+     "my_tasks",
+     "task",
+     "follow_up"
+    ],
+    "avisoDiario": [
+     "my_tasks"
+    ]
+   },
+   "records": {},
+   "placements": [
+    {
+     "journeyId": "configureParticipants",
+     "actorRef": "gestor",
+     "placement": "listWithAdd",
+     "pageId": "participants",
+     "reason": "The manager administers the participant list and adds users from it."
+    },
+    {
+     "journeyId": "keepLists",
+     "actorRef": "gestor",
+     "placement": "listWithAdd",
+     "pageId": "lists",
+     "reason": "Lists are a simple register the manager keeps, so the list has the add."
+    },
+    {
+     "journeyId": "createTask",
+     "actorRef": "membroEquipe",
+     "placement": "listWithAdd",
+     "pageId": "my_tasks",
+     "reason": "The member creates tasks from their own task list, where created tasks then appear."
+    },
+    {
+     "journeyId": "workOnTask",
+     "actorRef": "membroEquipe",
+     "placement": "screenAction",
+     "pageId": "task",
+     "reason": "Starting, marking the checklist and sending to review act on the task already open."
+    },
+    {
+     "journeyId": "reworkReturnedTask",
+     "actorRef": "membroEquipe",
+     "placement": "screenAction",
+     "pageId": "task",
+     "reason": "The returned task shows its reason and the member reworks and resends it there."
+    },
+    {
+     "journeyId": "reviewTask",
+     "actorRef": "membroEquipe",
+     "placement": "screenAction",
+     "pageId": "task",
+     "reason": "Accepting or returning acts on the task in review that the creator opened."
+    },
+    {
+     "journeyId": "followMyTasks",
+     "actorRef": "membroEquipe",
+     "placement": "menuItem",
+     "pageId": "my_tasks",
+     "reason": "My tasks is the member's own entry in the menu."
+    },
+    {
+     "journeyId": "dailyDueNotice",
+     "actorRef": "membroEquipe",
+     "placement": "screenAction",
+     "pageId": "my_tasks",
+     "reason": "The daily notice appears as an alert on the member's task screen."
+    },
+    {
+     "journeyId": "editTask",
+     "actorRef": "membroEquipe",
+     "placement": "screenAction",
+     "pageId": "task",
+     "reason": "Editing fields acts on the task already shown."
+    },
+    {
+     "journeyId": "reassignOwnTask",
+     "actorRef": "membroEquipe",
+     "placement": "screenAction",
+     "pageId": "task",
+     "reason": "The creator reassigns from the task screen showing the current responsible person."
+    },
+    {
+     "journeyId": "cancelOwnTask",
+     "actorRef": "membroEquipe",
+     "placement": "screenAction",
+     "pageId": "task",
+     "reason": "The creator cancels the task they have open."
+    },
+    {
+     "journeyId": "followAllTasks",
+     "actorRef": "gestor",
+     "placement": "menuItem",
+     "pageId": "follow_up",
+     "reason": "Following all tasks is the manager's own entry in the menu."
+    },
+    {
+     "journeyId": "reassignTask",
+     "actorRef": "gestor",
+     "placement": "screenAction",
+     "pageId": "follow_up",
+     "reason": "The manager reassigns a task picked from the follow-up list or board."
+    },
+    {
+     "journeyId": "cancelTask",
+     "actorRef": "gestor",
+     "placement": "screenAction",
+     "pageId": "follow_up",
+     "reason": "The manager cancels a task picked from the follow-up list or board."
+    }
+   ],
+   "removed": []
+  }
+ },
+ "entities": {
+  "Participante": {
+   "schemaVersion": "2026-09-17-ns5-ontology-v3.1",
+   "moduleName": "tarefas",
+   "entityId": "Participante",
+   "title": "Participant",
+   "description": "An organization user who signs in, chosen by the manager from the platform user list to take part in the task module. The module namespace keeps only whether the user accepts tasks and whether they may create tasks (both default to yes until the manager changes them). Never registered by the module and no personal data is asked.",
+   "displayField": "details.identification.name",
+   "relationships": {
+    "tarefasResponsavel": {
+     "relationshipId": "tarefaResponsavel",
+     "to": "Tarefa",
+     "via": "Tarefa.responsavelId",
+     "cardinality": "1:N",
+     "title": "Tasks this participant is responsible for",
+     "description": "Tasks where this participant is the one responsible person; only a participant who accepts tasks can be chosen.",
+     "mode": "fk",
+     "direction": "to",
+     "required": true
+    },
+    "tarefasCriadas": {
+     "relationshipId": "tarefaCriador",
+     "to": "Tarefa",
+     "via": "Tarefa.criadorId",
+     "cardinality": "1:N",
+     "title": "Tasks this participant created",
+     "description": "Tasks created by this participant, who is the creator reviewing them.",
+     "mode": "fk",
+     "direction": "to"
+    }
+   },
+   "capabilities": {
+    "locate.users": "Lists the organization users who already have a platform login, filtered by name, so the manager can choose who takes part on the participants screen.",
+    "read.byId": "Reads one participant or several at once by mdmId, to fill in the responsible person and the creator on task lists, the board and the task screen.",
+    "locate.byName": "Finds participants whose name contains the typed text, for the manager's participant search and the follow-up filters by responsible person and creator.",
+    "locate.byTag": "Finds every user carrying the tarefas.Participante role, to list the module's participants.",
+    "edit.moduleNamespace": "The manager adds a user as a participant and sets the marks 'accepts tasks' and 'may create tasks' in details.tarefas, without touching any platform field.",
+    "inactivate": "The manager takes a participant out of the module without deleting them; they can be reactivated later.",
+    "listLinks": "Shows on the participants screen the tasks a participant is responsible for and the ones they created.",
+    "statusHistory.read": "Shows the manager when a participant was activated or inactivated, and by whom.",
+    "audit": "Tells who changed a participant's marks and when, through the platform audit.",
+    "tarefas.listarResponsaveis": "Lists, in a visible list with a search by name, the active participants who accept tasks, so whoever creates or reassigns a task picks the responsible person by name and never by e-mail.",
+    "tarefas.verificarPodeCriar": "Checks that the signed-in person is a participant who may create tasks before the create action is offered on my tasks."
+   },
+   "rules": [
+    "rule-foreign-namespace-refused",
+    "rule-identity-never-in-namespace",
+    "rule-document-shape-validated",
+    "participanteMarcasPadraoSim",
+    "participanteEscolhaNaoSobrescrita",
+    "participanteEscolhidoNaoRegistrado",
+    "responsavelDeveAceitarTarefas",
+    "criarTarefaExigePodeCriar",
+    "gestorVemDoAcessoPlataforma"
+   ],
+   "kind": "role",
+   "subtype": "Person",
+   "roleTag": "tarefas.Participante",
+   "source": "/_102034_/l4/ontology/mdm.defs.ts",
+   "record": {
+    "fields": {
+     "id": {
+      "type": "uuid",
+      "required": true,
+      "indexed": true,
+      "derived": true,
+      "description": "mdmId; stable through promotion and merge."
+     },
+     "version": {
+      "type": "integer",
+      "required": true,
+      "derived": true,
+      "writePrecondition": true,
+      "description": "Bumped by the engine on every write; optimistic concurrency."
+     },
+     "details": {
+      "type": "object",
+      "required": true,
+      "description": "The organization user as the platform keeps it, plus what the task module knows about them.",
+      "fields": {
+       "identification": {
+        "type": "object",
+        "owner": "platform",
+        "fields": {
+         "subtype": {
+          "type": "enum",
+          "required": true,
+          "indexed": true,
+          "derived": true,
+          "values": [
+           {
+            "value": "Person",
+            "title": "Person"
+           }
+          ],
+          "description": "Always a person: a participant is an organization user.",
+          "title": "Subtype"
+         },
+         "name": {
+          "type": "string",
+          "required": true,
+          "indexed": true,
+          "maxLength": 200,
+          "description": "Name of the user, shown in the participant list and used to pick the responsible person by name, as one mentions someone in a conversation.",
+          "title": "Name"
+         },
+         "status": {
+          "type": "enum",
+          "required": true,
+          "indexed": true,
+          "derived": true,
+          "values": [
+           {
+            "value": "Active",
+            "title": "Active"
+           },
+           {
+            "value": "Inactive",
+            "title": "Inactive"
+           },
+           {
+            "value": "Merged",
+            "title": "Merged"
+           },
+           {
+            "value": "Blocked",
+            "title": "Blocked"
+           }
+          ],
+          "title": "Status",
+          "description": "Platform status of the user; only active users are offered as participants and responsible persons."
+         },
+         "tags": {
+          "type": "string",
+          "required": true,
+          "collection": true,
+          "derived": true,
+          "description": "Carries tarefas.Participante once the manager chooses the user to take part.",
+          "title": "Module roles"
+         },
+         "createdAt": {
+          "type": "string",
+          "required": true,
+          "indexed": true,
+          "derived": true,
+          "title": "Created at",
+          "description": "When the platform record was created."
+         },
+         "updatedAt": {
+          "type": "string",
+          "required": true,
+          "indexed": true,
+          "derived": true,
+          "title": "Updated at",
+          "description": "When the platform record last changed."
+         }
+        },
+        "description": "Platform identification of the organization user, read to show and find participants."
+       },
+       "base": {
+        "type": "object",
+        "owner": "platform",
+        "fields": {},
+        "description": "Platform base data; the task module uses none of it and asks for no personal data."
+       },
+       "person": {
+        "type": "object",
+        "owner": "platform",
+        "fields": {},
+        "description": "Platform person data; the task module uses none of it and asks for no personal data."
+       },
+       "general": {
+        "type": "object",
+        "owner": "organization",
+        "open": true,
+        "description": "Fields promoted by the organization; read only."
+       },
+       "tarefas": {
+        "type": "object",
+        "owner": "module",
+        "fields": {
+         "aceitaTarefas": {
+          "type": "boolean",
+          "title": "Accepts tasks",
+          "description": "Whether the user may be chosen as the responsible person of a task. While the manager has not set it, the user accepts tasks; a choice the manager made is never overwritten by the default."
+         },
+         "podeCriarTarefas": {
+          "type": "boolean",
+          "title": "May create tasks",
+          "description": "Whether the user may create tasks. While the manager has not set it, the user may create tasks; a choice the manager made is never overwritten by the default. Being a manager comes from the platform access, not from this mark."
+         }
+        },
+        "description": "What the task module knows about this user: whether they accept tasks and whether they may create tasks."
+       }
+      }
+     }
+    }
+   }
+  },
+  "Lista": {
+   "schemaVersion": "2026-09-17-ns5-ontology-v3.1",
+   "moduleName": "tarefas",
+   "entityId": "Lista",
+   "title": "List",
+   "description": "A simple register kept by the manager that groups tasks by project or area.",
+   "displayField": "nome",
+   "relationships": {
+    "tarefas": {
+     "relationshipId": "tarefaLista",
+     "to": "Tarefa",
+     "via": "Tarefa.listaId",
+     "cardinality": "1:N",
+     "title": "Tasks of this list",
+     "description": "The tasks grouped by this list; each task belongs to exactly one list.",
+     "mode": "fk",
+     "direction": "to",
+     "required": true
+    }
+   },
+   "capabilities": {
+    "read.byId": "Reads one list by its id when the manager opens it to edit, and when a task screen shows the list it belongs to.",
+    "locate.byColumn": "Lists the lists ordered by name, paged, on the manager's lists screen and as the options of the list filter and of the list field of a task.",
+    "locate.byText": "Finds lists whose name contains the typed text, for the search box of the lists screen and the list picker of a task.",
+    "count": "Counts the lists for the header of the lists screen, so an empty register is shown apart from an error.",
+    "create": "Writes a new list with its name and description when the manager registers a project or area.",
+    "update": "Changes the name or description of an existing list when the manager edits it.",
+    "uniqueKey": "Refuses a second list with the same name, so the manager does not register the same project or area twice.",
+    "listByForeignKey": "Lists the tasks that point at a list, so the manager's follow-up can be filtered by list."
+   },
+   "rules": [
+    "listaNomeUnico",
+    "listaMantidaPeloGestor"
+   ],
+   "kind": "entity",
+   "class": "supporting",
+   "storage": {
+    "target": "moduleDatabase",
+    "table": "tarefas_lista",
+    "kind": "relational"
+   },
+   "record": {
+    "fields": {
+     "id": {
+      "type": "uuid",
+      "required": true,
+      "derived": true,
+      "indexed": true,
+      "title": "Id"
+     },
+     "version": {
+      "type": "integer",
+      "required": true,
+      "derived": true
+     },
+     "nome": {
+      "type": "string",
+      "required": true,
+      "indexed": true,
+      "title": "Name",
+      "description": "Name of the list, the project or area that groups tasks. Used to sort, search and filter the follow-up.",
+      "maxLength": 120
+     },
+     "details": {
+      "type": "object",
+      "required": true,
+      "title": "Details",
+      "description": "Everything else about the list.",
+      "fields": {
+       "descricao": {
+        "type": "text",
+        "title": "Description",
+        "description": "Free text saying which project or area the list covers."
+       }
+      }
+     }
+    }
+   },
+   "uniqueKeys": [
+    [
+     "nome"
+    ]
+   ]
+  },
+  "Tarefa": {
+   "schemaVersion": "2026-09-17-ns5-ontology-v3.1",
+   "moduleName": "tarefas",
+   "entityId": "Tarefa",
+   "title": "Task",
+   "description": "A task with title, description, priority (low, medium, high), due date, list, labels, one responsible person, its creator (always a participant), an optional parent task, the last return reason and its situation (to do, in progress, in review, done, cancelled). Each task is one occurrence of the platform task process, with its own conversation in the cm; checklist counts (passed, failed, not tested) and who acts now are derived when read.",
+   "displayField": "titulo",
+   "relationships": {
+    "lista": {
+     "relationshipId": "tarefaLista",
+     "to": "Lista",
+     "via": "Tarefa.listaId",
+     "cardinality": "N:1",
+     "title": "List of the task",
+     "mode": "fk",
+     "required": true
+    },
+    "responsavel": {
+     "relationshipId": "tarefaResponsavel",
+     "to": "Participante",
+     "via": "Tarefa.responsavelId",
+     "cardinality": "N:1",
+     "title": "Responsible person",
+     "mode": "fk",
+     "required": true
+    },
+    "criador": {
+     "relationshipId": "tarefaCriador",
+     "to": "Participante",
+     "via": "Tarefa.criadorId",
+     "cardinality": "N:1",
+     "title": "Creator",
+     "mode": "fk",
+     "required": true
+    },
+    "tarefaPai": {
+     "relationshipId": "tarefaPai",
+     "to": "Tarefa",
+     "via": "Tarefa.tarefaPaiId",
+     "cardinality": "N:1",
+     "title": "Parent task",
+     "mode": "fk"
+    },
+    "itensChecklist": {
+     "relationshipId": "checklistItemTarefa",
+     "to": "ChecklistItem",
+     "via": "ChecklistItem.tarefaId",
+     "cardinality": "1:N",
+     "title": "Checklist items",
+     "mode": "fk",
+     "direction": "to",
+     "required": true
+    }
+   },
+   "capabilities": {
+    "read.byId": "Opens one task by its id from any list or notification, with its fields, situation, return reason and checklist counts; used by members, the manager and the task screen.",
+    "locate.byColumn": "Lists tasks filtered by list, responsible person, creator, priority, due date and situation, paged; feeds my tasks, the follow-up list and the board by situation, and the 8:00 notice of tasks due today or late.",
+    "locate.byText": "Finds tasks whose title contains the typed text, in the search box of my tasks and of the follow-up.",
+    "count": "Counts the tasks a filter matches, for the column totals of the board by situation and the headers of my tasks.",
+    "listByForeignKey": "Lists the subtasks of a parent task and the tasks of one list or one responsible person, shown on the task screen and in the follow-up.",
+    "create": "Writes a new task in to do, by a member allowed to create tasks, who is its creator, with its responsible person chosen by name among users who accept tasks; when the platform assistant creates a task for someone, it is created in that person's name with that person as creator. The task may be created with its checklist items in the same action, each item starting as not tested.",
+    "update": "Changes title, description, priority, due date, list and labels without touching the situation, by whoever sees the task; reassigns the responsible person only for the creator or the manager.",
+    "transition": "Moves the task between to do, in progress, in review, done and cancelled through start, send to review, accept, return and cancel, each guarded by who may do it.",
+    "transaction": "Writes the new task and its checklist items, each starting as not tested, all or nothing when a member creates a task with its test script in one action.",
+    "read.mdmRecord": "Reads the names of the responsible person and the creator behind the task columns, hydrating a whole list at once for my tasks and the follow-up.",
+    "tarefas.processoTarefa": "Runs each task as one occurrence of the platform task process with its own cm conversation: tells the responsible person on creation, tells whoever acts now at each change of situation and on reassignment.",
+    "tarefas.avisoDiario": "Every day at 8:00 sends each responsible person their open tasks due today or late, one notice per person, where a notice not finished for one person neither starts another for that person nor blocks the others."
+   },
+   "rules": [
+    "criadorPodeCriarTarefas",
+    "responsavelAceitaTarefas",
+    "criadorPessoaOuAgente",
+    "somenteResponsavelExecuta",
+    "somenteRevisorDecide",
+    "devolucaoExigeMotivo",
+    "edicaoNaoMudaSituacao",
+    "reatribuicaoSoCriadorOuGestor",
+    "cancelamentoSoCriadorOuGestor",
+    "checklistSoEmAndamento",
+    "avisoDiarioPorPessoa",
+    "membroVeResponsavelOuCriadas",
+    "contagemChecklist",
+    "quemAgeAgoraCalculado",
+    "tarefaVencidaOuHoje",
+    "avisoAquemAgeAgora",
+    "cincoSituacoes",
+    "prioridadeValores",
+    "assistenteCriaEmNomeDaPessoa",
+    "tarefaCriadaComChecklist"
+   ],
+   "kind": "entity",
+   "class": "core",
+   "storage": {
+    "target": "moduleDatabase",
+    "table": "tarefas_tarefa",
+    "kind": "relational"
+   },
+   "record": {
+    "fields": {
+     "id": {
+      "type": "uuid",
+      "required": true,
+      "derived": true,
+      "indexed": true,
+      "title": "Id"
+     },
+     "version": {
+      "type": "integer",
+      "required": true,
+      "derived": true
+     },
+     "titulo": {
+      "type": "string",
+      "required": true,
+      "indexed": true,
+      "title": "Title",
+      "description": "Short title of the task, shown in every list and on the board, and searched by text.",
+      "maxLength": 200
+     },
+     "status": {
+      "type": "enum",
+      "required": true,
+      "indexed": true,
+      "values": [
+       {
+        "value": "aFazer",
+        "title": "To do"
+       },
+       {
+        "value": "emAndamento",
+        "title": "In progress"
+       },
+       {
+        "value": "emRevisao",
+        "title": "In review"
+       },
+       {
+        "value": "concluida",
+        "title": "Done"
+       },
+       {
+        "value": "cancelada",
+        "title": "Cancelled"
+       }
+      ],
+      "title": "Situation",
+      "description": "Situation of the task; moved only by its transitions, never by editing the fields."
+     },
+     "prioridade": {
+      "type": "enum",
+      "required": true,
+      "indexed": true,
+      "values": [
+       {
+        "value": "low",
+        "title": "Low"
+       },
+       {
+        "value": "medium",
+        "title": "Medium"
+       },
+       {
+        "value": "high",
+        "title": "High"
+       }
+      ],
+      "title": "Priority",
+      "description": "Priority of the task, filtered and sorted in the follow-up."
+     },
+     "dataVencimento": {
+      "type": "date",
+      "required": true,
+      "indexed": true,
+      "title": "Due date",
+      "description": "Day the task is due; filtered in the follow-up and read by the 8:00 daily notice of tasks due today or late."
+     },
+     "listaId": {
+      "type": "record",
+      "required": true,
+      "indexed": true,
+      "to": [
+       "Lista"
+      ],
+      "title": "List",
+      "description": "The list (project or area) that groups the task."
+     },
+     "responsavelId": {
+      "type": "record",
+      "required": true,
+      "indexed": true,
+      "to": [
+       "Participante"
+      ],
+      "title": "Responsible person",
+      "description": "The one participant who accepts tasks and is responsible for this task, chosen by name; changed only by reassigning."
+     },
+     "criadorId": {
+      "type": "record",
+      "indexed": true,
+      "to": [
+       "Participante"
+      ],
+      "title": "Creator",
+      "description": "The participant who created the task, always a person; when the platform assistant creates a task for someone, that person is the creator. The creator reviews the task.",
+      "required": true
+     },
+     "tarefaPaiId": {
+      "type": "record",
+      "indexed": true,
+      "to": [
+       "Tarefa"
+      ],
+      "title": "Parent task",
+      "description": "The parent task when this task is a subtask; the parent lists its subtasks through it."
+     },
+     "details": {
+      "type": "object",
+      "required": true,
+      "title": "Task details",
+      "description": "Everything else about the task.",
+      "fields": {
+       "descricao": {
+        "type": "text",
+        "title": "Description",
+        "description": "Free description of what is to be done."
+       },
+       "etiquetas": {
+        "type": "string",
+        "collection": true,
+        "title": "Labels",
+        "description": "Free labels the creator or whoever sees the task puts on it.",
+        "maxLength": 40
+       },
+       "motivoDevolucao": {
+        "type": "text",
+        "title": "Return reason",
+        "description": "Reason given by the creator the last time the task was returned to in progress; the responsible person reads it to work on the task again."
+       },
+       "itensAprovados": {
+        "type": "integer",
+        "derived": true,
+        "title": "Items passed",
+        "description": "How many checklist items of this task are marked as passed."
+       },
+       "itensReprovados": {
+        "type": "integer",
+        "derived": true,
+        "title": "Items failed",
+        "description": "How many checklist items of this task are marked as failed."
+       },
+       "itensNaoTestados": {
+        "type": "integer",
+        "derived": true,
+        "title": "Items not tested",
+        "description": "How many checklist items of this task are still not tested."
+       },
+       "quemAgeAgora": {
+        "type": "record",
+        "derived": true,
+        "title": "Who acts now",
+        "description": "The person the task depends on now: the responsible person while it is to do or in progress; the creator while it is in review; nobody when done or cancelled."
+       },
+       "vencidaOuHoje": {
+        "type": "boolean",
+        "derived": true,
+        "title": "Due today or late",
+        "description": "Open (to do, in progress or in review) and with the due date today or before today."
+       }
+      }
+     }
+    }
+   },
+   "lifecycleStates": [
+    {
+     "state": "aFazer",
+     "reachedBy": "actor"
+    },
+    {
+     "state": "emAndamento",
+     "reachedBy": "actor"
+    },
+    {
+     "state": "emRevisao",
+     "reachedBy": "actor"
+    },
+    {
+     "state": "concluida",
+     "reachedBy": "actor"
+    },
+    {
+     "state": "cancelada",
+     "reachedBy": "actor"
+    }
+   ],
+   "transitions": [
+    {
+     "transitionId": "iniciar",
+     "from": [
+      "aFazer"
+     ],
+     "to": "emAndamento",
+     "by": [
+      "membroEquipe"
+     ],
+     "description": "The responsible person starts the task.",
+     "payload": [],
+     "ruleRefs": [
+      "somenteResponsavelExecuta"
+     ]
+    },
+    {
+     "transitionId": "enviarRevisao",
+     "from": [
+      "emAndamento"
+     ],
+     "to": "emRevisao",
+     "by": [
+      "membroEquipe"
+     ],
+     "description": "The responsible person sends the task to review; the creator is told.",
+     "payload": [],
+     "ruleRefs": [
+      "somenteResponsavelExecuta"
+     ]
+    },
+    {
+     "transitionId": "aceitar",
+     "from": [
+      "emRevisao"
+     ],
+     "to": "concluida",
+     "by": [
+      "membroEquipe",
+      "gestor"
+     ],
+     "description": "The creator, reviewing the task in review, accepts it and it becomes done.",
+     "payload": [],
+     "ruleRefs": [
+      "somenteRevisorDecide"
+     ]
+    },
+    {
+     "transitionId": "devolver",
+     "from": [
+      "emRevisao"
+     ],
+     "to": "emAndamento",
+     "by": [
+      "membroEquipe",
+      "gestor"
+     ],
+     "description": "The creator, reviewing the task in review, returns it with the reason; it goes back to in progress and the responsible person is told.",
+     "payload": [
+      "details.motivoDevolucao"
+     ],
+     "ruleRefs": [
+      "somenteRevisorDecide",
+      "devolucaoExigeMotivo"
+     ]
+    },
+    {
+     "transitionId": "cancelar",
+     "from": [
+      "aFazer",
+      "emAndamento",
+      "emRevisao"
+     ],
+     "to": "cancelada",
+     "by": [
+      "membroEquipe",
+      "gestor"
+     ],
+     "description": "The creator or the manager cancels the task and the responsible person is told.",
+     "payload": [],
+     "ruleRefs": [
+      "cancelamentoSoCriadorOuGestor"
+     ]
+    }
+   ]
+  },
+  "ChecklistItem": {
+   "schemaVersion": "2026-09-17-ns5-ontology-v3.1",
+   "moduleName": "tarefas",
+   "entityId": "ChecklistItem",
+   "title": "Checklist item",
+   "description": "One step of the checklist of a task, with its text and a result (not tested, passed, failed) and a note; a new item is not tested, and the responsible person sets the result while the task is in progress.",
+   "displayField": "texto",
+   "relationships": {
+    "tarefa": {
+     "relationshipId": "checklistItemTarefa",
+     "to": "Tarefa",
+     "via": "ChecklistItem.tarefaId",
+     "cardinality": "N:1",
+     "title": "Task of the item",
+     "description": "Each checklist item belongs to one task.",
+     "mode": "fk",
+     "required": true
+    }
+   },
+   "capabilities": {
+    "read.byId": "Reads one checklist item by its id when the member opens it to mark its result and note.",
+    "listByForeignKey": "Lists the checklist items of a task by its task key, so the task screen, the responsible person and the reviewer see the whole checklist.",
+    "locate.byColumn": "Lists the items of a task filtered by result (for example only the failed ones) so the reviewer and the responsible person find what to fix.",
+    "count": "Counts the items of a task by result, giving the task screen how many passed, failed and were not tested.",
+    "create": "Writes a new checklist item, always as not tested, when the creator writes the steps of the test script on the task.",
+    "update": "Changes the result and note of an item, done by the responsible person while the task is in progress, or the text of an item by whoever sees the task.",
+    "delete": "Removes a checklist item that the creator wrote by mistake, from the task screen.",
+    "transaction": "Writes the task and its first checklist items all or nothing when the member creates a task with its test script."
+   },
+   "rules": [
+    "checklistItemStartsNotTested",
+    "checklistResultOnlyInProgress",
+    "checklistResultByResponsible"
+   ],
+   "kind": "entity",
+   "class": "supporting",
+   "storage": {
+    "target": "moduleDatabase",
+    "table": "tarefas_checklistitem",
+    "kind": "relational"
+   },
+   "record": {
+    "fields": {
+     "id": {
+      "type": "uuid",
+      "required": true,
+      "derived": true,
+      "indexed": true,
+      "title": "Id"
+     },
+     "version": {
+      "type": "integer",
+      "required": true,
+      "derived": true
+     },
+     "tarefaId": {
+      "type": "record",
+      "required": true,
+      "indexed": true,
+      "to": [
+       "Tarefa"
+      ],
+      "title": "Task",
+      "description": "The task this checklist item belongs to; the task screen lists its items through this key."
+     },
+     "texto": {
+      "type": "string",
+      "required": true,
+      "indexed": true,
+      "title": "Text",
+      "description": "The step of the test script or the item to check, as the creator of the task wrote it.",
+      "maxLength": 500
+     },
+     "resultado": {
+      "type": "enum",
+      "required": true,
+      "indexed": true,
+      "values": [
+       {
+        "value": "notTested",
+        "title": "Not tested"
+       },
+       {
+        "value": "passed",
+        "title": "Passed"
+       },
+       {
+        "value": "failed",
+        "title": "Failed"
+       }
+      ],
+      "title": "Result",
+      "description": "Result of the item set by the responsible person while the task is in progress; a new item is not tested. Indexed so the task screen counts how many passed, failed and were not tested."
+     },
+     "details": {
+      "type": "object",
+      "required": true,
+      "title": "Details",
+      "description": "Everything else about the checklist item.",
+      "fields": {
+       "nota": {
+        "type": "text",
+        "title": "Note",
+        "description": "Note of the responsible person on the result of this item; the evidence itself is posted as messages in the conversation of the task.",
+        "maxLength": 2000
+       },
+       "ordem": {
+        "type": "integer",
+        "title": "Order",
+        "description": "Position of the step in the checklist, as the creator wrote the test script.",
+        "min": 0
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "grants": [
+  {
+   "grantId": "gestorParticipantes",
+   "actorRef": "gestor",
+   "title": "Manage participants",
+   "description": "The manager chooses organization users to take part and marks whether each one accepts tasks and may create tasks.",
+   "entityRefs": [
+    "Participante"
+   ],
+   "dataScope": {
+    "mode": "organization",
+    "description": "Every organization user chosen or available to take part in the task module."
+   },
+   "disclosure": {
+    "mode": "fieldsOnly",
+    "description": "Name, platform status and the task marks; no personal base data.",
+    "allowedFields": [
+     "Participante.details.identification",
+     "Participante.details.tarefas"
+    ]
+   }
+  },
+  {
+   "grantId": "gestorListas",
+   "actorRef": "gestor",
+   "title": "Keep task lists",
+   "description": "The manager registers and edits the lists that group tasks by project or area.",
+   "entityRefs": [
+    "Lista"
+   ],
+   "dataScope": {
+    "mode": "organization",
+    "description": "All lists of the organization."
+   },
+   "disclosure": {
+    "mode": "fullRecord",
+    "description": "The whole list record."
+   }
+  },
+  {
+   "grantId": "gestorTarefas",
+   "actorRef": "gestor",
+   "title": "Follow all tasks",
+   "description": "The manager follows every task and its checklist, reassigns and cancels tasks.",
+   "entityRefs": [
+    "Tarefa",
+    "ChecklistItem"
+   ],
+   "dataScope": {
+    "mode": "organization",
+    "description": "All tasks and checklist items of the organization."
+   },
+   "disclosure": {
+    "mode": "fullRecord",
+    "description": "Every field of tasks and checklist items, including counts and who acts now."
+   }
+  },
+  {
+   "grantId": "membroMinhasTarefas",
+   "actorRef": "membroEquipe",
+   "title": "My tasks",
+   "description": "The member sees, works on, edits, reviews, reassigns and cancels the tasks they are responsible for or created, with their checklist.",
+   "entityRefs": [
+    "Tarefa",
+    "ChecklistItem"
+   ],
+   "dataScope": {
+    "mode": "own",
+    "description": "Tasks where the member is the responsible person or the creator, and the checklist items of those tasks.",
+    "anchorEntity": "Participante"
+   },
+   "disclosure": {
+    "mode": "fullRecord",
+    "description": "Every field of the task and its checklist items."
+   }
+  },
+  {
+   "grantId": "membroParticipantes",
+   "actorRef": "membroEquipe",
+   "title": "Pick a responsible person",
+   "description": "The member searches participants by name to choose the responsible person and sees the marks that allow them to accept or create tasks.",
+   "entityRefs": [
+    "Participante"
+   ],
+   "dataScope": {
+    "mode": "organization",
+    "description": "Participants of the task module offered by name."
+   },
+   "disclosure": {
+    "mode": "fieldsOnly",
+    "description": "Name, status and task marks only; no e-mail or personal data.",
+    "allowedFields": [
+     "Participante.details.identification.name",
+     "Participante.details.identification.status",
+     "Participante.details.tarefas.aceitaTarefas",
+     "Participante.details.tarefas.podeCriarTarefas"
+    ]
+   }
+  },
+  {
+   "grantId": "membroListas",
+   "actorRef": "membroEquipe",
+   "title": "Read task lists",
+   "description": "The member reads the lists to place a task in a project or area.",
+   "entityRefs": [
+    "Lista"
+   ],
+   "dataScope": {
+    "mode": "organization",
+    "description": "All lists of the organization."
+   },
+   "disclosure": {
+    "mode": "fullRecord",
+    "description": "Name and description of the list."
+   }
+  }
+ ],
+ "rules": {
+  "somenteResponsavelExecuta": "Only the responsible person of a task may start it and send it to review.",
+  "somenteRevisorDecide": "Only the creator of a task in review reviews it, either accepting it, which makes it done, or returning it with a reason, which takes it back to in progress.",
+  "devolucaoExigeMotivo": "Returning a task from review to in progress requires a reason, which the responsible person can read when working on it again.",
+  "cancelamentoSoCriadorOuGestor": "Only the creator of a task or the manager may cancel it, and only while it is to do, in progress or in review.",
+  "participanteMarcasPadraoSim": "A participant whose marks the manager has not yet set accepts tasks and may create tasks.",
+  "participanteEscolhaNaoSobrescrita": "A mark the manager has already set for a participant is never overwritten by the default.",
+  "participanteEscolhidoNaoRegistrado": "A participant is chosen by the manager among the existing users of the organization; the module registers nobody and asks for no personal data.",
+  "responsavelDeveAceitarTarefas": "The responsible person of a task, when created or reassigned, must be an active participant who accepts tasks, chosen by name and never by e-mail.",
+  "criarTarefaExigePodeCriar": "A person may create a task only when they are marked as allowed to create tasks.",
+  "gestorVemDoAcessoPlataforma": "Being a manager comes from the platform access, never from the participant marks.",
+  "listaNomeUnico": "Each list has a name that no other list of the module uses.",
+  "listaMantidaPeloGestor": "Only the manager creates and changes lists.",
+  "criadorPodeCriarTarefas": "The person kept as creator of a task must be a participant allowed to create tasks at the moment of creation.",
+  "responsavelAceitaTarefas": "A task has exactly one responsible person, who is a participant who accepts tasks.",
+  "criadorPessoaOuAgente": "A task has exactly one creator, who is always a participant.",
+  "edicaoNaoMudaSituacao": "Whoever sees a task may edit its fields, but editing never changes its situation or its responsible person.",
+  "reatribuicaoSoCriadorOuGestor": "Only the creator of a task or the manager may reassign it, and the new responsible person becomes who acts now and is told.",
+  "checklistSoEmAndamento": "The result and note of a checklist item can be set only while its task is in progress.",
+  "avisoDiarioPorPessoa": "Every day at 8:00 each responsible person receives their open tasks due today or late; a notice not finished for one person does not start another for that person and never blocks the others.",
+  "membroVeResponsavelOuCriadas": "A member sees the tasks they are responsible for, the ones they created and the ones that depend on them now, while the manager sees all tasks.",
+  "checklistItemStartsNotTested": "A new checklist item starts with the result not tested.",
+  "checklistResultOnlyInProgress": "A checklist item result may only change to passed, failed or not tested while its task is in progress.",
+  "checklistResultByResponsible": "Only the responsible person of the task sets the result and note of its checklist items.",
+  "contagemChecklist": "The task shows how many of its checklist items passed, failed and were not tested, counted from the results of its items.",
+  "quemAgeAgoraCalculado": "Who acts now on a task is the responsible person while it is to do or in progress, its creator while it is in review, and nobody when it is done or cancelled.",
+  "tarefaVencidaOuHoje": "A task is due today or late when it is to do, in progress or in review and its due date is today or before today.",
+  "avisoAquemAgeAgora": "When a task is created its responsible person is told, and at each change of situation whoever acts now is told.",
+  "cincoSituacoes": "A task is always in one of only five situations, to do, in progress, in review, done or cancelled, and a returned task goes back to in progress rather than to a situation of its own.",
+  "prioridadeValores": "The priority of a task is low, medium or high.",
+  "assistenteCriaEmNomeDaPessoa": "When the platform assistant creates a task for someone, it creates it in that person's name, and that person is its creator.",
+  "tarefaCriadaComChecklist": "A task may be created together with its checklist items in the same action, each item starting as not tested."
+ },
+ "journeys": [
+  {
+   "journeyId": "cancelOwnTask",
+   "business": {
+    "actorRef": "membroEquipe",
+    "title": "Cancel a task I created",
+    "goal": "Cancel a task the member created that is no longer needed.",
+    "icon": "circle-x",
+    "entry": {
+     "mode": "contextOrLookup"
+    },
+    "steps": [
+     {
+      "stepId": "findToCancel",
+      "kind": "locate",
+      "entity": "Tarefa",
+      "title": "Find created task",
+      "description": "The member opens a task they created.",
+      "icon": "search"
+     },
+     {
+      "stepId": "cancelCreated",
+      "kind": "act",
+      "entity": "Tarefa",
+      "effect": "transition",
+      "transitionRef": "cancelar",
+      "title": "Cancel task",
+      "description": "The member cancels the task and the responsible person is told.",
+      "icon": "circle-x"
+     }
+    ],
+    "outcome": {
+     "statement": "The task is cancelled.",
+     "evidence": [
+      "The task situation shows cancelled"
+     ]
+    }
+   }
+  },
+  {
+   "journeyId": "cancelTask",
+   "business": {
+    "actorRef": "gestor",
+    "title": "Cancel a task",
+    "goal": "Cancel any task that is no longer needed.",
+    "icon": "circle-x",
+    "entry": {
+     "mode": "contextOrLookup"
+    },
+    "steps": [
+     {
+      "stepId": "findTaskCancel",
+      "kind": "locate",
+      "entity": "Tarefa",
+      "title": "Find the task",
+      "description": "The manager opens the task from the follow-up.",
+      "icon": "search"
+     },
+     {
+      "stepId": "cancelAny",
+      "kind": "act",
+      "entity": "Tarefa",
+      "effect": "transition",
+      "transitionRef": "cancelar",
+      "title": "Cancel task",
+      "description": "The manager cancels the task and the responsible person is told.",
+      "icon": "circle-x"
+     }
+    ],
+    "outcome": {
+     "statement": "The task is cancelled.",
+     "evidence": [
+      "The task situation shows cancelled",
+      "The task appears in the cancelled column of the board"
+     ]
+    }
+   }
+  },
+  {
+   "journeyId": "createTask",
+   "business": {
+    "actorRef": "membroEquipe",
+    "title": "Create a task",
+    "goal": "Create a task with its checklist and assign it to a responsible person.",
+    "icon": "square-plus",
+    "entry": {
+     "mode": "coldStart"
+    },
+    "steps": [
+     {
+      "stepId": "fillTask",
+      "kind": "act",
+      "entity": "Tarefa",
+      "affects": [
+       "ChecklistItem"
+      ],
+      "effect": "create",
+      "title": "Create new task",
+      "description": "The member, allowed to create tasks, fills title, description, priority, due date, list, labels, optional parent task, picks the responsible person by name among users who accept tasks, and writes the steps of the test script as checklist items, each starting as not tested; the task and its checklist items are created in one action and the responsible person is told.",
+      "icon": "square-plus"
+     }
+    ],
+    "outcome": {
+     "statement": "The task exists in to do with its checklist and the responsible person has been told.",
+     "evidence": [
+      "The task appears in the creator's my tasks as created by them",
+      "The task appears in the responsible person's my tasks",
+      "Checklist shows all items as not tested"
+     ]
+    }
+   }
+  },
+  {
+   "journeyId": "editTask",
+   "business": {
+    "actorRef": "membroEquipe",
+    "title": "Edit task fields",
+    "goal": "Correct a task's fields without changing its situation.",
+    "icon": "pencil",
+    "entry": {
+     "mode": "contextOrLookup"
+    },
+    "steps": [
+     {
+      "stepId": "findTaskEdit",
+      "kind": "locate",
+      "entity": "Tarefa",
+      "title": "Find the task",
+      "description": "The member opens a task they can see, from context or from my tasks.",
+      "icon": "search"
+     },
+     {
+      "stepId": "updateFields",
+      "kind": "act",
+      "entity": "Tarefa",
+      "effect": "update",
+      "title": "Edit fields",
+      "description": "The member changes title, description, priority, due date, list, labels or checklist texts without changing the situation.",
+      "icon": "pencil"
+     }
+    ],
+    "outcome": {
+     "statement": "The task fields are updated and its situation is unchanged.",
+     "evidence": [
+      "The task screen shows the new values",
+      "The situation is the same as before"
+     ]
+    }
+   }
+  },
+  {
+   "journeyId": "followAllTasks",
+   "business": {
+    "actorRef": "gestor",
+    "title": "Follow all tasks",
+    "goal": "Follow every task by list, responsible, creator, priority, due date and situation in a list and a board.",
+    "icon": "kanban",
+    "entry": {
+     "mode": "coldStart"
+    },
+    "steps": [
+     {
+      "stepId": "openFollowUp",
+      "kind": "locate",
+      "entity": "Tarefa",
+      "title": "Open task follow-up",
+      "description": "The manager opens the follow-up and filters by list, responsible, creator, priority, due date and situation; empty and error are shown apart.",
+      "icon": "filter"
+     },
+     {
+      "stepId": "viewBoard",
+      "kind": "inspect",
+      "entity": "Tarefa",
+      "title": "View board by situation",
+      "description": "The manager switches between the list and the board grouped by situation.",
+      "icon": "kanban"
+     },
+     {
+      "stepId": "openOneTask",
+      "kind": "inspect",
+      "entity": "Tarefa",
+      "title": "Open a task",
+      "description": "The manager opens a task with its fields, subtasks, checklist counts and situation.",
+      "icon": "eye"
+     }
+    ],
+    "outcome": {
+     "statement": "The manager sees the state of all tasks of the team.",
+     "evidence": [
+      "The list and the board show tasks matching the filters",
+      "Each column of the board corresponds to one situation"
+     ]
+    }
+   }
+  },
+  {
+   "journeyId": "followMyTasks",
+   "business": {
+    "actorRef": "membroEquipe",
+    "title": "Follow my tasks",
+    "goal": "See the tasks I am responsible for, the ones I created and what depends on me now.",
+    "icon": "list-todo",
+    "entry": {
+     "mode": "coldStart"
+    },
+    "steps": [
+     {
+      "stepId": "openMyTasks",
+      "kind": "locate",
+      "entity": "Tarefa",
+      "title": "Open my tasks",
+      "description": "The member opens my tasks, grouped by responsible, created and depends on me now; empty and error are shown apart.",
+      "icon": "list-todo"
+     },
+     {
+      "stepId": "viewTask",
+      "kind": "inspect",
+      "entity": "Tarefa",
+      "title": "Open a task",
+      "description": "The member opens a task with its fields, subtasks, checklist counts and situation.",
+      "icon": "eye"
+     }
+    ],
+    "outcome": {
+     "statement": "The member knows the state of their tasks and what needs their action.",
+     "evidence": [
+      "My tasks lists responsible, created and pending-on-me tasks",
+      "An empty list is shown differently from an error"
+     ]
+    }
+   }
+  },
+  {
+   "journeyId": "reassignOwnTask",
+   "business": {
+    "actorRef": "membroEquipe",
+    "title": "Reassign a task I created",
+    "goal": "Change the responsible person of a task the member created.",
+    "icon": "user-round-cog",
+    "entry": {
+     "mode": "contextOrLookup"
+    },
+    "steps": [
+     {
+      "stepId": "findCreated",
+      "kind": "locate",
+      "entity": "Tarefa",
+      "title": "Find created task",
+      "description": "The member opens a task they created.",
+      "icon": "search"
+     },
+     {
+      "stepId": "checkCurrentResponsible",
+      "kind": "inspect",
+      "entity": "Tarefa",
+      "title": "Check current responsible",
+      "description": "The member sees who is responsible now and the task situation before reassigning.",
+      "icon": "eye"
+     },
+     {
+      "stepId": "reassignCreated",
+      "kind": "act",
+      "entity": "Tarefa",
+      "effect": "update",
+      "title": "Choose new responsible",
+      "description": "The member picks a new responsible person by name among users who accept tasks; the new person becomes who acts now and is told.",
+      "icon": "user-round-cog"
+     }
+    ],
+    "outcome": {
+     "statement": "The task has a new responsible person who has been told.",
+     "evidence": [
+      "The task shows the new responsible person",
+      "The task appears in the new person's my tasks"
+     ]
+    }
+   }
+  },
+  {
+   "journeyId": "reassignTask",
+   "business": {
+    "actorRef": "gestor",
+    "title": "Reassign a task",
+    "goal": "Change the responsible person of any task.",
+    "icon": "user-round-cog",
+    "entry": {
+     "mode": "contextOrLookup"
+    },
+    "steps": [
+     {
+      "stepId": "findTaskReassign",
+      "kind": "locate",
+      "entity": "Tarefa",
+      "title": "Find the task",
+      "description": "The manager opens the task from the follow-up.",
+      "icon": "search"
+     },
+     {
+      "stepId": "reassignResponsible",
+      "kind": "act",
+      "entity": "Tarefa",
+      "effect": "update",
+      "title": "Choose new responsible",
+      "description": "The manager picks a new responsible person by name among users who accept tasks; the new person becomes who acts now and is told.",
+      "icon": "user-round-cog"
+     }
+    ],
+    "outcome": {
+     "statement": "The task has a new responsible person who has been told.",
+     "evidence": [
+      "The task shows the new responsible person",
+      "The new responsible person received a notification"
+     ]
+    }
+   }
+  },
+  {
+   "journeyId": "reviewTask",
+   "business": {
+    "actorRef": "membroEquipe",
+    "title": "Review a task I created",
+    "goal": "Accept or return a task in review that the member created; only the creator reviews it.",
+    "icon": "clipboard-check",
+    "entry": {
+     "mode": "fromNotification"
+    },
+    "steps": [
+     {
+      "stepId": "openReview",
+      "kind": "locate",
+      "entity": "Tarefa",
+      "title": "Open task in review",
+      "description": "The member opens the task in review from the notification or from what depends on them now.",
+      "icon": "inbox"
+     },
+     {
+      "stepId": "checkResults",
+      "kind": "inspect",
+      "entity": "Tarefa",
+      "title": "Check checklist results",
+      "description": "The member reads the checklist counts, notes and the evidence in the task conversation.",
+      "icon": "eye"
+     },
+     {
+      "stepId": "decideReview",
+      "kind": "decide",
+      "entity": "Tarefa",
+      "title": "Accept or return",
+      "description": "The member chooses to accept the task or return it with a reason.",
+      "icon": "git-branch"
+     },
+     {
+      "stepId": "acceptTask",
+      "kind": "act",
+      "entity": "Tarefa",
+      "effect": "transition",
+      "transitionRef": "aceitar",
+      "title": "Accept task",
+      "description": "The member accepts the task, which becomes done.",
+      "icon": "check",
+      "decisionRef": "decideReview"
+     },
+     {
+      "stepId": "returnTask",
+      "kind": "act",
+      "entity": "Tarefa",
+      "effect": "transition",
+      "transitionRef": "devolver",
+      "title": "Return with reason",
+      "description": "The member returns the task with the reason; it goes back to in progress and the responsible person is told.",
+      "icon": "undo-2",
+      "decisionRef": "decideReview"
+     }
+    ],
+    "outcome": {
+     "statement": "The task is either done or back in progress with a reason.",
+     "evidence": [
+      "The task situation shows done, or in progress with the return reason",
+      "The responsible person was notified of the result"
+     ]
+    }
+   }
+  },
+  {
+   "journeyId": "reworkReturnedTask",
+   "business": {
+    "actorRef": "membroEquipe",
+    "title": "Rework a returned task",
+    "goal": "See why a task was returned, fix it and send it back to review.",
+    "icon": "rotate-ccw",
+    "entry": {
+     "mode": "fromNotification"
+    },
+    "steps": [
+     {
+      "stepId": "openReturned",
+      "kind": "locate",
+      "entity": "Tarefa",
+      "title": "Open returned task",
+      "description": "The member opens the task returned to in progress from the notification or from what depends on them now.",
+      "icon": "inbox"
+     },
+     {
+      "stepId": "readReason",
+      "kind": "inspect",
+      "entity": "Tarefa",
+      "title": "Read return reason",
+      "description": "The member reads the reason given by the reviewer and the checklist results.",
+      "icon": "message-square"
+     },
+     {
+      "stepId": "updateResults",
+      "kind": "act",
+      "entity": "ChecklistItem",
+      "effect": "update",
+      "title": "Update checklist results",
+      "description": "The member updates the result and note of the items fixed.",
+      "icon": "list-checks"
+     },
+     {
+      "stepId": "resendReview",
+      "kind": "act",
+      "entity": "Tarefa",
+      "effect": "transition",
+      "transitionRef": "enviarRevisao",
+      "title": "Send to review again",
+      "description": "The member sends the task to review again and the reviewer is told.",
+      "icon": "send"
+     }
+    ],
+    "outcome": {
+     "statement": "The returned task is back in review after rework.",
+     "evidence": [
+      "The task situation shows in review",
+      "The updated checklist results are visible"
+     ]
+    }
+   }
+  },
+  {
+   "journeyId": "workOnTask",
+   "business": {
+    "actorRef": "membroEquipe",
+    "title": "Work on an assigned task",
+    "goal": "Start an assigned task, record the checklist results and send it to review.",
+    "icon": "play",
+    "entry": {
+     "mode": "fromNotification"
+    },
+    "steps": [
+     {
+      "stepId": "openMyTask",
+      "kind": "locate",
+      "entity": "Tarefa",
+      "title": "Find my task",
+      "description": "The member opens the task from the notification or from my tasks, among the tasks they are responsible for.",
+      "icon": "inbox"
+     },
+     {
+      "stepId": "inspectTask",
+      "kind": "inspect",
+      "entity": "Tarefa",
+      "title": "Review task details",
+      "description": "The member reads the fields, subtasks, checklist counts and, if returned, the return reason.",
+      "icon": "eye"
+     },
+     {
+      "stepId": "startTask",
+      "kind": "act",
+      "entity": "Tarefa",
+      "effect": "transition",
+      "transitionRef": "iniciar",
+      "title": "Start task",
+      "description": "The member starts the task, which moves from to do to in progress.",
+      "icon": "play"
+     },
+     {
+      "stepId": "markChecklist",
+      "kind": "act",
+      "entity": "ChecklistItem",
+      "effect": "update",
+      "title": "Mark checklist results",
+      "description": "While the task is in progress the member sets each item as passed or failed with a note, posting evidence as messages in the task conversation.",
+      "icon": "list-checks"
+     },
+     {
+      "stepId": "sendToReview",
+      "kind": "act",
+      "entity": "Tarefa",
+      "effect": "transition",
+      "transitionRef": "enviarRevisao",
+      "title": "Send to review",
+      "description": "The member sends the task to review; the creator is told.",
+      "icon": "send"
+     }
+    ],
+    "outcome": {
+     "statement": "The task is in review with its checklist results recorded.",
+     "evidence": [
+      "The task situation shows in review",
+      "The checklist shows how many items passed, failed and were not tested",
+      "The reviewer received a notification"
+     ]
+    }
+   }
+  }
+ ],
+ "external": {
+  "connections": [
+   {
+    "connectionId": "cm",
+    "operationId": "notifyPerson",
+    "direction": "call",
+    "usedBy": [
+     "tarefa.criarTarefa",
+     "tarefa.executarTarefa",
+     "tarefa.revisarTarefa",
+     "tarefa.retrabalharTarefa",
+     "reassignTask.reassignResponsible",
+     "reassignOwnTask.reassignCreated",
+     "cancelTask.cancelAny",
+     "cancelOwnTask.cancelCreated",
+     "avisoDiario.avisarVencidas"
+    ],
+    "description": "Tells a person, through the cm, about a task: the responsible person when the task is created, reassigned, returned or cancelled; the reviewer when it goes to review; and each responsible person at 8:00 with their open tasks due today or late.",
+    "entityRefs": [
+     "Tarefa"
+    ],
+    "effect": "read"
+   }
+  ],
+  "journeys": {
+   "configureParticipants": {
+    "schemaVersion": "2026-09-10-ns5-journey-v1",
+    "journeyId": "configureParticipants",
+    "business": {
+     "actorRef": "gestor",
+     "title": "Configure participants",
+     "goal": "Choose which organization users take part and mark whether each one accepts tasks and may create tasks.",
+     "icon": "users",
+     "entry": {
+      "mode": "coldStart"
+     },
+     "steps": [
+      {
+       "stepId": "openParticipants",
+       "kind": "locate",
+       "entity": "Participante",
+       "title": "Open participants",
+       "description": "The manager opens the participants screen and searches organization users by name.",
+       "icon": "search"
+      },
+      {
+       "stepId": "addParticipant",
+       "kind": "act",
+       "entity": "Participante",
+       "effect": "create",
+       "title": "Add participant",
+       "description": "The manager picks a user from the organization user list to take part; a new participant accepts tasks and may create tasks by default.",
+       "icon": "user-plus"
+      },
+      {
+       "stepId": "setMarks",
+       "kind": "act",
+       "entity": "Participante",
+       "effect": "update",
+       "title": "Set participant marks",
+       "description": "The manager marks whether the participant accepts tasks and whether they may create tasks; a choice already made is never overwritten by the default.",
+       "icon": "user-cog"
+      }
+     ],
+     "outcome": {
+      "statement": "The chosen users take part in the module with their marks set.",
+      "evidence": [
+       "The participant appears in the participants list",
+       "The accepts tasks and may create tasks marks show the manager's choice"
+      ]
+     }
+    }
+   },
+   "keepLists": {
+    "schemaVersion": "2026-09-10-ns5-journey-v1",
+    "journeyId": "keepLists",
+    "business": {
+     "actorRef": "gestor",
+     "title": "Keep task lists",
+     "goal": "Register and maintain the lists that group tasks by project or area.",
+     "icon": "list",
+     "entry": {
+      "mode": "coldStart"
+     },
+     "steps": [
+      {
+       "stepId": "openLists",
+       "kind": "locate",
+       "entity": "Lista",
+       "title": "Open lists",
+       "description": "The manager opens the lists screen.",
+       "icon": "list"
+      },
+      {
+       "stepId": "createList",
+       "kind": "act",
+       "entity": "Lista",
+       "effect": "create",
+       "title": "Create list",
+       "description": "The manager registers a new list for a project or area.",
+       "icon": "list-plus"
+      },
+      {
+       "stepId": "editList",
+       "kind": "act",
+       "entity": "Lista",
+       "effect": "update",
+       "title": "Edit list",
+       "description": "The manager changes the name or description of an existing list.",
+       "icon": "pencil"
+      }
+     ],
+     "outcome": {
+      "statement": "The lists available to group tasks are up to date.",
+      "evidence": [
+       "The new or edited list appears on the lists screen",
+       "The list can be chosen when creating a task"
+      ]
+     }
+    }
+   },
+   "createTask": {
+    "schemaVersion": "2026-09-10-ns5-journey-v1",
+    "journeyId": "createTask",
+    "business": {
+     "actorRef": "membroEquipe",
+     "title": "Create a task",
+     "goal": "Create a task with its checklist and assign it to a responsible person.",
+     "icon": "square-plus",
+     "entry": {
+      "mode": "coldStart"
+     },
+     "steps": [
+      {
+       "stepId": "fillTask",
+       "kind": "act",
+       "entity": "Tarefa",
+       "affects": [
+        "ChecklistItem"
+       ],
+       "effect": "create",
+       "title": "Create new task",
+       "description": "The member, allowed to create tasks, fills title, description, priority, due date, list, labels, optional parent task, picks the responsible person by name among users who accept tasks, and writes the steps of the test script as checklist items, each starting as not tested; the task and its checklist items are created in one action and the responsible person is told.",
+       "icon": "square-plus"
+      }
+     ],
+     "outcome": {
+      "statement": "The task exists in to do with its checklist and the responsible person has been told.",
+      "evidence": [
+       "The task appears in the creator's my tasks as created by them",
+       "The task appears in the responsible person's my tasks",
+       "Checklist shows all items as not tested"
+      ]
+     }
+    }
+   },
+   "workOnTask": {
+    "schemaVersion": "2026-09-10-ns5-journey-v1",
+    "journeyId": "workOnTask",
+    "business": {
+     "actorRef": "membroEquipe",
+     "title": "Work on an assigned task",
+     "goal": "Start an assigned task, record the checklist results and send it to review.",
+     "icon": "play",
+     "entry": {
+      "mode": "fromNotification"
+     },
+     "steps": [
+      {
+       "stepId": "openMyTask",
+       "kind": "locate",
+       "entity": "Tarefa",
+       "title": "Find my task",
+       "description": "The member opens the task from the notification or from my tasks, among the tasks they are responsible for.",
+       "icon": "inbox"
+      },
+      {
+       "stepId": "inspectTask",
+       "kind": "inspect",
+       "entity": "Tarefa",
+       "title": "Review task details",
+       "description": "The member reads the fields, subtasks, checklist counts and, if returned, the return reason.",
+       "icon": "eye"
+      },
+      {
+       "stepId": "startTask",
+       "kind": "act",
+       "entity": "Tarefa",
+       "effect": "transition",
+       "transitionRef": "iniciar",
+       "title": "Start task",
+       "description": "The member starts the task, which moves from to do to in progress.",
+       "icon": "play"
+      },
+      {
+       "stepId": "markChecklist",
+       "kind": "act",
+       "entity": "ChecklistItem",
+       "effect": "update",
+       "title": "Mark checklist results",
+       "description": "While the task is in progress the member sets each item as passed or failed with a note, posting evidence as messages in the task conversation.",
+       "icon": "list-checks"
+      },
+      {
+       "stepId": "sendToReview",
+       "kind": "act",
+       "entity": "Tarefa",
+       "effect": "transition",
+       "transitionRef": "enviarRevisao",
+       "title": "Send to review",
+       "description": "The member sends the task to review; the creator is told.",
+       "icon": "send"
+      }
+     ],
+     "outcome": {
+      "statement": "The task is in review with its checklist results recorded.",
+      "evidence": [
+       "The task situation shows in review",
+       "The checklist shows how many items passed, failed and were not tested",
+       "The reviewer received a notification"
+      ]
+     }
+    }
+   },
+   "reworkReturnedTask": {
+    "schemaVersion": "2026-09-10-ns5-journey-v1",
+    "journeyId": "reworkReturnedTask",
+    "business": {
+     "actorRef": "membroEquipe",
+     "title": "Rework a returned task",
+     "goal": "See why a task was returned, fix it and send it back to review.",
+     "icon": "rotate-ccw",
+     "entry": {
+      "mode": "fromNotification"
+     },
+     "steps": [
+      {
+       "stepId": "openReturned",
+       "kind": "locate",
+       "entity": "Tarefa",
+       "title": "Open returned task",
+       "description": "The member opens the task returned to in progress from the notification or from what depends on them now.",
+       "icon": "inbox"
+      },
+      {
+       "stepId": "readReason",
+       "kind": "inspect",
+       "entity": "Tarefa",
+       "title": "Read return reason",
+       "description": "The member reads the reason given by the reviewer and the checklist results.",
+       "icon": "message-square"
+      },
+      {
+       "stepId": "updateResults",
+       "kind": "act",
+       "entity": "ChecklistItem",
+       "effect": "update",
+       "title": "Update checklist results",
+       "description": "The member updates the result and note of the items fixed.",
+       "icon": "list-checks"
+      },
+      {
+       "stepId": "resendReview",
+       "kind": "act",
+       "entity": "Tarefa",
+       "effect": "transition",
+       "transitionRef": "enviarRevisao",
+       "title": "Send to review again",
+       "description": "The member sends the task to review again and the reviewer is told.",
+       "icon": "send"
+      }
+     ],
+     "outcome": {
+      "statement": "The returned task is back in review after rework.",
+      "evidence": [
+       "The task situation shows in review",
+       "The updated checklist results are visible"
+      ]
+     }
+    }
+   },
+   "reviewTask": {
+    "schemaVersion": "2026-09-10-ns5-journey-v1",
+    "journeyId": "reviewTask",
+    "business": {
+     "actorRef": "membroEquipe",
+     "title": "Review a task I created",
+     "goal": "Accept or return a task in review that the member created; only the creator reviews it.",
+     "icon": "clipboard-check",
+     "entry": {
+      "mode": "fromNotification"
+     },
+     "steps": [
+      {
+       "stepId": "openReview",
+       "kind": "locate",
+       "entity": "Tarefa",
+       "title": "Open task in review",
+       "description": "The member opens the task in review from the notification or from what depends on them now.",
+       "icon": "inbox"
+      },
+      {
+       "stepId": "checkResults",
+       "kind": "inspect",
+       "entity": "Tarefa",
+       "title": "Check checklist results",
+       "description": "The member reads the checklist counts, notes and the evidence in the task conversation.",
+       "icon": "eye"
+      },
+      {
+       "stepId": "decideReview",
+       "kind": "decide",
+       "entity": "Tarefa",
+       "title": "Accept or return",
+       "description": "The member chooses to accept the task or return it with a reason.",
+       "icon": "git-branch"
+      },
+      {
+       "stepId": "acceptTask",
+       "kind": "act",
+       "entity": "Tarefa",
+       "effect": "transition",
+       "transitionRef": "aceitar",
+       "title": "Accept task",
+       "description": "The member accepts the task, which becomes done.",
+       "icon": "check",
+       "decisionRef": "decideReview"
+      },
+      {
+       "stepId": "returnTask",
+       "kind": "act",
+       "entity": "Tarefa",
+       "effect": "transition",
+       "transitionRef": "devolver",
+       "title": "Return with reason",
+       "description": "The member returns the task with the reason; it goes back to in progress and the responsible person is told.",
+       "icon": "undo-2",
+       "decisionRef": "decideReview"
+      }
+     ],
+     "outcome": {
+      "statement": "The task is either done or back in progress with a reason.",
+      "evidence": [
+       "The task situation shows done, or in progress with the return reason",
+       "The responsible person was notified of the result"
+      ]
+     }
+    }
+   },
+   "followMyTasks": {
+    "schemaVersion": "2026-09-10-ns5-journey-v1",
+    "journeyId": "followMyTasks",
+    "business": {
+     "actorRef": "membroEquipe",
+     "title": "Follow my tasks",
+     "goal": "See the tasks I am responsible for, the ones I created and what depends on me now.",
+     "icon": "list-todo",
+     "entry": {
+      "mode": "coldStart"
+     },
+     "steps": [
+      {
+       "stepId": "openMyTasks",
+       "kind": "locate",
+       "entity": "Tarefa",
+       "title": "Open my tasks",
+       "description": "The member opens my tasks, grouped by responsible, created and depends on me now; empty and error are shown apart.",
+       "icon": "list-todo"
+      },
+      {
+       "stepId": "viewTask",
+       "kind": "inspect",
+       "entity": "Tarefa",
+       "title": "Open a task",
+       "description": "The member opens a task with its fields, subtasks, checklist counts and situation.",
+       "icon": "eye"
+      }
+     ],
+     "outcome": {
+      "statement": "The member knows the state of their tasks and what needs their action.",
+      "evidence": [
+       "My tasks lists responsible, created and pending-on-me tasks",
+       "An empty list is shown differently from an error"
+      ]
+     }
+    }
+   },
+   "dailyDueNotice": {
+    "schemaVersion": "2026-09-10-ns5-journey-v1",
+    "journeyId": "dailyDueNotice",
+    "business": {
+     "actorRef": "membroEquipe",
+     "title": "Check daily due tasks",
+     "goal": "See the open tasks due today or late from the 8:00 daily notice.",
+     "icon": "alarm-clock",
+     "entry": {
+      "mode": "fromNotification"
+     },
+     "steps": [
+      {
+       "stepId": "readNotice",
+       "kind": "locate",
+       "entity": "Tarefa",
+       "title": "Open daily notice",
+       "description": "The member opens the 8:00 notice listing their open tasks due today or late, each one leading to its task screen.",
+       "icon": "bell"
+      }
+     ],
+     "outcome": {
+      "statement": "The member knows which of their open tasks are due today or late.",
+      "evidence": [
+       "The notice lists the member's open tasks due today or late",
+       "Each listed task opens on the task screen"
+      ]
+     }
+    }
+   },
+   "editTask": {
+    "schemaVersion": "2026-09-10-ns5-journey-v1",
+    "journeyId": "editTask",
+    "business": {
+     "actorRef": "membroEquipe",
+     "title": "Edit task fields",
+     "goal": "Correct a task's fields without changing its situation.",
+     "icon": "pencil",
+     "entry": {
+      "mode": "contextOrLookup"
+     },
+     "steps": [
+      {
+       "stepId": "findTaskEdit",
+       "kind": "locate",
+       "entity": "Tarefa",
+       "title": "Find the task",
+       "description": "The member opens a task they can see, from context or from my tasks.",
+       "icon": "search"
+      },
+      {
+       "stepId": "updateFields",
+       "kind": "act",
+       "entity": "Tarefa",
+       "effect": "update",
+       "title": "Edit fields",
+       "description": "The member changes title, description, priority, due date, list, labels or checklist texts without changing the situation.",
+       "icon": "pencil"
+      }
+     ],
+     "outcome": {
+      "statement": "The task fields are updated and its situation is unchanged.",
+      "evidence": [
+       "The task screen shows the new values",
+       "The situation is the same as before"
+      ]
+     }
+    }
+   },
+   "reassignOwnTask": {
+    "schemaVersion": "2026-09-10-ns5-journey-v1",
+    "journeyId": "reassignOwnTask",
+    "business": {
+     "actorRef": "membroEquipe",
+     "title": "Reassign a task I created",
+     "goal": "Change the responsible person of a task the member created.",
+     "icon": "user-round-cog",
+     "entry": {
+      "mode": "contextOrLookup"
+     },
+     "steps": [
+      {
+       "stepId": "findCreated",
+       "kind": "locate",
+       "entity": "Tarefa",
+       "title": "Find created task",
+       "description": "The member opens a task they created.",
+       "icon": "search"
+      },
+      {
+       "stepId": "checkCurrentResponsible",
+       "kind": "inspect",
+       "entity": "Tarefa",
+       "title": "Check current responsible",
+       "description": "The member sees who is responsible now and the task situation before reassigning.",
+       "icon": "eye"
+      },
+      {
+       "stepId": "reassignCreated",
+       "kind": "act",
+       "entity": "Tarefa",
+       "effect": "update",
+       "title": "Choose new responsible",
+       "description": "The member picks a new responsible person by name among users who accept tasks; the new person becomes who acts now and is told.",
+       "icon": "user-round-cog"
+      }
+     ],
+     "outcome": {
+      "statement": "The task has a new responsible person who has been told.",
+      "evidence": [
+       "The task shows the new responsible person",
+       "The task appears in the new person's my tasks"
+      ]
+     }
+    }
+   },
+   "cancelOwnTask": {
+    "schemaVersion": "2026-09-10-ns5-journey-v1",
+    "journeyId": "cancelOwnTask",
+    "business": {
+     "actorRef": "membroEquipe",
+     "title": "Cancel a task I created",
+     "goal": "Cancel a task the member created that is no longer needed.",
+     "icon": "circle-x",
+     "entry": {
+      "mode": "contextOrLookup"
+     },
+     "steps": [
+      {
+       "stepId": "findToCancel",
+       "kind": "locate",
+       "entity": "Tarefa",
+       "title": "Find created task",
+       "description": "The member opens a task they created.",
+       "icon": "search"
+      },
+      {
+       "stepId": "cancelCreated",
+       "kind": "act",
+       "entity": "Tarefa",
+       "effect": "transition",
+       "transitionRef": "cancelar",
+       "title": "Cancel task",
+       "description": "The member cancels the task and the responsible person is told.",
+       "icon": "circle-x"
+      }
+     ],
+     "outcome": {
+      "statement": "The task is cancelled.",
+      "evidence": [
+       "The task situation shows cancelled"
+      ]
+     }
+    }
+   },
+   "followAllTasks": {
+    "schemaVersion": "2026-09-10-ns5-journey-v1",
+    "journeyId": "followAllTasks",
+    "business": {
+     "actorRef": "gestor",
+     "title": "Follow all tasks",
+     "goal": "Follow every task by list, responsible, creator, priority, due date and situation in a list and a board.",
+     "icon": "kanban",
+     "entry": {
+      "mode": "coldStart"
+     },
+     "steps": [
+      {
+       "stepId": "openFollowUp",
+       "kind": "locate",
+       "entity": "Tarefa",
+       "title": "Open task follow-up",
+       "description": "The manager opens the follow-up and filters by list, responsible, creator, priority, due date and situation; empty and error are shown apart.",
+       "icon": "filter"
+      },
+      {
+       "stepId": "viewBoard",
+       "kind": "inspect",
+       "entity": "Tarefa",
+       "title": "View board by situation",
+       "description": "The manager switches between the list and the board grouped by situation.",
+       "icon": "kanban"
+      },
+      {
+       "stepId": "openOneTask",
+       "kind": "inspect",
+       "entity": "Tarefa",
+       "title": "Open a task",
+       "description": "The manager opens a task with its fields, subtasks, checklist counts and situation.",
+       "icon": "eye"
+      }
+     ],
+     "outcome": {
+      "statement": "The manager sees the state of all tasks of the team.",
+      "evidence": [
+       "The list and the board show tasks matching the filters",
+       "Each column of the board corresponds to one situation"
+      ]
+     }
+    }
+   },
+   "reassignTask": {
+    "schemaVersion": "2026-09-10-ns5-journey-v1",
+    "journeyId": "reassignTask",
+    "business": {
+     "actorRef": "gestor",
+     "title": "Reassign a task",
+     "goal": "Change the responsible person of any task.",
+     "icon": "user-round-cog",
+     "entry": {
+      "mode": "contextOrLookup"
+     },
+     "steps": [
+      {
+       "stepId": "findTaskReassign",
+       "kind": "locate",
+       "entity": "Tarefa",
+       "title": "Find the task",
+       "description": "The manager opens the task from the follow-up.",
+       "icon": "search"
+      },
+      {
+       "stepId": "reassignResponsible",
+       "kind": "act",
+       "entity": "Tarefa",
+       "effect": "update",
+       "title": "Choose new responsible",
+       "description": "The manager picks a new responsible person by name among users who accept tasks; the new person becomes who acts now and is told.",
+       "icon": "user-round-cog"
+      }
+     ],
+     "outcome": {
+      "statement": "The task has a new responsible person who has been told.",
+      "evidence": [
+       "The task shows the new responsible person",
+       "The new responsible person received a notification"
+      ]
+     }
+    }
+   },
+   "cancelTask": {
+    "schemaVersion": "2026-09-10-ns5-journey-v1",
+    "journeyId": "cancelTask",
+    "business": {
+     "actorRef": "gestor",
+     "title": "Cancel a task",
+     "goal": "Cancel any task that is no longer needed.",
+     "icon": "circle-x",
+     "entry": {
+      "mode": "contextOrLookup"
+     },
+     "steps": [
+      {
+       "stepId": "findTaskCancel",
+       "kind": "locate",
+       "entity": "Tarefa",
+       "title": "Find the task",
+       "description": "The manager opens the task from the follow-up.",
+       "icon": "search"
+      },
+      {
+       "stepId": "cancelAny",
+       "kind": "act",
+       "entity": "Tarefa",
+       "effect": "transition",
+       "transitionRef": "cancelar",
+       "title": "Cancel task",
+       "description": "The manager cancels the task and the responsible person is told.",
+       "icon": "circle-x"
+      }
+     ],
+     "outcome": {
+      "statement": "The task is cancelled.",
+      "evidence": [
+       "The task situation shows cancelled",
+       "The task appears in the cancelled column of the board"
+      ]
+     }
+    }
+   }
+  },
+  "catalogs": {},
+  "catalogGaps": {}
+ },
+ "identity": {
+  "project": 102047,
+  "module": "tarefas"
+ },
+ "inputHash": "sha256:11eeca44b3fb699335d342df42dd9619236059915cf0765ccf76fbe470a588be",
+ "prompt": "Design the BFF of one page: the endpoints the page calls, as functions of the page, never one per organism or one\nper entity. Read the page intent, its sections, the organisms with their text and intents, what each organism reads,\nedits, selects and submits (page11Needs), the writes the plan allows, the journeys of the page, the L4 entities it\ntouches (fields, derived fields, transitions with payload, relationships, capabilities), the rule texts and the grants\nof the page actors.\n\nDecide how many endpoints there are, the shape of each output, paging, filters and names. Weigh what is best for the\napp: transfer and performance. Load what the page shows when it opens in one call, already in the shape the page uses:\na header with its lines, an indicator already computed, a list already filtered by the situation the intent names.\nFetch on demand what the person searches or selects. Page a list only when it can grow beyond what one screen needs.\nWhat an endpoint returns adds no limit, cut, filter, mask or replacement of text that the L4 does not ask for.\nA command returns the record it changed, in its new state, with its lines and totals. An indicator is computed in the\nendpoint: the output is the number, never a raw list for the page to sum.\n\nKinds and triggers:\n- qry runs onLoad or on interaction; cmd runs on a submit intent and its when is that intent id.\n- Every submit intent has exactly one cmd. Its writes is the write the page draft binds to that intent.\n- A cmd input carries what its write asks for: the transition payload; on create, the fields the page edits for that\n  entity and the required foreign key of the context; on update and transition, the id and the version when the entity declares them; for an entity of another system, the inputs of the connection operation.\n\nTypes and origins:\n- types are named shapes reused by several endpoints, such as a record with its lines. A field is a leaf: string,\n  number, boolean, a union of literals ('a' | 'b'), or the name of another type; add [] for a list. Nested shapes are\n  always a named type.\n- A type description says what the record is, never where or how the page uses it.\n- A leaf with a field origin keeps the field's place in the ontology: in a shape, the path relative to the shape's\n  root entity, nested as the ontology nests it; a field of another entity in the same shape sits under that entity's\n  name in lowerCamel. The code writes those names from the origin, and the field keeps its ontology type.\n- A list the page pages is marked paginated: the contract gives it as { items, page, pageSize, hasMore } and the\n  query takes page and pageSize, plus the filters and the search it needs. Do not invent another paging shape (no\n  total, no cursor). A list that is not paged stays a plain list.\n- Every value leaf names its origin: field with the one Entity.path it carries; aggregate with every Entity.path the\n  value is computed from; context for a value that comes from the URL or a selection and fills no stored field.\n- A leaf that names another type carries origin: null. A value leaf never carries null.\n- A cmd input leaf that fills a stored field uses field with that field's Entity.path, never context.\n- coverage lists every Entity.path the organisms read, with derived marking a field the server computes. Each one is\n  the origin of some output leaf, or is inside an aggregate; a derived field is no exception.\n- A literal union uses only values of that L4 enum.\n- Use only fields the page actors can see through their grants.\n\nrules lists, for each endpoint, the rules whose text binds what this endpoint does: what a command must refuse or\nrecord, what a query computes. Read the rule text, not the entity: a rule about cancelling does not apply to adding.\nA rule about what a screen shows never removes a field from the payload nor says the route omits ids: every field the contract needs is returned, and the screen decides what to show. Nor does it change what a command sends: a record the page picks from a list of another entity is sent as that record's id, a leaf with field origin `<Entity>.id` of the picked entity, never an opaque or context value.\n\njsdoc is written for the person and the model that implement the endpoint, in userLanguage:\n- purpose: what the function does for the page, not the organism text;\n- input: the meaning of each input;\n- processing: the filter, the composition, the computation and the rules it applies, by id and by what they demand;\n  a derived field is computed, never stored or recorded by the endpoint;\n- output: what comes back: which record, in which state, with what. Say what it is, never what the page does with it\n  (insert, replace, reload, redraw): that is the page's decision.\n\nbindings link the page to its endpoints; the shared and the contract are written from them by code:\n- organisms: for every organism that reads, one or more sources, one for each output key it shows, each as\n  <endpointId>.<output key>.\n- commands: for each command, the queries the page reloads after it. A command whose output already redraws a state does\n  not reload it; list a query only for what the output does not bring back.\n- selections: for every organism that selects, how the selected record is resolved: kind query with the endpoint that\n  loads it by id, or kind list with the <endpointId>.<output key> that already holds it.\n- updates: where an endpoint's output lands, as a source already listed in organisms, with the mode: replace (a search\n  replaces the list), append (the next page is added), upsert (a saved record is inserted or updated in place) or remove.\n  Every command and every interaction query has a destination: an update, a reload (commands) or an organism that reads\n  its own output.\n- journeys: for each journey step of the page (journeySteps), the organisms and the endpoints that serve it, or the page\n  it continues in (menuPages).\n\nWhen approved is present, the page is being redone: keep what still fits the inputs and change only what they changed.\nWhen repair is present, fix exactly the findings named in repair.diagnostic and keep the rest.\n",
+ "approved": null
+}

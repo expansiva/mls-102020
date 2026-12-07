@@ -1,0 +1,1399 @@
+{
+  "attempt": "1",
+  "model": "deepseek-v4-pro",
+  "promptChars": 52320,
+  "receivedAt": "2026-12-07T09:43:24.740Z",
+  "inputHash": "sha256:11eeca44b3fb699335d342df42dd9619236059915cf0765ccf76fbe470a588be",
+  "promptHash": "sha256:b17f72077bdb0b9b78fbb5a522885bff21db308ef3088fba3db9206e7c8e1e3b",
+  "raw": {
+    "type": "flexible",
+    "result": {
+      "toolName": "submitD2Bff",
+      "arguments": {
+        "types": [
+          {
+            "name": "ParticipantRef",
+            "fields": [
+              {
+                "name": "id",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Participante.id"
+                  ]
+                }
+              },
+              {
+                "name": "name",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Participante.details.identification.name"
+                  ]
+                }
+              }
+            ],
+            "description": "A participant identified by id and name."
+          },
+          {
+            "name": "ResponsiblePerson",
+            "fields": [
+              {
+                "name": "id",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.responsavelId"
+                  ]
+                }
+              },
+              {
+                "name": "name",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Participante.details.identification.name"
+                  ]
+                }
+              }
+            ],
+            "description": "The participant responsible for the task, by id and name."
+          },
+          {
+            "name": "CreatorPerson",
+            "fields": [
+              {
+                "name": "id",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.criadorId"
+                  ]
+                }
+              },
+              {
+                "name": "name",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Participante.details.identification.name"
+                  ]
+                }
+              }
+            ],
+            "description": "The participant who created the task, by id and name."
+          },
+          {
+            "name": "ActingPerson",
+            "fields": [
+              {
+                "name": "id",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.details.quemAgeAgora"
+                  ]
+                }
+              },
+              {
+                "name": "name",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Participante.details.identification.name"
+                  ]
+                }
+              }
+            ],
+            "description": "The participant the task depends on now, by id and name; absent when the task is done or cancelled."
+          },
+          {
+            "name": "TaskRecord",
+            "fields": [
+              {
+                "name": "id",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.id"
+                  ]
+                }
+              },
+              {
+                "name": "version",
+                "type": "number",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.version"
+                  ]
+                }
+              },
+              {
+                "name": "titulo",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.titulo"
+                  ]
+                }
+              },
+              {
+                "name": "descricao",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.details.descricao"
+                  ]
+                },
+                "optional": true
+              },
+              {
+                "name": "prioridade",
+                "type": "'low' | 'medium' | 'high'",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.prioridade"
+                  ]
+                }
+              },
+              {
+                "name": "dataVencimento",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.dataVencimento"
+                  ]
+                }
+              },
+              {
+                "name": "status",
+                "type": "'aFazer' | 'emAndamento' | 'emRevisao' | 'concluida' | 'cancelada'",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.status"
+                  ]
+                }
+              },
+              {
+                "name": "listaId",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.listaId"
+                  ]
+                }
+              },
+              {
+                "name": "responsavel",
+                "type": "ResponsiblePerson",
+                "origin": null
+              },
+              {
+                "name": "criador",
+                "type": "CreatorPerson",
+                "origin": null
+              },
+              {
+                "name": "tarefaPaiId",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.tarefaPaiId"
+                  ]
+                },
+                "optional": true
+              },
+              {
+                "name": "etiquetas",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.details.etiquetas"
+                  ]
+                },
+                "optional": true
+              },
+              {
+                "name": "motivoDevolucao",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.details.motivoDevolucao"
+                  ]
+                },
+                "optional": true
+              },
+              {
+                "name": "itensAprovados",
+                "type": "number",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.details.itensAprovados"
+                  ]
+                }
+              },
+              {
+                "name": "itensReprovados",
+                "type": "number",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.details.itensReprovados"
+                  ]
+                }
+              },
+              {
+                "name": "itensNaoTestados",
+                "type": "number",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.details.itensNaoTestados"
+                  ]
+                }
+              },
+              {
+                "name": "quemAgeAgora",
+                "type": "ActingPerson",
+                "origin": null,
+                "optional": true
+              }
+            ],
+            "description": "One task with its fields, the responsible person and creator by name, and the derived checklist counts and who acts now."
+          },
+          {
+            "name": "ChecklistItemRecord",
+            "fields": [
+              {
+                "name": "id",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "ChecklistItem.id"
+                  ]
+                }
+              },
+              {
+                "name": "version",
+                "type": "number",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "ChecklistItem.version"
+                  ]
+                }
+              },
+              {
+                "name": "texto",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "ChecklistItem.texto"
+                  ]
+                }
+              },
+              {
+                "name": "resultado",
+                "type": "'notTested' | 'passed' | 'failed'",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "ChecklistItem.resultado"
+                  ]
+                }
+              },
+              {
+                "name": "nota",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "ChecklistItem.details.nota"
+                  ]
+                },
+                "optional": true
+              },
+              {
+                "name": "ordem",
+                "type": "number",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "ChecklistItem.details.ordem"
+                  ]
+                },
+                "optional": true
+              }
+            ],
+            "description": "One checklist item of a task with its text, result, note and order."
+          },
+          {
+            "name": "TimelineEvent",
+            "fields": [
+              {
+                "name": "status",
+                "type": "'aFazer' | 'emAndamento' | 'emRevisao' | 'concluida' | 'cancelada'",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.status"
+                  ]
+                }
+              },
+              {
+                "name": "version",
+                "type": "number",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.version"
+                  ]
+                }
+              },
+              {
+                "name": "responsavel",
+                "type": "ResponsiblePerson",
+                "origin": null
+              },
+              {
+                "name": "criador",
+                "type": "CreatorPerson",
+                "origin": null
+              }
+            ],
+            "description": "One situation change or reassignment of the task, with the situation reached, the version and the responsible person and creator by name."
+          },
+          {
+            "name": "ParticipantPage",
+            "fields": [
+              {
+                "name": "items",
+                "type": "ParticipantRef[]",
+                "origin": null,
+                "paginated": true
+              },
+              {
+                "name": "page",
+                "type": "number",
+                "origin": {
+                  "kind": "context",
+                  "paths": []
+                }
+              },
+              {
+                "name": "pageSize",
+                "type": "number",
+                "origin": {
+                  "kind": "context",
+                  "paths": []
+                }
+              },
+              {
+                "name": "hasMore",
+                "type": "boolean",
+                "origin": {
+                  "kind": "context",
+                  "paths": []
+                }
+              }
+            ],
+            "description": "One page of participants who can be chosen as the responsible person."
+          }
+        ],
+        "bindings": {
+          "updates": [
+            {
+              "mode": "replace",
+              "state": "listResponsaveis.responsaveis",
+              "endpoint": "listResponsaveis"
+            },
+            {
+              "mode": "upsert",
+              "state": "getTask.task",
+              "endpoint": "saveTaskFields"
+            },
+            {
+              "mode": "replace",
+              "state": "getTask.checklist",
+              "endpoint": "saveTaskFields"
+            }
+          ],
+          "commands": [
+            {
+              "endpoint": "saveTaskFields",
+              "refreshes": []
+            },
+            {
+              "endpoint": "saveChecklistResult",
+              "refreshes": [
+                "getTask"
+              ]
+            },
+            {
+              "endpoint": "startTask",
+              "refreshes": [
+                "getTask"
+              ]
+            },
+            {
+              "endpoint": "sendToReview",
+              "refreshes": [
+                "getTask"
+              ]
+            },
+            {
+              "endpoint": "acceptTask",
+              "refreshes": [
+                "getTask"
+              ]
+            },
+            {
+              "endpoint": "returnTask",
+              "refreshes": [
+                "getTask"
+              ]
+            },
+            {
+              "endpoint": "reassignResponsible",
+              "refreshes": [
+                "getTask"
+              ]
+            },
+            {
+              "endpoint": "cancelTask",
+              "refreshes": [
+                "getTask"
+              ]
+            }
+          ],
+          "journeys": [
+            {
+              "step": "cancelOwnTask/cancelCreated",
+              "endpoints": [
+                "cancelTask"
+              ],
+              "organisms": [
+                "taskActions"
+              ]
+            },
+            {
+              "step": "cancelOwnTask/findToCancel",
+              "endpoints": [
+                "getTask"
+              ],
+              "organisms": [
+                "taskDetail"
+              ]
+            },
+            {
+              "step": "cancelTask/cancelAny",
+              "endpoints": [
+                "cancelTask"
+              ],
+              "organisms": [
+                "taskActions"
+              ]
+            },
+            {
+              "step": "cancelTask/findTaskCancel",
+              "endpoints": [
+                "getTask"
+              ],
+              "organisms": [
+                "taskDetail"
+              ]
+            },
+            {
+              "step": "createTask/fillTask",
+              "endpoints": [],
+              "organisms": [],
+              "continuesIn": "my_tasks"
+            },
+            {
+              "step": "editTask/findTaskEdit",
+              "endpoints": [
+                "getTask"
+              ],
+              "organisms": [
+                "taskDetail"
+              ]
+            },
+            {
+              "step": "editTask/updateFields",
+              "endpoints": [
+                "saveTaskFields"
+              ],
+              "organisms": [
+                "taskEditor"
+              ]
+            },
+            {
+              "step": "followAllTasks/openFollowUp",
+              "endpoints": [],
+              "organisms": [],
+              "continuesIn": "follow_up"
+            },
+            {
+              "step": "followAllTasks/openOneTask",
+              "endpoints": [
+                "getTask"
+              ],
+              "organisms": [
+                "taskDetail"
+              ]
+            },
+            {
+              "step": "followAllTasks/viewBoard",
+              "endpoints": [],
+              "organisms": [],
+              "continuesIn": "follow_up"
+            },
+            {
+              "step": "followMyTasks/openMyTasks",
+              "endpoints": [],
+              "organisms": [],
+              "continuesIn": "my_tasks"
+            },
+            {
+              "step": "followMyTasks/viewTask",
+              "endpoints": [
+                "getTask"
+              ],
+              "organisms": [
+                "taskDetail"
+              ]
+            },
+            {
+              "step": "reassignOwnTask/checkCurrentResponsible",
+              "endpoints": [
+                "getTask"
+              ],
+              "organisms": [
+                "taskDetail"
+              ]
+            },
+            {
+              "step": "reassignOwnTask/findCreated",
+              "endpoints": [
+                "getTask"
+              ],
+              "organisms": [
+                "taskDetail"
+              ]
+            },
+            {
+              "step": "reassignOwnTask/reassignCreated",
+              "endpoints": [
+                "reassignResponsible",
+                "listResponsaveis"
+              ],
+              "organisms": [
+                "taskActions"
+              ]
+            },
+            {
+              "step": "reassignTask/findTaskReassign",
+              "endpoints": [
+                "getTask"
+              ],
+              "organisms": [
+                "taskDetail"
+              ]
+            },
+            {
+              "step": "reassignTask/reassignResponsible",
+              "endpoints": [
+                "reassignResponsible",
+                "listResponsaveis"
+              ],
+              "organisms": [
+                "taskActions"
+              ]
+            },
+            {
+              "step": "reviewTask/acceptTask",
+              "endpoints": [
+                "acceptTask"
+              ],
+              "organisms": [
+                "taskActions"
+              ]
+            },
+            {
+              "step": "reviewTask/checkResults",
+              "endpoints": [
+                "getTask"
+              ],
+              "organisms": [
+                "checklistSummary",
+                "taskEditor"
+              ]
+            },
+            {
+              "step": "reviewTask/openReview",
+              "endpoints": [
+                "getTask"
+              ],
+              "organisms": [
+                "taskDetail"
+              ]
+            },
+            {
+              "step": "reviewTask/returnTask",
+              "endpoints": [
+                "returnTask"
+              ],
+              "organisms": [
+                "taskActions"
+              ]
+            },
+            {
+              "step": "reworkReturnedTask/openReturned",
+              "endpoints": [
+                "getTask"
+              ],
+              "organisms": [
+                "taskDetail"
+              ]
+            },
+            {
+              "step": "reworkReturnedTask/readReason",
+              "endpoints": [
+                "getTask"
+              ],
+              "organisms": [
+                "taskDetail"
+              ]
+            },
+            {
+              "step": "reworkReturnedTask/resendReview",
+              "endpoints": [
+                "sendToReview"
+              ],
+              "organisms": [
+                "taskActions"
+              ]
+            },
+            {
+              "step": "reworkReturnedTask/updateResults",
+              "endpoints": [
+                "saveChecklistResult"
+              ],
+              "organisms": [
+                "taskEditor"
+              ]
+            },
+            {
+              "step": "workOnTask/inspectTask",
+              "endpoints": [
+                "getTask"
+              ],
+              "organisms": [
+                "taskDetail"
+              ]
+            },
+            {
+              "step": "workOnTask/markChecklist",
+              "endpoints": [
+                "saveChecklistResult"
+              ],
+              "organisms": [
+                "taskEditor"
+              ]
+            },
+            {
+              "step": "workOnTask/openMyTask",
+              "endpoints": [
+                "getTask"
+              ],
+              "organisms": [
+                "taskDetail"
+              ]
+            },
+            {
+              "step": "workOnTask/sendToReview",
+              "endpoints": [
+                "sendToReview"
+              ],
+              "organisms": [
+                "taskActions"
+              ]
+            },
+            {
+              "step": "workOnTask/startTask",
+              "endpoints": [
+                "startTask"
+              ],
+              "organisms": [
+                "taskActions"
+              ]
+            }
+          ],
+          "organisms": [
+            {
+              "reads": "getTask.task",
+              "organism": "taskDetail"
+            },
+            {
+              "reads": "getTask.task",
+              "organism": "checklistSummary"
+            },
+            {
+              "reads": "getTask.task",
+              "organism": "taskEditor"
+            },
+            {
+              "reads": "getTask.checklist",
+              "organism": "taskEditor"
+            },
+            {
+              "reads": "getTask.task",
+              "organism": "taskActions"
+            },
+            {
+              "reads": "listResponsaveis.responsaveis",
+              "organism": "taskActions"
+            },
+            {
+              "reads": "getTask.timeline",
+              "organism": "taskTimeline"
+            }
+          ],
+          "selections": []
+        },
+        "endpoints": [
+          {
+            "id": "getTask",
+            "kind": "qry",
+            "when": "onLoad",
+            "input": [
+              {
+                "name": "taskId",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.id"
+                  ]
+                }
+              }
+            ],
+            "jsdoc": {
+              "input": "taskId: the id of the task being opened, from the route or from a related task link.",
+              "output": "The full task view: the task record with its fields, names and counts, its checklist items, and its timeline of situation changes and reassignments.",
+              "purpose": "Loads one task for the task page: its fields, the responsible person and creator by name, the derived checklist counts and who acts now, its checklist items, and the history of situation changes and reassignments.",
+              "processing": "Reads the task by id and hydrates the responsible person, creator and who acts now by name. It computes the checklist counts (passed, failed, not tested) from the item results and derives who acts now from the situation (responsible while to do or in progress, creator while in review, nobody when done or cancelled), following contagemChecklist and quemAgeAgoraCalculado. It lists the checklist items ordered by ordem and the situation history ordered by version. A member only sees the task when it is theirs or depends on them, per membroVeResponsavelOuCriadas."
+            },
+            "rules": [
+              "contagemChecklist",
+              "quemAgeAgoraCalculado",
+              "membroVeResponsavelOuCriadas"
+            ],
+            "output": [
+              {
+                "name": "task",
+                "type": "TaskRecord",
+                "origin": null
+              },
+              {
+                "name": "checklist",
+                "type": "ChecklistItemRecord[]",
+                "origin": null
+              },
+              {
+                "name": "timeline",
+                "type": "TimelineEvent[]",
+                "origin": null
+              }
+            ]
+          },
+          {
+            "id": "listResponsaveis",
+            "kind": "qry",
+            "when": "interaction",
+            "input": [
+              {
+                "name": "search",
+                "type": "string",
+                "origin": {
+                  "kind": "context",
+                  "paths": []
+                }
+              },
+              {
+                "name": "page",
+                "type": "number",
+                "origin": {
+                  "kind": "context",
+                  "paths": []
+                }
+              },
+              {
+                "name": "pageSize",
+                "type": "number",
+                "origin": {
+                  "kind": "context",
+                  "paths": []
+                }
+              }
+            ],
+            "jsdoc": {
+              "input": "search: text matched against the participant name; page and pageSize: the requested page.",
+              "output": "One page of participants with their id and name.",
+              "purpose": "Searches the active participants who accept tasks, so the page can offer them by name when reassigning the responsible person.",
+              "processing": "Lists active participants who accept tasks, filtered by name when search is given, following responsavelDeveAceitarTarefas and participanteMarcasPadraoSim (a participant whose marks were never set still accepts tasks). The result is paged."
+            },
+            "rules": [
+              "responsavelDeveAceitarTarefas",
+              "participanteMarcasPadraoSim"
+            ],
+            "output": [
+              {
+                "name": "responsaveis",
+                "type": "ParticipantPage",
+                "origin": null
+              }
+            ]
+          },
+          {
+            "id": "saveTaskFields",
+            "kind": "cmd",
+            "when": "saveTaskFields",
+            "input": [
+              {
+                "name": "id",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.id"
+                  ]
+                }
+              },
+              {
+                "name": "version",
+                "type": "number",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.version"
+                  ]
+                }
+              },
+              {
+                "name": "titulo",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.titulo"
+                  ]
+                }
+              },
+              {
+                "name": "descricao",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.details.descricao"
+                  ]
+                },
+                "optional": true
+              },
+              {
+                "name": "prioridade",
+                "type": "'low' | 'medium' | 'high'",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.prioridade"
+                  ]
+                }
+              },
+              {
+                "name": "dataVencimento",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.dataVencimento"
+                  ]
+                }
+              },
+              {
+                "name": "listaId",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.listaId"
+                  ]
+                }
+              },
+              {
+                "name": "etiquetas",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.details.etiquetas"
+                  ]
+                },
+                "optional": true
+              }
+            ],
+            "jsdoc": {
+              "input": "id and version of the task, and the editable fields: title, description, priority, due date, list and labels.",
+              "output": "The task in its new state with its checklist items and the derived counts.",
+              "purpose": "Saves the edited task fields without touching the situation or the responsible person.",
+              "processing": "Updates the task fields. It refuses to change the situation or the responsible person, per edicaoNaoMudaSituacao, and only accepts priority values low, medium or high, per prioridadeValores."
+            },
+            "rules": [
+              "edicaoNaoMudaSituacao",
+              "prioridadeValores"
+            ],
+            "output": [
+              {
+                "name": "task",
+                "type": "TaskRecord",
+                "origin": null
+              },
+              {
+                "name": "checklist",
+                "type": "ChecklistItemRecord[]",
+                "origin": null
+              }
+            ],
+            "writes": "Tarefa.update"
+          },
+          {
+            "id": "saveChecklistResult",
+            "kind": "cmd",
+            "when": "saveChecklistResult",
+            "input": [
+              {
+                "name": "id",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "ChecklistItem.id"
+                  ]
+                }
+              },
+              {
+                "name": "version",
+                "type": "number",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "ChecklistItem.version"
+                  ]
+                }
+              },
+              {
+                "name": "texto",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "ChecklistItem.texto"
+                  ]
+                },
+                "optional": true
+              },
+              {
+                "name": "resultado",
+                "type": "'notTested' | 'passed' | 'failed'",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "ChecklistItem.resultado"
+                  ]
+                },
+                "optional": true
+              },
+              {
+                "name": "nota",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "ChecklistItem.details.nota"
+                  ]
+                },
+                "optional": true
+              }
+            ],
+            "jsdoc": {
+              "input": "id and version of the checklist item, and the editable text, result and note.",
+              "output": "The updated checklist item with its new version.",
+              "purpose": "Saves the text, result and note of one checklist item while the task is in progress.",
+              "processing": "Updates one checklist item. The result and note may only be set by the responsible person and only while the task is in progress, per checklistResultByResponsible, checklistResultOnlyInProgress and checklistSoEmAndamento; the text may be edited by whoever sees the task."
+            },
+            "rules": [
+              "checklistResultOnlyInProgress",
+              "checklistResultByResponsible",
+              "checklistSoEmAndamento"
+            ],
+            "output": [
+              {
+                "name": "item",
+                "type": "ChecklistItemRecord",
+                "origin": null
+              }
+            ],
+            "writes": "ChecklistItem.update"
+          },
+          {
+            "id": "startTask",
+            "kind": "cmd",
+            "when": "startTask",
+            "input": [
+              {
+                "name": "id",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.id"
+                  ]
+                }
+              },
+              {
+                "name": "version",
+                "type": "number",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.version"
+                  ]
+                }
+              }
+            ],
+            "jsdoc": {
+              "input": "id and version of the task.",
+              "output": "The task in progress with its checklist items and counts.",
+              "purpose": "Starts the task, moving it from to do to in progress.",
+              "processing": "Applies the start transition, guarded by somenteResponsavelExecuta: only the responsible person may start it."
+            },
+            "rules": [
+              "somenteResponsavelExecuta"
+            ],
+            "output": [
+              {
+                "name": "task",
+                "type": "TaskRecord",
+                "origin": null
+              },
+              {
+                "name": "checklist",
+                "type": "ChecklistItemRecord[]",
+                "origin": null
+              }
+            ],
+            "writes": "Tarefa.iniciar"
+          },
+          {
+            "id": "sendToReview",
+            "kind": "cmd",
+            "when": "sendToReview",
+            "input": [
+              {
+                "name": "id",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.id"
+                  ]
+                }
+              },
+              {
+                "name": "version",
+                "type": "number",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.version"
+                  ]
+                }
+              }
+            ],
+            "jsdoc": {
+              "input": "id and version of the task.",
+              "output": "The task in review with its checklist items and counts.",
+              "purpose": "Sends the task to review, moving it from in progress to in review and telling the creator.",
+              "processing": "Applies the send-to-review transition, guarded by somenteResponsavelExecuta: only the responsible person may send it."
+            },
+            "rules": [
+              "somenteResponsavelExecuta"
+            ],
+            "output": [
+              {
+                "name": "task",
+                "type": "TaskRecord",
+                "origin": null
+              },
+              {
+                "name": "checklist",
+                "type": "ChecklistItemRecord[]",
+                "origin": null
+              }
+            ],
+            "writes": "Tarefa.enviarRevisao"
+          },
+          {
+            "id": "acceptTask",
+            "kind": "cmd",
+            "when": "acceptTask",
+            "input": [
+              {
+                "name": "id",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.id"
+                  ]
+                }
+              },
+              {
+                "name": "version",
+                "type": "number",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.version"
+                  ]
+                }
+              }
+            ],
+            "jsdoc": {
+              "input": "id and version of the task.",
+              "output": "The done task with its checklist items and counts.",
+              "purpose": "Accepts the task in review, making it done.",
+              "processing": "Applies the accept transition, guarded by somenteRevisorDecide: only the creator reviews the task."
+            },
+            "rules": [
+              "somenteRevisorDecide"
+            ],
+            "output": [
+              {
+                "name": "task",
+                "type": "TaskRecord",
+                "origin": null
+              },
+              {
+                "name": "checklist",
+                "type": "ChecklistItemRecord[]",
+                "origin": null
+              }
+            ],
+            "writes": "Tarefa.aceitar"
+          },
+          {
+            "id": "returnTask",
+            "kind": "cmd",
+            "when": "returnTask",
+            "input": [
+              {
+                "name": "id",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.id"
+                  ]
+                }
+              },
+              {
+                "name": "version",
+                "type": "number",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.version"
+                  ]
+                }
+              },
+              {
+                "name": "motivoDevolucao",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.details.motivoDevolucao"
+                  ]
+                }
+              }
+            ],
+            "jsdoc": {
+              "input": "id and version of the task and the return reason.",
+              "output": "The task back in progress with its checklist items, counts and the new return reason.",
+              "purpose": "Returns the task from review to in progress with the reason the responsible person will read.",
+              "processing": "Applies the return transition with the reason, guarded by somenteRevisorDecide (only the creator decides) and devolucaoExigeMotivo (a reason is required)."
+            },
+            "rules": [
+              "somenteRevisorDecide",
+              "devolucaoExigeMotivo"
+            ],
+            "output": [
+              {
+                "name": "task",
+                "type": "TaskRecord",
+                "origin": null
+              },
+              {
+                "name": "checklist",
+                "type": "ChecklistItemRecord[]",
+                "origin": null
+              }
+            ],
+            "writes": "Tarefa.devolver"
+          },
+          {
+            "id": "reassignResponsible",
+            "kind": "cmd",
+            "when": "reassignResponsible",
+            "input": [
+              {
+                "name": "id",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.id"
+                  ]
+                }
+              },
+              {
+                "name": "version",
+                "type": "number",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.version"
+                  ]
+                }
+              },
+              {
+                "name": "responsavelId",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.responsavelId"
+                  ]
+                }
+              }
+            ],
+            "jsdoc": {
+              "input": "id and version of the task and the id of the new responsible person chosen from the participant list.",
+              "output": "The task with the new responsible person, its checklist items and counts.",
+              "purpose": "Changes the responsible person of the task and tells the new responsible person.",
+              "processing": "Reassigns the task, guarded by reatribuicaoSoCriadorOuGestor (only the creator or the manager may reassign). The new responsible person must be an active participant who accepts tasks, per responsavelDeveAceitarTarefas and responsavelAceitaTarefas, and becomes who acts now and is told, per avisoAquemAgeAgora."
+            },
+            "rules": [
+              "reatribuicaoSoCriadorOuGestor",
+              "responsavelDeveAceitarTarefas",
+              "responsavelAceitaTarefas",
+              "avisoAquemAgeAgora"
+            ],
+            "output": [
+              {
+                "name": "task",
+                "type": "TaskRecord",
+                "origin": null
+              },
+              {
+                "name": "checklist",
+                "type": "ChecklistItemRecord[]",
+                "origin": null
+              }
+            ],
+            "writes": "Tarefa.update+notifyPerson"
+          },
+          {
+            "id": "cancelTask",
+            "kind": "cmd",
+            "when": "cancelTask",
+            "input": [
+              {
+                "name": "id",
+                "type": "string",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.id"
+                  ]
+                }
+              },
+              {
+                "name": "version",
+                "type": "number",
+                "origin": {
+                  "kind": "field",
+                  "paths": [
+                    "Tarefa.version"
+                  ]
+                }
+              }
+            ],
+            "jsdoc": {
+              "input": "id and version of the task.",
+              "output": "The cancelled task with its checklist items and counts.",
+              "purpose": "Cancels the task and tells the responsible person.",
+              "processing": "Applies the cancel transition, guarded by cancelamentoSoCriadorOuGestor: only the creator or the manager may cancel, and only while it is to do, in progress or in review. The responsible person is told, per avisoAquemAgeAgora."
+            },
+            "rules": [
+              "cancelamentoSoCriadorOuGestor",
+              "avisoAquemAgeAgora"
+            ],
+            "output": [
+              {
+                "name": "task",
+                "type": "TaskRecord",
+                "origin": null
+              },
+              {
+                "name": "checklist",
+                "type": "ChecklistItemRecord[]",
+                "origin": null
+              }
+            ],
+            "writes": "Tarefa.cancelar+notifyPerson"
+          }
+        ]
+      }
+    },
+    "status": "completed",
+    "stepId": 16,
+    "nextSteps": null,
+    "interaction": null
+  },
+  "verdict": "D2_BFF_COMMAND_INPUT: endpoints.reassignResponsible.input: command reassignResponsible (Tarefa.update+notifyPerson) asks for Tarefa.details.motivoDevolucao; each input leaf that fills a stored value names that Entity.path as a field origin."
+}

@@ -897,6 +897,17 @@ export function checkD2Bff(design: D2BffDesign, context: D2BffCheckContext): D2B
         && row.submits.some(other => other.intentId !== intentId && d2WriteByKey(context.need.writes, submits.get(other.intentId) || other.write)?.entity === pageWrite.entity)));
     const createInput = sharesOrganism ? d2CreateRequiredInput(context.entities[pageWrite.entity], pageWrite.entity) : [];
     const edits = sharesOrganism ? ownedOrPage.filter(path => createInput.some(required => required === path || required.startsWith(`${path}.`))) : ownedOrPage;
+    // d2_296: an update outside a d2_228 group does not ask for an edit that is the payload of a transition the same organism submits.
+    const transitionPayloadEdits = pageWrite.operation === 'update' && (context.entities[pageWrite.entity] as { kind?: string } | undefined)?.kind !== 'external'
+      ? (['desktop', 'mobile'] as const).flatMap(device => Object.values(context.drafts[device].organisms)
+        .filter(row => row.submits.some(submit => submit.intentId === intentId))
+        .flatMap(row => row.submits.flatMap(other => {
+          if (other.intentId === intentId) return [];
+          const otherWrite = d2WriteByKey(context.need.writes, submits.get(other.intentId) || other.write);
+          if (!otherWrite || otherWrite.operation !== 'transition' || otherWrite.entity !== pageWrite.entity) return [];
+          return d2TransitionPayload(context.entities[pageWrite.entity], pageWrite.entity, otherWrite.transitionRef ?? '');
+        })))
+      : [];
     const leaves = d2BffValueLeaves(command.input, design);
     const carried = leaves.filter(item => item.leaf.origin?.kind === 'field').flatMap(item => item.leaf.origin!.paths);
     const relatedCover = (path: string): boolean => d2RequiredRelationTargets(context.entities[pageWrite.entity], pageWrite.entity).some(rel =>
@@ -919,7 +930,8 @@ export function checkD2Bff(design: D2BffDesign, context: D2BffCheckContext): D2B
         && ![...split.edits].some(edit => origin === edit || origin.startsWith(`${edit}.`)));
       if (alien.length) warn('D2_BFF_COMMAND_INPUT', `endpoints.${command.id}.input`, `command ${command.id} (${command.writes}) carries ${alien.join(', ')}, which is not an edit of its organism (${[...split.edits].join(', ')}).`);
     }
-    const missing = d2WriteRequiredInput(pageWrite, context.entities, split ? [] : edits, context.external).filter(token => token.includes('.')
+    const askedEdits = split ? [] : edits.filter(path => !transitionPayloadEdits.some(payload => payload === path || path.startsWith(`${payload}.`)));
+    const missing = d2WriteRequiredInput(pageWrite, context.entities, askedEdits, context.external).filter(token => token.includes('.')
       ? !carried.some(origin => covers(origin, token)) && !relatedCover(token) && !objectNodeCarried(token, carried, context.entities)
       : !leaves.some(item => item.leaf.name === token));
     if (missing.length) add('D2_BFF_COMMAND_INPUT', `endpoints.${command.id}.input`, commandInputMessage(command, pageWrite, context, missing));
