@@ -696,6 +696,12 @@ export function gateM4PageSource(source: string, target: M4PageTarget): M4PageIs
     }
   }
 
+  // A `<select .value=${…}>` loses the value: Lit sets the property before the options exist (d2_299).
+  // Enforced even while the rest of the gate is off, so an old receipt is repaired and a current one is not re-read.
+  for (const line of m4SelectValueBindingLines(text)) {
+    issues.push({ code: 'M4_PAGE_SELECT_VALUE_BINDING', severity: 'error', always: true, message: `Line ${line}: a <select> binds .value on itself. Mark the chosen option with ?selected=\${…} on each <option>; never bind .value on the <select>. Lit sets the property before it creates the options, so the value is lost.` });
+  }
+
   for (const issue of m4PageNavIdIssues(code, target.navigations ?? [], target.contract)) issues.push(issue);
   for (const issue of m4PageConnectionRefusedIssues(code, target.refusingConnections)) issues.push(issue);
 
@@ -895,6 +901,96 @@ function renderMethodBody(code: string, name: string): string | null {
   const start = i;
   while (i < code.length && depth > 0) { if (code[i] === '{') depth += 1; else if (code[i] === '}') depth -= 1; i += 1; }
   return code.slice(start, i - 1);
+}
+
+/**
+ * 1-based lines where a `<select` opening tag (it may span lines) binds `.value` outside a `${…}` expression.
+ * `.value` on `<input>` / `<textarea>`, `@change` / `@input`, `?selected` and a static `value=` do not match.
+ */
+function m4SelectValueBindingLines(source: string): number[] {
+  const lines: number[] = [];
+  const re = /<select\b/gu;
+  for (const match of source.matchAll(re)) {
+    const start = match.index ?? 0;
+    if (selectTagIsCommented(source, start)) continue;
+    const end = selectOpenTagEnd(source, start);
+    if (end < 0) continue;
+    const at = dotValueBindingAt(source.slice(start, end + 1));
+    if (at < 0) continue;
+    lines.push(source.slice(0, start + at).split('\n').length);
+  }
+  return lines;
+}
+
+/** True when `<select` sits in a `//` or block comment. Template strings are not comments. */
+function selectTagIsCommented(source: string, at: number): boolean {
+  let quote = '';
+  let block = false;
+  for (let i = 0; i < at; i += 1) {
+    const ch = source[i];
+    if (block) {
+      if (ch === '*' && source[i + 1] === '/') { block = false; i += 1; }
+      continue;
+    }
+    if (quote) {
+      if (ch === '\\') { i += 1; continue; }
+      if (ch === '\n' && quote !== '`') quote = '';
+      else if (ch === quote) quote = '';
+      continue;
+    }
+    if (ch === '/' && source[i + 1] === '/') { while (i < at && source[i] !== '\n') i += 1; continue; }
+    if (ch === '/' && source[i + 1] === '*') { block = true; i += 1; continue; }
+    if (ch === '\'' || ch === '"' || ch === '`') quote = ch;
+  }
+  return block || quote === '\'' || quote === '"';
+}
+
+/** Index of `>` that closes the tag opened at `from`, or -1. `>` inside quotes or `${…}` does not close it. */
+function selectOpenTagEnd(source: string, from: number): number {
+  let quote = '';
+  let expr = 0;
+  for (let i = from; i < source.length; i += 1) {
+    const ch = source[i];
+    if (quote) {
+      if (ch === '\\') { i += 1; continue; }
+      if (ch === quote) quote = '';
+      continue;
+    }
+    if (expr > 0) {
+      if (ch === '{') expr += 1;
+      else if (ch === '}') expr -= 1;
+      else if (ch === '"' || ch === '\'' || ch === '`') quote = ch;
+      continue;
+    }
+    if (ch === '"' || ch === '\'' || ch === '`') { quote = ch; continue; }
+    if (ch === '$' && source[i + 1] === '{') { expr = 1; i += 1; continue; }
+    if (ch === '>') return i;
+  }
+  return -1;
+}
+
+/** Index of `.value=` in an opening tag, ignoring the insides of `${…}`. -1 when the binding is not an attribute. */
+function dotValueBindingAt(tag: string): number {
+  let expr = 0;
+  let quote = '';
+  for (let i = 0; i < tag.length; i += 1) {
+    const ch = tag[i];
+    if (quote) {
+      if (ch === '\\') { i += 1; continue; }
+      if (ch === quote) quote = '';
+      continue;
+    }
+    if (expr > 0) {
+      if (ch === '{') expr += 1;
+      else if (ch === '}') expr -= 1;
+      else if (ch === '"' || ch === '\'' || ch === '`') quote = ch;
+      continue;
+    }
+    if (ch === '"' || ch === '\'' || ch === '`') { quote = ch; continue; }
+    if (ch === '$' && tag[i + 1] === '{') { expr = 1; i += 1; continue; }
+    if (ch === '.' && tag.startsWith('.value', i) && /^\.value\s*=/u.test(tag.slice(i))) return i;
+  }
+  return -1;
 }
 
 /** The static part of a template: every `${…}` (at any nesting depth) becomes one space. */

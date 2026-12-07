@@ -127,6 +127,7 @@ test('the page prompt carries target, declaration, page11, tokens, molecules wit
   const { systemPrompt, humanPrompt } = buildM4PagePrompt(context);
   assert.ok(systemPrompt.includes('follows the same rule on desktop and on mobile; how it looks is free'));
   assert.ok(systemPrompt.includes('the fixed text of `msg` is only the reserve'));
+  assert.ok(systemPrompt.includes('In a `<select>`, mark the chosen option with `?selected=${…}` on each `<option>`; never bind `.value` on the `<select>` itself. Lit sets the property before it creates the options, so the value is lost.'));
   for (const needle of [
     '- path: _102047_/l2/controleEstoque/web/desktop/page11/produtos.ts',
     '- tag: controle-estoque--web--desktop--page11--produtos-102047',

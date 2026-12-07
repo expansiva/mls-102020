@@ -653,6 +653,40 @@ test('a required plain state with no public setter in the shared is an advisory,
   }
 });
 
+const selectIssues = (source: string) => gateM4PageSource(source, target()).filter(item => item.code === 'M4_PAGE_SELECT_VALUE_BINDING');
+
+test('a select that binds .value is refused, on one line and across lines; the message names the line (d2_299)', () => {
+  const anchor = 'html`';
+  const oneLine = '<select .value=${this.chosen}></select>';
+  const one = reference.replace(anchor, `html\`${oneLine}`);
+  const oneHit = selectIssues(one);
+  assert.equal(oneHit.length, 1);
+  assert.deepEqual([oneHit[0].severity, oneHit[0].always], ['error', true]);
+  const oneLineNo = one.split('\n').findIndex(line => line.includes(oneLine)) + 1;
+  assert.match(oneHit[0].message, new RegExp(`^Line ${oneLineNo}: a <select> binds \\.value`));
+  assert.match(oneHit[0].message, /\?selected=\$\{…\}/);
+
+  const many = '<select\n  class="w-full"\n  .value=${this.chosen}\n>';
+  const spread = reference.replace(anchor, `html\`${many}`);
+  const spreadHit = selectIssues(spread);
+  assert.equal(spreadHit.length, 1);
+  const valueLine = spread.split('\n').findIndex(line => line.includes('.value=${this.chosen}')) + 1;
+  assert.match(spreadHit[0].message, new RegExp(`^Line ${valueLine}:`));
+});
+
+test('?selected, .value on an input, a static value and handlers on the select pass (d2_299)', () => {
+  const anchor = 'html`';
+  const ok = [
+    '<select @change=${(e: Event) => { (e.target as HTMLSelectElement).value = ""; }} @input=${(e: Event) => e}><option ?selected=${this.chosen === "a"} value="a"></option></select>',
+    '<input .value=${this.chosen}><textarea .value=${this.note}></textarea>',
+    '<select value="current"></select>',
+    '<select value=${this.chosen}></select>',
+  ];
+  for (const snippet of ok) {
+    assert.deepEqual(selectIssues(reference.replace(anchor, `html\`${snippet}`)), [], snippet);
+  }
+});
+
 test('a field the shared fills from the journey is not in `missing`, so the page owes nothing for it (d2_291)', () => {
   const fixture = requiredFixture('requiredByJourney');
   const field = fixture.expect.journeyFixedField;
