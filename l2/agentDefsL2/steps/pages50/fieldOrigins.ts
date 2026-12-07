@@ -18,7 +18,7 @@ export const D2_FIELD_ORIGINS_SYSTEM_PROMPT = `<!-- modelType: reasoning -->
 <!-- x-tool-strict: true -->
 
 A create command needs required fields that its form does not edit. For each question decide where the value comes from. Call submitD2FieldOrigins once with exactly one answer per question.
-Origins: form (the person types or chooses it in this form), context (it is the record the page works on, chosen before the page opens), session (it is the signed-in actor or what the actor is anchored to), system (the system fills it: generated, computed, defaulted or stamped).
+Origins: form (the person types or chooses it in this form), context (it is the record the page works on, chosen before the page opens, only for a field that points to a record (relationTargets not empty)), session (it is the signed-in actor or what the actor is anchored to), system (the system fills it: generated, computed, defaulted or stamped).
 Decide from the L4 description, the type, the actors and their grants, not from the field name alone. When the origin is form, choose the molecule group whose purpose serves this kind of input, and one tag of that group. For any other origin, groupId and tag are empty strings. reason is one short sentence.`;
 
 /** The part of a receipt that records one answer; `groupId` and `tag` only for `form` (a regeneration applies them again). */
@@ -48,7 +48,8 @@ export function d2FieldOriginQuestions(fields: readonly D2UncoveredCreateField[]
 
 /**
  * Splits the fields into those the receipt of the page already answered for this very input (kept, not asked again) and
- * those still to ask. An answer `form` whose group or tag left the catalog is asked again.
+ * those still to ask. An answer `form` whose group or tag left the catalog is asked again. An answer `context` on a field
+ * that points to no record is asked again (d2_301: context is only the record the page works on).
  */
 export async function partitionD2FieldOrigins(fields: readonly D2UncoveredCreateField[], previous: readonly D2FieldOriginRecord[] | undefined, groups: readonly D2FieldOriginGroup[]): Promise<{ asked: D2UncoveredCreateField[]; known: D2FieldOriginAnswers }> {
   const known: D2FieldOriginAnswers = {};
@@ -56,6 +57,7 @@ export async function partitionD2FieldOrigins(fields: readonly D2UncoveredCreate
   for (const field of d2FieldOriginQuestions(fields)) {
     const record = (previous ?? []).find(item => item.pageField === field.path);
     const valid = record && D2_FIELD_ORIGIN_VALUES.includes(record.origin) && record.inputHash === await d2FieldOriginInputHash(field)
+      && (record.origin !== 'context' || field.relationTargets.length > 0)
       && (record.origin !== 'form' || (!!record.groupId && !!record.tag && !!groups.find(group => group.groupId === record.groupId)?.tags.includes(record.tag)));
     if (valid) known[field.path] = { origin: record.origin, reason: record.reason, ...(record.origin === 'form' ? { groupId: record.groupId, tag: record.tag } : {}) };
     else asked.push(field);
@@ -89,7 +91,8 @@ export function d2FieldOriginsPrompt(fields: readonly D2UncoveredCreateField[], 
 export function parseD2FieldOrigins(value: unknown, fields: readonly D2UncoveredCreateField[], groups: readonly D2FieldOriginGroup[]): D2FieldOriginAnswers {
   const root = value && typeof value === 'object' && !Array.isArray(value) ? value as { answers?: unknown } : null;
   if (!root || !Array.isArray(root.answers)) throw new Error('D2_FIELD_ORIGIN_RESPONSE: answers is not a list');
-  const asked = new Set(d2FieldOriginQuestions(fields).map(field => field.path));
+  const questions = d2FieldOriginQuestions(fields);
+  const asked = new Set(questions.map(field => field.path));
   const out: D2FieldOriginAnswers = {};
   for (const raw of root.answers) {
     const row = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : null;
@@ -100,6 +103,9 @@ export function parseD2FieldOrigins(value: unknown, fields: readonly D2Uncovered
     if (!origin) throw new Error(`D2_FIELD_ORIGIN_RESPONSE: ${path} origin must be one of ${D2_FIELD_ORIGIN_VALUES.join(', ')}`);
     const reason = typeof row.reason === 'string' ? row.reason.trim() : '';
     if (!reason) throw new Error(`D2_FIELD_ORIGIN_RESPONSE: ${path} has no reason`);
+    if (origin === 'context' && !(questions.find(field => field.path === path)?.relationTargets.length)) {
+      throw new Error(`D2_FIELD_ORIGIN_CONTEXT_NOT_RELATION: ${path}: context is the record the page works on, so it only fits a field that points to a record. A value the person types for this new record is form; a value the system fills is system.`);
+    }
     if (origin !== 'form') { out[path] = { origin, reason }; continue; }
     const groupId = typeof row.groupId === 'string' ? row.groupId : '';
     const tag = typeof row.tag === 'string' ? row.tag : '';
