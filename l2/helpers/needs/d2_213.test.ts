@@ -138,11 +138,20 @@ void test('d2_213 agents input splits the joined writes and leaves the other pag
   const behavior = pageOf(after.snapshot, 'agent_behavior').writes as Array<{ from?: string[]; calls?: string[] }>;
   assert.ok(behavior.some(write => (write.calls ?? []).length > 0), JSON.stringify(behavior));
   const note = after.snapshot.problems.find(problem => problem.code === 'NEEDS_RECALCULATED');
-  assert.equal(note?.message, 'needs30 code differs from the pool on: agent_behavior, agent_tools, agents');
+  assert.equal(note?.message, 'needs30 code differs from the pool on: agent_behavior, agent_tools, agents, draft_review');
+  const pagesChanged = new Set(['agent_behavior', 'agent_tools', 'agents', 'draft_review']);
+  const bffChanged = new Set(['agent_behavior', 'agent_tools', 'agents']);
   for (const pageId of before.snapshot.selection.pages.map(page => page.pageId)) {
-    const same = !['agent_behavior', 'agent_tools', 'agents'].includes(pageId);
-    assert.equal(await pageKey(after.artifacts, after.snapshot, pageId) === await pageKey(before.artifacts, before.snapshot, pageId), same, `pages50 ${pageId}`);
-    assert.equal(await bffKey(after.artifacts, 'agents', pageId) === await bffKey(before.artifacts, 'agents', pageId), same, `bff55 ${pageId}`);
+    assert.equal(
+      await pageKey(after.artifacts, after.snapshot, pageId) === await pageKey(before.artifacts, before.snapshot, pageId),
+      !pagesChanged.has(pageId),
+      `pages50 ${pageId}`,
+    );
+    assert.equal(
+      await bffKey(after.artifacts, 'agents', pageId) === await bffKey(before.artifacts, 'agents', pageId),
+      !bffChanged.has(pageId),
+      `bff55 ${pageId}`,
+    );
   }
 });
 

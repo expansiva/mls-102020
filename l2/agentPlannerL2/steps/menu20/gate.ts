@@ -7,6 +7,7 @@ import {
   collectRecordsKept,
   hubSelectionIssues,
   isMechanicalEffectTask,
+  mechanicalWriteRows,
   isMenuNodeKind,
   isMenuOrganismKind,
   type MenuOrganismKind,
@@ -297,21 +298,23 @@ export function validateP2Menu(draft: MenuV2, input: P2MenuGateInput): P2MenuGat
   const mechanicalSeen = new Set<string>();
   for (const process of processes) {
     for (const task of process.tasks) {
-      if (!isMechanicalEffectTask(task) || !task.entityRef) continue;
-      const key = `${process.processId}:${task.taskId}`;
-      if (mechanicalSeen.has(key)) continue;
-      mechanicalSeen.add(key);
+      if (!isMechanicalEffectTask(task)) continue;
       const actorsWithGrant = beyond.filter(row => (
         row.mechanicalEffects.some(item => item.processId === process.processId && item.taskId === task.taskId)
       ));
       const anyTimeline = actorsWithGrant.some(row => hasOrganismKind(pagesByActor.get(row.actorRef) || [], 'timeline'));
-      if (actorsWithGrant.length && !anyTimeline) {
-        warning(
-          issues,
-          'P2_MENU_MECHANICAL_NO_TIMELINE',
-          `Mechanical effect ${task.taskId} of ${process.processId} on ${task.entityRef} has no timeline.`,
-          `$.meta.processes.${process.processId}`,
-        );
+      for (const row of mechanicalWriteRows(task)) {
+        const key = `${process.processId}:${task.taskId}:${row.entityRef}`;
+        if (mechanicalSeen.has(key)) continue;
+        mechanicalSeen.add(key);
+        if (actorsWithGrant.length && !anyTimeline) {
+          warning(
+            issues,
+            'P2_MENU_MECHANICAL_NO_TIMELINE',
+            `Mechanical effect ${task.taskId} of ${process.processId} on ${row.entityRef} has no timeline.`,
+            `$.meta.processes.${process.processId}`,
+          );
+        }
       }
     }
   }

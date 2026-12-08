@@ -7,6 +7,7 @@ import {
   P2_MENU_SCHEMA_VERSION,
   actorAuthorityKey,
   collectBeyondJourneys,
+  mechanicalWriteRows,
   hubSelectionPages,
   type MenuOrganismKind,
   type P2GrantView,
@@ -207,8 +208,7 @@ export function collectP2NeedsPages(input: P2BuildNeedsInput): PoolNeedsPage[] {
       if (!process) continue;
       const from = `process:${processId}`;
       for (const task of process.tasks) {
-        const entityRef = task.kind === 'mechanical' || task.kind === 'llm' ? task.entityRef : ''; // s2
-        if (entityRef) addRead(entityRef, from);
+        for (const row of mechanicalWriteRows(task)) addRead(row.entityRef, from);
       }
     }
 

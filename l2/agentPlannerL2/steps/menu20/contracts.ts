@@ -78,10 +78,19 @@ export interface P2ActorMustSeeTask {
   processId: string;
   taskId: string;
   description: string;
-  entityRef: string;
+  /** Set for a human task, one row per distinct `act` entity of its journey. Absent when the journey has none. */
+  entityRef?: string;
+}
+
+/** An alert names no entity. */
+export interface P2ActorMustSeeAlert {
+  processId: string;
+  taskId: string;
+  description: string;
 }
 
 export interface P2ActorMustSeeEffect extends P2ActorMustSeeTask {
+  entityRef: string;
   effect: string;
 }
 
@@ -95,7 +104,7 @@ export interface P2ActorMustSeeDerived {
 export interface P2ActorMustSee {
   actorRef: string;
   human: P2ActorMustSeeTask[];
-  alerts: P2ActorMustSeeTask[];
+  alerts: P2ActorMustSeeAlert[];
   mechanicalEffects: P2ActorMustSeeEffect[];
   derived: P2ActorMustSeeDerived[];
 }
@@ -234,9 +243,49 @@ export function collectRecordsKept(
     .sort((left, right) => left.entityRef.localeCompare(right.entityRef));
 }
 
+const MENU_WRITE_EFFECTS = new Set<string>(MENU_MECHANICAL_EFFECTS);
+
+/** One row per write effect (`create`, `update`, `transition`) of each `entityEffects` entry. */
+export function mechanicalWriteRows(task: Ns5WorkflowTaskView): { entityRef: string; effect: string }[] {
+  if (task.kind !== 'mechanical' && task.kind !== 'llm') return [];
+  const rows: { entityRef: string; effect: string }[] = [];
+  for (const entry of task.entityEffects) {
+    if (!entry.entityId) continue;
+    for (const effect of entry.effects) {
+      if (!MENU_WRITE_EFFECTS.has(effect)) continue;
+      rows.push({ entityRef: entry.entityId, effect });
+    }
+  }
+  return rows;
+}
+
 export function isMechanicalEffectTask(task: Ns5WorkflowTaskView): task is Ns5AutomaticWorkflowTask {
-  return (task.kind === 'mechanical' || task.kind === 'llm')
-    && (MENU_MECHANICAL_EFFECTS as readonly string[]).includes(task.effect);
+  return (task.kind === 'mechanical' || task.kind === 'llm') && mechanicalWriteRows(task).length > 0;
+}
+
+/** Distinct `act` entities of the human task's journey, in journey order. One console line when there is none. */
+function humanActEntities(sources: P2L4Sources, task: { taskId: string; journeyRef: string }, processId: string): string[] {
+  const where = `${processId}/${task.taskId}`;
+  if (!task.journeyRef) {
+    console.info(`P2_HUMAN_TASK_NO_ENTITY: ${where}: no journeyRef`);
+    return [];
+  }
+  const journey = sources.journeys.find(item => item.journeyId === task.journeyRef);
+  if (!journey) {
+    console.info(`P2_HUMAN_TASK_NO_ENTITY: ${where}: journey ${task.journeyRef} not in sources`);
+    return [];
+  }
+  const entities: string[] = [];
+  const seen = new Set<string>();
+  for (const step of journey.steps) {
+    if (step.kind !== 'act' || !step.entity || seen.has(step.entity)) continue;
+    seen.add(step.entity);
+    entities.push(step.entity);
+  }
+  if (!entities.length) {
+    console.info(`P2_HUMAN_TASK_NO_ENTITY: ${where}: journey ${task.journeyRef} has no act step`);
+  }
+  return entities;
 }
 
 /** Pure. Per actor: human stages, alerts, mechanical effects, derived/ddm their grant reaches. */
@@ -279,31 +328,39 @@ export function collectBeyondJourneys(
   for (const process of processes) {
     for (const task of process.tasks) {
       if (task.kind === 'human' && task.actorRef) {
-        actorOf(task.actorRef).human.push({
+        const entities = humanActEntities(sources, task, process.processId);
+        const base = {
           processId: process.processId,
           taskId: task.taskId,
           description: task.description,
-          entityRef: '', // s2
-        });
+        };
+        if (!entities.length) {
+          actorOf(task.actorRef).human.push(base);
+          continue;
+        }
+        for (const entityRef of entities) {
+          actorOf(task.actorRef).human.push({ ...base, entityRef });
+        }
       }
       if (task.kind === 'alert' && task.actorRef) {
         actorOf(task.actorRef).alerts.push({
           processId: process.processId,
           taskId: task.taskId,
           description: task.description,
-          entityRef: '', // s2
         });
       }
-      if (isMechanicalEffectTask(task) && task.entityRef) {
-        for (const [actorRef, entities] of grantEntities) {
-          if (!entities.has(task.entityRef)) continue;
-          actorOf(actorRef).mechanicalEffects.push({
-            processId: process.processId,
-            taskId: task.taskId,
-            description: task.description,
-            entityRef: task.entityRef,
-            effect: task.effect,
-          });
+      if (isMechanicalEffectTask(task)) {
+        for (const row of mechanicalWriteRows(task)) {
+          for (const [actorRef, entities] of grantEntities) {
+            if (!entities.has(row.entityRef)) continue;
+            actorOf(actorRef).mechanicalEffects.push({
+              processId: process.processId,
+              taskId: task.taskId,
+              description: task.description,
+              entityRef: row.entityRef,
+              effect: row.effect,
+            });
+          }
         }
       }
     }
