@@ -114,6 +114,45 @@ void test('d2_330: a product language without titles keeps the module-language t
   assert.equal(shared.requiredLabels?.['pt-BR']?.[key], 'Task title');
 });
 
+void test('d2_330: a required leaf without a title stays out; a command with no titles omits the map', () => {
+  const design: D2BffDesign = {
+    types: [],
+    endpoints: [{
+      id: 'gravar', kind: 'cmd', when: 'interaction', writes: 'Registro.gravar', rules: [], jsdoc,
+      input: [
+        { name: 'nome', type: 'string', origin: { kind: 'field', paths: ['Registro.nome'] } },
+        { name: 'version', type: 'number', origin: { kind: 'field', paths: ['Registro.version'] } },
+        { name: 'livre', type: 'string' },
+      ],
+      output: [],
+    }],
+    bindings: { organisms: [], commands: [], selections: [], journeys: [], updates: [] },
+  };
+  const entities = {
+    Registro: {
+      title: 'Registro',
+      record: { fields: { nome: { type: 'string', title: 'Nome' }, version: { type: 'number' } } },
+    },
+  } as D2SharedDeriveInput['entities'];
+  const labels = deriveD2Shared(inputFor(design, entities, ['pt-BR'], 'pt-BR')).requiredLabels?.['pt-BR'];
+  const prefix = 'ui.modulo.formulario';
+  assert.equal(labels?.[`${prefix}.gravarDraft.nome`], 'Nome');
+  assert.equal(labels?.[`${prefix}.gravarDraft.version`], undefined);
+  assert.equal(labels?.[`${prefix}.gravarDraft.livre`], undefined);
+
+  const bare: D2BffDesign = {
+    types: [],
+    endpoints: [{
+      id: 'gravar', kind: 'cmd', when: 'interaction', writes: 'Registro.gravar', rules: [], jsdoc,
+      input: [{ name: 'version', type: 'number', origin: { kind: 'field', paths: ['Registro.version'] } }],
+      output: [],
+    }],
+    bindings: { organisms: [], commands: [], selections: [], journeys: [], updates: [] },
+  };
+  const untitled = { Registro: { record: { fields: { version: { type: 'number' } } } } } as D2SharedDeriveInput['entities'];
+  assert.equal('requiredLabels' in deriveD2Shared(inputFor(bare, untitled, ['pt-BR'], 'pt-BR')), false);
+});
+
 void test('d2_330: without languages the map is omitted', () => {
   const row = inputFor({
     types: [],

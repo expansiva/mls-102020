@@ -287,11 +287,11 @@ const PLATFORM_LABEL_IDS = new Set(['name', 'docType', 'docId', 'countryCode']);
 
 interface Titled { title?: string; titles?: Readonly<Record<string, string>> }
 
-/** `titles[language]`, else the module language, else `title`, else the id (d2_330). */
-function phrase(source: Titled | undefined, id: string, language: string, moduleLanguage: string): string {
+/** `titles[language]`, else the module language, else `title`. No title: the key stays out (d2_330 s1b). */
+function phrase(source: Titled | undefined, language: string, moduleLanguage: string): string | null {
   const own = source?.titles?.[language];
   if (own) return own;
-  return source?.titles?.[moduleLanguage] ?? source?.title ?? id;
+  return source?.titles?.[moduleLanguage] ?? source?.title ?? null;
 }
 
 function fieldNode(entities: Record<string, Ns5OntologyAnyEntity>, path: string): Titled | undefined {
@@ -318,9 +318,9 @@ function labelForPath(entities: Record<string, Ns5OntologyAnyEntity>, path: stri
   if (PLATFORM_LABEL_IDS.has(id)) {
     const platform = platformNode(id);
     if (!platform) return null;
-    return phrase(platform, id, language, moduleLanguage);
+    return phrase(platform, language, moduleLanguage);
   }
-  return phrase(fieldNode(entities, path), id, language, moduleLanguage);
+  return phrase(fieldNode(entities, path), language, moduleLanguage);
 }
 
 /** First field origin whose leaf name is this entry param. */
@@ -385,9 +385,9 @@ function requiredLabelMap(input: D2SharedDeriveInput, params: D2SharedV2Definiti
 }
 
 function labelText(entities: Record<string, Ns5OntologyAnyEntity>, slot: LabelSlot, language: string, moduleLanguage: string): string | null {
-  if (slot.kind === 'entity') return phrase(entities[slot.entity] as Titled | undefined, slot.entity, language, moduleLanguage);
+  if (slot.kind === 'entity') return phrase(entities[slot.entity] as Titled | undefined, language, moduleLanguage);
   if (slot.kind === 'path') return labelForPath(entities, slot.path, language, moduleLanguage);
-  return slot.id;
+  return null;
 }
 
 function onLoadRequiredNames(design: D2BffDesign): Set<string> {
