@@ -11,6 +11,7 @@ import { buildD2Page11WithExperience, parseD2Page11TemplateReference, gateD2Page
 import { d2Page11KeepingHistory, renderD2Page11Definition, type D2Page11Definition, type D2Page11Device } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
 import { buildD2Page11Needs, type D2Page11Needs } from '/_102020_/l2/agentDefsL2/helpers/page11Needs.js';
 import { d2BffL4Slice, type D2NeedPage } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
+import { systemFilledPath } from '/_102020_/l2/agentDefsL2/helpers/d2SystemFilled.js';
 import type { D2MoleculeInventory, D2MoleculeGroup } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeContext.js';
 import { gateD2MoleculeRoles, moleculeDecisionContext } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeSelection.js';
 import type { D2PageTemplateContext } from '/_102020_/l2/agentDefsL2/steps/pages50/templateContext.js';
@@ -199,7 +200,6 @@ function normalizeSubmitWrites(needs: unknown, writes: readonly D2Write[]): unkn
 
 /** One entity on the page: bare paths gain its prefix. A read no page actor can see is dropped; edits stay. */
 export function normalizeNeedsPaths(needs: unknown, page: D2PagesContext['page'], entities: D2PagesContext['artifacts']['entities'], grants: readonly unknown[]): unknown {
-  void entities;
   const cited = new Set<string>();
   for (const row of [...page.reads, ...page.writes]) {
     const entity = text(record(row).entity);
@@ -208,6 +208,7 @@ export function normalizeNeedsPaths(needs: unknown, page: D2PagesContext['page']
   const only = cited.size === 1 ? [...cited][0] : '';
   const prefixed: string[] = [];
   const removed: string[] = [];
+  const systemFilled: string[] = [];
   const root = record(needs);
   const organisms = record(root.organisms);
   const next = { ...root, organisms: Object.fromEntries(Object.entries(organisms).map(([id, raw]) => {
@@ -220,6 +221,7 @@ export function normalizeNeedsPaths(needs: unknown, page: D2PagesContext['page']
         const path = only && !/^[A-Z]/u.test(item) ? `${only}.${item}` : item;
         if (path !== item) prefixed.push(path);
         const entityId = path.split('.')[0];
+        if (key === 'edits' && systemFilledPath(entities as unknown as Record<string, unknown>, path)) { systemFilled.push(path); continue; }
         if (dropUnseen && /^[A-Z]/u.test(path) && !page.actors.some(actor => grants.some(rawGrant => {
           const grant = record(rawGrant);
           if (text(grant.actorRef) !== actor) return false;
@@ -237,7 +239,7 @@ export function normalizeNeedsPaths(needs: unknown, page: D2PagesContext['page']
     };
     return [id, { ...unit, reads: list('reads', true), edits: list('edits', false) }];
   })) };
-  console.info(`pages50 ${page.pageId}: prefixed ${JSON.stringify(prefixed)}; removed ${JSON.stringify(removed)}`);
+  console.info(`pages50 ${page.pageId}: prefixed ${JSON.stringify(prefixed)}; removed ${JSON.stringify(removed)}; systemFilled ${JSON.stringify(systemFilled)}`);
   return next;
 }
 

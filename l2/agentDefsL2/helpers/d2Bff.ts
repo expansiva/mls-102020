@@ -9,6 +9,7 @@ import { grantShowsPath } from '/_102020_/l2/helpers/defsInput/grantDisclosure.j
 import { d2ExternalCallAsk, explainD2ExternalCall, type D2ExternalCallGap, type D2ExternalCallSources } from '/_102020_/l2/helpers/defsInput/operationSemantics.js';
 import { externalConnectionId } from '/_102020_/l2/helpers/connections/catalogPath.js';
 import { d2WriteByKey, d2WriteKey } from '/_102020_/l2/helpers/defsInput/writeKey.js';
+import { systemFilledPath } from '/_102020_/l2/agentDefsL2/helpers/d2SystemFilled.js';
 import { d2CreateRequiredInput, d2RequiredRelationTargets, d2TransitionPayload } from '/_102020_/l2/agentDefsL2/helpers/d2WriteInput.js';
 
 /**
@@ -519,12 +520,14 @@ export function normalizeD2BffDesign(raw: D2BffDesign, entitiesOf: Record<string
   };
   const types = design.types.map(type => ({ ...type, fields: fix(type.fields, `types.${type.name}.fields`, '', true, false, chainsOf(type.name), true).rows }));
   const outputs = new Map<string, Map<string, string>>();
+  const contactInput = { on: false };
   const endpoints = design.endpoints.map(endpoint => {
     const output = fix(endpoint.output, `endpoints.${endpoint.id}.output`, '', false);
     outputs.set(endpoint.id, output.renamed);
     const written = endpoint.writes ? entityOf(endpoint.writes) : '';
     const keepCallNames = endpoint.kind === 'cmd' && (entitiesOf[written] as { kind?: string } | undefined)?.kind === 'external';
     const input = fix(endpoint.input, `endpoints.${endpoint.id}.input`, written, true, endpoint.kind === 'qry', [], false, keepCallNames, endpoint.kind === 'cmd' && !keepCallNames);
+    const writtenInput = endpoint.kind === 'cmd' ? commandWriteInput(input.rows, endpoint.writes ?? '', entitiesOf, contactInput) : input.rows;
     const pageWrite = facts?.writes && endpoint.writes ? d2WriteByKey(facts.writes, endpoint.writes) : undefined;
     const versionAsk = pageWrite && keepCallNames && facts?.external && !input.rows.some(row => row.name === 'expectVersion')
       ? externalAsk(pageWrite, entitiesOf, facts.external) : undefined;
@@ -532,7 +535,7 @@ export function normalizeD2BffDesign(raw: D2BffDesign, entitiesOf: Record<string
     const inputDoc = replaceNames(endpoint.jsdoc.input, input.renamed);
     return {
       ...endpoint,
-      input: versionLeaf ? [...input.rows, expectVersionLeaf(versionAsk?.versionType || 'number')] : input.rows,
+      input: versionLeaf ? [...writtenInput, expectVersionLeaf(versionAsk?.versionType || 'number')] : writtenInput,
       output: output.rows,
       jsdoc: {
         ...endpoint.jsdoc,
@@ -548,8 +551,9 @@ export function normalizeD2BffDesign(raw: D2BffDesign, entitiesOf: Record<string
     return `${value.slice(0, dot)}.${outputs.get(value.slice(0, dot))?.get(key) ?? key}`;
   };
   const bindings = design.bindings;
+  const platform = addMdmTypes(types, platformTypes);
   return addD2RecordVersion({
-    types: addMdmTypes(types, platformTypes), endpoints,
+    types: contactInput.on ? withContactChannelInput(platform) : platform, endpoints,
     bindings: {
       ...bindings,
       organisms: bindings.organisms.map(row => ({ ...row, reads: ref(row.reads) })),
@@ -605,6 +609,56 @@ interface MdmTypeField { type?: string; required?: boolean; derived?: boolean; f
 
 function mdmTypeTable(): Record<string, Record<string, MdmTypeField>> {
   return mdm.types as unknown as Record<string, Record<string, MdmTypeField>>;
+}
+
+const CONTACT_CHANNEL_INPUT = 'ContactChannelInput';
+
+/** `link.contact` on the entity: the person types a channel, and the platform links it. */
+function declaresLinkContact(entity: Ns5OntologyAnyEntity | undefined): boolean {
+  const caps = (entity as { capabilities?: Record<string, unknown> } | undefined)?.capabilities;
+  return Boolean(caps && Object.prototype.hasOwnProperty.call(caps, 'link.contact'));
+}
+
+/** `Entity.create` / `Entity.update`. A transition key (`Entity.<name>`) is neither. */
+function createOrUpdate(writes: string): boolean {
+  const op = writes.slice(entityOf(writes).length + 1);
+  return op === 'create' || op === 'update';
+}
+
+/** Drops a `filledBy: system` leaf from a command input. Create/update of an entity with `link.contact` gains `contacts`. */
+function commandWriteInput(rows: D2BffLeaf[], writes: string, entitiesOf: Record<string, Ns5OntologyAnyEntity>, contactInput: { on: boolean }): D2BffLeaf[] {
+  const kept = rows.filter(leaf => !(leaf.origin?.kind === 'field' && leaf.origin.paths.some(path => systemFilledPath(entitiesOf, path))));
+  const next = kept.length === rows.length ? rows : kept;
+  if (!writes || !createOrUpdate(writes) || !declaresLinkContact(entitiesOf[entityOf(writes)])) return next;
+  contactInput.on = true;
+  const without = next.filter(leaf => leaf.name !== 'contacts');
+  return [...without, { name: 'contacts', type: `${CONTACT_CHANNEL_INPUT}[]`, optional: true }];
+}
+
+/** `contactType` and `value` of the platform ContactChannel. `isVerified` and `verifiedAt` stay out. */
+function contactChannelInputFields(): D2BffLeaf[] {
+  const fromTypes = mdmTypeTable().ContactChannel;
+  const fromSubtype = (mdm as { subtypes?: { ContactChannel?: { fields?: Record<string, MdmTypeField> } } }).subtypes?.ContactChannel?.fields;
+  const fields = fromTypes?.contactType ? fromTypes : fromSubtype;
+  const contactType = fields?.contactType;
+  const value = fields?.value;
+  if (!contactType || contactType.type !== 'enum' || !contactType.values?.length || !value) {
+    throw new Error('D2_BFF_CONTACT_CHANNEL: ContactChannel.contactType is missing from the platform ontology');
+  }
+  return [
+    { name: 'contactType', type: mdmFieldType(contactType) },
+    { name: 'value', type: mdmFieldType(value) },
+  ];
+}
+
+function withContactChannelInput(types: D2BffType[]): D2BffType[] {
+  const fields = contactChannelInputFields();
+  const index = types.findIndex(type => type.name === CONTACT_CHANNEL_INPUT);
+  if (index < 0) return [...types, { name: CONTACT_CHANNEL_INPUT, description: '', fields }];
+  if (JSON.stringify(types[index].fields) === JSON.stringify(fields)) return types;
+  const next = types.slice();
+  next[index] = { ...types[index], fields };
+  return next;
 }
 
 /** Contract type of one field of a platform type (`mdm.types`). Nested `object of Y` stays a ref when Y is known. */
@@ -807,7 +861,7 @@ export function d2WriteRequiredInput(write: D2NeedWrite, entities: Record<string
   const entityId = write.entity;
   const entity = entities[entityId];
   const identity = [`${entityId}.id`, `${entityId}.version`];
-  const edits = pageEdits.filter(path => entityOf(path) === entityId);
+  const edits = pageEdits.filter(path => entityOf(path) === entityId && !systemFilledPath(entities, path));
   if ((entity as { kind?: string } | undefined)?.kind === 'external') {
     const connectionId = externalConnectionId(entity);
     const ask = d2ExternalCallAsk({
