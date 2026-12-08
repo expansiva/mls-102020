@@ -148,8 +148,8 @@ test('an Id param is carried from the item; a navigation without one stays the p
   const generated = await buildM4SharedPrompt(context, { declarations });
   const repaired = await buildM4SharedRepairPrompt(context, { diagnostic: 'none', previous: 'export class AgentsAgentsShared {}' }, { declarations, read });
   for (const humanPrompt of [generated.humanPrompt, repaired.humanPrompt]) {
-    assert.ok(humanPrompt.includes('- openAgentOverview (organism agentsList) → /agents/agent_overview; entry params of agent_overview: agentId; carry the item\'s agentId field (see the contract) as agentId, never its display name or label'), 'openAgentOverview');
-    assert.ok(humanPrompt.includes('- openDraftReview (organism draftsInbox) → /agents/draft_review; entry params of draft_review: draftId, agentDraftId; carry the item\'s draftId field (see the contract) as draftId, never its display name or label'), 'openDraftReview');
+    assert.ok(humanPrompt.includes('- openAgentOverview (organism agentsList) → /agents/agent_overview; entry params of agent_overview: agentId; carry the item\'s agentId field (see the contract), never its display name or label'), 'openAgentOverview');
+    assert.ok(humanPrompt.includes('- openDraftReview (organism draftsInbox) → /agents/draft_review; entry params of draft_review: draftId, agentDraftId; carry the item\'s draftId field (see the contract), never its display name or label'), 'openDraftReview');
     assert.equal(humanPrompt.includes('agentDraftId field'), false);
     assert.ok(humanPrompt.includes('- openPlain (organism agentsList) → /agents/tool_catalog; entry params of tool_catalog: page\n'), 'no Id param');
     assert.equal(humanPrompt.includes('carry the item\'s page field'), false);
@@ -165,6 +165,18 @@ test('an Id param is carried from the item; a navigation without one stays the p
     assert.ok(humanPrompt.includes('- openDraftReview (organism draftsInbox) → /agents/draft_review; entry params of draft_review: draftId, agentDraftId\n'), 'navigation stays');
     assert.equal(humanPrompt.includes('carry the item'), false);
   }
+  const byItemId = { ...context, target: { ...context.target, contract: contractWith([field('id', false), field('name', false)]) } };
+  for (const humanPrompt of [
+    (await buildM4SharedPrompt(byItemId, { declarations })).humanPrompt,
+    (await buildM4SharedRepairPrompt(byItemId, { diagnostic: 'none', previous: 'export class AgentsAgentsShared {}' }, { declarations, read })).humanPrompt,
+  ]) {
+    assert.ok(humanPrompt.includes('- openAgentOverview (organism agentsList) → /agents/agent_overview; entry params of agent_overview: agentId; carry the item\'s id field (see the contract) as agentId, never its display name or label'), 'id as agentId');
+    assert.ok(humanPrompt.includes('carry the item\'s id field (see the contract) as draftId'), 'id as draftId');
+  }
+  const optionalId = { ...context, target: { ...context.target, contract: contractWith([field('id', true)]) } };
+  const optionalIdPrompt = (await buildM4SharedPrompt(optionalId, { declarations })).humanPrompt;
+  assert.ok(optionalIdPrompt.includes('- openAgentOverview (organism agentsList) → /agents/agent_overview; entry params of agent_overview: agentId\n'), 'optional id keeps the navigation');
+  assert.equal(optionalIdPrompt.includes('carry the item'), false);
 });
 
 test('each target param is one line of name, effect and sources; no navigation stays none', async () => {

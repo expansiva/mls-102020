@@ -345,15 +345,30 @@ function callArgumentTexts(code: string, name: string): string[] {
 
 const SHARED_DISPLAY_ARG = new Set(['name', 'title', 'label']);
 
-/** The origin contract lists `name` as a required field of some projection. Shared by the prompt and the nav-id gate. */
+function projectionRequires(contract: L2ContractDefinition, fieldName: string): boolean {
+  return contract.projections.some(projection => projection.fields.some(field => field.name === fieldName && !field.optional));
+}
+
+/**
+ * The field the origin can carry for a destination id param.
+ * The param's own name when that field is required; otherwise a required `id`; otherwise nothing.
+ * One rule for the prompt (`navigationLines`) and the nav-id gate.
+ */
+export function contractProjectionCarryField(contract: L2ContractDefinition, name: string): string | null {
+  if (projectionRequires(contract, name)) return name;
+  if (projectionRequires(contract, 'id')) return 'id';
+  return null;
+}
+
+/** True when `contractProjectionCarryField` finds a field to carry. */
 export function contractProjectionRequiresField(contract: L2ContractDefinition, name: string): boolean {
-  return contract.projections.some(projection => projection.fields.some(field => field.name === name && !field.optional));
+  return contractProjectionCarryField(contract, name) !== null;
 }
 
 /**
  * A method that calls navigateWith(to, 'param', value) must not pass a parameter named name, title or label
- * as an id the destination requires. Applies only when requiredIdParams lists that param and the contract
- * has it as a required field. Any other value is accepted.
+ * as an id the destination requires. Applies only when requiredIdParams lists that param and the origin
+ * can carry it (the param's field, or a required `id`). Any other value is accepted.
  */
 export function m4SharedNavIdIssues(code: string, navigations: readonly M4Navigation[], contract: L2ContractDefinition): M4SharedIssue[] {
   const issues: M4SharedIssue[] = [];
@@ -367,7 +382,9 @@ export function m4SharedNavIdIssues(code: string, navigations: readonly M4Naviga
       const param = call[1];
       const value = call[2];
       if (!params.has(param) || !declared.has(value) || !SHARED_DISPLAY_ARG.has(value)) continue;
-      issues.push({ code: 'M4_SHARED_NAV_ID', message: `${nav.method} passes ${value} to navigateWith as ${param}; carry ${param} (the contract field), not ${value}.` });
+      const field = contractProjectionCarryField(contract, param);
+      const asParam = field === param ? '' : ` as ${param}`;
+      issues.push({ code: 'M4_SHARED_NAV_ID', message: `${nav.method} passes ${value} to navigateWith as ${param}; carry ${field} (the contract field)${asParam}, not ${value}.` });
     }
   }
   return issues;

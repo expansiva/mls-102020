@@ -376,4 +376,16 @@ test('navigateWith carries the contract id, not a name argument (calls copied fr
   ]);
   const noField = { ...contract, projections: contract.projections.map(item => ({ ...item, fields: item.fields.filter(row => row.name !== 'agentId') })) };
   assert.ok(!m4SharedNavIdIssues(source, navigations, noField).some(item => item.message.includes('agentId')));
+  const itemId = { ...contract, projections: [{ name: 'OpenTab', body: '', fields: [{ name: 'id', type: 'string', optional: false, readonly: false }, { name: 'name', type: 'string', optional: false, readonly: false }] }] };
+  const tabSource = `
+  public openAgentOverview(name: string | null): void {
+    this.navigateWith('fechar_comanda', 'tabId', name);
+  }
+  `;
+  const tabNav = [{ method: 'openAgentOverview', organism: 'agentsList', to: 'fechar_comanda', targetParams: ['tabId'], requiredIdParams: ['tabId'] }];
+  assert.deepEqual(m4SharedNavIdIssues(tabSource, tabNav, itemId).map(item => item.message), [
+    'openAgentOverview passes name to navigateWith as tabId; carry id (the contract field) as tabId, not name.',
+  ]);
+  const optionalId = { ...itemId, projections: [{ name: 'OpenTab', body: '', fields: [{ name: 'id', type: 'string', optional: true, readonly: false }] }] };
+  assert.deepEqual(m4SharedNavIdIssues(tabSource, tabNav, optionalId), []);
 });
