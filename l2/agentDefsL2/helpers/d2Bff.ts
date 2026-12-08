@@ -11,6 +11,7 @@ import { externalConnectionId } from '/_102020_/l2/helpers/connections/catalogPa
 import { d2WriteByKey, d2WriteKey } from '/_102020_/l2/helpers/defsInput/writeKey.js';
 import { systemFilledPath } from '/_102020_/l2/agentDefsL2/helpers/d2SystemFilled.js';
 import { d2CreateRequiredInput, d2RequiredRelationTargets, d2TransitionPayload } from '/_102020_/l2/agentDefsL2/helpers/d2WriteInput.js';
+import { createRegistersPerson, requiredRecordFieldsTo } from '/_102020_/l2/helpers/createRegistersPerson.js';
 
 /**
  * d2_73: the BFF of one page, designed by the LLM (bff55 A) and checked by code (bff55 B). The code checks facts only:
@@ -312,10 +313,20 @@ function parseBindings(value: unknown, fail: (path: string, what: string) => nev
  * A command that writes an external entity keeps every input name the answer wrote: that name is the connection
  * call's input. The type still comes from the ontology. An entity or mdm command still takes the field key.
  */
+/** Journeys and needs pages of the module, so a create can see whether something else registers the role (d2_317). */
+export interface D2ModuleRegistration {
+  journeys: readonly unknown[];
+  pages: readonly { pageId: string; writes?: readonly { entity?: string; operation?: string }[] }[];
+  /** The page of this design. A write of the role on this page is not another page. */
+  pageId?: string;
+}
+
 /** Optional facts so a command can gain `expectVersion`. Absent, the design is unchanged (d2_207). */
 export interface D2BffNormalizeFacts {
   writes?: readonly D2NeedWrite[];
   external?: D2ExternalCallSources;
+  /** Absent, a create that registers a person keeps the fk the answer wrote (d2_317). */
+  registration?: D2ModuleRegistration;
 }
 
 const expectVersionLeaf = (type: string): D2BffLeaf => ({ name: 'expectVersion', type, origin: { kind: 'context', paths: [] } });
@@ -549,7 +560,7 @@ export function normalizeD2BffDesign(raw: D2BffDesign, entitiesOf: Record<string
     const written = endpoint.writes ? entityOf(endpoint.writes) : '';
     const keepCallNames = endpoint.kind === 'cmd' && (entitiesOf[written] as { kind?: string } | undefined)?.kind === 'external';
     const input = fix(endpoint.input, `endpoints.${endpoint.id}.input`, written, true, endpoint.kind === 'qry', [], false, keepCallNames, endpoint.kind === 'cmd' && !keepCallNames);
-    const writtenInput = endpoint.kind === 'cmd' ? commandWriteInput(input.rows, endpoint.writes ?? '', entitiesOf, contactInput) : input.rows;
+    const writtenInput = endpoint.kind === 'cmd' ? commandWriteInput(input.rows, endpoint.writes ?? '', entitiesOf, contactInput, facts?.registration) : input.rows;
     const pageWrite = facts?.writes && endpoint.writes ? d2WriteByKey(facts.writes, endpoint.writes) : undefined;
     const versionAsk = pageWrite && keepCallNames && facts?.external && !input.rows.some(row => row.name === 'expectVersion')
       ? externalAsk(pageWrite, entitiesOf, facts.external) : undefined;
@@ -647,11 +658,57 @@ function createOrUpdate(writes: string): boolean {
   return op === 'create' || op === 'update';
 }
 
-/** Drops a `filledBy: system` leaf from a command input. Create/update of an entity with `link.contact` gains `contacts`. */
-function commandWriteInput(rows: D2BffLeaf[], writes: string, entitiesOf: Record<string, Ns5OntologyAnyEntity>, contactInput: { on: boolean }): D2BffLeaf[] {
+function roleLeaf(leaf: D2BffLeaf, entityId: string, roleId: string, fkNames: readonly string[]): boolean {
+  const roleName = `${roleId[0].toLowerCase()}${roleId.slice(1)}`;
+  const paths = leaf.origin?.kind === 'field' ? leaf.origin.paths : [];
+  if (fkNames.some(fk => paths.some(path => path === `${entityId}.${fk}` || path.endsWith(`.${fk}`)) || leaf.name === fk || leaf.name.endsWith(`.${fk}`))) return true;
+  if (paths.some(path => path === `${roleId}.id`)) return true;
+  return leaf.name === roleName || leaf.name === `${roleName}.id`;
+}
+
+/** Identification fields a person types. `filledBy: system` stays out. Types come from the platform ontology. */
+function personIdentificationInput(): D2BffLeaf[] {
+  const fields = (mdm as { groups?: { identification?: { fields?: Record<string, MdmTypeField> } } }).groups?.identification?.fields ?? {};
+  return Object.entries(fields).filter(([, field]) => field.filledBy !== 'system').map(([name, field]) => ({
+    name,
+    type: mdmFieldType(field),
+    ...(!field.required ? { optional: true } : {}),
+  }));
+}
+
+/**
+ * Drops a `filledBy: system` leaf from a command input. Create/update of an entity with `link.contact` gains `contacts`.
+ * A create that registers a person drops that person's fk and asks for the identification fields (d2_317).
+ */
+function commandWriteInput(rows: D2BffLeaf[], writes: string, entitiesOf: Record<string, Ns5OntologyAnyEntity>, contactInput: { on: boolean }, registration?: D2ModuleRegistration): D2BffLeaf[] {
   const kept = rows.filter(leaf => !(leaf.origin?.kind === 'field' && leaf.origin.paths.some(path => systemFilledPath(entitiesOf, path))));
-  const next = kept.length === rows.length ? rows : kept;
-  if (!writes || !createOrUpdate(writes) || !declaresLinkContact(entitiesOf[entityOf(writes)])) return next;
+  let next = kept.length === rows.length ? rows : kept;
+  const entityId = entityOf(writes);
+  const op = writes.slice(entityId.length + 1);
+  if (registration && op === 'create') {
+    for (const [roleId, role] of Object.entries(entitiesOf)) {
+      const fkNames = requiredRecordFieldsTo(entitiesOf[entityId], roleId);
+      if (!fkNames.length) continue;
+      const carries = next.some(leaf => roleLeaf(leaf, entityId, roleId, fkNames));
+      if (!createRegistersPerson({
+        written: entitiesOf[entityId],
+        role,
+        roleId,
+        journeys: registration.journeys,
+        pages: registration.pages,
+        pageId: registration.pageId,
+        routeReceivesFk: carries,
+      })) continue;
+      next = next.filter(leaf => !roleLeaf(leaf, entityId, roleId, fkNames));
+      const present = new Set(next.map(leaf => leaf.name));
+      next = [...next, ...personIdentificationInput().filter(leaf => !present.has(leaf.name))];
+      if (declaresLinkContact(role) && !present.has('contacts') && !next.some(leaf => leaf.name === 'contacts')) {
+        contactInput.on = true;
+        next = [...next, { name: 'contacts', type: `${CONTACT_CHANNEL_INPUT}[]`, optional: true }];
+      }
+    }
+  }
+  if (!writes || !createOrUpdate(writes) || !declaresLinkContact(entitiesOf[entityId])) return next;
   contactInput.on = true;
   const without = next.filter(leaf => leaf.name !== 'contacts');
   return [...without, { name: 'contacts', type: `${CONTACT_CHANNEL_INPUT}[]`, optional: true }];

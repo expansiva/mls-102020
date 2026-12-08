@@ -52,6 +52,8 @@ export interface D2BffContext {
   approved: D2BffDesign | null;
   /** d2_286: the origins the pages50 receipt of this page recorded. Absent when it recorded none: nothing of it reaches the prompt. */
   fieldOrigins?: D2BffFieldOrigin[];
+  /** Module journeys and needs pages. Absent, a create keeps the fk the answer wrote (d2_317). */
+  registration?: D2BffNormalizeFacts['registration'];
 }
 
 export interface D2BffReceipt {
@@ -196,7 +198,9 @@ const productionWriter: D2BffWriter = { writeJson };
  */
 export function d2BffApproved(context: D2BffContext, raw: unknown): D2BffDesign {
   const format: D2BffIssue[] = [];
-  const design = normalizeD2BffDesign(buildD2BffDesign(raw, format), context.entities, d2ContractsTypeName(context.pageId), { writes: context.need.writes, external: context.external });
+  const design = normalizeD2BffDesign(buildD2BffDesign(raw, format), context.entities, d2ContractsTypeName(context.pageId), {
+    writes: context.need.writes, external: context.external, ...(context.registration ? { registration: context.registration } : {}),
+  });
   const checked = checkD2Bff(design, context);
   const issues = [...format, ...checked, ...d2JourneyUnserved(context.need, design.bindings.journeys)];
   if (!issues.length) {
@@ -278,6 +282,7 @@ export function d2NormalizeFactsFrom(artifacts: {
 }, pageId: string): D2BffNormalizeFacts | null {
   const need = ((artifacts.needs as { pages?: D2NeedPage[] } | null)?.pages ?? []).find(item => item.pageId === pageId);
   if (!need) return null;
+  const pages = (artifacts.needs as { pages?: D2NeedPage[] } | null)?.pages ?? [];
   return {
     writes: need.writes,
     external: d2ExternalSources({
@@ -286,6 +291,11 @@ export function d2NormalizeFactsFrom(artifacts: {
       catalogs: artifacts.catalogs,
       catalogGaps: artifacts.catalogGaps,
     }),
+    registration: {
+      journeys: Object.values(artifacts.journeys ?? {}),
+      pages: pages.map(page => ({ pageId: page.pageId, writes: page.writes })),
+      pageId,
+    },
   };
 }
 
@@ -329,6 +339,7 @@ export async function loadD2BffContext(identity: D2RunIdentity, pageId: string):
     }),
     identity, inputHash: snapshot.snapshotHash, prompt, approved: await readApprovedD2Bff(identity, pageId),
     ...(fieldOrigins?.length ? { fieldOrigins } : {}),
+    registration: d2NormalizeFactsFrom(artifacts, pageId)?.registration,
   };
 }
 

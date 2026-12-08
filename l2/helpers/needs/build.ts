@@ -31,6 +31,7 @@ import type {
   PoolNeedsWrite,
 } from '/_102035_/l2/solution/poolPlan.js';
 import { POOL_NEEDS_FAMILIES, POOL_NEEDS_OPERATIONS, POOL_NEEDS_SCHEMA_VERSION, POOL_NEEDS_SCOPES } from '/_102035_/l2/solution/poolPlan.js';
+import { createRegistersPerson } from '/_102020_/l2/helpers/createRegistersPerson.js';
 import { d2CallSetsByStep, d2CallSignature, d2CallsForFrom, type D2CallConnection } from '/_102020_/l2/helpers/defsInput/writeCalls.js';
 
 const P2_NEEDS_SCHEMA_VERSION = POOL_NEEDS_SCHEMA_VERSION;
@@ -620,8 +621,8 @@ function recordChoices(entityId: string, sources: P2L4Sources): RecordChoice[] {
 }
 
 /**
- * Creating E registers R instead of choosing an existing R: R registers a person and attaches them, the field is a
- * required record to R, and nothing else in the module creates R.
+ * Creating E registers R instead of choosing an existing R. The decision is `createRegistersPerson`;
+ * this only gathers the two facts that live on the menu (a journey act, a page that writes the role).
  */
 function registersPersonOnCreate(
   entityId: string,
@@ -633,17 +634,20 @@ function registersPersonOnCreate(
   recordsOfPage: Map<string, string[]>,
 ): boolean {
   if (!required || target === entityId) return false;
-  const person = entityById.get(target);
-  const capabilities = person?.capabilities ?? [];
-  if (!capabilities.includes('register.createOrAttach') || !capabilities.includes('link.contact')) return false;
-  const createdByJourney = sources.journeys.some(journey => journey.steps.some(step => step.kind === 'act' && step.entity === target && step.effect === 'create'));
-  if (createdByJourney) return false;
+  const otherPages: { pageId: string; writes: { entity: string; operation: string }[] }[] = [];
   for (const [pageId, entities] of recordsOfPage) {
     if (!entities.includes(target) || (journeysOfPage.get(pageId) || []).length) continue;
     const kept = entityById.get(target)?.capabilities ?? [];
-    if (kept.includes('create') || kept.some(item => item.startsWith('register.'))) return false;
+    if (kept.includes('create') || kept.some(item => item.startsWith('register.'))) otherPages.push({ pageId, writes: [{ entity: target, operation: 'create' }] });
   }
-  return true;
+  return createRegistersPerson({
+    written: sources.ontologyEntities.find(item => item.entityId === entityId),
+    role: sources.ontologyEntities.find(item => item.entityId === target),
+    roleId: target,
+    journeys: sources.journeys,
+    pages: otherPages,
+    routeReceivesFk: true,
+  });
 }
 
 function pageHubContext(menu: PoolMenuFile): Map<string, string> {
