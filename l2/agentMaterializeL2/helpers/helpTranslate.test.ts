@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { navAddLanguageSystemPrompt } from '/_102020_/l2/agentMaterializeL2/helpers/addLanguageBlock.js';
 import { gateHelpTranslate, helpFileWithLanguage, helpSourceBlock, helpTranslateSteps, parseHelpBlock } from '/_102020_/l2/agentMaterializeL2/helpers/helpTranslate.js';
@@ -10,9 +10,8 @@ import type { Nav67List } from '/_102020_/l2/agentMaterializeL2/steps/nav67/list
 import { NAV_SCHEMA_VERSION, gateNav, nav67SourceBlock, navFileWithLanguage, parseNavBlock, type NavFile } from '/_102020_/l2/agentMaterializeL2/steps/nav67/text.js';
 import type { HelpFile } from '/_102020_/l2/agentMaterializeL2/steps/help65/text.js';
 
-const SLACK_NAV = new URL('../../../../mls-102047/l2/slack/web/navigation.json', import.meta.url);
-const SLACK_HELP = new URL('../../../../mls-102047/l2/slack/web/help.json', import.meta.url);
-const AGENDA_NAV = new URL('../../../../mls-102047/l2/agendaClinica/web/navigation.json', import.meta.url);
+const SLACK_NAV = new URL('./fixtures/d2_305/slack/navigation.json', import.meta.url);
+const SLACK_HELP = new URL('./fixtures/d2_305/slack/help.json', import.meta.url);
 /** sha256 of `navAddLanguageSystemPrompt()` before this step. The model still receives this text. */
 const SYSTEM_PROMPT_SHA = 'b9683f10fa581d462586b85f817a9c8d622e9647b58483503dfe08d45a4939d3';
 
@@ -70,7 +69,6 @@ test('the slack menu gains es and keeps en and pt-BR', () => {
 });
 
 test('a module without navigation.json is born from the source list', () => {
-  assert.equal(existsSync(AGENDA_NAV), false);
   const list: Nav67List = {
     items: [{ id: 'agenda', label: 'Agenda', description: 'Day view.' }],
     pages: [{ pageId: 'agenda', title: 'Agenda' }],

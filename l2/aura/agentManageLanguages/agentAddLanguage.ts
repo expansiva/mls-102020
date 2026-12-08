@@ -6,8 +6,21 @@ import { waitModelIdle } from '/_102027_/l2/libModel.js';
 import {
     applyTranslatedI18nBlock, collectPending, extractI18nBlock, stepFileReference,
 } from '/_102020_/l2/aura/agentManageLanguages/helpers/addLanguageCore.js';
+import {
+    applyHelpAnswer, applyMenuAnswer, helpHumanPrompt, helpQueueItem, helpRepairPrompt, isMenuHelpRepair,
+    menuHumanPrompt, menuQueueItem, menuRepairPrompt, type HelpQueueItem, type MenuHelpRepair, type MenuQueueItem,
+} from '/_102020_/l2/aura/agentManageLanguages/helpers/addLanguageMenuHelp.js';
 import { readCurrentSource, readModulePageSources } from '/_102020_/l2/aura/agentManageLanguages/helpers/moduleLanguageScan.js';
 import { addLanguageSystemPrompt } from '/_102020_/l2/agentMaterializeL2/helpers/addLanguageBlock.js';
+import { helpTranslateSteps } from '/_102020_/l2/agentMaterializeL2/helpers/helpTranslate.js';
+import { m4OwnedFile, type M4RunIdentity } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
+import { addAgentStep } from '/_102020_/l2/agentMaterializeL2/helpers/intents.js';
+import type { HelpFile } from '/_102020_/l2/agentMaterializeL2/steps/help65/text.js';
+import { helpInfo, loadM4Finalize } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
+import { navigationInfo, nav67ListFromEntry } from '/_102020_/l2/agentMaterializeL2/steps/nav67/list.js';
+import type { NavFile } from '/_102020_/l2/agentMaterializeL2/steps/nav67/text.js';
+import { studioPagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
+import type { Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 
 export function createAgent(): IAgentAsync {
     return {
@@ -29,7 +42,7 @@ async function beforePromptImplicit(
 ): Promise<mls.msg.AgentIntent[]> {
 
     const [dataUser] = JSON.parse(userPrompt) as { languages: { code: string, name: string }[], projectId: number, moduleName: string, force?: boolean }[];
-    const paths: { languages: string[], fileReference: string }[] = await getPaths(dataUser.languages, dataUser.projectId, dataUser.moduleName, dataUser.force === true);
+    const paths = await getPaths(dataUser.languages, dataUser.projectId, dataUser.moduleName, dataUser.force === true);
     if (paths.length === 0) throw new Error('No find files to add language');
 
     const inputs: mls.msg.IAMessageInputType[] = [{ type: "system", content: addLanguageSystemPrompt(skilli18n) }];
@@ -63,14 +76,16 @@ async function beforePromptStep(
     args?: string
 ): Promise<mls.msg.AgentIntent[]> {
 
-    if (!args) throw new Error(`[beforePromptStep] args invalid`)
-    const data = JSON.parse(args);
-    console.info(`===process with args: ${args}`)
+    const raw = args || step.prompt;
+    if (!raw) throw new Error(`[beforePromptStep] args invalid`)
+    const data = JSON.parse(raw);
+    console.info(`===process with args: ${raw}`)
+    if (isMenuHelpRepair(data) || data.kind === 'menu' || data.kind === 'help') return menuHelpPrompt(context, parentStep, step, hookSequential, raw, data);
     const actuali18n = await getPagei18nBlock(data.fileReference);
 
     const continueParallel: mls.msg.AgentIntentPromptReady = {
         type: "prompt_ready",
-        args,
+        args: raw,
         messageId: context.message.orderAt,
         threadId: context.message.threadId,
         taskId: context.task?.PK || '',
@@ -110,6 +125,10 @@ async function afterPromptStep(
     let intents: mls.msg.AgentIntent[] = [];
 
     const output: Output = payload;
+    const queued = parseQueued(step.prompt);
+    if (queued && (isMenuHelpRepair(queued) || queued.kind === 'menu' || queued.kind === 'help')) {
+        return menuHelpAfter(context, parentStep, step, hookSequential, queued, payload);
+    }
     // The file comes from the step's own args; the model's echo is only a fallback.
     intents = await processOutput(context, output.result.i18n, stepFileReference(step.prompt, payload));
 
@@ -128,12 +147,15 @@ async function afterPromptStep(
 
 }
 
+type PageQueueItem = { languages: string[]; fileReference: string };
+type QueueItem = PageQueueItem | MenuQueueItem | HelpQueueItem;
+
 async function getPaths(
     languages: { code: string, name: string }[],
     project: number,
     moduleName: string,
     force = false,
-): Promise<{ languages: string[], fileReference: string }[]> {
+): Promise<QueueItem[]> {
     if (!project) throw new Error(`[getPaths] invalid project`);
     // Languages are per module — never translate the whole project by accident.
     if (!moduleName) throw new Error(`[getPaths] moduleName is required`);
@@ -141,10 +163,183 @@ async function getPaths(
     // The catalogue lives in the PAGES now (and in the organisms of a split page, which share the page
     // folders). The shared no longer emits one, so scanning it would queue nothing at all.
     const pages = await readModulePageSources(project, moduleName);
-    const scan = collectPending(pages, languages.map(lang => lang.code), force);
+    const requested = languages.map(lang => lang.code);
+    const scan = collectPending(pages, requested, force);
+    const facts = await menuHelpFacts({ project, module: moduleName });
+    const menu = menuQueueItem({
+        project, module: moduleName, requested, hasMaterializeReceipt: facts.hasMaterializeReceipt,
+        list: facts.list, navigation: facts.navigation,
+    });
+    const help = helpQueueItem({ project, module: moduleName, requested, help: facts.help });
+    const extras = [menu, help].filter((item): item is MenuQueueItem | HelpQueueItem => item !== null);
 
-    console.info(`[agentAddLanguage] ${moduleName}: scanned ${scan.pages + scan.noCatalogue}, queued ${scan.pending.length}, already translated ${scan.complete}, without catalogue ${scan.noCatalogue}${force ? ' (force)' : ''}`);
-    return scan.pending;
+    console.info(`[agentAddLanguage] ${moduleName}: scanned ${scan.pages + scan.noCatalogue}, queued ${scan.pending.length} page(s) + ${extras.length} menu/help, already translated ${scan.complete}, without catalogue ${scan.noCatalogue}${force ? ' (force)' : ''}`);
+    return [...scan.pending, ...extras];
+}
+
+interface MenuHelpFacts {
+    hasMaterializeReceipt: boolean;
+    list: ReturnType<typeof nav67ListFromEntry> | null;
+    navigation: NavFile | null;
+    help: HelpFile | null;
+    userLanguage: string;
+    productLanguages: string[];
+}
+
+async function readJsonStrict<T>(info: Ns5FileInfo, label: string): Promise<T | null> {
+    if (!studioPagePort.exists(info)) return null;
+    const text = await studioPagePort.read(info);
+    if (!text.trim()) throw new Error(`[agentAddLanguage] ${label} is empty`);
+    try {
+        return JSON.parse(text) as T;
+    } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        throw new Error(`[agentAddLanguage] ${label} is not valid JSON: ${message}`);
+    }
+}
+
+async function menuHelpFacts(identity: M4RunIdentity): Promise<MenuHelpFacts> {
+    const hasMaterializeReceipt = studioPagePort.exists(m4OwnedFile(identity, 'input20'));
+    const help = await readJsonStrict<HelpFile>(helpInfo(identity), 'help.json');
+    if (!hasMaterializeReceipt) {
+        return { hasMaterializeReceipt, list: null, navigation: null, help, userLanguage: '', productLanguages: [] };
+    }
+    const loaded = await loadM4Finalize(identity, studioPagePort);
+    const navigation = await readJsonStrict<NavFile>(navigationInfo(identity), 'navigation.json');
+    return {
+        hasMaterializeReceipt,
+        list: nav67ListFromEntry(loaded.entry),
+        navigation,
+        help,
+        userLanguage: loaded.languages.userLanguage,
+        productLanguages: loaded.languages.productLanguages,
+    };
+}
+
+function parseQueued(raw: string | undefined): (MenuQueueItem | HelpQueueItem | MenuHelpRepair) | null {
+    if (!raw) return null;
+    try {
+        const data = JSON.parse(raw) as { kind?: unknown };
+        if (data.kind === 'menu' || data.kind === 'help') return data as MenuQueueItem | HelpQueueItem | MenuHelpRepair;
+        return null;
+    } catch {
+        return null;
+    }
+}
+
+function promptReady(context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, step: mls.msg.AIAgentStep, hookSequential: number, args: string, humanPrompt: string): mls.msg.AgentIntent {
+    return {
+        type: 'prompt_ready',
+        args,
+        messageId: context.message.orderAt,
+        threadId: context.message.threadId,
+        taskId: context.task?.PK || '',
+        hookSequential,
+        parentStepId: parentStep.stepId,
+        humanPrompt,
+    };
+}
+
+async function menuHelpPrompt(
+    context: mls.msg.ExecutionContext,
+    parentStep: mls.msg.AIAgentStep,
+    step: mls.msg.AIAgentStep,
+    hookSequential: number,
+    args: string,
+    data: MenuQueueItem | HelpQueueItem | MenuHelpRepair,
+): Promise<mls.msg.AgentIntent[]> {
+    const facts = await menuHelpFacts({ project: data.project, module: data.module });
+    if (!facts.userLanguage) throw new Error(`[agentAddLanguage] ${data.module} has no userLanguage in module.defs`);
+    const repair = isMenuHelpRepair(data) ? data : null;
+    if (data.kind === 'menu') {
+        if (!facts.list) throw new Error(`[agentAddLanguage] ${data.module} has no menu list`);
+        const human = repair
+            ? menuRepairPrompt(facts.userLanguage, facts.list, data.languages, repair.diagnostic, repair.refused)
+            : menuHumanPrompt(facts.userLanguage, facts.list, data.languages);
+        return [promptReady(context, parentStep, step, hookSequential, args, human)];
+    }
+    if (!facts.help) throw new Error(`[agentAddLanguage] ${data.module} has no help.json`);
+    const steps = helpTranslateSteps(facts.help, facts.userLanguage);
+    const human = repair
+        ? helpRepairPrompt(facts.userLanguage, steps, data.languages, repair.diagnostic, repair.refused)
+        : helpHumanPrompt(facts.userLanguage, steps, data.languages);
+    return [promptReady(context, parentStep, step, hookSequential, args, human)];
+}
+
+function repairStep(call: MenuHelpRepair): mls.msg.AIAgentStep {
+    return {
+        type: 'agent',
+        stepId: 0,
+        interaction: null,
+        stepTitle: call.kind === 'menu' ? 'Menu repair' : 'Help repair',
+        status: 'waiting_human_input',
+        nextSteps: [],
+        agentName: 'agentAddLanguage',
+        prompt: JSON.stringify(call),
+        rags: [],
+        planning: { planId: `${call.kind}-repair`, dependsOn: [], executionMode: 'sequential', executionHost: 'client' },
+    } as mls.msg.AIAgentStep;
+}
+
+function statusIntent(
+    context: mls.msg.ExecutionContext,
+    parentStep: mls.msg.AIAgentStep,
+    step: mls.msg.AIAgentStep,
+    hookSequential: number,
+    status: mls.msg.AIStepStatus,
+    traceMsg?: string,
+): mls.msg.AgentIntentUpdateStatus {
+    return {
+        type: 'update-status',
+        hookSequential,
+        messageId: context.message.orderAt,
+        threadId: context.message.threadId,
+        taskId: context.task?.PK || '',
+        parentStepId: parentStep.stepId,
+        stepId: step.stepId,
+        status,
+        ...(traceMsg ? { traceMsg } : {}),
+    };
+}
+
+async function menuHelpAfter(
+    context: mls.msg.ExecutionContext,
+    parentStep: mls.msg.AIAgentStep,
+    step: mls.msg.AIAgentStep,
+    hookSequential: number,
+    data: MenuQueueItem | HelpQueueItem | MenuHelpRepair,
+    payload: unknown,
+): Promise<mls.msg.AgentIntent[]> {
+    const identity = { project: data.project, module: data.module };
+    const facts = await menuHelpFacts(identity);
+    if (!facts.userLanguage) throw new Error(`[agentAddLanguage] ${data.module} has no userLanguage in module.defs`);
+    if (data.kind === 'menu' && !facts.list) throw new Error(`[agentAddLanguage] ${data.module} has no menu list`);
+    if (data.kind === 'help' && !facts.help) throw new Error(`[agentAddLanguage] ${data.module} has no help.json`);
+    const attempt = isMenuHelpRepair(data) ? 2 : 1;
+    const decision = data.kind === 'menu'
+        ? applyMenuAnswer({
+            attempt, payload, ...identity, list: facts.list!, missing: data.languages,
+            existing: facts.navigation, productLanguages: facts.productLanguages, userLanguage: facts.userLanguage,
+        })
+        : applyHelpAnswer({
+            attempt, payload, ...identity,
+            steps: helpTranslateSteps(facts.help!, facts.userLanguage),
+            missing: data.languages, existing: facts.help!, userLanguage: facts.userLanguage,
+        });
+    if (decision.action === 'repair') {
+        return [
+            addAgentStep(context, parentStep.stepId, repairStep(decision.call)),
+            statusIntent(context, parentStep, step, hookSequential, 'completed', `Repair scheduled: ${decision.call.diagnostic}`),
+        ];
+    }
+    if (decision.action === 'fail') {
+        return [statusIntent(context, parentStep, step, hookSequential, 'failed', decision.diagnostic)];
+    }
+    if (!context.isTest) {
+        const info = data.kind === 'menu' ? navigationInfo(identity) : helpInfo(identity);
+        await studioPagePort.writeJson(info, decision.file);
+    }
+    return [statusIntent(context, parentStep, step, hookSequential, 'completed')];
 }
 
 

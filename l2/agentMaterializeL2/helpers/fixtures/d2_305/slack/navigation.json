@@ -1,0 +1,70 @@
+{
+  "schemaVersion": "2026-12-07-nav-v1",
+  "languages": [
+    "en",
+    "pt-BR"
+  ],
+  "userLanguage": "en",
+  "items": {
+    "bot": {
+      "label": {
+        "pt-BR": "Bot",
+        "en": "Bot"
+      },
+      "description": {
+        "pt-BR": "Permita que o administrador da empresa veja o bot do Slack da empresa rapidamente.",
+        "en": "Let the company admin see the company's Slack bot at a glance."
+      }
+    },
+    "conversations": {
+      "label": {
+        "pt-BR": "Conversas",
+        "en": "Conversations"
+      },
+      "description": {
+        "pt-BR": "Ajude o administrador da empresa a encontrar uma conversa direta no Slack, revisar seu status, identificação e atividade recente, e bloqueá-la com um motivo ou desbloqueá-la, incluindo conversas de bots desativados.",
+        "en": "Help the company admin find a Slack direct conversation, review its status, identification and recent activity, and block it with a reason or unblock it, including conversations of deactivated bots."
+      }
+    },
+    "audit": {
+      "label": {
+        "pt-BR": "Auditoria",
+        "en": "Audit"
+      },
+      "description": {
+        "pt-BR": "Permita que o administrador da empresa encontre registros retidos de mensagens do Slack dos últimos 90 dias e veja o que foi entregue, recusado ou falhou, e por quê, sem alterar a auditoria.",
+        "en": "Let the company admin find retained Slack message records from the last 90 days and see what was delivered, refused or failed, and why, without changing the audit."
+      }
+    },
+    "external_systems": {
+      "label": {
+        "pt-BR": "Sistemas Externos",
+        "en": "External Systems"
+      },
+      "description": {
+        "pt-BR": "Insira o segredo de assinatura do Slack nas configurações de Sistemas Externos da plataforma e copie o endereço de entrega do Slack da plataforma para o Slack.",
+        "en": "Enter Slack’s signing secret in the platform’s External Systems settings and copy the platform’s Slack delivery address from there into Slack."
+      }
+    }
+  },
+  "pages": {
+    "bot": {
+      "title": {
+        "pt-BR": "Bot",
+        "en": "Bot"
+      }
+    },
+    "conversations": {
+      "title": {
+        "pt-BR": "Conversas",
+        "en": "Conversations"
+      }
+    },
+    "audit": {
+      "title": {
+        "pt-BR": "Auditoria",
+        "en": "Audit"
+      }
+    }
+  }
+}

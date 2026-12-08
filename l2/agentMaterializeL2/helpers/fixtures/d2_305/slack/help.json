@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "2026-12-06-help-v1",
+  "pages": {
+    "bot": [
+      {
+        "stepId": "whereAccessKeyComesFrom",
+        "title": {
+          "en": "Where the access key comes from",
+          "pt-BR": "De onde vem a chave de acesso"
+        },
+        "text": {
+          "en": "The access key is created on Slack, outside this app. Slack issues it when you install your Slack app in your workspace. The setup guide on this page lists the steps for creating the app, giving it permissions and installing it.\n\nOnce you have the key, paste it in the bot form when you register the bot. Later it stays hidden on the page until you choose to reveal it.\n\nIf the key is missing or Slack says it is invalid, check that you copied it from the correct Slack app and that the app is installed in your workspace. When you replace a key, Slack checks it before it is saved. If the check fails, you see the reason and the old key stays in place.",
+          "pt-BR": "A chave de acesso é criada no Slack, fora deste app. O Slack a emite quando você instala o seu app Slack no workspace. O guia de configuração desta página lista os passos para criar o app, dar as permissões e instalá-lo.\n\nCom a chave em mãos, cole-a no formulário do bot ao registrá-lo. Depois, ela fica oculta na página até você escolher mostrá-la.\n\nSe a chave estiver faltando ou o Slack disser que ela é inválida, confira se você a copiou do app Slack correto e se o app está instalado no workspace. Ao substituir uma chave, o Slack a verifica antes de salvá-la. Se a verificação falhar, você vê o motivo e a chave antiga continua valendo."
+        }
+      },
+      {
+        "stepId": "registerTheBot",
+        "title": {
+          "en": "Register the bot",
+          "pt-BR": "Registrar o bot"
+        },
+        "text": {
+          "en": "The bot has to be registered here before it can connect your company's Slack direct messages to an answering agent.\n\nIn the bot form, enter the bot's name, choose the answering agent from Collab Messages and paste the Slack access key. After you register, the bot details show its name, answering agent and status. The bot is not active yet, so the next step is to check and activate it.\n\nIf registration is refused, check whether another bot already exists that has not been deactivated. You can register a new bot only after every previous bot has been deactivated. Also check that you filled in the name, the agent and the key.",
+          "pt-BR": "É preciso registrar o bot aqui para que ele conecte as mensagens diretas do Slack da sua empresa a um agente de resposta.\n\nNo formulário do bot, informe o nome, escolha o agente de resposta do Collab Messages e cole a chave de acesso do Slack. Depois de registrar, os detalhes do bot mostram o nome, o agente de resposta e a situação. O bot ainda não está ativo, então o próximo passo é verificar e ativar.\n\nSe o registro for recusado, confira se já existe outro bot que não foi desativado. Só é possível registrar um novo bot depois que todos os anteriores forem desativados. Confira também se você preencheu o nome, o agente e a chave."
+        }
+      },
+      {
+        "stepId": "checkAndActivateTheBot",
+        "title": {
+          "en": "Check and activate the bot",
+          "pt-BR": "Verificar e ativar o bot"
+        },
+        "text": {
+          "en": "A registered bot does not answer anyone until it is activated. Activation checks the bot with Slack and turns it on in one step.\n\nWhen it works, the bot status shows active. The bot and workspace names reported by Slack are saved, along with the check result and date. The overview shows when Slack last verified it.\n\nIf Slack rejects the activation, you see Slack's reason. The bot stays as it was and the failed check is not saved. Fix the problem described and try again.\n\nIf the bot stays silent, check its status. It must be active, not paused or deactivated. If it is paused, resume it. The bot activity list shows refusals during a pause. If it is deactivated, register a new bot.",
+          "pt-BR": "Um bot registrado não responde a ninguém até ser ativado. A ativação verifica o bot no Slack e o liga em uma única etapa.\n\nQuando dá certo, a situação do bot aparece como ativo. Os nomes do bot e do workspace informados pelo Slack são salvos, junto com o resultado e a data da verificação. A visão geral mostra quando o Slack o verificou pela última vez.\n\nSe o Slack rejeitar a ativação, você vê o motivo informado por ele. O bot continua como estava e a verificação que falhou não é salva. Corrija o problema indicado e tente de novo.\n\nSe o bot continuar em silêncio, confira a situação dele. Ele precisa estar ativo, não pausado nem desativado. Se estiver pausado, retome. A atividade do bot mostra as recusas durante a pausa. Se estiver desativado, registre um novo bot."
+        }
+      }
+    ],
+    "conversations": [
+      {
+        "stepId": "firstMessage",
+        "title": {
+          "en": "Send the first message",
+          "pt-BR": "Enviar a primeira mensagem"
+        },
+        "text": {
+          "en": "A conversation starts on Slack, not here. Someone sends a direct message to the bot, and that first incoming message opens the conversation in this app.\n\nWhen it works, the conversation appears in the list under the person's Slack display name, with its status and the date of the last message. Open it to see its details and activity.\n\nIf no conversation appears, check that the bot is activated, not paused or deactivated. Also check that the message was sent to the right bot, as a direct message.",
+          "pt-BR": "A conversa começa no Slack, não aqui. Alguém envia uma mensagem direta ao bot, e essa primeira mensagem recebida abre a conversa neste app.\n\nQuando dá certo, a conversa aparece na lista com o nome de exibição do Slack da pessoa, com a situação e a data da última mensagem. Abra a conversa para ver os detalhes e a atividade.\n\nSe nenhuma conversa aparecer, confira se o bot está ativado, e não pausado nem desativado. Confira também se a mensagem foi enviada ao bot certo, como mensagem direta."
+        }
+      }
+    ]
+  }
+}
