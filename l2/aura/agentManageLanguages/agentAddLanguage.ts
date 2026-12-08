@@ -14,10 +14,13 @@ import { readCurrentSource, readModulePageSources } from '/_102020_/l2/aura/agen
 import { addLanguageSystemPrompt } from '/_102020_/l2/agentMaterializeL2/helpers/addLanguageBlock.js';
 import { helpTranslateSteps } from '/_102020_/l2/agentMaterializeL2/helpers/helpTranslate.js';
 import { m4OwnedFile, type M4RunIdentity } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
+import { help65FactsInput } from '/_102020_/l2/agentMaterializeL2/steps/help65/agentM4Help.js';
+import { help65ReceiptDecision } from '/_102020_/l2/aura/agentManageLanguages/helpers/stampHelp65Receipt.js';
+import { studioInputPort } from '/_102020_/l2/agentMaterializeL2/steps/input20/io.js';
 import { identityFromPageReference, recomposeAfterAddLanguage } from '/_102020_/l2/aura/agentManageLanguages/helpers/addLanguageFinalize.js';
 import { addAgentStep } from '/_102020_/l2/agentMaterializeL2/helpers/intents.js';
 import type { HelpFile } from '/_102020_/l2/agentMaterializeL2/steps/help65/text.js';
-import { helpInfo, loadM4Finalize } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
+import { helpInfo, loadM4Finalize, m4ModuleLanguages, moduleDefsInfo } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
 import { navigationInfo, nav67ListFromEntry } from '/_102020_/l2/agentMaterializeL2/steps/nav67/list.js';
 import type { NavFile } from '/_102020_/l2/agentMaterializeL2/steps/nav67/text.js';
 import { studioPagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
@@ -43,6 +46,8 @@ async function beforePromptImplicit(
 ): Promise<mls.msg.AgentIntent[]> {
 
     const [dataUser] = JSON.parse(userPrompt) as { languages: { code: string, name: string }[], projectId: number, moduleName: string, force?: boolean }[];
+    const identity = { project: dataUser.projectId, module: dataUser.moduleName };
+    const notice = await stampHelp65Receipt(identity, dataUser.languages.map(lang => lang.code));
     const paths = await getPaths(dataUser.languages, dataUser.projectId, dataUser.moduleName, dataUser.force === true);
     if (paths.length === 0) throw new Error('No find files to add language');
 
@@ -54,7 +59,7 @@ async function beforePromptImplicit(
             action: 'addMessageAI',
             agentName: agent.agentName,
             inputAI: inputs,
-            taskTitle: `Add language`,
+            taskTitle: notice ?? `Add language`,
             threadId: context.message.threadId,
             userMessage: context.message.content,
             longTermMemory: {},
@@ -149,6 +154,25 @@ async function afterPromptStep(
 
     return [...intents, updateStatus];
 
+}
+
+/** Old help65 receipts have no `dataHashWithoutLanguages`. Fill it when today's facts still match the receipt, with the new language taken out of the list. */
+async function stampHelp65Receipt(identity: M4RunIdentity, requested: readonly string[]): Promise<string | undefined> {
+    if (!identity.project || !identity.module) return undefined;
+    if (!studioPagePort.exists(helpInfo(identity))) return undefined;
+    const info = m4OwnedFile(identity, 'help65');
+    if (!studioPagePort.exists(info)) return undefined;
+    const text = await studioPagePort.read(info);
+    const moduleSource = studioInputPort.exists(moduleDefsInfo(identity)) ? await studioInputPort.read(moduleDefsInfo(identity)) : '';
+    const drop = new Set(requested);
+    const prior = m4ModuleLanguages(moduleSource).productLanguages.filter(code => !drop.has(code));
+    const decision = await help65ReceiptDecision(text, await help65FactsInput(identity, prior));
+    if (decision.kind === 'write') {
+        await studioPagePort.writeJson(info, decision.value);
+        return undefined;
+    }
+    if (decision.kind === 'notice') return decision.notice;
+    return undefined;
 }
 
 type PageQueueItem = { languages: string[]; fileReference: string };

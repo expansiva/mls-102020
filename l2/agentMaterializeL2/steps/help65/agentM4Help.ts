@@ -79,9 +79,10 @@ async function readJourneys(identity: M4RunIdentity): Promise<HelpJourney[]> {
   return journeysFromRows(rows);
 }
 
-async function modelInput(identity: M4RunIdentity, plan: HelpPlan, promptText: string): Promise<HelpModelInput> {
+/** Same assembly the help65 run hashes. `languages`, when passed, replaces the list in `module.defs.ts` and keeps the caller's order. */
+export async function help65ModelInput(identity: M4RunIdentity, plan: HelpPlan, promptText: string, languages?: readonly string[]): Promise<HelpModelInput> {
   const moduleSource = studioInputPort.exists(moduleDefsInfo(identity)) ? await studioInputPort.read(moduleDefsInfo(identity)) : '';
-  const languages = m4ModuleLanguages(moduleSource).productLanguages;
+  const chosen = languages ? [...languages] : m4ModuleLanguages(moduleSource).productLanguages;
   const moduleTitle = str((moduleSource ? parseL4Literal(moduleSource) : null)?.title);
   const pages = [];
   for (const page of plan.pages) {
@@ -102,11 +103,20 @@ async function modelInput(identity: M4RunIdentity, plan: HelpPlan, promptText: s
   const withLabels = helpPageFacts(menu, plan.pages.map(page => page.pageId));
   return {
     moduleTitle,
-    languages,
+    languages: chosen,
     pages: pages.map(page => ({ ...page, label: withLabels.find(item => item.pageId === page.pageId)?.label || page.label })),
     steps: plan.pages.flatMap(page => page.steps),
     promptText,
   };
+}
+
+/** Facts of today, with `prompt.md`, for a caller that only needs the hash. */
+export async function help65FactsInput(identity: M4RunIdentity, languages?: readonly string[]): Promise<HelpModelInput> {
+  const journeys = await readJourneys(identity);
+  const menu = studioInputPort.exists(menuInfo(identity)) ? await studioInputPort.readJson(menuInfo(identity)) : null;
+  const plan = linkExplainSteps(journeys, menu);
+  const promptText = await studioPagePort.read(promptInfo);
+  return help65ModelInput(identity, plan, promptText, languages);
 }
 
 function promptReady(context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, step: mls.msg.AIAgentStep, hookSequential: number, systemPrompt: string, humanPrompt: string, languages: readonly string[], linked: HelpPlan['pages']): mls.msg.AgentIntent {
@@ -155,7 +165,7 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
     }
     const promptFile = repair ? repairPromptInfo : promptInfo;
     const promptText = await studioPagePort.read(promptFile);
-    const input = await modelInput(identity, plan, promptText);
+    const input = await help65ModelInput(identity, plan, promptText);
     if (!input.languages.length) throw new Error('HELP_NO_LANGUAGES: module.defs.ts has no productLanguages.');
     const dataHash = await help65DataHash(input);
     const factsHash = await help65FactsHash(input);
@@ -192,7 +202,7 @@ async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCon
     const plan = linkExplainSteps(journeys, menu);
     // The reuse hash always sees the main prompt, also after a repair, so the next run finds the same dataHash.
     const promptText = await studioPagePort.read(promptInfo);
-    const input = await modelInput(identity, plan, promptText);
+    const input = await help65ModelInput(identity, plan, promptText);
     const payload = step.interaction?.payload?.[0];
     const parsed = parseHelpTool(payload);
     const errors = 'error' in parsed ? [parsed.error] : gateHelp(plan.pages, input.languages, parsed);
