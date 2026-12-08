@@ -6,10 +6,11 @@ export const definition = {
       "draftId": {
         "type": "string",
         "sources": [
-          "url"
+          "url",
+          "localStorage"
         ],
         "effect": "filter:draftSummary",
-        "persist": false,
+        "persist": true,
         "required": true
       },
       "agentDraftId": {

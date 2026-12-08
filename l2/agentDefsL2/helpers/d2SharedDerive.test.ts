@@ -128,7 +128,7 @@ void test('d2_319: tarefaId is required when the onLoad leaf is named id and ori
   assert.equal(optional.entry.params.tarefaId?.required, false);
 });
 
-void test('d2_319: a record id on an onLoad query stays in the URL; an enum filter is stored', () => {
+void test('d2_319: every onLoad query input is stored; a field path Entity.id does not add a param', () => {
   const status = leaf('status', { kind: 'field', paths: ['Item.status'] });
   status.type = "'open' | 'closed'";
   const input = openedFrom('detail', 'list', 'Item', [
@@ -140,19 +140,14 @@ void test('d2_319: a record id on an onLoad query stays in the URL; an enum filt
   ]);
   input.entities = { Item: { record: { fields: { ownerId: { type: 'record' }, status: { type: 'enum' } } } } } as D2SharedDeriveInput['entities'];
   const params = deriveD2Shared(input).entry.params;
-  assert.deepEqual(params.search?.sources, ['url', 'localStorage']);
-  assert.equal(params.search?.persist, true);
-  assert.deepEqual(params.id?.sources, ['url']);
-  assert.equal(params.id?.persist, false);
-  assert.equal(params.id?.effect, 'filter:body');
-  assert.deepEqual(params.ownerId?.sources, ['url']);
-  assert.equal(params.ownerId?.persist, false);
-  assert.equal(params.ownerId?.required, false);
-  assert.deepEqual(params.linkId?.sources, ['url']);
-  assert.equal(params.linkId?.persist, false);
-  assert.deepEqual(params.status?.sources, ['url', 'localStorage']);
-  assert.equal(params.status?.persist, true);
-  assert.equal(params.status?.effect, 'filter:body');
+  for (const name of ['search', 'id', 'ownerId', 'status'] as const) {
+    assert.deepEqual(params[name]?.sources, ['url', 'localStorage']);
+    assert.equal(params[name]?.persist, true);
+  }
+  assert.equal(params.linkId, undefined);
+  assert.deepEqual(params.itemId?.sources, ['url']);
+  assert.equal(params.itemId?.persist, false);
+  assert.equal(params.itemId?.effect, 'select:body');
 });
 
 void test('d2_193: a backTo navigate does not give the list an agentId', () => {
