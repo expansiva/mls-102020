@@ -4,6 +4,7 @@ import { IAgentAsync, IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
 import { skill as skilli18n } from '/_102020_/l2/skills/aura/language.js';
 import { waitModelIdle } from '/_102027_/l2/libModel.js';
 import { stepFileReference, unflattenBlock } from '/_102020_/l2/aura/agentManageLanguages/helpers/addLanguageCore.js';
+import { removeMenuHelpThenFinalize } from '/_102020_/l2/aura/agentManageLanguages/helpers/removeLanguageMaps.js';
 
 export function createAgent(): IAgentAsync {
     return {
@@ -24,9 +25,21 @@ async function beforePromptImplicit(
     userPrompt: string,
 ): Promise<mls.msg.AgentIntent[]> {
     const [dataUser] = JSON.parse(userPrompt) as { languages: { code: string, name: string }[], projectId: number, moduleName: string }[];
+    let mapsWritten = false;
+    if (!context.isTest) {
+        const removed = await removeMenuHelpThenFinalize(
+            { project: dataUser.projectId, module: dataUser.moduleName },
+            dataUser.languages.map(lang => lang.code),
+        );
+        mapsWritten = removed.wrote;
+        if (removed.report) console.info(`[agentRemoveLanguage] ${removed.report}`);
+    }
     const paths: { languages: string[], fileReference: string }[] = await getPaths(dataUser.languages, dataUser.projectId, dataUser.moduleName);
 
-    if (paths.length === 0) throw new Error('No find files to remove language');
+    if (paths.length === 0) {
+        if (mapsWritten) return [];
+        throw new Error('No find files to remove language');
+    }
     const inputs: mls.msg.IAMessageInputType[] = [{ type: "system", content: system1.replace('{{ skillLanguage }}', skilli18n) }];
 
     const addMessageAI: mls.msg.AgentIntentAddMessageAI = {
