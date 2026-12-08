@@ -38,6 +38,7 @@ import {
   MENU_ORGANISM_KINDS as POOL_MENU_ORGANISM_KINDS,
   MENU_SCHEMA_VERSION as POOL_MENU_SCHEMA_VERSION,
 } from '/_102035_/l2/solution/poolPlan.js';
+import { transitionAllowedFor, transitionGroups } from '/_102020_/l2/agentPlannerL2/helpers/p2Transitions.js';
 import { collectP2NeedsPages } from '/_102020_/l2/helpers/needs/build.js';
 
 // Lists and version of menu.json come from the pool's one type (p2_34).
@@ -453,16 +454,71 @@ function grantJourneyActorPages(draft: MenuV2, journeys: readonly P2JourneyView[
   return changed ? { ...draft, authorities } : draft;
 }
 
+/** Transition ids an act writes, plus those a decide offers that no act of the journey already writes. */
+function writtenTransitionRefs(journey: P2JourneyView, sources: P2L4Sources): Array<{ entity: string; transitionId: string }> {
+  const out: Array<{ entity: string; transitionId: string }> = [];
+  for (const [index, step] of journey.steps.entries()) {
+    if (!step.entity) continue;
+    if (step.kind === 'act' && step.effect === 'transition' && step.transitionRef) {
+      out.push({ entity: step.entity, transitionId: step.transitionRef });
+      continue;
+    }
+    if (step.kind !== 'decide') continue;
+    for (const transitionId of decideTransitionRefs(journey, index, sources)) {
+      out.push({ entity: step.entity, transitionId });
+    }
+  }
+  return out;
+}
+
+function decideTransitionRefs(journey: P2JourneyView, stepIndex: number, sources: P2L4Sources): string[] {
+  const step = journey.steps[stepIndex];
+  if (!step.entity) return [];
+  if (sources.entities.find(item => item.entityId === step.entity)?.kind === 'external') return [];
+  const groups = transitionGroups(step.entity, sources);
+  const written = new Set(journey.steps.filter(item => item.kind === 'act' && item.entity === step.entity && item.transitionRef).map(item => item.transitionRef!));
+  const following = journey.steps.slice(stepIndex + 1).find(item => item.kind === 'act' && item.entity === step.entity);
+  if (following?.effect && following.effect !== 'transition' && !following.transitionRef) return [];
+  const next = journey.steps.slice(stepIndex + 1).find(item => item.kind === 'act' && item.entity === step.entity && item.transitionRef);
+  const candidates = next
+    ? groups.filter(group => group.some(item => item.transitionId === next.transitionRef))
+    : groups.filter(group => group.length >= 2 && group.every(item => transitionAllowedFor(item, journey.actorRef)));
+  if (candidates.length !== 1) return [];
+  return candidates[0].filter(item => !written.has(item.transitionId) && transitionAllowedFor(item, journey.actorRef)).map(item => item.transitionId);
+}
+
+/** Roles in `by` of a transition an act or decide step writes, other than the journey actor. They are not added to authorities. */
+function byRolesOfJourneyWrites(
+  journeys: readonly P2JourneyView[],
+  sources: P2L4Sources,
+): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const journey of journeys) {
+    const roles: string[] = [];
+    for (const item of writtenTransitionRefs(journey, sources)) {
+      const transition = sources.entities.find(entity => entity.entityId === item.entity)?.transitions
+        .find(row => row.transitionId === item.transitionId);
+      for (const role of transition?.by ?? []) {
+        if (role === journey.actorRef || roles.includes(role)) continue;
+        roles.push(role);
+      }
+    }
+    out.set(journey.journeyId, roles);
+  }
+  return out;
+}
+
 export function splitMenuPagesByAccess(draft: MenuV2, input: PageSplitInput): MenuV2 {
-  const granted = grantJourneyActorPages(draft, input.journeys);
+  const withActors = grantJourneyActorPages(draft, input.journeys);
+  const byRoles = byRolesOfJourneyWrites(input.journeys, input.sources);
   const journeyById = new Map(input.journeys.map(journey => [journey.journeyId, journey]));
   const processById = new Map(input.processes.map(process => [process.processId, process]));
-  const actorsOf = actorsByPage(granted);
-  const byId = indexMenuNodes(granted.tree);
+  const actorsOf = actorsByPage(withActors);
+  const byId = indexMenuNodes(withActors.tree);
   const taken = new Set<string>();
-  collectNodeIds(granted.tree, taken);
+  collectNodeIds(withActors.tree, taken);
   const splits = new Map<string, PageSplit>();
-  const needsBefore = needsOfMenu(granted, input);
+  const needsBefore = needsOfMenu(withActors, input);
   const entitiesOf = new Map(needsBefore.map(page => [page.pageId, needsEntityIds(page)]));
 
   for (const [pageId, actors] of actorsOf) {
@@ -492,9 +548,9 @@ export function splitMenuPagesByAccess(draft: MenuV2, input: PageSplitInput): Me
       });
     splits.set(pageId, { from: pageId, groups, dropped: [] });
   }
-  if (!splits.size) return granted;
+  if (!splits.size) return withActors;
 
-  const drafted = applyPageSplits(granted, splits, byId, journeyById, processById, input.grants);
+  const drafted = applyPageSplits(withActors, splits, byId, journeyById, processById, input.grants, byRoles);
   const needsAfter = new Map(needsOfMenu(drafted, input).map(page => [page.pageId, page]));
   for (const [pageId, split] of [...splits]) {
     const kept: PageSplitGroup[] = [];
@@ -511,15 +567,15 @@ export function splitMenuPagesByAccess(draft: MenuV2, input: PageSplitInput): Me
       split.groups = kept.length === 1 ? [{ ...kept[0], pageId }] : kept;
       continue;
     }
-    const named = empty.some(group => group.actors.some(actor => (granted.authorities[actorAuthorityKey(actor)] ?? []).includes(pageId)));
+    const named = empty.some(group => group.actors.some(actor => (withActors.authorities[actorAuthorityKey(actor)] ?? []).includes(pageId)));
     if (named) {
       const group = empty[0];
       throw new Error(`P2_MENU_SPLIT_EMPTY: page ${group.pageId} from ${pageId} has nothing to read or write for ${group.actors.join(', ')}.`);
     }
     splits.delete(pageId);
   }
-  if (!splits.size) return granted;
-  return applyPageSplits(granted, splits, byId, journeyById, processById, input.grants);
+  if (!splits.size) return withActors;
+  return applyPageSplits(withActors, splits, byId, journeyById, processById, input.grants, byRoles);
 }
 
 function needsOfMenu(draft: MenuV2, input: PageSplitInput): PoolNeedsPage[] {
@@ -561,6 +617,7 @@ function applyPageSplits(
   journeyById: ReadonlyMap<string, P2JourneyView>,
   processById: ReadonlyMap<string, Ns5WorkflowTasksProcess>,
   grants: readonly P2GrantView[],
+  byRoles: ReadonlyMap<string, readonly string[]>,
 ): MenuV2 {
   const pageFor = (pageId: string, actor: string): string | undefined => {
     const split = splits.get(pageId);
@@ -589,13 +646,24 @@ function applyPageSplits(
         continue;
       }
       const actor = journey?.actorRef ?? '';
-      const target = pageFor(pageId, actor);
-      if (!target) {
-        const split = splits.get(pageId);
-        if (split?.dropped.includes(actor)) continue;
-        throw new Error(`P2_MENU_SPLIT_JOURNEY: journey ${journeyId} actor ${actor || '?'} is not on page ${pageId}.`);
+      // A `by` role already on P receives the journey on that role's split page. A role who is not on P is skipped by `pageFor` and gains no page.
+      const roles = [actor, ...(byRoles.get(journeyId) ?? [])];
+      let placed = false;
+      for (const role of roles) {
+        const target = pageFor(pageId, role);
+        if (!target) {
+          if (role !== actor) continue;
+          const split = splits.get(pageId);
+          if (split?.dropped.includes(actor)) {
+            placed = true;
+            continue;
+          }
+          throw new Error(`P2_MENU_SPLIT_JOURNEY: journey ${journeyId} actor ${actor || '?'} is not on page ${pageId}.`);
+        }
+        placed = true;
+        if (!next.includes(target)) next.push(target);
       }
-      if (!next.includes(target)) next.push(target);
+      if (!placed) continue;
     }
     journeys[journeyId] = next;
   }

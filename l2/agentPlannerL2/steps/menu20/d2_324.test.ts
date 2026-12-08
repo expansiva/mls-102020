@@ -7,15 +7,18 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { parseNs4ClassicDefsSource } from '/_102035_/l2/solution/helpers/ns4ClassicDefs.js';
-import type { MenuNode, MenuPageNode } from '/_102035_/l2/solution/poolPlan.js';
+import type { MenuNode, MenuPageNode, MenuStampedNode, PoolNeedsPage } from '/_102035_/l2/solution/poolPlan.js';
+import { P2_MENU_DEVICE } from '/_102020_/l2/agentPlannerL2/helpers/p2Core.js';
 import {
   actorAuthorityKey,
+  P2_MENU_SCHEMA_VERSION,
   parseP2Grants,
   readP2Processes,
   splitMenuPagesByAccess,
   type MenuV2,
   type P2GrantView,
 } from '/_102020_/l2/agentPlannerL2/steps/menu20/contracts.js';
+import { collectP2NeedsPages } from '/_102020_/l2/helpers/needs/build.js';
 import {
   parseP2L4Sources,
   type P2L4Sources,
@@ -222,4 +225,157 @@ function dividedWhenAccessDiffers(loaded: Loaded): boolean {
     }
   }
   return false;
+}
+
+function stamp(nodes: readonly MenuNode[]): MenuStampedNode[] {
+  return nodes.map((node): MenuStampedNode => {
+    if (node.kind === 'page') return { ...node, action: 'new' };
+    return { ...node, action: 'new', children: stamp(node.children) };
+  });
+}
+
+function needsOf(loaded: Loaded, draft: MenuV2): PoolNeedsPage[] {
+  return collectP2NeedsPages({
+    menu: {
+      schemaVersion: P2_MENU_SCHEMA_VERSION,
+      moduleName: loaded.sources.moduleName,
+      userLanguage: loaded.sources.userLanguage,
+      device: P2_MENU_DEVICE,
+      tree: stamp(draft.tree),
+      authorities: draft.authorities,
+      meta: {
+        journeys: draft.meta.journeys,
+        processes: draft.meta.processes,
+        records: draft.meta.records,
+        ...(draft.meta.placements !== undefined ? { placements: draft.meta.placements } : {}),
+        removed: [],
+      },
+    },
+    sources: loaded.sources,
+    grants: loaded.grants,
+    processes: loaded.processes,
+    now: new Date(0),
+  });
+}
+
+void test('d2_324: a split page keeps the journey for a by role already on it, and a by role gains no page', () => {
+  const noticed: string[] = [];
+  const previous = console.error;
+  console.error = (...args: unknown[]) => { noticed.push(args.map(String).join(' ')); };
+  const modules = loadRealModules();
+  let pages: Array<{ loaded: Loaded; page: PoolNeedsPage & { writes: Array<PoolNeedsPage['writes'][number] & { actors?: string[] }> } }> = [];
+  try {
+    for (const loaded of modules) {
+      const split = splitMenuPagesByAccess(loaded.draft, {
+        grants: loaded.grants,
+        journeys: loaded.sources.journeys,
+        processes: loaded.processes,
+        sources: loaded.sources,
+      });
+      for (const page of needsOf(loaded, split)) {
+        pages.push({
+          loaded,
+          page: page as PoolNeedsPage & { writes: Array<PoolNeedsPage['writes'][number] & { actors?: string[] }> },
+        });
+      }
+    }
+  } finally {
+    console.error = previous;
+  }
+
+  const kept = pages.filter(item => item.page.writes.some(write => {
+    const actors = write.actors ?? [];
+    if (!write.transitionRef || actors.length === 0) return false;
+    return item.page.actors.some(actor => actors.includes(actor) && byOfOtherJourney(item.loaded, write, actor));
+  }));
+  assert.ok(kept.length > 0);
+  for (const item of pages) {
+    for (const write of item.page.writes) assert.ok((write.actors ?? []).length > 0, `${item.page.pageId} ${write.transitionRef}`);
+  }
+  for (const line of noticed) {
+    if (!line.includes('P2_NEEDS_WRITE_ACTOR_OFF_PAGE')) continue;
+    const actor = /leaves off the page \[([^\]]+)\]/.exec(line)?.[1] ?? '';
+    const transition = /transition ([^ ]+)/.exec(line)?.[1] ?? '';
+    const still = pages.some(item => item.page.actors.includes(actor) && item.page.writes.some(write => write.transitionRef === transition && (write.actors ?? []).includes(actor)));
+    assert.equal(still, true, line);
+  }
+  const shown = kept.find(item => item.page.pageId.endsWith(`_${item.page.actors[0]}`) && item.page.writes.filter(write => (write.actors ?? []).includes(item.page.actors[0]) && write.transitionRef).length >= 2);
+  assert.ok(shown, JSON.stringify(kept.map(item => ({ page: item.page.pageId, actors: item.page.actors, writes: item.page.writes.map(write => `${write.transitionRef}:${(write.actors ?? []).join(',')}`) }))));
+
+  let placedOnByPage = 0;
+  for (const loaded of modules) {
+    const before = new Set(pageIds(loaded.draft.tree));
+    const split = splitMenuPagesByAccess(loaded.draft, {
+      grants: loaded.grants,
+      journeys: loaded.sources.journeys,
+      processes: loaded.processes,
+      sources: loaded.sources,
+    });
+    const roles = new Set<string>();
+    for (const key of [...Object.keys(loaded.draft.authorities), ...Object.keys(split.authorities)]) {
+      const role = /^actor:(.+)$/.exec(key)?.[1];
+      if (role) roles.add(role);
+    }
+    for (const id of pageIds(split.tree)) {
+      if (before.has(id)) continue;
+      const from = [...before].filter(pageId => id.startsWith(`${pageId}_`)).sort((left, right) => right.length - left.length)[0];
+      assert.ok(from, id);
+      const suffix = id.slice(from.length + 1).split('_');
+      for (const role of suffix) assert.equal(reaches(loaded.draft.tree, loaded.draft.authorities, role, from), true, id);
+    }
+    for (const pageId of pageIds(loaded.draft.tree)) {
+      if (!findPage(loaded.draft.tree, pageId)) continue;
+      for (const role of roles) {
+        if (reaches(loaded.draft.tree, loaded.draft.authorities, role, pageId)) continue;
+        if (!reaches(split.tree, split.authorities, role, pageId)) continue;
+        const linked = loaded.sources.journeys.filter(journey => (loaded.draft.meta.journeys[journey.journeyId] ?? []).includes(pageId));
+        assert.equal(linked.some(journey => journey.actorRef === role), true, pageId);
+      }
+    }
+    for (const journey of loaded.sources.journeys) {
+      const linked = (loaded.draft.meta.journeys[journey.journeyId] ?? []).filter(pageId => findPage(loaded.draft.tree, pageId));
+      for (const pageId of linked) {
+        const after = (split.meta.journeys[journey.journeyId] ?? []).filter(id => id === pageId || id.startsWith(`${pageId}_`));
+        if (after.length < 2) continue;
+        for (const role of roles) {
+          if (role === journey.actorRef) continue;
+          if (!byWrites(loaded, journey, role).length) continue;
+          if (!reaches(loaded.draft.tree, loaded.draft.authorities, role, pageId)) continue;
+          const onSide = after.some(id => id.endsWith(`_${role}`) && reaches(split.tree, split.authorities, role, id));
+          assert.equal(onSide, true, `${journey.journeyId} ${pageId}`);
+          placedOnByPage += 1;
+        }
+      }
+    }
+  }
+  assert.ok(placedOnByPage > 0);
+});
+
+function byWrites(
+  loaded: Loaded,
+  journey: P2L4Sources['journeys'][number],
+  role: string,
+): Array<{ entity: string; transitionId: string }> {
+  if (role === journey.actorRef) return [];
+  return actWrites(journey).filter(write => {
+    const by = loaded.sources.entities.find(entity => entity.entityId === write.entity)?.transitions
+      .find(row => row.transitionId === write.transitionId)?.by ?? [];
+    return by.includes(role);
+  });
+}
+
+function actWrites(journey: P2L4Sources['journeys'][number]): Array<{ entity: string; transitionId: string }> {
+  const out: Array<{ entity: string; transitionId: string }> = [];
+  for (const step of journey.steps) {
+    if (step.kind === 'act' && step.effect === 'transition' && step.entity && step.transitionRef) {
+      out.push({ entity: step.entity, transitionId: step.transitionRef });
+    }
+  }
+  return out;
+}
+
+function byOfOtherJourney(loaded: Loaded, write: { entity: string; transitionRef: string }, actor: string): boolean {
+  const by = loaded.sources.entities.find(entity => entity.entityId === write.entity)?.transitions.find(row => row.transitionId === write.transitionRef)?.by ?? [];
+  if (!by.includes(actor)) return false;
+  return loaded.sources.journeys.some(journey => journey.actorRef !== actor && journey.steps.some(step => step.entity === write.entity && step.transitionRef === write.transitionRef));
 }
