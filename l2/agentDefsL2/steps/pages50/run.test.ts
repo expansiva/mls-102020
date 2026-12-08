@@ -549,6 +549,7 @@ void test('d2_93: a read nobody sees is dropped, and an edit nobody sees is FIEL
     desktop: buildD2Page11Needs(answer.desktop.needs),
     mobile: buildD2Page11Needs(answer.mobile.needs),
   };
+  data.artifacts.access = { grants: (data.artifacts.access as { grants: { entityRefs: string[] }[] }).grants.map(grant => ({ ...grant, entityRefs: [] })) } as D2PagesContext['artifacts']['access'];
   const grants = d2PageIssues(data, definitions, needs).filter(issue => issue.code === 'D2_PAGE11_FIELD_GRANT');
   assert.equal(grants.length, 1);
   assert.match(grants[0].message, /No actor of the page \(full, limited\)/u);

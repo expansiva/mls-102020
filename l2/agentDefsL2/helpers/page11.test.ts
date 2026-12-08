@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
+import repoHostAccess from '/_102047_/l4/repoHost/access.defs.js';
+import { repoHostEntityRepository } from '/_102047_/l4/repoHost/ontology/Repository.defs.js';
 import { buildD2Page11Definition, d2Page11Hash, d2Page11KeepingHistory, d2Page11Path, parseD2Page11Definition, renderD2Page11Definition, type D2Page11Definition } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
 import { splitDefsHistory, withDefsHistory, type DefsHistoryEntry } from '/_102020_/l2/helpers/defsHistory/defsHistory.js';
 import { buildD2Page11Needs, d2Page11NeedsPath, type D2Page11Needs } from '/_102020_/l2/agentDefsL2/helpers/page11Needs.js';
@@ -233,6 +235,30 @@ void test('a field or navigate target is refused only when no actor of the page 
   closed.menu.authorities = { 'actor:estoquista': ['produtos'], 'actor:outro': ['produtos'] };
   const navigateIssues = gateD2Page11(product(), productDraft(), closed);
   assert.ok(navigateIssues.some(item => item.code === 'D2_PAGE11_NAVIGATE_ACTOR' && item.message === 'No actor of the page (estoquista, outro) can access target movimentacoes.'));
+});
+
+void test('a field the page only writes is checked by the entity grant, and the read stays denied', () => {
+  const grant = repoHostAccess.grants[0];
+  const path = grant.disclosure.deniedFields[0];
+  const actor = grant.actorRef;
+  const entityId = repoHostEntityRepository.entityId;
+  const draft = clone(productDraft());
+  draft.organisms.lista.reads = [path];
+  draft.organisms.formProduto.edits = [path];
+  const context = clone(sources());
+  context.actor = actor;
+  context.pageActors = [actor];
+  context.entities = { [entityId]: repoHostEntityRepository as unknown as Ns5OntologyAnyEntity };
+  context.access = { grants: [{ actorRef: grant.actorRef, entityRefs: [...grant.entityRefs], disclosure: { mode: grant.disclosure.mode, deniedFields: [...grant.disclosure.deniedFields] } }] };
+  const found = gateD2Page11(product(), draft, context);
+  assert.ok(found.some(item => item.code === 'D2_PAGE11_FIELD_GRANT' && item.message === `No actor of the page (${actor}) has a disclosure grant for ${path}.`));
+  assert.equal(found.some(item => item.code === 'D2_PAGE11_FIELD_GRANT' && item.path.includes('formProduto')), false);
+  const ungranted = clone(context);
+  ungranted.access.grants = context.access.grants.map(item => ({ ...item, entityRefs: item.entityRefs.filter(ref => ref !== entityId) }));
+  const editOnly = clone(productDraft());
+  editOnly.organisms.formProduto.edits = [path];
+  const refused = gateD2Page11(product(), editOnly, ungranted);
+  assert.ok(refused.some(item => item.code === 'D2_PAGE11_FIELD_GRANT' && item.message === `No actor of the page (${actor}) has a write grant on the entity of ${path}.`));
 });
 
 void test('needs path shape error names the first item that is not Entity.path', () => {

@@ -151,6 +151,20 @@ export function gateD2Page11(value: unknown, draftValue: unknown, sources: D2Pag
     add('D2_PAGE11_TEMPLATE_CATEGORY', 'template.category', `Template ${category} belongs to ${templateCategory}, not to the chosen category ${sources.chosenCategory}.`);
   }
   const pageActors = sources.pageActors ?? [sources.actor];
+  const refuseField = (organismId: string, path: string, kind: 'read' | 'edit'): void => {
+    const entityId = path.split('.')[0];
+    const entity = sources.entities[entityId];
+    if (!entity || !resolvableFieldPaths(entity).includes(path)) {
+      add('D2_PAGE11_FIELD_UNKNOWN', `page11Needs.organisms.${organismId}`, `Path ${path} is absent from ontology entity ${entityId}.`);
+      return;
+    }
+    const actors = pageActors.join(', ');
+    if (kind === 'read') {
+      if (!pageActors.some(actor => granted(path, actor, sources.access.grants))) add('D2_PAGE11_FIELD_GRANT', `page11Needs.organisms.${organismId}`, `No actor of the page (${actors}) has a disclosure grant for ${path}.`);
+      return;
+    }
+    if (!pageActors.some(actor => writable(entityId, actor, sources.access.grants))) add('D2_PAGE11_FIELD_GRANT', `page11Needs.organisms.${organismId}`, `No actor of the page (${actors}) has a write grant on the entity of ${path}.`);
+  };
   const currentNeeds = sources.needsPages.find(item => item.pageId === sources.pageId);
   if (!currentNeeds) add('D2_PAGE11_NEEDS_PAGE_MISSING', 'page11Needs', `Page ${sources.pageId} has no needs.json entry.`);
   else if (!currentNeeds.actors.includes(sources.actor)) add('D2_PAGE11_NEEDS_ACTOR', 'page11Needs', `Actor ${sources.actor} is absent from needs.json page ${sources.pageId}.`);
@@ -200,12 +214,8 @@ export function gateD2Page11(value: unknown, draftValue: unknown, sources: D2Pag
       }
     }
     for (const binding of unit.submits) if (!organism.intents.some(intent => intent.kind === 'submit' && intent.id === binding.intentId)) add('D2_PAGE11_SUBMIT_INVENTED', `page11Needs.organisms.${id}.submits`, `Binding ${binding.intentId} has no submit intent.`);
-    for (const path of [...unit.reads, ...unit.edits]) {
-      const entityId = path.split('.')[0];
-      const entity = sources.entities[entityId];
-      if (!entity || !resolvableFieldPaths(entity).includes(path)) add('D2_PAGE11_FIELD_UNKNOWN', `page11Needs.organisms.${id}`, `Path ${path} is absent from ontology entity ${entityId}.`);
-      else if (!pageActors.some(actor => granted(path, actor, sources.access.grants))) add('D2_PAGE11_FIELD_GRANT', `page11Needs.organisms.${id}`, `No actor of the page (${pageActors.join(', ')}) has a disclosure grant for ${path}.`);
-    }
+    for (const path of unit.reads) refuseField(id, path, 'read');
+    for (const path of unit.edits) refuseField(id, path, 'edit');
   }
   issues.push(...d2Page11WriteDuplicates(draft));
   issues.push(...d2Page11InputNotEdited(draft, currentNeeds?.writes ?? [], sources.entities));
@@ -302,4 +312,7 @@ function granted(path: string, actor: string, grants: D2Page11AccessGrant[]): bo
     if (grant.actorRef !== actor || !grant.entityRefs.includes(entity)) return false;
     return grantShowsPath(grant.disclosure, path);
   });
+}
+function writable(entity: string, actor: string, grants: D2Page11AccessGrant[]): boolean {
+  return grants.some(grant => grant.actorRef === actor && grant.entityRefs.includes(entity));
 }
