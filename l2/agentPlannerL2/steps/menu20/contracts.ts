@@ -508,6 +508,32 @@ function byRolesOfJourneyWrites(
   return out;
 }
 
+/**
+ * A page whose needs30 reads include no L4 entity with `class: 'event'` loses
+ * its `timeline` organisms. Other organisms, `meta` and `authorities` stay.
+ * Runs on the whole menu, before access splits.
+ */
+export function dropTimelinesWithoutEventRead(draft: MenuV2, input: PageSplitInput): MenuV2 {
+  const eventIds = new Set(
+    input.sources.entities.filter(entity => entity.class === 'event').map(entity => entity.entityId),
+  );
+  const readsEvent = new Set<string>();
+  for (const page of needsOfMenu(draft, input)) {
+    if (page.reads.some(read => eventIds.has(read.entity))) readsEvent.add(page.pageId);
+  }
+  let changed = false;
+  const walk = (nodes: readonly MenuNode[]): MenuNode[] => nodes.map(node => {
+    if (node.kind === 'page') {
+      if (readsEvent.has(node.id) || !node.organisms.some(item => item.kind === 'timeline')) return node;
+      changed = true;
+      return { ...node, organisms: node.organisms.filter(item => item.kind !== 'timeline') };
+    }
+    return { ...node, children: walk(node.children) };
+  });
+  const tree = walk(draft.tree);
+  return changed ? { ...draft, tree } : draft;
+}
+
 export function splitMenuPagesByAccess(draft: MenuV2, input: PageSplitInput): MenuV2 {
   const withActors = grantJourneyActorPages(draft, input.journeys);
   const byRoles = byRolesOfJourneyWrites(input.journeys, input.sources);
@@ -852,12 +878,14 @@ export function buildP2MenuFile(input: {
     ? ensureHubSelection(input.draft, input.grants, input.journeys)
     : input.draft;
   if (input.sources && input.grants) {
-    draft = splitMenuPagesByAccess(draft, {
+    const splitInput = {
       grants: input.grants,
       journeys: input.journeys ?? input.sources.journeys,
       processes: input.processes ?? [],
       sources: input.sources,
-    });
+    };
+    draft = dropTimelinesWithoutEventRead(draft, splitInput);
+    draft = splitMenuPagesByAccess(draft, splitInput);
   }
   return {
     schemaVersion: P2_MENU_SCHEMA_VERSION,
