@@ -12,6 +12,7 @@ import { navigationInfo } from '/_102020_/l2/agentMaterializeL2/steps/nav67/list
 import type { NavFile, NavItemText, NavLangMap } from '/_102020_/l2/agentMaterializeL2/steps/nav67/text.js';
 import { studioPagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
 import type { Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
+import { addAgentStep, agentResult } from '/_102020_/l2/agentMaterializeL2/helpers/intents.js';
 import { L5_NOT_RECOMPOSED } from '/_102020_/l2/aura/agentManageLanguages/helpers/addLanguageFinalize.js';
 
 export function refuseSourceLanguage(userLanguage: string, requested: readonly string[]): string | null {
@@ -152,19 +153,29 @@ export function removeStatusIntent(
   };
 }
 
+function statusHumanText(status: mls.msg.AgentIntentAddMessageAI): string {
+  const human = status.request.inputAI.find(item => item.type === 'human');
+  if (!human || typeof human.content !== 'string' || human.content.length === 0) {
+    throw new Error('remove status intent has no human text');
+  }
+  return human.content;
+}
+
 /**
- * Maps written and no screen: one status intent. Screens present: the screen intent, unchanged.
- * Nothing written and no screen: the same error as before.
+ * Maps written and no screen: the status message and a completed result step, so the task can finish.
+ * Screens present: the screen intent, unchanged. Nothing written and no screen: the same error as before.
  */
 export function removeOpeningIntents(
   paths: readonly unknown[],
   mapsWritten: boolean,
-  status: mls.msg.AgentIntent,
+  status: mls.msg.AgentIntentAddMessageAI,
   screens: mls.msg.AgentIntent,
+  context: mls.msg.ExecutionContext,
 ): mls.msg.AgentIntent[] {
   if (paths.length === 0) {
-    if (mapsWritten) return [status];
-    throw new Error('No find files to remove language');
+    if (!mapsWritten) throw new Error('No find files to remove language');
+    const text = statusHumanText(status);
+    return [status, addAgentStep(context, 1, agentResult('Status', text, 'status'), true)];
   }
   return [screens];
 }

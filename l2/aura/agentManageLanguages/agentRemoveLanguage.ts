@@ -62,6 +62,7 @@ async function beforePromptImplicit(
         mapsWritten,
         removeStatusIntent(agent.agentName, context.message.threadId, context.message.content, statusText),
         addMessageAI,
+        context,
     );
 
 }
