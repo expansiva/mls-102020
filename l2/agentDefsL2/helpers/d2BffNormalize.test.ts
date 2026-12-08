@@ -375,8 +375,8 @@ void test('d2_240: a field leaf and an aggregate of a money field are text; othe
     endpoints: [], bindings,
   };
   const fields = Object.fromEntries(normalizeD2BffDesign(design, { Ledger: ledger }).types[0].fields.map(item => [item.name, item.type]));
-  assert.equal(fields['details.balance'], 'string', 'a field leaf of a money field (named by its path)');
-  assert.equal(fields.totalBalance, 'string', 'an aggregate of a money field');
-  assert.equal(fields.balances, 'string[]', 'a list stays a list');
+  assert.equal(fields['details.balance'], 'Money', 'a field leaf of a money field (named by its path)');
+  assert.equal(fields.totalBalance, 'Money', 'an aggregate of a money field');
+  assert.equal(fields.balances, 'Money[]', 'a list stays a list');
   assert.equal(fields.openTotal, 'number', 'an aggregate of a count stays a number');
 });

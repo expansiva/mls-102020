@@ -630,9 +630,14 @@ export function m4FormFields(target: M4FormFieldSource): M4FormField[] {
   return found;
 }
 
+/** The named decimal alias stands for the text it names, so a form signature does not change when only the name does. */
+function formFieldSignatureType(type: string): string {
+  return type.replace(/\bMoney\b/gu, 'string');
+}
+
 /** Stable ordered signature of the form fields. Title and molecule are not part of it. */
 export function m4FormFieldSignatures(fields: readonly M4FormField[]): string[] {
-  return fields.map(field => `${field.command}:${field.path}:${field.type}:${field.required}`).sort();
+  return fields.map(field => `${field.command}:${field.path}:${formFieldSignatureType(field.type)}:${field.required}`).sort();
 }
 
 /**

@@ -16,8 +16,18 @@ const JSDOC_LABELS: Record<string, [string, string, string, string]> = {
 };
 const JSDOC_KEYS = ['purpose', 'input', 'processing', 'output'] as const;
 
+/** A leaf type `Money` is the alias of an exact decimal text. It is a type alias, never an interface, and only when a contract uses it. */
+function declaresMoney(definition: D2ContractV2Definition): boolean {
+  const texts = [
+    ...definition.projections.map(item => item.body),
+    ...definition.routes.flatMap(route => [route.input, route.output]),
+  ];
+  return texts.some(text => /(?<![A-Za-z0-9_])Money(?![A-Za-z0-9_])/u.test(text));
+}
+
 export function renderD2ContractV2(location: D2ContractV2Location, definition: D2ContractV2Definition): string {
   const header = `/// <mls fileReference="_${location.project}_/l2/${location.module}/web/contracts/${location.pageId}.defs.ts" enhancement="_blank"/>\n\n`;
+  const money = declaresMoney(definition) ? 'export type Money = string;\n\n' : '';
   const interfaces = definition.projections.map(item => `${item.jsdoc ? `/** ${item.jsdoc} */\n` : ''}export interface ${item.name} {\n${item.body}\n}\n`).join('\n');
   const pageName = pascal(definition.pageId);
   const routes = definition.routes.map(route => {
@@ -30,7 +40,7 @@ export function renderD2ContractV2(location: D2ContractV2Location, definition: D
     const meta = empty ? '' : `\n    meta: ${renderMeta(route.meta)};`;
     return `${doc}  '${route.route}': {\n    kind: '${route.kind}';${writes}\n    input: ${route.input};\n    output: ${route.output};${meta}\n    rules: ${rules};\n    access: { actors: ${actors}; grants: ${grants}; scope: '${route.access.scope}' };\n  };`;
   }).join('\n');
-  return `${header}${interfaces}\nexport interface ${pageName}Contracts {\n${routes}\n}\n`;
+  return `${header}${money}${interfaces}\nexport interface ${pageName}Contracts {\n${routes}\n}\n`;
 }
 
 export function parseD2ContractV2(source: string): D2ContractV2Definition {

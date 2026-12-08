@@ -698,6 +698,8 @@ test('form fields are the contract leaves a person types; a page without a form 
   ]);
   const relabeled = fields.map(field => ({ ...field, title: field.title ? 'Other' : undefined, molecule: field.molecule ? 'groupentertext--ml-other' : undefined }));
   assert.deepEqual(m4FormFieldSignatures(relabeled), signed, 'a title or molecule change is not part of the signature');
+  const asMoney = fields.map(field => field.path === 'name' ? { ...field, type: 'Money' } : field);
+  assert.deepEqual(m4FormFieldSignatures(asMoney), signed, 'Money is the same signature as string');
   assert.equal(m4FormFieldsDrift(signed, m4FormFieldSignatures(relabeled)), null);
 });
 
