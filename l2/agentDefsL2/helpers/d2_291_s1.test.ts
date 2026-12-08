@@ -93,13 +93,28 @@ void test('d2_291 s1 (ii): each completed form field has a state of the derived 
     pageId: fixture.pageId, page11: definitions, drafts: needs, design: fixture.design, access: fixture.recorded.access, entities: fixture.entities, siblings: [],
     need: {} as D2SharedDeriveInput['need'], menu: {} as D2SharedDeriveInput['menu'],
   });
-  // the derived states are the recorded ones: the fixture is the page the generator wrote
-  assert.deepEqual(shared.states, fixture.recorded.sharedStates);
-  for (const field of fields.filter(item => fixture.fieldOrigins.some(origin => origin.pageField === item.path && origin.origin === 'form'))) {
-    // relation: the selection of a target T feeds the form. The derived shared has no draft field (forms are not derived,
-    // d2SharedDerive.ts), so a non-relation field has no state to check here: it fails, as a measure for the L2 planner.
+  // d2_320: the id chosen inside the form is the draft, so `selected<T>` and its URL param are not derived.
+  // The list state that feeds the form, and every other recorded state, stay.
+  const formFields = fields.filter(item => fixture.fieldOrigins.some(origin => origin.pageField === item.path && origin.origin === 'form'));
+  const expected = clone(fixture.recorded.sharedStates);
+  for (const field of formFields) {
     assert.ok(field.relationTargets.length, `${field.path} is not a relation: the derived shared has no state for it`);
-    const feeding = field.relationTargets.map(target => `selected${target}`).filter(id => shared.states[id]?.organisms.includes(field.organismId));
-    assert.ok(feeding.length, `${field.path}: no selected<T> state of ${field.relationTargets.join(', ')} feeds ${field.organismId}`);
+    for (const target of field.relationTargets) delete expected[`selected${target}`];
+  }
+  assert.deepEqual(shared.states, expected);
+  for (const field of formFields) {
+    for (const target of field.relationTargets) {
+      const stateId = `selected${target}`;
+      const param = `${target[0].toLowerCase()}${target.slice(1)}Id`;
+      assert.equal(shared.states[stateId], undefined, stateId);
+      assert.equal(shared.entry.params[param], undefined, param);
+    }
+    const feeding = Object.entries(shared.states).filter(([, state]) => state.organisms.includes(field.organismId));
+    assert.ok(feeding.length, `${field.path}: no derived state feeds ${field.organismId}`);
+  }
+  for (const [stateId, state] of Object.entries(expected)) {
+    if (!stateId.startsWith('selected') || !state.source.startsWith('entry.params.')) continue;
+    const param = state.source.slice('entry.params.'.length);
+    assert.ok(shared.entry.params[param], param);
   }
 });

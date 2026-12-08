@@ -76,11 +76,21 @@ export function deriveD2Shared(input: D2SharedDeriveInput): D2SharedV2Definition
   const requiredByLoad = onLoadRequiredNames(design);
   const params: D2SharedV2Definition['entry']['params'] = { ...filterParams(input), ...navigationParams(input, requiredByLoad) };
   const selected = new Set<string>();
+  // d2_320: the id chosen inside the form, of a list whose entity is a record fk that organism edits alone, is the draft.
+  const draftFields = new Set<string>();
   for (const row of design.bindings.selections) {
     const entity = selectionEntity(row.via, design);
     if (!entity) continue;
     const param = `${camel(entity)}Id`;
-    const target = organisms.get(row.organism)?.selects || row.organism;
+    const organism = organisms.get(row.organism);
+    const target = organism?.selects || row.organism;
+    const fk = organism && organism.selects === '' && 'list' in row.via
+      ? organism.edits.find(path => recordFkTo(path, entity, input.entities))
+      : undefined;
+    if (fk) {
+      draftFields.add(fk.split('.').pop() ?? '');
+      continue;
+    }
     if (!selected.has(param)) params[param] = { type: 'string', sources: URL_SOURCES, effect: `select:${target}`, persist: false, required: requiredByLoad.has(param) };
     selected.add(param);
     const stateId = `selected${entity}`;
@@ -89,10 +99,11 @@ export function deriveD2Shared(input: D2SharedDeriveInput): D2SharedV2Definition
     states[stateId] = { source: `entry.params.${param}`, description: `the id of the ${entity} selected in ${row.organism}`, organisms: feeds };
   }
   // Prefill: an id an organism edits may come in the URL. Selection, navigation and filter keep their params.
+  // A draft fk (d2_320) is not prefilled from the URL.
   for (const [organismId, row] of organisms) {
     for (const path of row.edits) {
       const name = path.split('.').slice(-1)[0];
-      if (name.endsWith('Id') && !params[name]) params[name] = { type: 'string', sources: SOURCES, effect: `prefill:${organismId}`, persist: false, required: false };
+      if (name.endsWith('Id') && !params[name] && !draftFields.has(name)) params[name] = { type: 'string', sources: SOURCES, effect: `prefill:${organismId}`, persist: false, required: false };
     }
   }
 
@@ -144,6 +155,15 @@ function listItemType(ref: string, design: D2BffDesign): string {
   const leaf = design.endpoints.find(item => item.id === endpointId)?.output.find(row => row.name === key);
   const type = leaf ? parseD2BffType(leaf.type) : null;
   return type?.base === 'ref' ? type.ref : '';
+}
+
+/** `Entity.field` of type record whose `to` names the list entity. Anything else is not the form's own fk. */
+function recordFkTo(path: string, target: string, entities: Record<string, Ns5OntologyAnyEntity>): boolean {
+  const parts = path.split('.');
+  if (parts.length !== 2) return false;
+  const entity = entities[parts[0]] as { record?: { fields?: Record<string, { type?: string; to?: readonly string[] }> } } | undefined;
+  const field = entity?.record?.fields?.[parts[1]];
+  return field?.type === 'record' && (field.to ?? []).includes(target);
 }
 
 /** The entity a selection picks: the root of the detail the query returns, or of the list item; else the id the query takes. */
