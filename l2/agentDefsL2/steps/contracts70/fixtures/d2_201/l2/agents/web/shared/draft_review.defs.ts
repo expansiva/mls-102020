@@ -53,7 +53,10 @@ export const definition = {
       "returns": [
         "tools"
       ],
-      "writes": "AgentTool.update"
+      "writes": "AgentTool.update",
+      "refreshes": [
+        "getDraftReview"
+      ]
     },
     "activateDraft": {
       "kind": "cmd",
@@ -61,7 +64,10 @@ export const definition = {
       "returns": [
         "draft"
       ],
-      "writes": "AgentDraft.activate"
+      "writes": "AgentDraft.activate",
+      "refreshes": [
+        "getDraftReview"
+      ]
     },
     "discardDraft": {
       "kind": "cmd",
@@ -69,7 +75,10 @@ export const definition = {
       "returns": [
         "draft"
       ],
-      "writes": "AgentDraft.discard"
+      "writes": "AgentDraft.discard",
+      "refreshes": [
+        "getDraftReview"
+      ]
     }
   },
   "states": {

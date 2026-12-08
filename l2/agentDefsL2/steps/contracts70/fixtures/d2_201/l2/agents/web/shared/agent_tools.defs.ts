@@ -46,7 +46,11 @@ export const definition = {
       "returns": [
         "action"
       ],
-      "writes": "AgentTool.create"
+      "writes": "AgentTool.create",
+      "refreshes": [
+        "getAgentToolTree",
+        "listAutomaticToolChoices"
+      ]
     },
     "toggleToolChoice": {
       "kind": "cmd",
@@ -56,7 +60,8 @@ export const definition = {
       ],
       "writes": "AgentTool.update",
       "refreshes": [
-        "listAutomaticToolChoices"
+        "listAutomaticToolChoices",
+        "getAgentToolTree"
       ]
     }
   },

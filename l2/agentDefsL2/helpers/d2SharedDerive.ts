@@ -3,7 +3,7 @@
 import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 import type { D2Page11Definition, D2Page11Device } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
 import type { D2Page11Needs } from '/_102020_/l2/agentDefsL2/helpers/page11Needs.js';
-import { d2BffTypeRoot, parseD2BffType, type D2BffDesign, type D2BffEndpoint, type D2Menu, type D2NeedPage } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
+import { d2BffTypeRoot, parseD2BffType, type D2BffDesign, type D2BffEndpoint, type D2BffLeaf, type D2Menu, type D2NeedPage } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
 import { gateD2SharedV2 } from '/_102020_/l2/agentDefsL2/helpers/d2SharedV2.js';
 import type { D2SharedV2Definition, D2SharedV2Issue } from '/_102020_/l2/helpers/sharedV2/format.js';
 
@@ -41,13 +41,18 @@ export function deriveD2Shared(input: D2SharedDeriveInput): D2SharedV2Definition
   const requests: D2SharedV2Definition['requests'] = {};
   for (const item of design.endpoints) {
     const command = design.bindings.commands.find(row => row.endpoint === item.id);
-    const refreshes = command && command.refreshes.length > 0 ? uniqueInOrder(command.refreshes) : undefined;
+    // d2_326: declared refreshes stay. A command that writes E also reloads each onLoad query whose output
+    // originates in E, except a paged query, one whose states this command already replaces, and one a form
+    // reads when this command does not replace that output.
+    const declared = command?.refreshes ?? [];
+    const added = item.kind === 'cmd' ? onLoadRefreshesForWrite(design, organisms, item) : [];
+    const refreshes = uniqueInOrder([...declared, ...added]);
     requests[item.id] = {
       kind: item.kind,
       trigger: item.when === 'interaction' ? item.id : item.when,
       ...(item.writes ? { writes: item.writes } : {}),
       returns: item.output.map(leaf => leaf.name),
-      ...(refreshes ? { refreshes } : {}),
+      ...(refreshes.length > 0 ? { refreshes } : {}),
     };
   }
   const rules = sortedUnique(design.endpoints.flatMap(item => item.rules));
@@ -197,6 +202,57 @@ function navigationParams(input: D2SharedDeriveInput, requiredByLoad: Set<string
     }
   }
   return params;
+}
+
+/** Entities named by an output leaf's origin, including fields of a referenced type. */
+function outputEntities(design: D2BffDesign, item: D2BffEndpoint): Set<string> {
+  const entities = new Set<string>();
+  const seen = new Set<string>();
+  const walk = (leaf: D2BffLeaf): void => {
+    for (const path of leaf.origin?.paths ?? []) {
+      const entity = path.split('.')[0];
+      if (entity) entities.add(entity);
+    }
+    const ref = parseD2BffType(leaf.type);
+    if (ref?.base !== 'ref' || !ref.ref || seen.has(ref.ref)) return;
+    seen.add(ref.ref);
+    for (const field of design.types.find(row => row.name === ref.ref)?.fields ?? []) walk(field);
+  };
+  for (const leaf of item.output) walk(leaf);
+  return entities;
+}
+
+/** `page` or `pageSize` on the query input: reloading would drop the current page (d2_326). */
+function queryIsPaged(item: D2BffEndpoint): boolean {
+  return item.input.some(leaf => leaf.name === 'page' || leaf.name === 'pageSize');
+}
+
+/** Every `<query>.<output key>` is a state this command's `bindings.updates` already replaces. */
+function commandReplacesQuery(design: D2BffDesign, commandId: string, query: D2BffEndpoint): boolean {
+  const keys = query.output.map(leaf => `${query.id}.${leaf.name}`);
+  if (keys.length === 0) return false;
+  const states = new Set(design.bindings.updates.filter(row => row.endpoint === commandId).map(row => row.state));
+  return keys.every(key => states.has(key));
+}
+
+/** A form organism reads this query's output. Kind comes from the page11 already on the derive input (desktop wins). */
+function formReadsQuery(organisms: Map<string, OrganismRow>, design: D2BffDesign, queryId: string): boolean {
+  return design.bindings.organisms.some(row => row.reads.split('.')[0] === queryId && organisms.get(row.organism)?.kind === 'form');
+}
+
+/** onLoad queries to add to a command that writes E. Declared refreshes are not decided here. */
+function onLoadRefreshesForWrite(design: D2BffDesign, organisms: Map<string, OrganismRow>, command: D2BffEndpoint): string[] {
+  const entity = command.writes?.split('.')[0] ?? '';
+  if (!entity) return [];
+  const added: string[] = [];
+  for (const query of design.endpoints) {
+    if (query.kind !== 'qry' || query.when !== 'onLoad' || queryIsPaged(query)) continue;
+    if (!outputEntities(design, query).has(entity)) continue;
+    if (commandReplacesQuery(design, command.id, query)) continue;
+    if (formReadsQuery(organisms, design, query.id)) continue;
+    added.push(query.id);
+  }
+  return added;
 }
 
 /** Names that require an entry param: the leaf name, and `<entity>Id` when a required onLoad leaf originates at `<Entity>.id` (d2_319). Name match stays. */
