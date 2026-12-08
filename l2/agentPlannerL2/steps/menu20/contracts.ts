@@ -66,7 +66,7 @@ export interface P2GrantView {
   description: string;
   entityRefs: string[];
   dataScope: { mode: string; anchorEntity: string; description: string };
-  disclosure: { mode: string; description: string };
+  disclosure: { mode: string; description: string; allowedFields?: string[]; deniedFields?: string[] };
 }
 
 export interface P2MenuHubCandidate {
@@ -163,6 +163,8 @@ export function parseP2Grants(access: unknown): P2GrantView[] {
       disclosure: {
         mode: text(disclosure.mode),
         description: text(disclosure.description),
+        allowedFields: stringList(disclosure.allowedFields),
+        deniedFields: stringList(disclosure.deniedFields),
       },
     };
   }).filter(grant => grant.grantId);
@@ -394,6 +396,346 @@ export function normalizeMenuV2(value: unknown): MenuV2 {
   };
 }
 
+const SPLIT_PAGE_ID = /^[a-z][A-Za-z0-9_]*$/;
+const HOME_ORGANISMS = new Set(['summary', 'highlights', 'alerts', 'inbox']);
+
+interface PageSplitGroup { actors: string[]; pageId: string }
+interface PageSplit { from: string; groups: PageSplitGroup[] }
+
+/**
+ * After the model answer is normalized: a page whose actors do not share L4 access
+ * (scope, visible fields, or who has a grant — not the grant id) becomes one page per
+ * access group. `P` does not remain. Equal access stays on one page.
+ * A split page with nothing to read or write throws; it is not written empty.
+ */
+export function splitMenuPagesByAccess(
+  draft: MenuV2,
+  input: {
+    grants: readonly P2GrantView[];
+    journeys: readonly P2JourneyView[];
+    processes: readonly Ns5WorkflowTasksProcess[];
+    sources: P2L4Sources;
+  },
+): MenuV2 {
+  const journeyById = new Map(input.journeys.map(journey => [journey.journeyId, journey]));
+  const processById = new Map(input.processes.map(process => [process.processId, process]));
+  const actorsOf = actorsByPage(draft);
+  const byId = indexMenuNodes(draft.tree);
+  const taken = new Set<string>();
+  collectNodeIds(draft.tree, taken);
+  const splits = new Map<string, PageSplit>();
+  const beyond = collectBeyondJourneys(input.sources, input.grants, input.processes);
+
+  for (const [pageId, actors] of actorsOf) {
+    if (actors.length < 2) continue;
+    const node = byId.get(pageId);
+    if (!node || node.kind !== 'page') continue;
+    const entities = touchedEntities(pageId, node, actors, draft, journeyById, processById, beyond);
+    const bySig = new Map<string, string[]>();
+    for (const actor of actors) {
+      const sig = accessSignature(actor, entities, input.grants);
+      const row = bySig.get(sig) ?? [];
+      row.push(actor);
+      bySig.set(sig, row);
+    }
+    if (bySig.size < 2) continue;
+    const groups: PageSplitGroup[] = [...bySig.values()]
+      .map(row => [...row].sort((left, right) => left.localeCompare(right)))
+      .sort((left, right) => left[0].localeCompare(right[0]))
+      .map(row => {
+        const pageIdNext = row.length === 1 ? `${pageId}_${row[0]}` : `${pageId}_${row.join('_')}`;
+        if (!SPLIT_PAGE_ID.test(pageIdNext)) {
+          throw new Error(`P2_MENU_SPLIT_ID: ${pageIdNext} from ${pageId} is not a page id.`);
+        }
+        if (taken.has(pageIdNext)) throw new Error(`P2_MENU_SPLIT_ID: ${pageIdNext} from ${pageId} is already used.`);
+        taken.add(pageIdNext);
+        return { actors: row, pageId: pageIdNext };
+      });
+    splits.set(pageId, { from: pageId, groups });
+  }
+  // An actor who only reaches the page through a hub, and who would receive a page with nothing
+  // to read or write, is not a split of their own. An actor named on the page still makes that an issue.
+  for (const [pageId, split] of [...splits]) {
+    const node = byId.get(pageId);
+    split.groups = split.groups.filter(group => {
+      if (!node || node.kind !== 'page') return true;
+      const entities = touchedEntities(pageId, node, split.groups.flatMap(row => row.actors), draft, journeyById, processById, beyond);
+      if (groupWouldHaveWork(pageId, node, group, draft, entities, input.grants, journeyById, processById)) return true;
+      const namedOnPage = group.actors.some(actor => (draft.authorities[actorAuthorityKey(actor)] ?? []).includes(pageId));
+      if (namedOnPage) {
+        throw new Error(`P2_MENU_SPLIT_EMPTY: page ${group.pageId} from ${pageId} has nothing to read or write for ${group.actors.join(', ')}.`);
+      }
+      return false;
+    });
+    if (split.groups.length < 2) splits.delete(pageId);
+  }
+  if (!splits.size) return draft;
+
+  const pageFor = (pageId: string, actor: string): string | undefined => {
+    const split = splits.get(pageId);
+    if (!split) return undefined;
+    return split.groups.find(group => group.actors.includes(actor))?.pageId;
+  };
+
+  const tree = rewriteSplitTree(draft.tree, splits);
+  const authorities: Record<string, string[]> = {};
+  for (const [key, ids] of Object.entries(draft.authorities)) {
+    const actor = ACTOR_KEY.exec(key)?.[1] ?? '';
+    const next: string[] = [];
+    for (const id of ids) for (const item of narrowAuthority(id, actor, byId, splits)) {
+      if (!next.includes(item)) next.push(item);
+    }
+    authorities[key] = next;
+  }
+
+  const journeys: Record<string, string[]> = {};
+  for (const [journeyId, pages] of Object.entries(draft.meta.journeys)) {
+    const journey = journeyById.get(journeyId);
+    const next: string[] = [];
+    for (const pageId of pages) {
+      if (!splits.has(pageId)) {
+        next.push(pageId);
+        continue;
+      }
+      const actor = journey?.actorRef ?? '';
+      const target = pageFor(pageId, actor);
+      if (!target) {
+        throw new Error(`P2_MENU_SPLIT_JOURNEY: journey ${journeyId} actor ${actor || '?'} is not on page ${pageId}.`);
+      }
+      if (!next.includes(target)) next.push(target);
+    }
+    journeys[journeyId] = next;
+  }
+
+  const records: Record<string, string[]> = {};
+  for (const [entityId, pages] of Object.entries(draft.meta.records)) {
+    records[entityId] = remapGrantPages(pages, splits, input.grants, [entityId]);
+  }
+  const processes: Record<string, string[]> = {};
+  for (const [processId, pages] of Object.entries(draft.meta.processes)) {
+    const entities = processEntityIds(processById.get(processId), journeyById);
+    processes[processId] = remapGrantPages(pages, splits, input.grants, entities);
+  }
+
+  const placements = draft.meta.placements?.map(row => {
+    if (!splits.has(row.pageId)) return row;
+    const target = pageFor(row.pageId, row.actorRef);
+    if (!target) {
+      throw new Error(`P2_MENU_SPLIT_PLACEMENT: placement of ${row.journeyId} actor ${row.actorRef} is not on page ${row.pageId}.`);
+    }
+    return { ...row, pageId: target };
+  });
+
+  const meta = { ...draft.meta, journeys, processes, records, ...(placements !== undefined ? { placements } : {}) };
+  return { ...draft, tree, authorities, meta };
+}
+
+/** Whether the group keeps a journey, record, process or home read of the page before ids are remapped. */
+function groupWouldHaveWork(
+  pageId: string,
+  node: MenuPageNode,
+  group: PageSplitGroup,
+  draft: MenuV2,
+  entities: readonly string[],
+  grants: readonly P2GrantView[],
+  journeyById: ReadonlyMap<string, P2JourneyView>,
+  processById: ReadonlyMap<string, Ns5WorkflowTasksProcess>,
+): boolean {
+  for (const [journeyId, pages] of Object.entries(draft.meta.journeys)) {
+    if (!pages.includes(pageId)) continue;
+    const actor = journeyById.get(journeyId)?.actorRef ?? '';
+    if (group.actors.includes(actor)) return true;
+  }
+  for (const [entityId, pages] of Object.entries(draft.meta.records)) {
+    if (!pages.includes(pageId)) continue;
+    if (group.actors.some(actor => actorHasGrant(actor, entityId, grants))) return true;
+  }
+  for (const [processId, pages] of Object.entries(draft.meta.processes)) {
+    if (!pages.includes(pageId)) continue;
+    const processEntities = processEntityIds(processById.get(processId), journeyById);
+    if (processEntities.length === 0) return true;
+    if (group.actors.some(actor => processEntities.some(entity => actorHasGrant(actor, entity, grants)))) return true;
+  }
+  const home = node.organisms.some(item => HOME_ORGANISMS.has(item.kind));
+  if (!home) return false;
+  return group.actors.some(actor => entities.some(entity => actorHasGrant(actor, entity, grants)));
+}
+
+function remapGrantPages(
+  pages: readonly string[],
+  splits: ReadonlyMap<string, PageSplit>,
+  grants: readonly P2GrantView[],
+  entities: readonly string[],
+): string[] {
+  const next: string[] = [];
+  for (const pageId of pages) {
+    const split = splits.get(pageId);
+    if (!split) {
+      next.push(pageId);
+      continue;
+    }
+    // A process with no entity stays on every split page; otherwise only actors who have a grant.
+    const keepAll = entities.length === 0;
+    for (const group of split.groups) {
+      const granted = keepAll || group.actors.some(actor => entities.some(entity => actorHasGrant(actor, entity, grants)));
+      if (!granted || next.includes(group.pageId)) continue;
+      next.push(group.pageId);
+    }
+  }
+  return next;
+}
+
+function processEntityIds(
+  process: Ns5WorkflowTasksProcess | undefined,
+  journeyById: ReadonlyMap<string, P2JourneyView>,
+): string[] {
+  if (!process) return [];
+  const entities = new Set<string>();
+  for (const task of process.tasks) {
+    for (const row of mechanicalWriteRows(task)) entities.add(row.entityRef);
+    if (task.kind === 'human' && task.journeyRef) {
+      const journey = journeyById.get(task.journeyRef);
+      for (const step of journey?.steps ?? []) if (step.entity) entities.add(step.entity);
+    }
+  }
+  return [...entities];
+}
+
+function touchedEntities(
+  pageId: string,
+  node: MenuPageNode,
+  actors: readonly string[],
+  draft: MenuV2,
+  journeyById: ReadonlyMap<string, P2JourneyView>,
+  processById: ReadonlyMap<string, Ns5WorkflowTasksProcess>,
+  beyond: readonly P2ActorMustSee[],
+): string[] {
+  const entities = new Set<string>();
+  for (const [journeyId, pages] of Object.entries(draft.meta.journeys)) {
+    if (!pages.includes(pageId)) continue;
+    const journey = journeyById.get(journeyId);
+    for (const step of journey?.steps ?? []) if (step.entity) entities.add(step.entity);
+  }
+  for (const [processId, pages] of Object.entries(draft.meta.processes)) {
+    if (!pages.includes(pageId)) continue;
+    for (const entity of processEntityIds(processById.get(processId), journeyById)) entities.add(entity);
+  }
+  for (const [entityId, pages] of Object.entries(draft.meta.records)) {
+    if (pages.includes(pageId)) entities.add(entityId);
+  }
+  const kinds = new Set(node.organisms.map(item => item.kind));
+  for (const row of beyond) {
+    if (!actors.includes(row.actorRef)) continue;
+    if (kinds.has('summary') || kinds.has('highlights')) {
+      for (const item of row.derived) if (item.entityRef) entities.add(item.entityRef);
+    }
+    if (kinds.has('alerts')) for (const task of row.mechanicalEffects) if (task.entityRef) entities.add(task.entityRef);
+    if (kinds.has('inbox')) for (const task of row.human) if (task.entityRef) entities.add(task.entityRef);
+  }
+  return [...entities].sort((left, right) => left.localeCompare(right));
+}
+
+/** Scope, disclosure and who has a grant. The grant id is not part of the signature. */
+function accessSignature(actor: string, entities: readonly string[], grants: readonly P2GrantView[]): string {
+  const rows = entities.map(entity => {
+    const mine = grants
+      .filter(grant => grant.actorRef === actor && grant.entityRefs.includes(entity))
+      .map(grant => ({
+        scope: grant.dataScope.mode,
+        mode: grant.disclosure.mode,
+        allowed: [...(grant.disclosure.allowedFields ?? [])].sort(),
+        denied: [...(grant.disclosure.deniedFields ?? [])].sort(),
+      }))
+      .sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right)));
+    return { entity, grants: mine };
+  });
+  return JSON.stringify(rows);
+}
+
+function actorHasGrant(actor: string, entity: string, grants: readonly P2GrantView[]): boolean {
+  return grants.some(grant => grant.actorRef === actor && grant.entityRefs.includes(entity));
+}
+
+function actorsByPage(draft: MenuV2): Map<string, string[]> {
+  const byId = indexMenuNodes(draft.tree);
+  const out = new Map<string, string[]>();
+  const walk = (node: MenuNode | undefined, into: Set<string>) => {
+    if (!node) return;
+    if (node.kind === 'page') into.add(node.id);
+    else for (const child of node.children) walk(child, into);
+  };
+  for (const node of byId.values()) if (node.kind === 'page') out.set(node.id, []);
+  for (const [key, listed] of Object.entries(draft.authorities)) {
+    const actor = ACTOR_KEY.exec(key)?.[1];
+    if (!actor) continue;
+    const seen = new Set<string>();
+    for (const id of listed) walk(byId.get(id), seen);
+    for (const pageId of seen) {
+      const row = out.get(pageId);
+      if (row && !row.includes(actor)) row.push(actor);
+    }
+  }
+  return out;
+}
+
+function indexMenuNodes(nodes: readonly MenuNode[]): Map<string, MenuNode> {
+  const byId = new Map<string, MenuNode>();
+  const walk = (list: readonly MenuNode[]) => {
+    for (const node of list) {
+      byId.set(node.id, node);
+      if (node.kind !== 'page') walk(node.children);
+    }
+  };
+  walk(nodes);
+  return byId;
+}
+
+function rewriteSplitTree(nodes: readonly MenuNode[], splits: ReadonlyMap<string, PageSplit>): MenuNode[] {
+  const out: MenuNode[] = [];
+  for (const node of nodes) {
+    if (node.kind === 'page') {
+      const split = splits.get(node.id);
+      if (!split) {
+        out.push(node);
+        continue;
+      }
+      for (const group of split.groups) out.push({ ...structuredClone(node), id: group.pageId });
+      continue;
+    }
+    out.push({ ...node, children: rewriteSplitTree(node.children, splits) });
+  }
+  return out;
+}
+
+function narrowAuthority(
+  id: string,
+  actor: string,
+  byId: ReadonlyMap<string, MenuNode>,
+  splits: ReadonlyMap<string, PageSplit>,
+): string[] {
+  const node = byId.get(id);
+  if (!node) return [id];
+  if (node.kind === 'page') {
+    const split = splits.get(node.id);
+    if (!split) return [node.id];
+    const group = split.groups.find(item => item.actors.includes(actor));
+    return group ? [group.pageId] : [];
+  }
+  const contains = node.children.some(child => subtreeSplits(child, splits));
+  if (!contains) return [id];
+  return node.children.flatMap(child => narrowAuthority(child.id, actor, byId, splits));
+}
+
+function subtreeSplits(node: MenuNode, splits: ReadonlyMap<string, PageSplit>): boolean {
+  if (node.kind === 'page') return splits.has(node.id);
+  return node.children.some(child => subtreeSplits(child, splits));
+}
+
+function stringList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === 'string');
+}
+
 export function buildP2MenuFile(input: {
   moduleName: string;
   userLanguage: string;
@@ -402,12 +744,23 @@ export function buildP2MenuFile(input: {
   /** When both are set, a selection page is inserted for a marked hub. */
   grants?: readonly P2GrantView[];
   journeys?: readonly P2JourneyView[];
+  /** When set with grants, a page whose actors see different L4 access is split before the file is written. */
+  sources?: P2L4Sources;
+  processes?: readonly Ns5WorkflowTasksProcess[];
 }): PoolMenuFile {
   const device = input.device || P2_MENU_DEVICE;
   const ready = readReadyL2Manifest(input.moduleName, device);
-  const draft = input.grants !== undefined && input.journeys !== undefined
+  let draft = input.grants !== undefined && input.journeys !== undefined
     ? ensureHubSelection(input.draft, input.grants, input.journeys)
     : input.draft;
+  if (input.sources && input.grants) {
+    draft = splitMenuPagesByAccess(draft, {
+      grants: input.grants,
+      journeys: input.journeys ?? input.sources.journeys,
+      processes: input.processes ?? [],
+      sources: input.sources,
+    });
+  }
   return {
     schemaVersion: P2_MENU_SCHEMA_VERSION,
     moduleName: input.moduleName,
