@@ -328,6 +328,20 @@ export interface D2BffNormalizeFacts {
   external?: D2ExternalCallSources;
   /** Absent, a create that registers a person keeps the fk the answer wrote (d2_317). */
   registration?: D2ModuleRegistration;
+  /**
+   * Organisms that edit and submit, page actors and their grants. Absent, no choice list is added (d2_328).
+   * A role whose display field the page actors cannot read is recorded on the design and gains no query.
+   */
+  forms?: readonly { organism: string; edits: readonly string[]; writes: readonly string[] }[];
+  actors?: readonly string[];
+  grants?: readonly D2Grant[];
+}
+
+/** A choice list that was not added because the page actors cannot read the role's display field (d2_328). */
+export interface D2FormChoiceSkip { entity: string; field: string }
+const formChoiceSkips = new WeakMap<D2BffDesign, D2FormChoiceSkip[]>();
+export function d2FormChoiceSkips(design: D2BffDesign): D2FormChoiceSkip[] {
+  return formChoiceSkips.get(design) ?? [];
 }
 
 const expectVersionLeaf = (type: string): D2BffLeaf => ({ name: 'expectVersion', type, origin: { kind: 'context', paths: [] } });
@@ -587,7 +601,7 @@ export function normalizeD2BffDesign(raw: D2BffDesign, entitiesOf: Record<string
   };
   const bindings = design.bindings;
   const platform = addMdmTypes(types, platformTypes);
-  return addD2RecordVersion({
+  return addD2FormChoiceLists(addD2RecordVersion({
     types: contactInput.on ? withContactChannelInput(platform) : platform, endpoints,
     bindings: {
       ...bindings,
@@ -595,7 +609,107 @@ export function normalizeD2BffDesign(raw: D2BffDesign, entitiesOf: Record<string
       selections: bindings.selections.map(row => ('list' in row.via ? { ...row, via: { list: ref(row.via.list) } } : row)),
       updates: bindings.updates.map(row => ({ ...row, state: ref(row.state) })),
     },
-  }, entitiesOf, facts ?? {});
+  }, entitiesOf, facts ?? {}), entitiesOf, facts ?? {});
+}
+
+/** Record fields of `entityId` whose type is `record`, with the role each one points at. */
+function recordFkTargets(entity: Ns5OntologyAnyEntity | undefined, entityId: string): Array<{ path: string; to: string }> {
+  const out: Array<{ path: string; to: string }> = [];
+  const walk = (fields: Record<string, SliceField & { to?: string | string[] }> | undefined, prefix: string): void => {
+    for (const [id, field] of Object.entries(fields ?? {})) {
+      if (id === 'id' || id === 'version') continue;
+      const path = `${prefix}.${id}`;
+      if (field.fields) walk(field.fields, path);
+      if (field.type !== 'record') continue;
+      const targets = Array.isArray(field.to) ? field.to : field.to ? [field.to] : [];
+      for (const to of targets) if (to) out.push({ path, to });
+    }
+  };
+  walk((entity as { record?: { fields?: Record<string, SliceField & { to?: string | string[] }> } } | undefined)?.record?.fields, entityId);
+  return out;
+}
+
+/** A query already returns a field of `entityId` (d2_328): the page can choose, so no list is added. */
+function queryReadsEntity(design: D2BffDesign, entityId: string): boolean {
+  return design.endpoints.some(endpoint => endpoint.kind === 'qry' && d2BffValueLeaves(endpoint.output, design).some(item =>
+    item.leaf.origin?.kind === 'field' && item.leaf.origin.paths.some(path => entityOf(path) === entityId)));
+}
+
+/**
+ * A form that edits a `record` fk by a field leaf gains `list<R>` when no query of the page reads R (d2_328).
+ * The output is `{ options: <R>Option[] }`, `onLoad`, empty input. The display field must be readable by every
+ * page actor; otherwise the role is recorded and the query is not added. A create that registers the person has
+ * already dropped the fk, and a context origin is not a field leaf, so both stay out.
+ */
+function addD2FormChoiceLists(design: D2BffDesign, entitiesOf: Record<string, Ns5OntologyAnyEntity>, facts: D2BffNormalizeFacts): D2BffDesign {
+  const forms = facts.forms;
+  const actors = facts.actors;
+  const grants = facts.grants;
+  if (!forms || !actors || !grants) return design;
+  const skips: D2FormChoiceSkip[] = [];
+  const wanted = new Map<string, { display: string; organisms: Set<string> }>();
+  const covered = (roleId: string): boolean => queryReadsEntity(design, roleId) || design.endpoints.some(endpoint => endpoint.id === `list${roleId}`);
+  for (const endpoint of design.endpoints) {
+    if (endpoint.kind !== 'cmd' || !endpoint.writes) continue;
+    const written = entityOf(endpoint.writes);
+    for (const fk of recordFkTargets(entitiesOf[written], written)) {
+      const carries = endpoint.input.some(leaf => leaf.origin?.kind === 'field' && leaf.origin.paths.includes(fk.path));
+      if (!carries || covered(fk.to)) continue;
+      // The form is the organism that submits the command. Its edits list can omit the fk the command already carries.
+      const organisms = forms.filter(form => form.writes.some(write => write.split('+').includes(endpoint.writes!))).map(form => form.organism);
+      if (!organisms.length) continue;
+      const role = entitiesOf[fk.to] as { displayField?: string } | undefined;
+      const display = role?.displayField ?? '';
+      const displayPath = display ? `${fk.to}.${display}` : '';
+      const readable = displayPath && d2OntologyLeafType(entitiesOf[fk.to], displayPath) && actors.every(actor => granted(displayPath, [actor], grants));
+      if (!readable) {
+        if (!skips.some(row => row.entity === fk.to && row.field === display)) skips.push({ entity: fk.to, field: display });
+        continue;
+      }
+      const row = wanted.get(fk.to) ?? { display, organisms: new Set<string>() };
+      for (const organism of organisms) row.organisms.add(organism);
+      wanted.set(fk.to, row);
+    }
+  }
+  if (!wanted.size) {
+    formChoiceSkips.set(design, skips);
+    return design;
+  }
+  const types = design.types.slice();
+  const endpoints = design.endpoints.slice();
+  const organisms = design.bindings.organisms.slice();
+  for (const [roleId, row] of wanted) {
+    const typeName = `${roleId}Option`;
+    const idPath = `${roleId}.id`;
+    const displayPath = `${roleId}.${row.display}`;
+    const leafOf = (name: string, path: string): D2BffLeaf => {
+      const typed = d2OntologyLeafType(entitiesOf[roleId], path);
+      const leaf: D2BffLeaf = { name, type: typed ? renderD2BffType(typed) : 'string', origin: { kind: 'field', paths: [path] } };
+      if (l4OutputFieldOptional(entitiesOf, [path])) leaf.optional = true;
+      return leaf;
+    };
+    if (!types.some(type => type.name === typeName)) {
+      types.push({ name: typeName, description: '', fields: [leafOf('id', idPath), leafOf(row.display, displayPath)] });
+    }
+    const id = `list${roleId}`;
+    endpoints.push({
+      id, kind: 'qry', when: 'onLoad', input: [], rules: [],
+      output: [{ name: 'options', type: `${typeName}[]` }],
+      jsdoc: {
+        purpose: `Lists ${roleId} so the form can choose one.`,
+        input: 'None.',
+        processing: `Reads ${roleId} the page actors can see.`,
+        output: `Options with the id and the display field of ${roleId}.`,
+      },
+    });
+    for (const organism of [...row.organisms].sort()) {
+      const reads = `${id}.options`;
+      if (!organisms.some(item => item.organism === organism && item.reads === reads)) organisms.push({ organism, reads });
+    }
+  }
+  const next: D2BffDesign = { ...design, types, endpoints, bindings: { ...design.bindings, organisms } };
+  formChoiceSkips.set(next, skips);
+  return next;
 }
 
 /** Leaves that only page a list, whatever name the answer gave them (d2_79). */

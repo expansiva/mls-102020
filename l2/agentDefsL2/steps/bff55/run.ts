@@ -198,8 +198,15 @@ const productionWriter: D2BffWriter = { writeJson };
  */
 export function d2BffApproved(context: D2BffContext, raw: unknown): D2BffDesign {
   const format: D2BffIssue[] = [];
+  const forms: NonNullable<D2BffNormalizeFacts['forms']>[number][] = [];
+  for (const device of ['desktop', 'mobile'] as const) {
+    for (const [organism, row] of Object.entries(context.drafts[device].organisms)) {
+      forms.push({ organism, edits: row.edits, writes: row.submits.map(submit => submit.write) });
+    }
+  }
   const design = normalizeD2BffDesign(buildD2BffDesign(raw, format), context.entities, d2ContractsTypeName(context.pageId), {
     writes: context.need.writes, external: context.external, ...(context.registration ? { registration: context.registration } : {}),
+    forms, actors: context.need.actors, grants: context.grants,
   });
   const checked = checkD2Bff(design, context);
   const issues = [...format, ...checked, ...d2JourneyUnserved(context.need, design.bindings.journeys)];
