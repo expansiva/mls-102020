@@ -518,15 +518,16 @@ function transitionBy(entityId: string, transitionRef: string, sources: P2L4Sour
 }
 
 /**
- * A form page without a journey. Grants do not name a write operation, so the page actors stay,
- * except a role whose only grant on the entity is aggregateOnly: that grant never authorizes a write.
- * When some grant is not aggregateOnly, the write actors are those grant holders.
+ * A form page without a journey. Grants do not name a write operation.
+ * A role whose only grant on the entity is aggregateOnly never authorizes a write.
+ * When some grant is not aggregateOnly, the write actors are the holders of that grant
+ * who are already on the page. A holder who is not on the page is not an actor of this
+ * write, so the later page cut does not report them.
+ * When every grant is aggregateOnly, the page actors stay, except those roles.
  */
 function formWriteActors(entityId: string, pageActors: readonly string[], grants: readonly P2GrantView[]): string[] {
-  const holders = grants
-    .filter(grant => grant.entityRefs.includes(entityId) && grant.disclosure.mode !== 'aggregateOnly')
-    .map(grant => grant.actorRef);
-  if (holders.length) return mergeNames(holders);
+  const holders = grants.filter(grant => grant.entityRefs.includes(entityId) && grant.disclosure.mode !== 'aggregateOnly');
+  if (holders.length) return mergeNames(holders.filter(grant => pageActors.includes(grant.actorRef)).map(grant => grant.actorRef));
   return pageActors.filter(actorRef => {
     const modes = grants
       .filter(grant => grant.actorRef === actorRef && grant.entityRefs.includes(entityId))
