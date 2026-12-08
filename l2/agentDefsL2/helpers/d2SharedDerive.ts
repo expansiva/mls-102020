@@ -31,6 +31,7 @@ const pascal = (value: string): string => (value ? value[0].toUpperCase() + valu
 const SOURCES: Array<'url' | 'localStorage'> = ['url', 'localStorage'];
 const URL_SOURCES: Array<'url'> = ['url'];
 const sortedUnique = (ids: string[]): string[] => [...new Set(ids)].sort();
+const uniqueInOrder = (ids: string[]): string[] => [...new Set(ids)];
 
 export function deriveD2Shared(input: D2SharedDeriveInput): D2SharedV2Definition {
   const { design } = input;
@@ -39,7 +40,15 @@ export function deriveD2Shared(input: D2SharedDeriveInput): D2SharedV2Definition
 
   const requests: D2SharedV2Definition['requests'] = {};
   for (const item of design.endpoints) {
-    requests[item.id] = { kind: item.kind, trigger: item.when === 'interaction' ? item.id : item.when, ...(item.writes ? { writes: item.writes } : {}), returns: item.output.map(leaf => leaf.name) };
+    const command = design.bindings.commands.find(row => row.endpoint === item.id);
+    const refreshes = command && command.refreshes.length > 0 ? uniqueInOrder(command.refreshes) : undefined;
+    requests[item.id] = {
+      kind: item.kind,
+      trigger: item.when === 'interaction' ? item.id : item.when,
+      ...(item.writes ? { writes: item.writes } : {}),
+      returns: item.output.map(leaf => leaf.name),
+      ...(refreshes ? { refreshes } : {}),
+    };
   }
   const rules = sortedUnique(design.endpoints.flatMap(item => item.rules));
 

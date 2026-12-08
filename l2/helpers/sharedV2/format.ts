@@ -15,6 +15,8 @@ export interface D2SharedV2Request {
   trigger: string;
   writes?: string;
   returns: string[];
+  /** Query ids this command reloads. Absent when the design lists none. */
+  refreshes?: string[];
 }
 export interface D2SharedV2State { source: string; description: string; organisms: string[] }
 export interface D2SharedV2Journey { step: string; organisms: string[]; continuesIn?: string }
@@ -41,12 +43,21 @@ export function buildD2SharedV2(value: unknown): D2SharedV2Definition {
     params[id] = { type: row.type, sources: row.sources as string[], effect: row.effect, persist: row.persist, required: row.required };
   }
   const requests: D2SharedV2Definition['requests'] = {};
+  const refreshLists = new Map<string, unknown>();
   for (const [id, raw] of Object.entries(object(root.requests, 'D2_SHARED_V2_REQUESTS'))) {
     const row = object(raw, `D2_SHARED_V2_REQUEST: ${id}`);
     if (row.kind !== 'qry' && row.kind !== 'cmd') throw new Error(`D2_SHARED_V2_REQUEST_KIND: ${id}`);
     if (typeof row.trigger !== 'string' || !Array.isArray(row.returns) || !row.returns.every(item => typeof item === 'string')) throw new Error(`D2_SHARED_V2_REQUEST: ${id}`);
     if (row.kind === 'cmd' && typeof row.writes !== 'string') throw new Error(`D2_SHARED_V2_REQUEST_WRITES: ${id}`);
+    if ('refreshes' in row) refreshLists.set(id, row.refreshes);
     requests[id] = { kind: row.kind, trigger: row.trigger, returns: row.returns as string[], ...(typeof row.writes === 'string' ? { writes: row.writes } : {}) };
+  }
+  for (const [id, list] of refreshLists) {
+    const request = requests[id];
+    const ids = Array.isArray(list) ? list : null;
+    const queries = ids?.every(item => typeof item === 'string' && requests[item]?.kind === 'qry') ?? false;
+    if (request.kind !== 'cmd' || !ids || ids.length === 0 || !queries) throw new Error(`D2_SHARED_V2_REQUEST_REFRESHES: ${id}`);
+    request.refreshes = ids as string[];
   }
   const states: D2SharedV2Definition['states'] = {};
   for (const [id, raw] of Object.entries(object(root.states, 'D2_SHARED_V2_STATES'))) {

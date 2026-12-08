@@ -93,6 +93,24 @@ void test('d2_193: an onLoad id leaf is required on the matching entry param; a 
   assert.equal(draft.entry.params.draftId?.required, true);
 });
 
+void test('d2_308: a command with refreshes carries that list; a command without and a query do not', () => {
+  const input = openedFrom('ordens', 'home', 'Ordem', []);
+  input.design.endpoints.push(
+    { id: 'listarOrdensAbertas', kind: 'qry', when: 'onLoad', input: [], output: [{ name: 'ordens', type: 'string', origin: { kind: 'context', paths: [] } }], rules: [], jsdoc },
+    { id: 'abrirOrdem', kind: 'cmd', when: 'interaction', writes: 'Ordem.abrir', input: [], output: [], rules: [], jsdoc },
+    { id: 'fecharOrdem', kind: 'cmd', when: 'interaction', writes: 'Ordem.fechar', input: [], output: [], rules: [], jsdoc },
+  );
+  input.design.bindings.commands = [
+    { endpoint: 'abrirOrdem', refreshes: ['listarOrdensAbertas', 'listarOrdensAbertas', 'load'] },
+    { endpoint: 'fecharOrdem', refreshes: [] },
+  ];
+  const shared = deriveD2Shared(input);
+  assert.deepEqual(shared.requests.abrirOrdem.refreshes, ['listarOrdensAbertas', 'load']);
+  assert.equal('refreshes' in shared.requests.fecharOrdem, false);
+  assert.equal('refreshes' in shared.requests.load, false);
+  assert.equal('refreshes' in shared.requests.listarOrdensAbertas, false);
+});
+
 void test('d2_193: a backTo navigate does not give the list an agentId', () => {
   const input = openedFrom('agents', 'nowhere', 'Agent', [leaf('page', { kind: 'context', paths: [] }), leaf('pageSize', { kind: 'context', paths: [] })], [
     { organism: 'drafts', entity: 'AgentDraft' },

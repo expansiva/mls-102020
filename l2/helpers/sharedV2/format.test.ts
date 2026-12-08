@@ -28,6 +28,34 @@ test('shared from before 2026-10-13 is refused', () => {
   assert.throws(() => parseD2SharedV2(source), /D2_SHARED_V2_KEYS: forbidden field forms/);
 });
 
+test('refreshes round-trips on a command and stays off a shared that omits it', () => {
+  const withRefresh: D2SharedV2Definition = {
+    ...shared,
+    requests: {
+      lista: shared.requests.lista,
+      abrir: { kind: 'cmd', trigger: 'abrir', writes: 'Ordem.abrir', returns: [], refreshes: ['lista'] },
+    },
+  };
+  assert.deepEqual(parseD2SharedV2(renderD2SharedV2(location, withRefresh)).definition, withRefresh);
+  assert.equal('refreshes' in parseD2SharedV2(renderD2SharedV2(location, shared)).definition.requests.lista, false);
+});
+
+test('refreshes is refused off a query, on a query id, or as an empty list', () => {
+  const base = {
+    ...shared,
+    requests: {
+      lista: shared.requests.lista,
+      abrir: { kind: 'cmd', trigger: 'abrir', writes: 'Ordem.abrir', returns: [] as string[] },
+    },
+  };
+  const qry = { ...base, requests: { ...base.requests, lista: { ...shared.requests.lista, refreshes: ['lista'] } } };
+  const missing = { ...base, requests: { ...base.requests, abrir: { ...base.requests.abrir, refreshes: ['naoExiste'] } } };
+  const empty = { ...base, requests: { ...base.requests, abrir: { ...base.requests.abrir, refreshes: [] } } };
+  assert.throws(() => buildD2SharedV2(qry), /D2_SHARED_V2_REQUEST_REFRESHES: lista/);
+  assert.throws(() => buildD2SharedV2(missing), /D2_SHARED_V2_REQUEST_REFRESHES: abrir/);
+  assert.throws(() => buildD2SharedV2(empty), /D2_SHARED_V2_REQUEST_REFRESHES: abrir/);
+});
+
 test('param without required is refused', () => {
   const { required: _required, ...param } = shared.entry.params.filtro;
   const value = { ...shared, entry: { params: { filtro: param } } };
