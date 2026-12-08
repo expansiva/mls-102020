@@ -111,6 +111,26 @@ void test('d2_308: a command with refreshes carries that list; a command without
   assert.equal('refreshes' in shared.requests.listarOrdensAbertas, false);
 });
 
+void test('d2_319: a record id on an onLoad query stays in the URL; an enum filter is stored', () => {
+  const status = leaf('status', { kind: 'field', paths: ['Item.status'] });
+  status.type = "'open' | 'closed'";
+  const input = openedFrom('detail', 'list', 'Item', [
+    leaf('id', { kind: 'context', paths: [] }),
+    leaf('ownerId', { kind: 'field', paths: ['Item.ownerId'] }),
+    status,
+  ]);
+  input.entities = { Item: { record: { fields: { ownerId: { type: 'record' }, status: { type: 'enum' } } } } } as D2SharedDeriveInput['entities'];
+  const params = deriveD2Shared(input).entry.params;
+  assert.deepEqual(params.id?.sources, ['url']);
+  assert.equal(params.id?.persist, false);
+  assert.equal(params.id?.effect, 'filter:body');
+  assert.deepEqual(params.ownerId?.sources, ['url']);
+  assert.equal(params.ownerId?.persist, false);
+  assert.deepEqual(params.status?.sources, ['url', 'localStorage']);
+  assert.equal(params.status?.persist, true);
+  assert.equal(params.status?.effect, 'filter:body');
+});
+
 void test('d2_193: a backTo navigate does not give the list an agentId', () => {
   const input = openedFrom('agents', 'nowhere', 'Agent', [leaf('page', { kind: 'context', paths: [] }), leaf('pageSize', { kind: 'context', paths: [] })], [
     { organism: 'drafts', entity: 'AgentDraft' },

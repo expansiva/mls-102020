@@ -3,7 +3,7 @@
 import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 import type { D2Page11Definition, D2Page11Device } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
 import type { D2Page11Needs } from '/_102020_/l2/agentDefsL2/helpers/page11Needs.js';
-import { d2BffTypeRoot, parseD2BffType, type D2BffDesign, type D2BffEndpoint, type D2Menu, type D2NeedPage } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
+import { d2BffTypeRoot, parseD2BffType, type D2BffDesign, type D2BffEndpoint, type D2BffLeaf, type D2Menu, type D2NeedPage } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
 import { gateD2SharedV2 } from '/_102020_/l2/agentDefsL2/helpers/d2SharedV2.js';
 import type { D2SharedV2Definition, D2SharedV2Issue } from '/_102020_/l2/helpers/sharedV2/format.js';
 
@@ -212,7 +212,23 @@ function onLoadRequiredNames(design: D2BffDesign): Set<string> {
   return names;
 }
 
-/** The inputs of the onLoad queries that filter what the page shows survive a reload (rule 8). page and pageSize do not. */
+/** A query input that names one record: context, the entity id, or an ontology field of type `record` (d2_319). */
+function recordIdLeaf(leaf: D2BffLeaf, entities: D2SharedDeriveInput['entities']): boolean {
+  const origin = leaf.origin;
+  if (origin?.kind === 'context') return true;
+  if (origin?.kind !== 'field') return false;
+  return origin.paths.some(path => {
+    const [entity, field] = path.split('.');
+    if (!entity || !field || path.split('.').length !== 2) return false;
+    if (field === 'id') return true;
+    // The v3 form carries `record`; the artifact form does not. A fixture may omit `schemaVersion`.
+    const body = entities[entity];
+    if (!body || !('record' in body)) return false;
+    return body.record.fields[field]?.type === 'record';
+  });
+}
+
+/** The inputs of the onLoad queries that filter what the page shows survive a reload (rule 8). page and pageSize do not. A record id stays in the URL only. */
 function filterParams(input: D2SharedDeriveInput): D2SharedV2Definition['entry']['params'] {
   const params: D2SharedV2Definition['entry']['params'] = {};
   const readerOf = (ref: string): string | undefined => input.design.bindings.organisms.find(row => row.reads === ref)?.organism;
@@ -228,7 +244,14 @@ function filterParams(input: D2SharedDeriveInput): D2SharedV2Definition['entry']
       const name = leaf.name.split('.').slice(-1)[0];
       if (name === 'page' || name === 'pageSize' || params[name]) continue;
       const ref = parseD2BffType(leaf.type);
-      params[name] = { type: ref?.base === 'number' || ref?.base === 'boolean' ? ref.base : 'string', sources: SOURCES, effect: `filter:${target}`, persist: true, required: leaf.optional !== true };
+      const recordId = recordIdLeaf(leaf, input.entities);
+      params[name] = {
+        type: ref?.base === 'number' || ref?.base === 'boolean' ? ref.base : 'string',
+        sources: recordId ? URL_SOURCES : SOURCES,
+        effect: `filter:${target}`,
+        persist: !recordId,
+        required: leaf.optional !== true,
+      };
     }
   }
   return params;
