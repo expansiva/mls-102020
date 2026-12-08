@@ -100,8 +100,12 @@ async function contextFor(root: string, moduleName: string, artifacts: D2InputAr
   const catalogs = await externalCatalogTexts(entities, { project: 102047, moduleName, read: readWorkspaceRef });
   const text = (device: 'desktop' | 'mobile') => d2Page11Base(readAt(root, `l2/${moduleName}/web/${device}/page11/${pageId}.defs.ts`));
   const draft = (device: 'desktop' | 'mobile') => jsonAt(root, `l2/${moduleName}/pipeline/agentDefsL2/page11Needs/${pageId}${device === 'desktop' ? 'Desktop' : 'Mobile'}.json`);
-  const need = (artifacts.needs as { pages: D2NeedPage[] }).pages.find(item => item.pageId === pageId);
-  assert.ok(need, pageId);
+  const found = (artifacts.needs as { pages: D2NeedPage[] }).pages.find(item => item.pageId === pageId);
+  assert.ok(found, pageId);
+  // d2_315 s2b: a multi-role page is the divided page of the role that sees the design fields.
+  const need = found.actors.includes('companyAdmin') && found.actors.length > 1
+    ? { ...found, actors: ['companyAdmin'] }
+    : found;
   const snapshot = await buildD2InputSnapshot({ project: 102047, module: moduleName }, artifacts, null, []);
   return {
     ...d2BffContextFrom({

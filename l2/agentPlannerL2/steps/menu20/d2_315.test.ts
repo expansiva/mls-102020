@@ -24,7 +24,8 @@ import {
 } from '/_102020_/l2/agentPlannerL2/steps/workspaces20/contracts.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const FROTA = path.resolve(HERE, '../../../../../mls-102047/l4/manutencaoFrota');
+const L4 = path.resolve(HERE, '../../../../../mls-102047/l4');
+const FROTA = path.join(L4, 'manutencaoFrota');
 
 function defs(file: string): unknown {
   const parsed = parseNs4ClassicDefsSource<unknown>(readFileSync(file, 'utf8'));
@@ -43,18 +44,20 @@ function strip(value: unknown): unknown {
   return out;
 }
 
-function loadFrota(): { draft: MenuV2; grants: P2GrantView[]; sources: P2L4Sources } {
-  const access = defs(path.join(FROTA, 'access.defs.ts'));
-  const ontologyIndex = defs(path.join(FROTA, 'ontology/index.defs.ts'));
-  const ontologyEntities = readdirSync(path.join(FROTA, 'ontology'))
+function loadModule(moduleName: string): { draft: MenuV2; grants: P2GrantView[]; sources: P2L4Sources; processes: ReturnType<typeof readP2Processes> } {
+  const root = path.join(L4, moduleName);
+  const access = defs(path.join(root, 'access.defs.ts'));
+  const ontologyIndex = defs(path.join(root, 'ontology/index.defs.ts'));
+  const ontologyEntities = readdirSync(path.join(root, 'ontology'))
     .filter(name => name.endsWith('.defs.ts') && name !== 'index.defs.ts')
-    .map(name => defs(path.join(FROTA, 'ontology', name)));
-  const journeys = readdirSync(path.join(FROTA, 'journeys'))
+    .map(name => defs(path.join(root, 'ontology', name)));
+  const journeys = readdirSync(path.join(root, 'journeys'))
     .filter(name => name.endsWith('.defs.ts') && name !== 'index.defs.ts')
-    .map(name => defs(path.join(FROTA, 'journeys', name)));
-  const menu = JSON.parse(readFileSync(path.join(FROTA, 'pool/l2/web/menu.json'), 'utf8')) as Record<string, unknown>;
+    .map(name => defs(path.join(root, 'journeys', name)));
+  const menu = JSON.parse(readFileSync(path.join(root, 'pool/l2/web/menu.json'), 'utf8')) as Record<string, unknown>;
   const meta = strip(menu.meta) as MenuV2['meta'];
   delete (meta as { removed?: unknown }).removed;
+  const workflowFile = path.join(root, 'workflows.defs.ts');
   return {
     draft: {
       tree: strip(menu.tree) as MenuNode[],
@@ -63,7 +66,13 @@ function loadFrota(): { draft: MenuV2; grants: P2GrantView[]; sources: P2L4Sourc
     },
     grants: parseP2Grants(access),
     sources: parseP2L4Sources({ journeys, access, ontologyIndex, ontologyEntities }),
+    processes: readP2Processes(defs(workflowFile)),
   };
+}
+
+function loadFrota(): { draft: MenuV2; grants: P2GrantView[]; sources: P2L4Sources } {
+  const loaded = loadModule('manutencaoFrota');
+  return { draft: loaded.draft, grants: loaded.grants, sources: loaded.sources };
 }
 
 function pageIds(nodes: readonly MenuNode[]): string[] {
@@ -190,20 +199,81 @@ void test('d2_315 s1: meta follows the actor and the grant, and needs keeps no e
   assert.equal(viewer?.writes.some(write => write.entity === 'Secret'), false);
 });
 
-void test('d2_315 s1: a split page with nothing to read or write is an issue', () => {
+void test('d2_315 s1: a named actor with nothing leaves when another group still reads', () => {
   const grants: P2GrantView[] = [{
     grantId: 'only', actorRef: 'clerk', title: '', description: '', entityRefs: ['Item'],
     dataScope: { mode: 'organization', anchorEntity: '', description: '' },
     disclosure: { mode: 'fullRecord', description: '' },
   }];
+  const journeys: P2JourneyView[] = [
+    { journeyId: 'clerkSees', actorRef: 'clerk', title: '', steps: [{ stepId: 'look', kind: 'locate', entity: 'Item' }] },
+  ];
   const draft: MenuV2 = {
     tree: [{ id: 'both', kind: 'page', label: 'Both', organisms: [{ kind: 'list', text: 'List.' }] }],
     authorities: { 'actor:clerk': ['both'], 'actor:viewer': ['both'] },
-    meta: { journeys: {}, processes: {}, records: { Item: ['both'] }, placements: [] },
+    meta: { journeys: { clerkSees: ['both'] }, processes: {}, records: { Item: ['both'] }, placements: [] },
   };
-  const sources = { moduleName: 'm', userLanguage: 'pt-BR', journeys: [], actors: [], entities: [], ontologyEntities: [] } as P2L4Sources;
-  assert.throws(
-    () => splitMenuPagesByAccess(draft, { grants, journeys: [], processes: [], sources }),
-    /P2_MENU_SPLIT_EMPTY: page both_viewer/,
+  const sources = { moduleName: 'm', userLanguage: 'pt-BR', journeys, actors: [], entities: [], ontologyEntities: [] } as P2L4Sources;
+  const split = splitMenuPagesByAccess(draft, { grants, journeys, processes: [], sources });
+  assert.deepEqual(pageIds(split.tree), ['both_clerk']);
+  assert.deepEqual(split.authorities['actor:viewer'], []);
+  assert.deepEqual(split.authorities['actor:clerk'], ['both_clerk']);
+});
+
+function needsAfter(loaded: ReturnType<typeof loadModule>) {
+  const split = splitMenuPagesByAccess(loaded.draft, {
+    grants: loaded.grants,
+    journeys: loaded.sources.journeys,
+    processes: loaded.processes,
+    sources: loaded.sources,
+  });
+  const file = buildP2MenuFile({
+    moduleName: loaded.sources.moduleName,
+    userLanguage: loaded.sources.userLanguage,
+    draft: loaded.draft,
+    grants: loaded.grants,
+    journeys: loaded.sources.journeys,
+    sources: loaded.sources,
+    processes: loaded.processes,
+  });
+  const needs = collectP2NeedsPages({
+    menu: file as PoolMenuFile,
+    sources: loaded.sources,
+    grants: loaded.grants,
+    processes: loaded.processes,
+    now: new Date('2026-12-08T00:00:00.000Z'),
+  });
+  return { split, needs };
+}
+
+void test('d2_315 s1c: real 102047 pages follow needs30, and a split page is never left with nothing', () => {
+  const orden = needsAfter(loadModule('ordenServicio'));
+  assert.deepEqual(
+    orden.needs.filter(row => row.pageId === 'orden' || row.pageId.startsWith('orden_')).map(row => row.pageId),
+    ['orden_recepcionista', 'orden_tecnico'],
   );
+  for (const id of ['ordenes_del_cliente', 'mis_ordenes']) {
+    const pages = orden.needs.filter(row => row.pageId === id || row.pageId.startsWith(`${id}_`));
+    assert.equal(pages.length, 1, id);
+    assert.ok(pages[0].reads.length + pages[0].writes.length > 0, pages[0].pageId);
+  }
+  assert.deepEqual(orden.needs.find(row => row.pageId.startsWith('ordenes_del_cliente'))?.actors, ['recepcionista']);
+  assert.deepEqual(orden.needs.find(row => row.pageId.startsWith('mis_ordenes'))?.actors, ['cliente']);
+
+  const agentsLoaded = loadModule('agents');
+  const agents = needsAfter(agentsLoaded);
+  const overview = agents.needs.filter(row => row.pageId === 'agent_overview' || row.pageId.startsWith('agent_overview_'));
+  assert.deepEqual(overview.map(row => row.pageId), ['agent_overview_organizationMember']);
+  assert.deepEqual(overview[0].actors, ['organizationMember']);
+  assert.ok(overview[0].reads.length > 0);
+  const allowed = new Set(agentsLoaded.grants.filter(grant => grant.actorRef === 'organizationMember').flatMap(grant => grant.entityRefs));
+  for (const read of overview[0].reads) assert.ok(allowed.has(read.entity), read.entity);
+
+  const compras = needsAfter(loadModule('compras'));
+  const pedidos = compras.needs.filter(row => row.pageId === 'pedidos_compra' || row.pageId.startsWith('pedidos_compra_'));
+  assert.deepEqual(pedidos.map(row => row.pageId), ['pedidos_compra_comprador', 'pedidos_compra_gerenteCompras']);
+  const entitiesOf = (actor: string) => pedidos.find(row => row.actors.includes(actor))?.reads.map(read => read.entity) ?? [];
+  assert.ok(entitiesOf('comprador').includes('ProdutoFornecedor'));
+  assert.equal(entitiesOf('gerenteCompras').includes('ProdutoFornecedor'), false);
+  for (const page of pedidos) assert.ok(page.reads.length > 0, page.pageId);
 });

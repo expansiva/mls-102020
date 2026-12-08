@@ -10,8 +10,7 @@ import type { D2Page11Needs } from '/_102020_/l2/agentDefsL2/helpers/page11Needs
 import { reusableD2Bff } from '/_102020_/l2/agentDefsL2/steps/bff55/agentD2BffPage.js';
 import { approveD2BffUnit, d2BffApproved, type D2BffContext, type D2BffReceipt, type D2BffWriter } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
 
-// d2_274: D2_BFF_ORIGIN_GRANT no longer refuses. Each class from the diagnosis warns once and the page is accepted.
-// The issue below is the refusal `add` wrote at bae5bb5a; the check now returns that same issue on `.warnings`.
+// d2_315: D2_BFF_ORIGIN_GRANT refuses again. Each class from the d2_274 diagnosis is one refusal that names the actor.
 
 const jsdoc = { purpose: 'p', input: 'i', processing: 'c', output: 'o' };
 const blankPage = (): D2Page11Definition => ({ template: { category: 'c', experience: 'e' }, intent: 'i', sections: [], organisms: {}, molecules: {} });
@@ -66,7 +65,7 @@ function refusedBefore(at: string, origin: string): D2BffIssue {
   return {
     code: 'D2_BFF_ORIGIN_GRANT',
     path: at,
-    message: `${at}: origin ${origin} is not visible to any actor of the page (clerk) by its grants.`,
+    message: `${at}: origin ${origin} is not visible to clerk by its grants.`,
   };
 }
 
@@ -76,13 +75,13 @@ function quiet<T>(run: () => T): T {
   try { return run(); } finally { console.warn = warn; }
 }
 
-function acceptedWarning(design: D2BffDesign, context: D2BffCheckContext, at: string, origin: string): void {
+function refused(design: D2BffDesign, context: D2BffCheckContext, at: string, origin: string): void {
   const checked = quiet(() => checkD2Bff(design, context));
-  assert.deepEqual([...checked], []);
-  assert.deepEqual(checked.warnings, [refusedBefore(at, origin)]);
+  assert.deepEqual(checked.warnings, []);
+  assert.deepEqual([...checked], [refusedBefore(at, origin)]);
 }
 
-void test('d2_274 entrada: a filter id the actor sends is accepted with one origin warning', () => {
+void test('d2_274 entrada: a filter id the actor does not see is refused', () => {
   const context = contextOf([fieldsOnly(['Item'], ['Item.title'])], [{ entity: 'Item', operation: 'create' }]);
   context.page11.desktop.organisms = { form: { kind: 'form', text: 'f', intents: [{ id: 'save', kind: 'submit' }] } };
   context.drafts.desktop.organisms = { form: { reads: [], edits: [], selects: '', submits: [{ intentId: 'save', write: 'Item.create' }] } };
@@ -94,28 +93,28 @@ void test('d2_274 entrada: a filter id the actor sends is accepted with one orig
     ],
     bindings: { ...bindings, commands: [{ endpoint: 'save', refreshes: ['listar'] }] },
   };
-  acceptedWarning(design, context, 'endpoints.save.input.botId', 'Item.botId');
+  refused(design, context, 'endpoints.save.input.botId', 'Item.botId');
 });
 
-void test('d2_274 campo mostrado: an output field outside allowedFields is accepted with one origin warning', () => {
+void test('d2_274 campo mostrado: an output field outside allowedFields is refused', () => {
   const context = contextOf([fieldsOnly(['Item'], ['Item.title'])]);
   context.page11.desktop.organisms = { lista: { kind: 'list', text: 'l', intents: [] } };
   context.drafts.desktop.organisms = { lista: { reads: ['Item.audience'], edits: [], selects: '', submits: [] } };
   const design = query([leaf('audience', 'string', { kind: 'field', paths: ['Item.audience'] })]);
   design.bindings = { ...bindings, organisms: [{ organism: 'lista', reads: 'listar.audience' }] };
-  acceptedWarning(design, context, 'endpoints.listar.output.audience', 'Item.audience');
+  refused(design, context, 'endpoints.listar.output.audience', 'Item.audience');
 });
 
-void test('d2_274 derivado: a yes/no taken from a hidden field is accepted with one origin warning', () => {
+void test('d2_274 derivado: a yes/no taken from a hidden field is refused', () => {
   const context = contextOf([fieldsOnly(['Item'], ['Item.title'])]);
   const design = query([leaf('allowed', 'boolean', { kind: 'field', paths: ['Item.hiddenFlag'] })]);
-  acceptedWarning(design, context, 'endpoints.listar.output.allowed', 'Item.hiddenFlag');
+  refused(design, context, 'endpoints.listar.output.allowed', 'Item.hiddenFlag');
 });
 
-void test('d2_274 total: an aggregate over an aggregateOnly grant is accepted with one origin warning', () => {
+void test('d2_274 total: an aggregate over an aggregateOnly grant is refused', () => {
   const context = contextOf([aggregateOnly()]);
   const design = query([leaf('totalRecebido', 'number', { kind: 'aggregate', paths: ['Payment.details.amount'] })]);
-  acceptedWarning(design, context, 'endpoints.listar.output.totalRecebido', 'Payment.details.amount');
+  refused(design, context, 'endpoints.listar.output.totalRecebido', 'Payment.details.amount');
 });
 
 void test('d2_274 an origin that is not a field of L4 still refuses with D2_BFF_ORIGIN_UNKNOWN', () => {
@@ -126,7 +125,7 @@ void test('d2_274 an origin that is not a field of L4 still refuses with D2_BFF_
   assert.deepEqual(checked.warnings, []);
 });
 
-void test('d2_274 approve writes the warning on the receipt, and an older receipt without it stays reusable', async () => {
+void test('d2_274 approve refuses the hidden origin, and an older receipt without warnings stays reusable', async () => {
   const check = contextOf([fieldsOnly(['Item'], ['Item.title'])]);
   const raw = query([leaf('allowed', 'boolean', { kind: 'field', paths: ['Item.hiddenFlag'] })]);
   const context = {
@@ -141,6 +140,11 @@ void test('d2_274 approve writes the warning on the receipt, and an older receip
     prompt: 'd2_274 prompt',
     approved: null,
   } as D2BffContext;
+  assert.throws(
+    () => quiet(() => d2BffApproved(context, raw)),
+    /D2_BFF_ORIGIN_GRANT: endpoints\.listar\.output\.hiddenFlag: origin Item\.hiddenFlag is not visible to clerk by its grants/u,
+  );
+
   const written: { design?: unknown; receipt?: D2BffReceipt } = {};
   const writer: D2BffWriter = {
     writeJson: async (info, value) => {
@@ -148,13 +152,8 @@ void test('d2_274 approve writes the warning on the receipt, and an older receip
       else written.receipt = value as D2BffReceipt;
     },
   };
-  const approved = quiet(() => d2BffApproved(context, raw));
-  const receipt = await quiet(() => approveD2BffUnit(context, raw, 10, 0, writer));
-  // normalize names an output leaf after the ontology field; the warning path follows that name
-  assert.equal(approved.endpoints[0]?.output[0]?.name, 'hiddenFlag');
-  assert.deepEqual(receipt.warnings, [refusedBefore('endpoints.listar.output.hiddenFlag', 'Item.hiddenFlag')]);
-  assert.deepEqual(written.receipt?.warnings, receipt.warnings);
-
+  const visible = query([leaf('title', 'string', { kind: 'field', paths: ['Item.title'] })]);
+  const receipt = await quiet(() => approveD2BffUnit(context, visible, 10, 0, writer));
   const older = { ...receipt };
   delete older.warnings;
   assert.equal('warnings' in older, false);

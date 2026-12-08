@@ -161,8 +161,7 @@
  "need": {
   "pageId": "orden",
   "actors": [
-   "recepcionista",
-   "tecnico"
+   "recepcionista"
   ],
   "reads": [
    {

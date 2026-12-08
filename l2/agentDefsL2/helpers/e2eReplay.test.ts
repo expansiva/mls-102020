@@ -529,8 +529,8 @@ void test('d2_75: B refuses by fact, naming the exact path; D goes back to A', a
   console.warn = (...args: unknown[]) => { warned.push(args.map(String).join(' ')); };
   let codes = '';
   try { codes = refusalOf(() => d2BffApproved(bff, facts)); } finally { console.warn = warn; }
-  assert.match(warned.join('\n'), /D2_BFF_ORIGIN_GRANT \(warning\): page \S+ types\.MesaDoSalao\.comanda\.details\.paymentMethod: origin Comanda\.details\.paymentMethod is not visible to any actor of the page \(garcom\)/u);
-  assert.doesNotMatch(codes, /D2_BFF_ORIGIN_GRANT/u);
+  assert.match(codes, /D2_BFF_ORIGIN_GRANT: types\.MesaDoSalao\.comanda\.details\.paymentMethod: origin Comanda\.details\.paymentMethod is not visible to garcom by its grants/u);
+  assert.doesNotMatch(warned.join('\n'), /D2_BFF_ORIGIN_GRANT/u);
   assert.match(codes, /D2_BFF_RULE_UNKNOWN: endpoints\.carregarAtendimento\.rules: rule regraQueNaoExiste/u);
   assert.match(codes, /D2_BFF_ORIGIN_UNKNOWN: types\.MesaDoSalao\.details\.lugares: origin Mesa\.details\.lugares/u);
 

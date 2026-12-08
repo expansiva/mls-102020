@@ -1042,7 +1042,10 @@ export function checkD2Bff(design: D2BffDesign, context: D2BffCheckContext): D2B
       for (const path of leaf.origin?.paths ?? []) {
         const entity = context.entities[entityOf(path)];
         if (!entity || !resolvableFieldPaths(entity).includes(path)) add('D2_BFF_ORIGIN_UNKNOWN', at, `origin ${path} is not a field of the L4 ontology.`);
-        else if (!isIdentity(path) && !granted(path, actors, context.grants)) warn('D2_BFF_ORIGIN_GRANT', at, `origin ${path} is not visible to any actor of the page (${actors.join(', ')}) by its grants.`);
+        else if (!isIdentity(path)) {
+          const blind = actors.filter(actor => !granted(path, [actor], context.grants));
+          if (blind.length) add('D2_BFF_ORIGIN_GRANT', at, `origin ${path} is not visible to ${blind.join(', ')} by its grants.`);
+        }
       }
       const ref = parseD2BffType(leaf.type);
       if (ref?.base === 'enum' && leaf.origin?.kind === 'field') {
@@ -1060,7 +1063,7 @@ export function checkD2Bff(design: D2BffDesign, context: D2BffCheckContext): D2B
     for (const rule of endpoint.rules) if (!(rule in context.rules)) add('D2_BFF_RULE_UNKNOWN', `endpoints.${endpoint.id}.rules`, `rule ${rule} does not exist in the L4 rules.`);
   }
   issues.push(...checkD2BffBindings(design, context));
-  // d2_262 and d2_274: warnings (command input, origin grant) are said after B.3 so a grant warning is included, and they do not refuse.
+  // d2_262: a command-input warning is said after B.3 and does not refuse. d2_315: an origin a page actor cannot see refuses.
   for (const warning of warnings) console.warn(`${warning.code} (warning): page ${context.need.pageId} ${warning.message}`);
   const checked = issues as D2BffChecked;
   checked.warnings = warnings;

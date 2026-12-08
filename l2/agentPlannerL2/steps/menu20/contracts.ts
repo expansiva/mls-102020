@@ -22,6 +22,7 @@ import type {
   MenuStampedNode,
   PoolMenuFile,
   PoolMenuMeta,
+  PoolNeedsPage,
 } from '/_102035_/l2/solution/poolPlan.js';
 import { isLucideIcon } from '/_102035_/l2/solution/lucideIcons.js';
 import {
@@ -37,6 +38,7 @@ import {
   MENU_ORGANISM_KINDS as POOL_MENU_ORGANISM_KINDS,
   MENU_SCHEMA_VERSION as POOL_MENU_SCHEMA_VERSION,
 } from '/_102035_/l2/solution/poolPlan.js';
+import { collectP2NeedsPages } from '/_102020_/l2/helpers/needs/build.js';
 
 // Lists and version of menu.json come from the pool's one type (p2_34).
 export const P2_MENU_SCHEMA_VERSION = POOL_MENU_SCHEMA_VERSION;
@@ -397,26 +399,26 @@ export function normalizeMenuV2(value: unknown): MenuV2 {
 }
 
 const SPLIT_PAGE_ID = /^[a-z][A-Za-z0-9_]*$/;
-const HOME_ORGANISMS = new Set(['summary', 'highlights', 'alerts', 'inbox']);
-
 interface PageSplitGroup { actors: string[]; pageId: string }
 interface PageSplit { from: string; groups: PageSplitGroup[] }
+interface PageSplitInput {
+  grants: readonly P2GrantView[];
+  journeys: readonly P2JourneyView[];
+  processes: readonly Ns5WorkflowTasksProcess[];
+  sources: P2L4Sources;
+}
 
 /**
  * After the model answer is normalized: a page whose actors do not share L4 access
  * (scope, visible fields, or who has a grant — not the grant id) becomes one page per
- * access group. `P` does not remain. Equal access stays on one page.
- * A split page with nothing to read or write throws; it is not written empty.
+ * access group. The entities are the reads and writes needs30 already gives that page.
+ * `P` does not remain. Equal access stays on one page.
+ * A split page that needs30 leaves with nothing to read or write is not written.
+ * When another group still reads or writes, that role leaves the page.
+ * When no group keeps a read or a write and a role is named on the page, that is `P2_MENU_SPLIT_EMPTY`.
+ * When nobody is named, the page stays as the model wrote it.
  */
-export function splitMenuPagesByAccess(
-  draft: MenuV2,
-  input: {
-    grants: readonly P2GrantView[];
-    journeys: readonly P2JourneyView[];
-    processes: readonly Ns5WorkflowTasksProcess[];
-    sources: P2L4Sources;
-  },
-): MenuV2 {
+export function splitMenuPagesByAccess(draft: MenuV2, input: PageSplitInput): MenuV2 {
   const journeyById = new Map(input.journeys.map(journey => [journey.journeyId, journey]));
   const processById = new Map(input.processes.map(process => [process.processId, process]));
   const actorsOf = actorsByPage(draft);
@@ -424,13 +426,14 @@ export function splitMenuPagesByAccess(
   const taken = new Set<string>();
   collectNodeIds(draft.tree, taken);
   const splits = new Map<string, PageSplit>();
-  const beyond = collectBeyondJourneys(input.sources, input.grants, input.processes);
+  const needsBefore = needsOfMenu(draft, input);
+  const entitiesOf = new Map(needsBefore.map(page => [page.pageId, needsEntityIds(page)]));
 
   for (const [pageId, actors] of actorsOf) {
     if (actors.length < 2) continue;
     const node = byId.get(pageId);
     if (!node || node.kind !== 'page') continue;
-    const entities = touchedEntities(pageId, node, actors, draft, journeyById, processById, beyond);
+    const entities = entitiesOf.get(pageId) ?? [];
     const bySig = new Map<string, string[]>();
     for (const actor of actors) {
       const sig = accessSignature(actor, entities, input.grants);
@@ -453,24 +456,74 @@ export function splitMenuPagesByAccess(
       });
     splits.set(pageId, { from: pageId, groups });
   }
-  // An actor who only reaches the page through a hub, and who would receive a page with nothing
-  // to read or write, is not a split of their own. An actor named on the page still makes that an issue.
-  for (const [pageId, split] of [...splits]) {
-    const node = byId.get(pageId);
-    split.groups = split.groups.filter(group => {
-      if (!node || node.kind !== 'page') return true;
-      const entities = touchedEntities(pageId, node, split.groups.flatMap(row => row.actors), draft, journeyById, processById, beyond);
-      if (groupWouldHaveWork(pageId, node, group, draft, entities, input.grants, journeyById, processById)) return true;
-      const namedOnPage = group.actors.some(actor => (draft.authorities[actorAuthorityKey(actor)] ?? []).includes(pageId));
-      if (namedOnPage) {
-        throw new Error(`P2_MENU_SPLIT_EMPTY: page ${group.pageId} from ${pageId} has nothing to read or write for ${group.actors.join(', ')}.`);
-      }
-      return false;
-    });
-    if (split.groups.length < 2) splits.delete(pageId);
-  }
   if (!splits.size) return draft;
 
+  const drafted = applyPageSplits(draft, splits, byId, journeyById, processById, input.grants);
+  const needsAfter = new Map(needsOfMenu(drafted, input).map(page => [page.pageId, page]));
+  for (const [pageId, split] of [...splits]) {
+    const kept: PageSplitGroup[] = [];
+    const empty: PageSplitGroup[] = [];
+    for (const group of split.groups) {
+      const page = needsAfter.get(group.pageId);
+      if (page && (page.reads.length > 0 || page.writes.length > 0)) kept.push(group);
+      else empty.push(group);
+    }
+    // Another group still reads or writes: the empty role leaves the page, named or only reached through a hub.
+    if (kept.length > 0) {
+      split.groups = kept;
+      continue;
+    }
+    const named = empty.some(group => group.actors.some(actor => (draft.authorities[actorAuthorityKey(actor)] ?? []).includes(pageId)));
+    if (named) {
+      const group = empty[0];
+      throw new Error(`P2_MENU_SPLIT_EMPTY: page ${group.pageId} from ${pageId} has nothing to read or write for ${group.actors.join(', ')}.`);
+    }
+    splits.delete(pageId);
+  }
+  if (!splits.size) return draft;
+  return applyPageSplits(draft, splits, byId, journeyById, processById, input.grants);
+}
+
+function needsOfMenu(draft: MenuV2, input: PageSplitInput): PoolNeedsPage[] {
+  const file: PoolMenuFile = {
+    schemaVersion: P2_MENU_SCHEMA_VERSION,
+    moduleName: input.sources.moduleName,
+    userLanguage: input.sources.userLanguage,
+    device: P2_MENU_DEVICE,
+    tree: stampAllNew(draft.tree, null),
+    authorities: draft.authorities,
+    meta: {
+      journeys: draft.meta.journeys,
+      processes: draft.meta.processes,
+      records: draft.meta.records,
+      ...(draft.meta.placements !== undefined ? { placements: draft.meta.placements } : {}),
+      removed: [],
+    },
+  };
+  return collectP2NeedsPages({
+    menu: file,
+    sources: input.sources,
+    grants: input.grants,
+    processes: input.processes,
+    now: new Date(0),
+  });
+}
+
+function needsEntityIds(page: PoolNeedsPage): string[] {
+  const ids = new Set<string>();
+  for (const read of page.reads) ids.add(read.entity);
+  for (const write of page.writes) ids.add(write.entity);
+  return [...ids].sort((left, right) => left.localeCompare(right));
+}
+
+function applyPageSplits(
+  draft: MenuV2,
+  splits: ReadonlyMap<string, PageSplit>,
+  byId: ReadonlyMap<string, MenuNode>,
+  journeyById: ReadonlyMap<string, P2JourneyView>,
+  processById: ReadonlyMap<string, Ns5WorkflowTasksProcess>,
+  grants: readonly P2GrantView[],
+): MenuV2 {
   const pageFor = (pageId: string, actor: string): string | undefined => {
     const split = splits.get(pageId);
     if (!split) return undefined;
@@ -509,12 +562,12 @@ export function splitMenuPagesByAccess(
 
   const records: Record<string, string[]> = {};
   for (const [entityId, pages] of Object.entries(draft.meta.records)) {
-    records[entityId] = remapGrantPages(pages, splits, input.grants, [entityId]);
+    records[entityId] = remapGrantPages(pages, splits, grants, [entityId]);
   }
   const processes: Record<string, string[]> = {};
   for (const [processId, pages] of Object.entries(draft.meta.processes)) {
     const entities = processEntityIds(processById.get(processId), journeyById);
-    processes[processId] = remapGrantPages(pages, splits, input.grants, entities);
+    processes[processId] = remapGrantPages(pages, splits, grants, entities);
   }
 
   const placements = draft.meta.placements?.map(row => {
@@ -528,37 +581,6 @@ export function splitMenuPagesByAccess(
 
   const meta = { ...draft.meta, journeys, processes, records, ...(placements !== undefined ? { placements } : {}) };
   return { ...draft, tree, authorities, meta };
-}
-
-/** Whether the group keeps a journey, record, process or home read of the page before ids are remapped. */
-function groupWouldHaveWork(
-  pageId: string,
-  node: MenuPageNode,
-  group: PageSplitGroup,
-  draft: MenuV2,
-  entities: readonly string[],
-  grants: readonly P2GrantView[],
-  journeyById: ReadonlyMap<string, P2JourneyView>,
-  processById: ReadonlyMap<string, Ns5WorkflowTasksProcess>,
-): boolean {
-  for (const [journeyId, pages] of Object.entries(draft.meta.journeys)) {
-    if (!pages.includes(pageId)) continue;
-    const actor = journeyById.get(journeyId)?.actorRef ?? '';
-    if (group.actors.includes(actor)) return true;
-  }
-  for (const [entityId, pages] of Object.entries(draft.meta.records)) {
-    if (!pages.includes(pageId)) continue;
-    if (group.actors.some(actor => actorHasGrant(actor, entityId, grants))) return true;
-  }
-  for (const [processId, pages] of Object.entries(draft.meta.processes)) {
-    if (!pages.includes(pageId)) continue;
-    const processEntities = processEntityIds(processById.get(processId), journeyById);
-    if (processEntities.length === 0) return true;
-    if (group.actors.some(actor => processEntities.some(entity => actorHasGrant(actor, entity, grants)))) return true;
-  }
-  const home = node.organisms.some(item => HOME_ORGANISMS.has(item.kind));
-  if (!home) return false;
-  return group.actors.some(actor => entities.some(entity => actorHasGrant(actor, entity, grants)));
 }
 
 function remapGrantPages(
@@ -599,40 +621,6 @@ function processEntityIds(
     }
   }
   return [...entities];
-}
-
-function touchedEntities(
-  pageId: string,
-  node: MenuPageNode,
-  actors: readonly string[],
-  draft: MenuV2,
-  journeyById: ReadonlyMap<string, P2JourneyView>,
-  processById: ReadonlyMap<string, Ns5WorkflowTasksProcess>,
-  beyond: readonly P2ActorMustSee[],
-): string[] {
-  const entities = new Set<string>();
-  for (const [journeyId, pages] of Object.entries(draft.meta.journeys)) {
-    if (!pages.includes(pageId)) continue;
-    const journey = journeyById.get(journeyId);
-    for (const step of journey?.steps ?? []) if (step.entity) entities.add(step.entity);
-  }
-  for (const [processId, pages] of Object.entries(draft.meta.processes)) {
-    if (!pages.includes(pageId)) continue;
-    for (const entity of processEntityIds(processById.get(processId), journeyById)) entities.add(entity);
-  }
-  for (const [entityId, pages] of Object.entries(draft.meta.records)) {
-    if (pages.includes(pageId)) entities.add(entityId);
-  }
-  const kinds = new Set(node.organisms.map(item => item.kind));
-  for (const row of beyond) {
-    if (!actors.includes(row.actorRef)) continue;
-    if (kinds.has('summary') || kinds.has('highlights')) {
-      for (const item of row.derived) if (item.entityRef) entities.add(item.entityRef);
-    }
-    if (kinds.has('alerts')) for (const task of row.mechanicalEffects) if (task.entityRef) entities.add(task.entityRef);
-    if (kinds.has('inbox')) for (const task of row.human) if (task.entityRef) entities.add(task.entityRef);
-  }
-  return [...entities].sort((left, right) => left.localeCompare(right));
 }
 
 /** Scope, disclosure and who has a grant. The grant id is not part of the signature. */
