@@ -6,10 +6,11 @@ export const definition = {
       "search": {
         "type": "string",
         "sources": [
-          "url"
+          "url",
+          "localStorage"
         ],
         "effect": "filter:personPicker",
-        "persist": false,
+        "persist": true,
         "required": false
       },
       "organizationUserId": {

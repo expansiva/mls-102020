@@ -111,21 +111,45 @@ void test('d2_308: a command with refreshes carries that list; a command without
   assert.equal('refreshes' in shared.requests.listarOrdensAbertas, false);
 });
 
+void test('d2_319: tarefaId is required when the onLoad leaf is named id and originates at Tarefa.id', () => {
+  const byOrigin = deriveD2Shared(openedFrom('tarefas', 'home', 'Tarefa', [
+    leaf('id', { kind: 'field', paths: ['Tarefa.id'] }),
+  ], [{ organism: 'body', entity: 'Tarefa' }]));
+  assert.equal(byOrigin.entry.params.tarefaId?.required, true);
+
+  const byName = deriveD2Shared(openedFrom('tarefas', 'home', 'Tarefa', [
+    leaf('tarefaId', { kind: 'context', paths: [] }),
+  ], [{ organism: 'body', entity: 'Tarefa' }]));
+  assert.equal(byName.entry.params.tarefaId?.required, true);
+
+  const optional = deriveD2Shared(openedFrom('tarefas', 'home', 'Tarefa', [
+    leaf('id', { kind: 'field', paths: ['Tarefa.id'] }, true),
+  ], [{ organism: 'body', entity: 'Tarefa' }]));
+  assert.equal(optional.entry.params.tarefaId?.required, false);
+});
+
 void test('d2_319: a record id on an onLoad query stays in the URL; an enum filter is stored', () => {
   const status = leaf('status', { kind: 'field', paths: ['Item.status'] });
   status.type = "'open' | 'closed'";
   const input = openedFrom('detail', 'list', 'Item', [
+    leaf('search', { kind: 'context', paths: [] }, true),
     leaf('id', { kind: 'context', paths: [] }),
-    leaf('ownerId', { kind: 'field', paths: ['Item.ownerId'] }),
+    leaf('ownerId', { kind: 'field', paths: ['Item.ownerId'] }, true),
+    leaf('linkId', { kind: 'field', paths: ['Item.id'] }),
     status,
   ]);
   input.entities = { Item: { record: { fields: { ownerId: { type: 'record' }, status: { type: 'enum' } } } } } as D2SharedDeriveInput['entities'];
   const params = deriveD2Shared(input).entry.params;
+  assert.deepEqual(params.search?.sources, ['url', 'localStorage']);
+  assert.equal(params.search?.persist, true);
   assert.deepEqual(params.id?.sources, ['url']);
   assert.equal(params.id?.persist, false);
   assert.equal(params.id?.effect, 'filter:body');
   assert.deepEqual(params.ownerId?.sources, ['url']);
   assert.equal(params.ownerId?.persist, false);
+  assert.equal(params.ownerId?.required, false);
+  assert.deepEqual(params.linkId?.sources, ['url']);
+  assert.equal(params.linkId?.persist, false);
   assert.deepEqual(params.status?.sources, ['url', 'localStorage']);
   assert.equal(params.status?.persist, true);
   assert.equal(params.status?.effect, 'filter:body');

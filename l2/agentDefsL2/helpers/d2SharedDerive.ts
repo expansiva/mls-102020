@@ -67,7 +67,7 @@ export function deriveD2Shared(input: D2SharedDeriveInput): D2SharedV2Definition
 
   // Selections: the selected id lives in an entry param; the state of the selection is the item that id resolves.
   // Precedence of entry params (d2_78): a filter, then a navigation, and a selection's select: wins over both.
-  // A param whose name is a non-optional onLoad input is required. The leaf name is the param name; origin is not read.
+  // A param is required when its name is a non-optional onLoad input, or when that input originates at this entity's id (d2_319).
   const requiredByLoad = onLoadRequiredNames(design);
   const params: D2SharedV2Definition['entry']['params'] = { ...filterParams(input), ...navigationParams(input, requiredByLoad) };
   const selected = new Set<string>();
@@ -199,7 +199,7 @@ function navigationParams(input: D2SharedDeriveInput, requiredByLoad: Set<string
   return params;
 }
 
-/** Leaf names of non-optional inputs on this page's onLoad queries. Origin is not read. */
+/** Names that require an entry param: the leaf name, and `<entity>Id` when a required onLoad leaf originates at `<Entity>.id` (d2_319). Name match stays. */
 function onLoadRequiredNames(design: D2BffDesign): Set<string> {
   const names = new Set<string>();
   for (const item of design.endpoints) {
@@ -207,15 +207,21 @@ function onLoadRequiredNames(design: D2BffDesign): Set<string> {
     for (const leaf of item.input) {
       if (leaf.optional === true) continue;
       names.add(leaf.name.split('.').slice(-1)[0]);
+      if (leaf.origin?.kind !== 'field') continue;
+      for (const path of leaf.origin.paths) {
+        const [entity, field] = path.split('.');
+        if (!entity || field !== 'id' || path.split('.').length !== 2) continue;
+        names.add(`${camel(entity)}Id`);
+      }
     }
   }
   return names;
 }
 
-/** A query input that names one record: context, the entity id, or an ontology field of type `record` (d2_319). */
+/** A query input that names one record (d2_319): a field path `<Entity>.id`, an ontology field of type `record`, or a required string born in context. An optional context value is a filter. */
 function recordIdLeaf(leaf: D2BffLeaf, entities: D2SharedDeriveInput['entities']): boolean {
   const origin = leaf.origin;
-  if (origin?.kind === 'context') return true;
+  if (origin?.kind === 'context') return leaf.optional !== true && leaf.type === 'string';
   if (origin?.kind !== 'field') return false;
   return origin.paths.some(path => {
     const [entity, field] = path.split('.');
@@ -238,9 +244,8 @@ function filterParams(input: D2SharedDeriveInput): D2SharedV2Definition['entry']
       ?? input.design.bindings.updates.filter(row => row.endpoint === item.id).map(row => readerOf(row.state)).find(Boolean);
     if (!target) continue;
     for (const leaf of item.input) {
-      const path = leaf.origin?.kind === 'field' ? leaf.origin.paths[0] : '';
-      if (path.split('.').length === 2 && path.endsWith('.id')) continue; // the selected id is the selection's param
       // An entry param is one URL name: the last segment of a nested input (d2_79).
+      // A field path `<Entity>.id` is a record id: URL only, via recordIdLeaf (d2_319).
       const name = leaf.name.split('.').slice(-1)[0];
       if (name === 'page' || name === 'pageSize' || params[name]) continue;
       const ref = parseD2BffType(leaf.type);
