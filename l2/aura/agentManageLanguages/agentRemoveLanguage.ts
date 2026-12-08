@@ -3,8 +3,12 @@
 import { IAgentAsync, IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
 import { skill as skilli18n } from '/_102020_/l2/skills/aura/language.js';
 import { waitModelIdle } from '/_102027_/l2/libModel.js';
-import { stepFileReference, unflattenBlock } from '/_102020_/l2/aura/agentManageLanguages/helpers/addLanguageCore.js';
+import { extractI18nBlock, hasLocaleInBlock, stepFileReference, unflattenBlock } from '/_102020_/l2/aura/agentManageLanguages/helpers/addLanguageCore.js';
+import { readModulePageSources } from '/_102020_/l2/aura/agentManageLanguages/helpers/moduleLanguageScan.js';
 import { removeMenuHelpThenFinalize, removeOpeningIntents, removeStatusIntent, removeStatusText } from '/_102020_/l2/aura/agentManageLanguages/helpers/removeLanguageMaps.js';
+import { sourceWithoutLanguage } from '/_102020_/l2/aura/agentManageLanguages/helpers/removeLanguagePages.js';
+import { m4ModuleLanguages, moduleDefsInfo } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
+import { studioPagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
 
 export function createAgent(): IAgentAsync {
     return {
@@ -28,16 +32,20 @@ async function beforePromptImplicit(
     const codes = dataUser.languages.map(lang => lang.code);
     let mapsWritten = false;
     let statusText = '';
+    const paths: { languages: string[], fileReference: string }[] = await getPaths(dataUser.languages, dataUser.projectId, dataUser.moduleName);
+    // Pages lose the language here, in code. The model queue stays empty outside tests.
+    let screenPaths = paths;
     if (!context.isTest) {
         const removed = await removeMenuHelpThenFinalize(
             { project: dataUser.projectId, module: dataUser.moduleName },
             codes,
         );
-        mapsWritten = removed.wrote;
+        const pagesWritten = await writePagesWithoutLanguage(dataUser.projectId, dataUser.moduleName, paths);
+        mapsWritten = removed.wrote || pagesWritten > 0;
         statusText = removeStatusText(codes, removed.navigation, removed.help, removed.ran);
         if (removed.report) console.info(`[agentRemoveLanguage] ${removed.report}`);
+        screenPaths = [];
     }
-    const paths: { languages: string[], fileReference: string }[] = await getPaths(dataUser.languages, dataUser.projectId, dataUser.moduleName);
 
     const inputs: mls.msg.IAMessageInputType[] = [{ type: "system", content: system1.replace('{{ skillLanguage }}', skilli18n) }];
 
@@ -58,7 +66,7 @@ async function beforePromptImplicit(
         }
     };
     return removeOpeningIntents(
-        paths,
+        screenPaths,
         mapsWritten,
         removeStatusIntent(agent.agentName, context.message.threadId, context.message.content, statusText),
         addMessageAI,
@@ -145,64 +153,45 @@ async function getPaths(languages: { code: string, name: string }[], project: nu
     // Languages are per module — never touch the whole project by accident.
     if (!moduleName) throw new Error(`[getPaths] moduleName is required`);
 
-    const sharedFolder = await getSharedFolder(project, moduleName);
+    const pages = await readModulePageSources(project, moduleName);
     const result: { languages: string[], fileReference: string }[] = [];
 
-    const sharedFiles = Object.values(mls.stor.files).filter((f: mls.stor.IFileInfo) =>
-        f.project === project &&
-        f.folder === sharedFolder &&
-        f.extension === '.ts'
-    );
-
-    for (const storFile of sharedFiles as mls.stor.IFileInfo[]) {
-        const model = await storFile.getOrCreateModel();
-        if (!model) continue;
-        const source: string = model.model.getValue();
-
+    for (const page of pages) {
+        const block = extractI18nBlock(page.source);
+        if (!block) continue;
         const presentLangs = languages
-            .filter(lang => _hasLanguageInI18nBlock(source, lang.code))
+            .filter(lang => hasLocaleInBlock(block, lang.code))
             .map(lang => lang.code);
-
         if (presentLangs.length === 0) continue;
-
-        // @ts-ignore
-        const fileReference = mls.stor.convertFileToFileReference(storFile);
-        result.push({ languages: presentLangs, fileReference });
+        result.push({ languages: presentLangs, fileReference: page.fileReference });
     }
 
     return result;
 }
 
-// Legacy modules declare skills.web.sharedPath in l2/<module>/module.js; NS2 modules have
-// no module.js and follow the l2/<module>/web/shared convention (see cfeCreateShared).
-async function getSharedFolder(project: number, moduleName: string): Promise<string> {
-    try {
-        const moduleConfig = await import(`/_${project}_/l2/${moduleName}/module.js`);
-        const sharedPath = moduleConfig?.skills?.web?.sharedPath;
-        if (sharedPath) {
-            return `${sharedPath}`
-                .replace(/^\/?_\d+_\/l2\//, '')
-                .replace(/^\/|\/$/g, '');
-        }
-    } catch { /* no module.js — NS2 module */ }
-    return `${moduleName}/web/shared`;
-}
-
-function _hasLanguageInI18nBlock(source: string, lang: string): boolean {
-    const startMarker = '/// **collab_i18n_start**';
-    const endMarker = '/// **collab_i18n_end**';
-    const startIdx = source.indexOf(startMarker);
-    const endIdx = source.indexOf(endMarker);
-    if (startIdx === -1 || endIdx === -1) return false;
-
-    const i18nBlock = source.substring(startIdx, endIdx);
-
-    const keyPatterns = [
-        new RegExp(`\\b${lang}\\s*:`, 'm'),
-        new RegExp(`['"]${lang}['"]\\s*:`, 'm'),
-    ];
-
-    return keyPatterns.some(pattern => pattern.test(i18nBlock));
+/** Writes each queued page with the language removed. A page already without it is left as it is. */
+async function writePagesWithoutLanguage(
+    project: number,
+    moduleName: string,
+    paths: { languages: string[], fileReference: string }[],
+): Promise<number> {
+    if (paths.length === 0) return 0;
+    const { userLanguage } = m4ModuleLanguages(await studioPagePort.read(moduleDefsInfo({ project, module: moduleName })));
+    let wrote = 0;
+    for (const item of paths) {
+        const fileInfo = mls.stor.convertFileReferenceToFile(item.fileReference);
+        const files = await mls.stor.getFiles({ ...mls.stor.getPathToFile(item.fileReference), loadContent: false });
+        if (!files.ts) throw new Error(`[agentRemoveLanguage] invalid file: ${item.fileReference}`);
+        const modelTS = await files.ts.getOrCreateModel();
+        if (!modelTS) throw new Error(`[agentRemoveLanguage] invalid models`);
+        const before = modelTS.model.getValue();
+        let next = before;
+        for (const code of item.languages) next = sourceWithoutLanguage(next, code, userLanguage);
+        if (next === before) continue;
+        await updateStorFile({ ...fileInfo, content: next, versionRef: new Date().toISOString(), extension: '.ts' });
+        wrote += 1;
+    }
+    return wrote;
 }
 
 async function getPagei18nBlock(fileReference: string) {
