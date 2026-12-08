@@ -404,9 +404,11 @@ export function assertD2PagesIssues(issues: ReadonlyArray<{ code: string; messag
 
 /** Required fields of a create that the form of the draft does not edit and nothing else supplies (d2_286). Empty for most pages. */
 export function d2PagesUncoveredFields(context: D2PagesContext, draft: Pick<D2PagesDraft, 'definitions' | 'needs'>): D2UncoveredCreateField[] {
+  const pages = ((context.artifacts.needs as { pages?: { pageId?: string; writes?: { entity?: string; operation?: string }[] }[] } | null)?.pages ?? []);
   return findUncoveredCreateFields({ pageId: context.page.pageId, definitions: draft.definitions, needs: draft.needs,
     entities: context.artifacts.entities as Record<string, Ns5OntologyAnyEntity>, grants: (record(context.artifacts.access).grants as unknown[] | undefined) ?? [],
-    ancestors: context.page.ancestors, actors: context.page.actors });
+    ancestors: context.page.ancestors, actors: context.page.actors,
+    registration: { journeys: Object.values(context.artifacts.journeys), pages } });
 }
 
 /** What the origins stage hands to the approval: the answer of each uncovered field and the catalog its tags come from. */

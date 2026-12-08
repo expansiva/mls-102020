@@ -4,6 +4,7 @@ import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 import type { D2Page11Definition, D2Page11Device } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
 import type { D2Page11Needs } from '/_102020_/l2/agentDefsL2/helpers/page11Needs.js';
 import { parseD2WriteKey } from '/_102020_/l2/helpers/defsInput/writeKey.js';
+import { createRegistersPerson } from '/_102020_/l2/helpers/createRegistersPerson.js';
 
 /**
  * d2_286 s1a: the create of a form completes the form. Pure functions, no model call, no name of any field, module,
@@ -63,6 +64,14 @@ export interface D2FindUncoveredInput {
   actors: readonly string[];
   /** `Entity.path` already answered with a valid receipt (the caller checks the hash of the question, s1b). */
   answered?: readonly string[];
+  /**
+   * Module journeys and needs pages. When set, a required fk of a create that registers that person is not a question:
+   * the command asks for the person's identification instead (d2_317).
+   */
+  registration?: {
+    journeys?: readonly unknown[];
+    pages?: readonly { pageId?: string; writes?: readonly { entity?: string; operation?: string }[] }[];
+  };
 }
 
 export type D2FieldOrigin = 'form' | 'context' | 'session' | 'system';
@@ -172,6 +181,11 @@ export function findUncoveredCreateFields(input: D2FindUncoveredInput): D2Uncove
       if (answered.has(path)) continue;
       const relationTargets = field.type === 'record' ? (field.to ?? []).filter(item => typeof item === 'string') : [];
       if (relationTargets.some(target => hubContexts.has(target) || anchors.has(target) || selected.has(target))) continue;
+      if (input.registration && relationTargets.some(target => createRegistersPerson({
+        written: entity, role: input.entities[target], roleId: target,
+        journeys: input.registration?.journeys, pages: input.registration?.pages, pageId: input.pageId,
+        routeReceivesFk: true,
+      }))) continue;
       out.push({
         pageId: input.pageId, organismId: row.organismId, intentId: row.intentId, write: row.write, entityId, path,
         fieldType: field.type ?? '', relationTargets, ...(relationTargets.length ? { relationTarget: relationTargets[0] } : {}),

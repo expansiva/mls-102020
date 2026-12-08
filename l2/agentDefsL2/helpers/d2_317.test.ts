@@ -12,7 +12,14 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
+import type { D2Page11Definition } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
+import type { D2Page11Needs } from '/_102020_/l2/agentDefsL2/helpers/page11Needs.js';
+import { findUncoveredCreateFields } from '/_102020_/l2/agentDefsL2/helpers/d2FieldOrigins.js';
 import { normalizeD2BffDesign, type D2BffDesign, type D2BffLeaf, type D2ModuleRegistration } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
+import { m4FormFields } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
+import type { L2ContractDefinition } from '/_102020_/l2/agentMaterializeL2/helpers/defs/contract.js';
+import type { L2Page11Definition } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
+import type { L2SharedDefinition } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
 import { createRegistersPerson, requiredRecordFieldsTo } from '/_102020_/l2/helpers/createRegistersPerson.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -139,4 +146,79 @@ void test('a real create that registers a person asks for the identification and
   }
   assert.ok(passed >= 1, `pairs ${passed}`);
   assert.ok(blocked >= 1, `blocked ${blocked}`);
+});
+
+const formDefinition = (): D2Page11Definition => ({
+  template: { category: 'c', experience: 'e' }, intent: 'i',
+  sections: [{ id: 's', priority: 'primary', purpose: 'p', organisms: ['form'] }],
+  organisms: { form: { kind: 'form', text: 't', intents: [{ id: 'criar', kind: 'submit' }] } },
+  molecules: {},
+});
+
+function formNeeds(entityId: string): D2Page11Needs {
+  return { organisms: { form: { reads: [], edits: [], selects: '', submits: [{ intentId: 'criar', write: `${entityId}.create` }] } } };
+}
+
+function inputType(leaves: readonly D2BffLeaf[]): string {
+  return `{ ${leaves.map(leaf => `${leaf.name}${leaf.optional ? '?' : ''}: ${leaf.type}`).join('; ')} }`;
+}
+
+void test('the create form edits the identification and origins does not ask the foreign key', () => {
+  let seen = 0;
+  let dropped = 0;
+  for (const module of loaded) {
+    for (const [entityId, written] of Object.entries(module.entities)) {
+      for (const [roleId, role] of Object.entries(module.entities)) {
+        const fkNames = requiredRecordFieldsTo(written, roleId);
+        if (!fkNames.length || roleId === entityId) continue;
+        const input = [leaf(entityId, fkNames[0])];
+        const plain = namesOf(module, entityId, input, false);
+        const fkStays = plain.some(name => name === fkNames[0] || name.endsWith(`.${fkNames[0]}`));
+        const registers = createRegistersPerson({
+          written, role, roleId,
+          journeys: module.registration.journeys,
+          pages: module.registration.pages,
+          routeReceivesFk: fkStays,
+        });
+        if (!registers) continue;
+        seen += 1;
+        const base = {
+          pageId: 'page', definitions: { desktop: formDefinition(), mobile: formDefinition() },
+          needs: { desktop: formNeeds(entityId), mobile: formNeeds(entityId) },
+          entities: module.entities, grants: [], ancestors: [], actors: ['actor'],
+        };
+        const asked = findUncoveredCreateFields({ ...base, registration: module.registration }).map(field => field.path);
+        const bare = findUncoveredCreateFields(base).map(field => field.path);
+        for (const fk of fkNames) {
+          const path = `${entityId}.${fk}`;
+          const wasAsked = bare.some(item => item === path || item.endsWith(`.${fk}`));
+          assert.equal(asked.some(item => item === path || item.endsWith(`.${fk}`)), false);
+          if (wasAsked) dropped += 1;
+        }
+        const shapedInput = shaped(module, entityId, input).endpoints[0].input;
+        const typeText = inputType(shapedInput);
+        const page11: L2Page11Definition = {
+          template: { category: 'c', experience: 'e' }, intent: 'i',
+          sections: [{ id: 's', priority: 'primary', purpose: 'p', organisms: ['form'] }],
+          organisms: { form: { kind: 'form', text: 't', intents: [{ id: 'criar', kind: 'submit' }] } },
+          molecules: {},
+        };
+        const contract: L2ContractDefinition = {
+          contractsInterface: 'PageContracts', projections: [],
+          routes: [{
+            route: 'mod.page.criar', requestId: 'criar', kind: 'cmd', writes: `${entityId}.create`,
+            input: typeText, output: '{}', inputMembers: [], outputMembers: [], rules: [],
+            access: { actors: [], grants: [], scope: 'organization' },
+          }],
+        };
+        const shared = { entry: { params: {} }, requests: { criar: { kind: 'cmd', trigger: 'criar', returns: [] } }, states: {} } as unknown as L2SharedDefinition;
+        const paths = m4FormFields({ page11, contract, sharedDefs: shared }).map(field => field.path);
+        for (const field of PERSON_FIELDS) assert.ok(paths.includes(field), field);
+        assert.equal(paths.includes('contacts'), hasContact(role));
+        for (const fk of fkNames) assert.equal(paths.some(item => item === fk || item.startsWith(`${fk}.`)), false);
+      }
+    }
+  }
+  assert.ok(seen >= 1, `forms ${seen}`);
+  assert.ok(dropped >= 1, `dropped ${dropped}`);
 });
