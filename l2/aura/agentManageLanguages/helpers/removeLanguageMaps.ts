@@ -123,9 +123,10 @@ export function removeStatusText(
   const files: string[] = [];
   if (navigation) files.push('navigation.json');
   if (help) files.push('help.json');
-  const where = files.map(name => `do ${name}`).join(' e ');
-  const l5 = recomposed ? 'l5 recomposto' : L5_NOT_RECOMPOSED;
-  return `${codes.join(', ')} tirado ${where}. ${l5}`;
+  const where = files.join(' and ');
+  const from = where ? ` from ${where}` : '';
+  const l5 = recomposed ? 'l5 recomposed' : L5_NOT_RECOMPOSED;
+  return `${codes.join(', ')} removed${from}. ${l5}`;
 }
 
 /** One status intent, no model. Same shape as p2StatusMessage, kept here so the remove does not import the planner. */

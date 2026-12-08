@@ -148,7 +148,7 @@ const removeContext = { message: { orderAt: 'm1', threadId: 'thread-1', content:
 
 test('maps written and no screen returns the status message and a completed result step', () => {
   const text = removeStatusText(['es'], true, true, true);
-  assert.equal(text, 'es tirado do navigation.json e do help.json. l5 recomposto');
+  assert.equal(text, 'es removed from navigation.json and help.json. l5 recomposed');
   const status = removeStatusIntent('agentRemoveLanguage', 'thread-1', 'user said', text);
   const screens = { type: 'add-message-ai' as const, request: { action: 'addMessageAI' as const, agentName: 'agentRemoveLanguage', inputAI: [], taskTitle: 'Remove language', threadId: 'thread-1', userMessage: 'user said', longTermMemory: {} } };
   const intents = removeOpeningIntents([], true, status, screens, removeContext);
@@ -168,7 +168,7 @@ test('maps written and no screen returns the status message and a completed resu
   assert.equal(step.step.status, 'completed');
   assert.equal(step.step.type === 'result' ? step.step.result : '', text);
   const notRecomposed = removeStatusText(['es'], true, false, false);
-  assert.equal(notRecomposed, `es tirado do navigation.json. ${L5_NOT_RECOMPOSED}`);
+  assert.equal(notRecomposed, `es removed from navigation.json. ${L5_NOT_RECOMPOSED}`);
 });
 
 test('with screens the opening stays the screen intent', () => {

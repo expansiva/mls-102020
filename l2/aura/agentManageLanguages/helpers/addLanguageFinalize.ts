@@ -11,7 +11,7 @@ import type { NavFile } from '/_102020_/l2/agentMaterializeL2/steps/nav67/text.j
 import { collectPending, type PageSource } from '/_102020_/l2/aura/agentManageLanguages/helpers/addLanguageCore.js';
 import { helpQueueItem, menuQueueItem } from '/_102020_/l2/aura/agentManageLanguages/helpers/addLanguageMenuHelp.js';
 
-export const L5_NOT_RECOMPOSED = 'l5 não recomposto: o módulo não tem recibo do Materialize; o menu e os títulos ficam como estão';
+export const L5_NOT_RECOMPOSED = 'l5 not recomposed: the module has no Materialize receipt; the menu and titles stay as they are';
 
 export function identityFromPageReference(fileReference: string): M4RunIdentity | null {
   const match = /^_(\d+)_\/l\d+\/([^/]+)\/web\//u.exec(fileReference);

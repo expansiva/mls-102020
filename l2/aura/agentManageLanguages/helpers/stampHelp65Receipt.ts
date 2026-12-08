@@ -2,7 +2,7 @@
 
 import { help65DataHash, help65FactsHash, type HelpModelInput } from '/_102020_/l2/agentMaterializeL2/steps/help65/plan.js';
 
-export const HELP65_FACTS_CHANGED = 'a ajuda será reescrita pelo modelo no próximo Materialize: os fatos mudaram desde o recibo';
+export const HELP65_FACTS_CHANGED = 'the help will be rewritten by the model at the next Materialize: the facts changed since the receipt';
 
 export type Help65ReceiptDecision =
   | { kind: 'skip' }
