@@ -150,6 +150,7 @@ export function collectP2NeedsPages(input: P2BuildNeedsInput): PoolNeedsPage[] {
 
   const callSets = d2CallSetsByStep(input.connections ?? []);
   const selectionContext = new Map(hubSelectionPages(menu).map(row => [row.pageId, row.context]));
+  const hubContextOfPage = pageHubContext(menu);
   const withSelectionRead = (pageId: string, reads: readonly PoolNeedsRead[], actors: readonly string[]): PoolNeedsRead[] => {
     const entityId = selectionContext.get(pageId);
     if (!entityId) return [...reads];
@@ -256,6 +257,21 @@ export function collectP2NeedsPages(input: P2BuildNeedsInput): PoolNeedsPage[] {
         console.error(`P2_NEEDS_WRITE_ACTOR_OFF_PAGE: ${where} keeps [${write.actors.join(', ')}] and leaves off the page [${mergeNames(offPage).join(', ')}].`);
       }
       if (!write.actors.length) issues.push(`P2_NEEDS_WRITE_ACTORS_EMPTY: ${where} has no actor on the page.`);
+    }
+    // A create or update whose form chooses another record reads that record, so the page can list it.
+    // A field the system fills, the hub context supplies, or the session anchors does not. The pair where creating
+    // the record registers the person (the five-condition case) does not either: that form asks for the person, not the id.
+    const hubContext = hubContextOfPage.get(page.id) || '';
+    const sessionTargets = new Set(grants.filter(grant => actors.includes(grant.actorRef)).map(grant => grant.dataScope.anchorEntity).filter(Boolean));
+    for (const write of pageWrites) {
+      if (write.operation !== 'create' && write.operation !== 'update') continue;
+      for (const choice of recordChoices(write.entity, sources)) {
+        for (const target of choice.targets) {
+          if (!target || target === hubContext || sessionTargets.has(target)) continue;
+          if (registersPersonOnCreate(write.entity, target, choice.required, sources, entityById, journeysOfPage, recordsOfPage)) continue;
+          for (const from of write.from) addRead(target, from);
+        }
+      }
     }
     out.push(finishPage(page.id, actors, withSelectionRead(page.id, [...reads.values()], actors), pageWrites));
   }
@@ -579,6 +595,70 @@ function journeyFrom(stepId: string, journey: P2JourneyView, sources: P2L4Source
   };
   const resolved = journeyStepOf(stepId, workspace, sources);
   return `journey:${resolved.journeyId}/${resolved.stepId}`;
+}
+
+interface RecordChoice { targets: string[]; required: boolean }
+
+/** Record fields a form can point at another entity. Derived fields and fields the platform fills are not a choice. */
+function recordChoices(entityId: string, sources: P2L4Sources): RecordChoice[] {
+  const raw = sources.ontologyEntities.find(item => item.entityId === entityId);
+  if (!raw) return [];
+  const out: RecordChoice[] = [];
+  const walk = (fields: Record<string, unknown>): void => {
+    for (const [id, value] of Object.entries(fields)) {
+      if (id === 'id' || id === 'version') continue;
+      const field = record(value);
+      const nested = field.fields ?? field.groups;
+      if (isRecord(nested)) walk(nested);
+      if (text(field.type) !== 'record' || field.derived === true || text(field.filledBy) === 'system') continue;
+      const to = Array.isArray(field.to) ? field.to.map(item => text(item)).filter(Boolean) : text(field.to) ? [text(field.to)] : [];
+      if (to.length) out.push({ targets: to, required: field.required === true });
+    }
+  };
+  walk(record(record(record(raw).record).fields));
+  return out;
+}
+
+/**
+ * Creating E registers R instead of choosing an existing R: R registers a person and attaches them, the field is a
+ * required record to R, and nothing else in the module creates R.
+ */
+function registersPersonOnCreate(
+  entityId: string,
+  target: string,
+  required: boolean,
+  sources: P2L4Sources,
+  entityById: Map<string, P2OntologyEntityView>,
+  journeysOfPage: Map<string, string[]>,
+  recordsOfPage: Map<string, string[]>,
+): boolean {
+  if (!required || target === entityId) return false;
+  const person = entityById.get(target);
+  const capabilities = person?.capabilities ?? [];
+  if (!capabilities.includes('register.createOrAttach') || !capabilities.includes('link.contact')) return false;
+  const createdByJourney = sources.journeys.some(journey => journey.steps.some(step => step.kind === 'act' && step.entity === target && step.effect === 'create'));
+  if (createdByJourney) return false;
+  for (const [pageId, entities] of recordsOfPage) {
+    if (!entities.includes(target) || (journeysOfPage.get(pageId) || []).length) continue;
+    const kept = entityById.get(target)?.capabilities ?? [];
+    if (kept.includes('create') || kept.some(item => item.startsWith('register.'))) return false;
+  }
+  return true;
+}
+
+function pageHubContext(menu: PoolMenuFile): Map<string, string> {
+  const out = new Map<string, string>();
+  const walk = (nodes: readonly MenuStampedNode[], context: string) => {
+    for (const node of nodes) {
+      if (node.kind === 'page') {
+        if (context) out.set(node.id, context);
+        continue;
+      }
+      walk(node.children, node.kind === 'hub' && node.context ? node.context : context);
+    }
+  };
+  walk(menu.tree, '');
+  return out;
 }
 
 function derivedFieldNames(entityId: string, sources: P2L4Sources): string[] {

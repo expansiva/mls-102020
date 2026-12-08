@@ -310,7 +310,9 @@ test('d2_214 tarefas at 102047 HEAD keeps every stage key', async () => {
     for (const pageId of Object.keys(before[stage])) {
       const hashSame = after[stage][pageId] === before[stage][pageId];
       const accessOnly = stage === 'contracts70' && writeAccessPages.has(pageId);
-      assert.equal(hashSame, !accessOnly, `${stage} ${pageId}`);
+      // pages50 and bff55 move with the needs read set; contracts70 still moves only on write access.
+      const expectedChange = writeAccessPages.has(pageId) && (stage === 'pages50' || stage === 'bff55' || stage === 'contracts70');
+      assert.equal(hashSame, !expectedChange, `${stage} ${pageId}`);
       if (!accessOnly) continue;
       const oldSource = beforeContracts[pageId];
       const newSource = afterContracts[pageId];
