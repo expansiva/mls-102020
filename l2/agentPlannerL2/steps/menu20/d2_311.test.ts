@@ -17,10 +17,8 @@ import {
   mechanicalWriteRows,
   type P2GrantView,
 } from '/_102020_/l2/agentPlannerL2/steps/menu20/contracts.js';
-import { validateP2Menu } from '/_102020_/l2/agentPlannerL2/steps/menu20/gate.js';
 import { parseP2L4Sources, type P2L4Sources } from '/_102020_/l2/agentPlannerL2/steps/workspaces20/contracts.js';
 import { readP2Processes } from '/_102020_/l2/agentPlannerL2/steps/menu20/contracts.js';
-import type { MenuV2 } from '/_102020_/l2/agentPlannerL2/steps/menu20/contracts.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures/d2_311');
 
@@ -131,23 +129,3 @@ void test('a human task whose journey has no act step has no entity and logs the
   ]);
 });
 
-void test('the menu gate warns once per written entity', () => {
-  const { sources, processes } = load('agents');
-  const task = processes.flatMap(process => process.tasks).find(item => item.taskId === 'applySuggestedTools');
-  assert.ok(task);
-  const entities = [...new Set(mechanicalWriteRows(task).map(row => row.entityRef))];
-  const draft: MenuV2 = {
-    tree: [{ id: 'home', kind: 'page', label: 'Home', organisms: [] }],
-    authorities: { 'actor:reader': ['home'] },
-    meta: { journeys: {}, processes: {}, records: {}, placements: [] },
-  };
-  const gate = validateP2Menu(draft, { sources, grants: [grant(entities)], processes });
-  const warnings = gate.issues
-    .filter(issue => issue.code === 'P2_MENU_MECHANICAL_NO_TIMELINE' && issue.message.includes('applySuggestedTools'))
-    .map(issue => issue.message)
-    .sort();
-  assert.deepEqual(warnings, [
-    'Mechanical effect applySuggestedTools of virtualEmployeeCreation on AgentConfigurationMark has no timeline.',
-    'Mechanical effect applySuggestedTools of virtualEmployeeCreation on AgentTool has no timeline.',
-  ]);
-});

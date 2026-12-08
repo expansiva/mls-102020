@@ -1,5 +1,9 @@
 # menu20
 
+## 2026-12-08 (d2_329)
+
+- The prompt no longer maps a mechanical effect to a `timeline`. The gate no longer warns when that effect has no `timeline`.
+
 ## 2026-11-30 (d2_237)
 
 - `menu.schema.json`: `$defs.node` is `anyOf` (hub, page, group), not `oneOf`, so the provider's strict converter accepts `submitP2Menu`; the branches are exclusive by `kind`, so what the tool accepts is the same.

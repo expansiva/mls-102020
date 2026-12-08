@@ -836,7 +836,7 @@ void test('menu20 prompt: home organisms only from beyond-journeys sources', () 
   assert.match(prompt, /condition on data \/ derived \/ `ddm` → `summary` \/ `highlights`/);
   assert.match(prompt, /recurring scheduled duty → `alerts`/);
   assert.match(prompt, /human stage waiting for the actor → `inbox`/);
-  assert.match(prompt, /what the system did on its own \(mechanical effect or inbound\/outbound integration\) → `timeline` on the entity page/);
+  assert.equal(prompt.includes('→ `timeline`'), false);
   assert.equal(prompt.includes("The actor's home is three derived organisms"), false);
 });
 
@@ -1002,34 +1002,6 @@ void test('v2.1 fixtures of the three modules pass the gate with no warnings', (
       `${item.name} warnings: ${gate.issues.map(issue => issue.code).join(',')}`,
     );
   }
-});
-
-void test('gate warns when closeFilledPosition has no timeline and is silent when it has one', () => {
-  const hiring = loadModuleSources(HIRING_FIXTURE);
-  const withTimeline = normalizeMenuV2(readMenuResponse(HIRING_DRAFT_PATH));
-  coverPlacements(withTimeline, hiring.sources.journeys);
-  const without = structuredClone(withTimeline);
-  const strip = (node: typeof without.tree[number]) => {
-    if (node.kind === 'page') {
-      node.organisms = node.organisms.filter(organism => organism.kind !== 'timeline');
-      return;
-    }
-    if (node.kind === 'hub' || node.kind === 'group') node.children.forEach(strip);
-  };
-  without.tree.forEach(strip);
-
-  const missing = validateP2Menu(without, hiring);
-  const present = validateP2Menu(withTimeline, hiring);
-  assert.equal(missing.ok, true);
-  assert.ok(
-    missing.issues.some(issue => issue.severity === 'warning' && issue.code === 'P2_MENU_MECHANICAL_NO_TIMELINE'),
-    `expected P2_MENU_MECHANICAL_NO_TIMELINE, got ${missing.issues.map(issue => issue.code).join(',') || '(none)'}`,
-  );
-  assert.equal(
-    present.issues.some(issue => issue.code === 'P2_MENU_MECHANICAL_NO_TIMELINE'),
-    false,
-    `timeline present still warned: ${present.issues.map(issue => `${issue.code}: ${issue.message}`).join('\n')}`,
-  );
 });
 
 void test('gate warns when an alert has no alerts organism and is silent when it has one', () => {
