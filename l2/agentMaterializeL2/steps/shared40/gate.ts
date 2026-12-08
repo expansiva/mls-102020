@@ -345,6 +345,11 @@ function callArgumentTexts(code: string, name: string): string[] {
 
 const SHARED_DISPLAY_ARG = new Set(['name', 'title', 'label']);
 
+/** The origin contract lists `name` as a required field of some projection. Shared by the prompt and the nav-id gate. */
+export function contractProjectionRequiresField(contract: L2ContractDefinition, name: string): boolean {
+  return contract.projections.some(projection => projection.fields.some(field => field.name === name && !field.optional));
+}
+
 /**
  * A method that calls navigateWith(to, 'param', value) must not pass a parameter named name, title or label
  * as an id the destination requires. Applies only when requiredIdParams lists that param and the contract
@@ -353,7 +358,7 @@ const SHARED_DISPLAY_ARG = new Set(['name', 'title', 'label']);
 export function m4SharedNavIdIssues(code: string, navigations: readonly M4Navigation[], contract: L2ContractDefinition): M4SharedIssue[] {
   const issues: M4SharedIssue[] = [];
   for (const nav of navigations) {
-    const params = new Set((nav.requiredIdParams ?? []).filter(name => contract.projections.some(projection => projection.fields.some(field => field.name === name && !field.optional))));
+    const params = new Set((nav.requiredIdParams ?? []).filter(name => contractProjectionRequiresField(contract, name)));
     if (!params.size) continue;
     const body = methodBody(code, nav.method);
     if (!body) continue;

@@ -126,6 +126,9 @@ test('an Id param is carried from the item; a navigation without one stays the p
   const desktop = readFileSync(new URL(`desktop/page11/${pageId}.defs.ts`, root), 'utf8');
   const shared = readFileSync(new URL(`shared/${pageId}.defs.ts`, root), 'utf8');
   const contract = `/// <mls fileReference="_102047_/l2/agents/web/contracts/${pageId}.defs.ts" enhancement="_blank"/>\n\nexport {};\n`;
+  const emptyContract = parseL2Contract(contract).definition;
+  const field = (name: string, optional: boolean) => ({ name, type: 'string', optional, readonly: false });
+  const contractWith = (fields: ReturnType<typeof field>[]) => ({ ...emptyContract, projections: [{ name: 'Card', body: '', fields }] });
   const page = parseL2Page11(desktop).definition;
   const paramsOf = (to: string) => parseL2Shared(readFileSync(new URL(`shared/${to}.defs.ts`, root), 'utf8')).definition.entry.params;
   const requiredIdParams = (params: ReturnType<typeof paramsOf>) => Object.entries(params).filter(([, row]) => entryParamRequiresValue(row)).map(([name]) => name);
@@ -137,7 +140,7 @@ test('an Id param is carried from the item; a navigation without one stays the p
     sources: { contract, shared, desktop },
     target: {
       ...identityAgents, pageId, className: 'AgentsAgentsShared', rules: [],
-      shared: parseL2Shared(shared).definition, contract: parseL2Contract(contract).definition, navigations,
+      shared: parseL2Shared(shared).definition, contract: contractWith([field('agentId', false), field('draftId', false)]), navigations,
     },
   };
   const declarations = async () => [];
@@ -150,6 +153,17 @@ test('an Id param is carried from the item; a navigation without one stays the p
     assert.equal(humanPrompt.includes('agentDraftId field'), false);
     assert.ok(humanPrompt.includes('- openPlain (organism agentsList) → /agents/tool_catalog; entry params of tool_catalog: page\n'), 'no Id param');
     assert.equal(humanPrompt.includes('carry the item\'s page field'), false);
+  }
+  const withoutField = { ...context, target: { ...context.target, contract: emptyContract } };
+  const optionalOnly = { ...context, target: { ...context.target, contract: contractWith([field('agentId', true), field('draftId', true)]) } };
+  for (const humanPrompt of [
+    (await buildM4SharedPrompt(withoutField, { declarations })).humanPrompt,
+    (await buildM4SharedRepairPrompt(withoutField, { diagnostic: 'none', previous: 'export class AgentsAgentsShared {}' }, { declarations, read })).humanPrompt,
+    (await buildM4SharedPrompt(optionalOnly, { declarations })).humanPrompt,
+  ]) {
+    assert.ok(humanPrompt.includes('- openAgentOverview (organism agentsList) → /agents/agent_overview; entry params of agent_overview: agentId\n'), 'navigation stays');
+    assert.ok(humanPrompt.includes('- openDraftReview (organism draftsInbox) → /agents/draft_review; entry params of draft_review: draftId, agentDraftId\n'), 'navigation stays');
+    assert.equal(humanPrompt.includes('carry the item'), false);
   }
 });
 

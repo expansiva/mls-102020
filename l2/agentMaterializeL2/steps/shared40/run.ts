@@ -19,7 +19,7 @@ import type { M4InputSnapshot } from '/_102020_/l2/agentMaterializeL2/steps/inpu
 import { m4DefsInfo } from '/_102020_/l2/agentMaterializeL2/steps/input20/io.js';
 import { readL4Module, renderL4Slice, resolveL4Refs } from '/_102020_/l2/agentMaterializeL2/helpers/l4/context.js';
 import { m4RequestMethod } from '/_102020_/l2/agentMaterializeL2/helpers/requestMethod.js';
-import { gateM4SharedSource, m4ContractImport, m4FillStateJsdoc, m4SharedClassName, m4SharedPath, type M4SharedTarget } from '/_102020_/l2/agentMaterializeL2/steps/shared40/gate.js';
+import { contractProjectionRequiresField, gateM4SharedSource, m4ContractImport, m4FillStateJsdoc, m4SharedClassName, m4SharedPath, type M4SharedTarget } from '/_102020_/l2/agentMaterializeL2/steps/shared40/gate.js';
 import { m4GuardRebuiltConnected } from '/_102020_/l2/agentMaterializeL2/steps/shared40/rebuildGuard.js';
 
 export const M4_SHARED_VERSION = '2026-10-05-materialize-l2-v4-shared-v1' as const;
@@ -257,7 +257,7 @@ function methodLines(target: M4SharedTarget): string[] {
 /** The navigate intents of page11: the method, the organism it lives in, the target page and what each of its params does. */
 function navigationLines(target: M4SharedTarget): string[] {
   const rows = (target.navigations ?? []).flatMap(nav => {
-    const carry = (nav.requiredIdParams ?? []).map(name => `; carry the item's ${name} field (see the contract) as ${name}, never its display name or label`).join('');
+    const carry = (nav.requiredIdParams ?? []).filter(name => contractProjectionRequiresField(target.contract, name)).map(name => `; carry the item's ${name} field (see the contract) as ${name}, never its display name or label`).join('');
     const details = nav.targetParamDetails;
     if (!details) {
       const params = nav.targetParams ?? [];
