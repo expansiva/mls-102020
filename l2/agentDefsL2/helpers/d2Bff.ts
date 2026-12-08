@@ -20,7 +20,7 @@ import { d2CreateRequiredInput, d2RequiredRelationTargets, d2TransitionPayload }
  */
 
 export interface D2NeedRead { entity: string; derived: string[]; from: string[]; family?: string; scope?: string }
-export interface D2NeedWrite { entity: string; operation: string; transitionRef?: string; calls?: readonly string[]; from?: readonly string[] }
+export interface D2NeedWrite { entity: string; operation: string; transitionRef?: string; calls?: readonly string[]; from?: readonly string[]; actors?: string[] }
 export interface D2NeedPage { pageId: string; actors: string[]; reads: D2NeedRead[]; writes: D2NeedWrite[] }
 export interface D2MenuNode { id: string; kind: string; children?: D2MenuNode[] }
 export interface D2Menu {
@@ -1076,15 +1076,43 @@ export function d2BffWarningsOf(design: D2BffDesign): D2BffIssue[] {
   return warningsByDesign.get(design) ?? [];
 }
 
-/** The page access, as the contract states it: page actors, their grants over the entities the endpoints touch, the scope. */
-export function d2BffAccess(design: D2BffDesign, need: D2NeedPage, grants: readonly D2Grant[]): { actors: string[]; grants: string[]; scope: string } {
+export interface D2BffAccess { actors: string[]; grants: string[]; scope: string }
+
+/** Per-command access recorded by `d2BffAccess` on the design the contracts later render. */
+const writeAccessByDesign = new WeakMap<D2BffDesign, Map<string, D2BffAccess>>();
+
+/** Access of one command, when the needs write it fulfills names its actors. Absent keeps the page access. */
+export function d2BffWriteAccess(design: D2BffDesign, endpointId: string): D2BffAccess | undefined {
+  return writeAccessByDesign.get(design)?.get(endpointId);
+}
+
+/**
+ * The page access, as a query states it: page actors, their grants over the entities the endpoints touch, the scope.
+ * A command that fulfills a needs write takes that write's actors and the grants of those roles on the write entity.
+ * A grant whose disclosure mode is `aggregateOnly` never enters a write route (same mark as the route grant rule).
+ */
+export function d2BffAccess(design: D2BffDesign, need: D2NeedPage, grants: readonly D2Grant[]): D2BffAccess {
   const touched = new Set<string>();
   for (const endpoint of design.endpoints) {
     if (endpoint.writes) touched.add(entityOf(endpoint.writes));
     for (const item of [...d2BffValueLeaves(endpoint.input, design), ...d2BffValueLeaves(endpoint.output, design)]) for (const path of item.leaf.origin?.paths ?? []) touched.add(entityOf(path));
   }
-  const chosen = grants.filter(grant => need.actors.includes(grant.actorRef) && grant.entityRefs.some(id => touched.has(id)));
-  return { actors: need.actors, grants: [...new Set(chosen.map(item => item.grantId))], scope: chosen[0]?.dataScope?.mode || (need.reads[0]?.scope ?? 'organization') };
+  const page = accessOf(need.actors, grants.filter(grant => grant.entityRefs.some(id => touched.has(id))), need);
+  const byEndpoint = new Map<string, D2BffAccess>();
+  for (const endpoint of design.endpoints) {
+    if (endpoint.kind !== 'cmd' || !endpoint.writes) continue;
+    const write = d2WriteByKey(need.writes, endpoint.writes);
+    if (!write?.actors) continue;
+    const onEntity = grants.filter(grant => grant.entityRefs.includes(write.entity) && grant.disclosure.mode !== 'aggregateOnly');
+    byEndpoint.set(endpoint.id, { ...accessOf(write.actors, onEntity, need), actors: write.actors });
+  }
+  writeAccessByDesign.set(design, byEndpoint);
+  return page;
+}
+
+function accessOf(actors: readonly string[], grants: readonly D2Grant[], need: D2NeedPage): D2BffAccess {
+  const chosen = grants.filter(grant => actors.includes(grant.actorRef));
+  return { actors: [...actors], grants: [...new Set(chosen.map(item => item.grantId))], scope: chosen[0]?.dataScope?.mode || (need.reads[0]?.scope ?? 'organization') };
 }
 
 /** The entities a page touches (reads, writes, drafted paths), as the prompt of A reads them, and the rule texts that reach them. */

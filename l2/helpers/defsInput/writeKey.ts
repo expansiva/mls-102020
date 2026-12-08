@@ -45,7 +45,7 @@ export function d2WriteBaseKey(key: string): string {
   return `${parsed.entity}.${parsed.operation}`;
 }
 
-export function d2WriteByKey(writes: readonly D2Write[], key: string): D2Write | undefined {
+export function d2WriteByKey<T extends D2Write>(writes: readonly T[], key: string): T | undefined {
   return writes.find(write => { try { return d2WriteKey(write) === key; } catch { return false; } });
 }
 

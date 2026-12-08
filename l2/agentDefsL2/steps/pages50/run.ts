@@ -83,11 +83,23 @@ function owned(identity: D2RunIdentity, pageId: string): Ns5FileInfo { return { 
 export function sourceInfo(identity: D2RunIdentity, pageId: string, device: D2Page11Device): Ns5FileInfo { return { project: identity.project, level: 2, folder: `${identity.module}/web/${device}/page11`, shortName: pageId, extension: '.defs.ts' }; }
 export function needsInfo(identity: D2RunIdentity, pageId: string, device: D2Page11Device): Ns5FileInfo { return { project: identity.project, level: 2, folder: `${identity.module}/pipeline/agentDefsL2/page11Needs`, shortName: `${pageId}${device === 'desktop' ? 'Desktop' : 'Mobile'}`, extension: '.json' }; }
 
+/** Write rows for the prompt and the unit hash. `actors` stays on `needs.json`; the prompt has no rule for it (d2_314 s2c). */
+function writesForPrompt(writes: unknown): unknown {
+  if (!Array.isArray(writes)) return writes;
+  return writes.map(raw => {
+    const row = record(raw);
+    if (!Object.prototype.hasOwnProperty.call(row, 'actors')) return raw;
+    const copy = { ...row };
+    delete copy.actors;
+    return copy;
+  });
+}
+
 /** The `page` object of the pages50 decision prompt. Prompt and unit hash share this. */
 export function d2PagesPromptPage(context: D2PagesContext): Record<string, unknown> {
   const { page, artifacts } = context;
   const body = { pageId: page.pageId, label: page.label, actors: page.actors, authorityRefs: page.authorityRefs,
-    ancestors: page.ancestors, organisms: menuOrigins(page), reads: page.reads, writes: page.writes, writeKeys: d2PageWriteKeys(page),
+    ancestors: page.ancestors, organisms: menuOrigins(page), reads: page.reads, writes: writesForPrompt(page.writes), writeKeys: d2PageWriteKeys(page),
     journeys: Object.fromEntries(page.journeyRefs.map(id => [id, artifacts.journeys[id]])),
     userLanguage: text(record(artifacts.menu).userLanguage) || 'en' };
   if (!context.recordOpenFacts) return body;
@@ -109,7 +121,10 @@ export function d2PagesPromptOntology(context: D2PagesContext): Record<string, u
 /** A page fingerprint avoids invalidating its receipt when another page changes. */
 export async function pageUnitInputHash(context: D2PagesContext): Promise<string> {
   const { page, artifacts } = context;
-  const needsPage = (record(artifacts.needs).pages as unknown[] | undefined)?.find(item => text(record(item).pageId) === page.pageId) ?? null;
+  const storedPage = (record(artifacts.needs).pages as unknown[] | undefined)?.find(item => text(record(item).pageId) === page.pageId) ?? null;
+  const needsPage = storedPage && typeof storedPage === 'object'
+    ? { ...record(storedPage), writes: writesForPrompt(record(storedPage).writes) }
+    : storedPage;
   const promptPage = { ...d2PagesPromptPage(context) };
   delete promptPage.opensRecordPages;
   const ontology = d2PagesPromptOntology(context);

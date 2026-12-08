@@ -33,6 +33,9 @@ const SPLIT = ['agent_behavior', 'agent_tools', 'agents'];
 
 type Stage = 'pages50' | 'bff55' | 'shared60' | 'contracts70';
 
+/** Last contract sources from `keysOf` (the tarefas check compares `follow_up` access). */
+let contractSources: Record<string, string> = {};
+
 function git(args: string[]): string {
   const result = spawnSync('git', ['-C', REPO, ...args], { encoding: 'utf8' });
   if (result.status !== 0) throw new Error(result.stderr || args.join(' '));
@@ -150,6 +153,7 @@ async function keysOf(root: string, moduleName: string, recalc: boolean): Promis
   const port = approvedPort(root);
   const pairs = new Map(ids.map(pageId => [pageId, pairOf(root, moduleName, pageId)]));
   const out: Record<Stage, Record<string, string>> = { pages50: {}, bff55: {}, shared60: {}, contracts70: {} };
+  const sources: Record<string, string> = {};
   for (const pageId of ids) {
     const need = pages.find(item => item.pageId === pageId);
     assert.ok(need, pageId);
@@ -225,8 +229,11 @@ async function keysOf(root: string, moduleName: string, recalc: boolean): Promis
       destinations,
     };
     if (sharedReceipt.schemaVersion !== D2_SHARED_VERSION) throw new Error(`shared receipt ${pageId}`);
-    out.contracts70[pageId] = await sha256Text(await contractSourceFor(contractPage));
+    const source = await contractSourceFor(contractPage);
+    sources[pageId] = source;
+    out.contracts70[pageId] = await sha256Text(source);
   }
+  contractSources = sources;
   return out;
 }
 
@@ -288,12 +295,39 @@ test('d2_214 tarefas at 102047 HEAD keeps every stage key', async () => {
     if (extracted.status !== 0) throw new Error(extracted.stderr?.toString() || 'tar tarefas');
   }
   const before = await keysOf(TAREFAS_ROOT, 'tarefas', false);
+  const beforeContracts = contractSources;
   const after = await keysOf(TAREFAS_ROOT, 'tarefas', true);
-  const pages50Changed = new Set(['follow_up', 'lists', 'my_tasks', 'participants', 'task']);
+  const afterContracts = contractSources;
+  const accessLine = () => /access: \{ actors: \[[^\n]*\]; grants: \[[^\n]*\]; scope: '[^']+' \};/g;
+  const routesOf = (source: string) => source.split(/\n  '/).slice(1).map(block => ({
+    kind: /kind: '([^']+)'/.exec(block)?.[1] ?? '',
+    writes: /writes: '([^']+)'/.exec(block)?.[1] ?? '',
+    access: /access: \{ actors: \[[^\n]*\]; grants: \[[^\n]*\]; scope: '[^']+' \};/.exec(block)?.[0] ?? '',
+  }));
+  // Write routes take the needs write's grants. Queries stay on the page access.
+  const writeAccessPages = new Set(['follow_up', 'my_tasks', 'task']);
   for (const stage of Object.keys(before) as Stage[]) {
     for (const pageId of Object.keys(before[stage])) {
-      const same = stage !== 'pages50' || !pages50Changed.has(pageId);
-      assert.equal(after[stage][pageId] === before[stage][pageId], same, `${stage} ${pageId}`);
+      const hashSame = after[stage][pageId] === before[stage][pageId];
+      const accessOnly = stage === 'contracts70' && writeAccessPages.has(pageId);
+      assert.equal(hashSame, !accessOnly, `${stage} ${pageId}`);
+      if (!accessOnly) continue;
+      const oldSource = beforeContracts[pageId];
+      const newSource = afterContracts[pageId];
+      const blank = "access: { actors: []; grants: []; scope: '' };";
+      assert.equal(oldSource.replace(accessLine(), blank), newSource.replace(accessLine(), blank), `${pageId} besides access`);
+      const oldRoutes = routesOf(oldSource);
+      const newRoutes = routesOf(newSource);
+      assert.equal(oldRoutes.length, newRoutes.length, pageId);
+      let writeChanged = false;
+      for (let i = 0; i < oldRoutes.length; i++) {
+        if (oldRoutes[i].kind !== 'cmd' || !oldRoutes[i].writes) {
+          assert.equal(newRoutes[i].access, oldRoutes[i].access, `${pageId} query`);
+          continue;
+        }
+        writeChanged = writeChanged || newRoutes[i].access !== oldRoutes[i].access;
+      }
+      assert.equal(writeChanged, true, `${pageId} write access`);
     }
   }
 });
