@@ -7,6 +7,7 @@ import {
     applyTranslatedI18nBlock, collectPending, extractI18nBlock, stepFileReference,
 } from '/_102020_/l2/aura/agentManageLanguages/helpers/addLanguageCore.js';
 import { readCurrentSource, readModulePageSources } from '/_102020_/l2/aura/agentManageLanguages/helpers/moduleLanguageScan.js';
+import { addLanguageSystemPrompt } from '/_102020_/l2/agentMaterializeL2/helpers/addLanguageBlock.js';
 
 export function createAgent(): IAgentAsync {
     return {
@@ -31,7 +32,7 @@ async function beforePromptImplicit(
     const paths: { languages: string[], fileReference: string }[] = await getPaths(dataUser.languages, dataUser.projectId, dataUser.moduleName, dataUser.force === true);
     if (paths.length === 0) throw new Error('No find files to add language');
 
-    const inputs: mls.msg.IAMessageInputType[] = [{ type: "system", content: system1.replace('{{ skillLanguage }}', skilli18n) }];
+    const inputs: mls.msg.IAMessageInputType[] = [{ type: "system", content: addLanguageSystemPrompt(skilli18n) }];
 
     const addMessageAI: mls.msg.AgentIntentAddMessageAI = {
         type: "add-message-ai",
@@ -203,27 +204,6 @@ async function updateStorFile(params: { project: number, shortName: string, leve
     return models;
 
 }
-
-const system1 = `
-<!-- modelType: translate -->
-
-You must return ONLY a valid JSON object. No preamble, no markdown fences. Start with { and end with }
-
-You are a translation specialist responsible for adding a new i18n language, following the established standard.
-
-{{ skillLanguage }}
-
-## Output format
-Return exactly this JSON shape — "type" is always the literal "flexible":
-
-{"type":"flexible","result":{"i18n":"/// **collab_i18n_start**\\n...\\n/// **collab_i18n_end**","fileReference":"<the File Reference from the prompt>"}}
-
-- "i18n" is a JSON string holding the whole translated block, encoded ONCE by the normal JSON rules: once parsed, it must contain the block's real line breaks. Never escape twice.
-- "fileReference" is copied unchanged from the prompt.
-- Never answer with the TypeScript block itself, and never wrap the JSON in \`\`\`.
-
-[[OutputSection]]
-`
 
 //#region OutputSection
 export type Output =

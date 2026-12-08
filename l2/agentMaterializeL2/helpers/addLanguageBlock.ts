@@ -1,11 +1,10 @@
 /// <mls fileReference="_102020_/l2/agentMaterializeL2/helpers/addLanguageBlock.ts" enhancement="_blank"/>
 
-// Cópia de `aura/agentManageLanguages/agentAddLanguage.ts` (system1) e de
-// `aura/agentManageLanguages/helpers/addLanguageCore.ts` (extractI18nBlock, isFlattenedBlock,
-// unflattenBlock, rewriteLocaleForms e o que ele usa: LOCALE_CONST_RE, LOCALE_MAP_ENTRY_RE,
-// m4LocaleKey, stripUntranslatedMarkers e a constante do marcador). Manter igual.
-// O agentMaterializeL2 não importa outro agente. O nav67 usa esta cópia para traduzir o menu
-// como bloco i18n livre.
+// O system1 do tradutor vive aqui. O `agentAddLanguage` e o nav67 leem este texto
+// (`addLanguageSystemPrompt`). O que o modelo recebe não muda: o sha256 fica no teste.
+// O resto é cópia de `aura/agentManageLanguages/helpers/addLanguageCore.ts`
+// (extractI18nBlock, isFlattenedBlock, unflattenBlock, rewriteLocaleForms e o que ele usa).
+// O agentMaterializeL2 não importa outro agente.
 
 import { skill as skillLanguage } from '/_102020_/l2/skills/aura/language.js';
 
@@ -33,9 +32,19 @@ Return exactly this JSON shape — "type" is always the literal "flexible":
 [[OutputSection]]
 `;
 
-/** The system prompt of agentAddLanguage, with the language skill filled in. */
+/** The system prompt of agentAddLanguage. `skill` is the language skill, already the text. */
+export function addLanguageSystemPrompt(skill: string): string {
+  return SYSTEM1.replace('{{ skillLanguage }}', skill);
+}
+
+/** The same prompt, with the language skill filled in. nav67 and the translator both call this text. */
 export function navAddLanguageSystemPrompt(): string {
-  return SYSTEM1.replace('{{ skillLanguage }}', skillLanguage);
+  return addLanguageSystemPrompt(skillLanguage);
+}
+
+/** The raw block still carries `// collab_untranslated`. The gate refuses it; the reader below strips it only to read values. */
+export function blockHasUntranslatedMarker(block: string): boolean {
+  return block.includes(I18N_UNTRANSLATED_MARKER);
 }
 
 /** Cópia de extractI18nBlock. Manter igual. */

@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto';
 import type { Nav67List } from '/_102020_/l2/agentMaterializeL2/steps/nav67/list.js';
 
-import { readPageMessageConsts } from '/_102020_/l2/agentMaterializeL2/helpers/addLanguageBlock.js';
+import { blockHasUntranslatedMarker, readPageMessageConsts } from '/_102020_/l2/agentMaterializeL2/helpers/addLanguageBlock.js';
 import { m4LocaleConst, m4LocaleKey } from '/_102020_/l2/agentMaterializeL2/helpers/locale.js';
 
 export const NAV_SCHEMA_VERSION = '2026-12-07-nav-v1' as const;
@@ -125,6 +125,7 @@ function i18nText(payload: unknown): string | { error: string } {
 export function parseNavBlock(payload: unknown, list: Nav67List, missing: readonly string[]): NavAnswer | { error: string } {
   const i18n = i18nText(payload);
   if (typeof i18n !== 'string') return i18n;
+  if (blockHasUntranslatedMarker(i18n)) return { error: 'NAV_UNTRANSLATED: the answer still carries collab_untranslated.' };
   const consts = readPageMessageConsts(i18n);
   const bySuffix = new Map(consts.map(row => [row.suffix, row.values]));
   const items: Record<string, NavItemText> = {};
@@ -234,6 +235,34 @@ export function navFileFromAnswer(
     pages[page.pageId] = { title: { ...(answer.pages[page.pageId]?.title ?? {}), [userLanguage]: page.title } };
   }
   return { schemaVersion: NAV_SCHEMA_VERSION, languages: [...productLanguages], userLanguage, items, pages };
+}
+
+/**
+ * navigation.json for one added language. With no file yet, the result is `navFileFromAnswer`
+ * (origin from the list, new language from the answer). With a file, languages already stored stay.
+ */
+export function navFileWithLanguage(
+  existing: NavFile | null,
+  productLanguages: readonly string[],
+  userLanguage: string,
+  list: Nav67List,
+  answer: NavAnswer,
+): NavFile {
+  const born = navFileFromAnswer(productLanguages, userLanguage, list, answer);
+  if (!existing) return born;
+  const items: NavFile['items'] = {};
+  for (const item of list.items) {
+    const row = born.items[item.id];
+    const prior = existing.items[item.id];
+    const stored: NavItemText = { label: { ...(prior?.label ?? {}), ...row.label } };
+    if (row.description) stored.description = { ...(prior?.description ?? {}), ...row.description };
+    items[item.id] = stored;
+  }
+  const pages: NavFile['pages'] = {};
+  for (const page of list.pages) {
+    pages[page.pageId] = { title: { ...(existing.pages[page.pageId]?.title ?? {}), ...born.pages[page.pageId].title } };
+  }
+  return { ...born, items, pages };
 }
 
 export function nav67AttemptRecord(
