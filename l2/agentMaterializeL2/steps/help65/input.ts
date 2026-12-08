@@ -1,0 +1,85 @@
+/// <mls fileReference="_102020_/l2/agentMaterializeL2/steps/help65/input.ts" enhancement="_blank"/>
+
+import type { Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
+import { parseL4Literal } from '/_102020_/l2/agentMaterializeL2/helpers/l4/context.js';
+import { parseL2Page11 } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
+import { parseL2Shared } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
+import type { M4RunIdentity } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
+import { m4DefsInfo, studioInputPort } from '/_102020_/l2/agentMaterializeL2/steps/input20/io.js';
+import { studioPagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
+import { m4ModuleLanguages, menuInfo, moduleDefsInfo } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
+import { helpPageFacts, linkExplainSteps, type HelpJourney, type HelpJourneyStep, type HelpModelInput, type HelpPlan } from '/_102020_/l2/agentMaterializeL2/steps/help65/plan.js';
+import { helpFactsFromDefs } from '/_102020_/l2/agentMaterializeL2/steps/help65/text.js';
+
+export const promptInfo: Ns5FileInfo = { project: 102020, level: 2, folder: 'agentMaterializeL2/steps/help65', shortName: 'prompt', extension: '.md' };
+
+function str(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function journeysFromRows(rows: Array<Record<string, unknown>>): HelpJourney[] {
+  const journeys: HelpJourney[] = [];
+  for (const row of rows) {
+    const business = row.business && typeof row.business === 'object' ? row.business as Record<string, unknown> : {};
+    const steps: HelpJourneyStep[] = (Array.isArray(business.steps) ? business.steps : []).map(item => {
+      const step = item && typeof item === 'object' ? item as Record<string, unknown> : {};
+      return { stepId: str(step.stepId), kind: str(step.kind), entity: str(step.entity), title: str(step.title), description: str(step.description) };
+    });
+    const journeyId = str(row.journeyId);
+    if (journeyId) journeys.push({ journeyId, actorRef: str(business.actorRef), steps });
+  }
+  return journeys;
+}
+
+export async function readJourneys(identity: M4RunIdentity): Promise<HelpJourney[]> {
+  const folder = `${identity.module}/journeys`;
+  const names = studioInputPort.listDefs(identity.project, folder, 4).filter(name => name !== 'index').sort();
+  const rows: Array<Record<string, unknown>> = [];
+  for (const shortName of names) {
+    const info: Ns5FileInfo = { project: identity.project, level: 4, folder, shortName, extension: '.defs.ts' };
+    if (!studioInputPort.exists(info)) continue;
+    const row = parseL4Literal(await studioInputPort.read(info));
+    if (row) rows.push(row);
+  }
+  return journeysFromRows(rows);
+}
+
+/** Same assembly the help65 run hashes. `languages`, when passed, replaces the list in `module.defs.ts` and keeps the caller's order. */
+export async function help65ModelInput(identity: M4RunIdentity, plan: HelpPlan, promptText: string, languages?: readonly string[]): Promise<HelpModelInput> {
+  const moduleSource = studioInputPort.exists(moduleDefsInfo(identity)) ? await studioInputPort.read(moduleDefsInfo(identity)) : '';
+  const chosen = languages ? [...languages] : m4ModuleLanguages(moduleSource).productLanguages;
+  const moduleTitle = str((moduleSource ? parseL4Literal(moduleSource) : null)?.title);
+  const pages = [];
+  for (const page of plan.pages) {
+    const label = page.pageId;
+    let page11: { intent?: string; sections?: Array<{ id?: string; purpose?: string }>; organisms?: Record<string, { kind?: string; text?: string }> } | null = null;
+    let shared: { entry?: { params?: Record<string, unknown> }; requests?: Record<string, unknown> } | null = null;
+    const pageInfo = m4DefsInfo(identity, 'desktop', page.pageId);
+    const sharedInfo = m4DefsInfo(identity, 'shared', page.pageId);
+    if (studioInputPort.exists(pageInfo)) {
+      try { page11 = parseL2Page11(await studioInputPort.read(pageInfo)).definition; } catch { page11 = null; }
+    }
+    if (studioInputPort.exists(sharedInfo)) {
+      try { shared = parseL2Shared(await studioInputPort.read(sharedInfo)).definition; } catch { shared = null; }
+    }
+    pages.push(helpFactsFromDefs(page.pageId, label, page11, shared));
+  }
+  const menu = studioInputPort.exists(menuInfo(identity)) ? await studioInputPort.readJson(menuInfo(identity)) : null;
+  const withLabels = helpPageFacts(menu, plan.pages.map(page => page.pageId));
+  return {
+    moduleTitle,
+    languages: chosen,
+    pages: pages.map(page => ({ ...page, label: withLabels.find(item => item.pageId === page.pageId)?.label || page.label })),
+    steps: plan.pages.flatMap(page => page.steps),
+    promptText,
+  };
+}
+
+/** Facts of today, with `prompt.md`, for a caller that only needs the hash. */
+export async function help65FactsInput(identity: M4RunIdentity, languages?: readonly string[]): Promise<HelpModelInput> {
+  const journeys = await readJourneys(identity);
+  const menu = studioInputPort.exists(menuInfo(identity)) ? await studioInputPort.readJson(menuInfo(identity)) : null;
+  const plan = linkExplainSteps(journeys, menu);
+  const promptText = await studioPagePort.read(promptInfo);
+  return help65ModelInput(identity, plan, promptText, languages);
+}
