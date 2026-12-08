@@ -88,6 +88,20 @@ test('a navigate intent is a method of its own id, with the entry params of its 
   assert.deepEqual(result.parsed.minhas_despesas.navigations, []);
 });
 
+test('a navigation carries every required url param of the target, including one whose name is not an id', () => {
+  const result = gateM4Input(input(pages => {
+    pages.despesas_da_equipe.shared = editDefinition(pages.despesas_da_equipe.shared!, definition => {
+      const params = (definition.entry as { params: Record<string, { required?: boolean; sources: string[]; effect?: string; type?: string; persist?: boolean }> }).params;
+      params.despesaId.required = true;
+      params.periodo = { type: 'string', sources: ['url'], effect: 'filter:periodo', persist: false, required: true };
+      params.semUrl = { type: 'string', sources: ['localStorage'], effect: 'filter:semUrl', persist: false, required: true };
+      params.ordenServicioId = { type: 'string', sources: ['url'], effect: 'select:item', persist: false, required: false };
+    });
+  }));
+  const nav = result.parsed.inicio.navigations.find(item => item.method === 'abrirAnaliseDespesas');
+  assert.deepEqual(nav?.requiredIdParams, ['despesaId', 'periodo']);
+});
+
 test('a navigation to a page that does not exist refuses the page', () => {
   const result = gateM4Input(input(pages => {
     pages.inicio.desktop = pages.inicio.desktop!.replace('"to": "despesas_da_equipe"', '"to": "nao_existe"');

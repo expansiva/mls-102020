@@ -17,6 +17,7 @@
 import { L2_PRIMARY_GENOME, moleculeGroupFolder, parseL2Page11, type L2Page11Definition, type L2Page11Device } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
 import { l2TemplateForbiddenGroups } from '/_102020_/l2/agentMaterializeL2/helpers/templateRules.js';
 import { classifyL2StateSource, parseL2Shared, type L2SharedDefinition } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
+import { entryParamRequiresValue } from '/_102020_/l2/agentMaterializeL2/helpers/entryParamRequiresValue.js';
 import { m4RequestMethod } from '/_102020_/l2/agentMaterializeL2/helpers/requestMethod.js';
 import { parseL2Contract, type L2ContractDefinition } from '/_102020_/l2/agentMaterializeL2/helpers/defs/contract.js';
 
@@ -329,7 +330,7 @@ function checkPage(page: M4ParsedPage, all: Record<string, M4ParsedPage>, knownP
           const to = intent.to ?? '';
           if (!page.navigations.some(item => item.method === intent.id)) {
             const params = all[to]?.shared.entry.params ?? {};
-            const requiredIdParams = Object.entries(params).filter(([name, row]) => row.required === true && name.endsWith('Id') && row.sources.includes('url')).map(([name]) => name);
+            const requiredIdParams = Object.entries(params).filter(([, row]) => entryParamRequiresValue(row)).map(([name]) => name);
             const targetParamDetails = Object.entries(params).map(([name, row]) => ({ name, effect: row.effect, sources: row.sources }));
             page.navigations.push({ method: intent.id, organism, to, targetParams: Object.keys(params), targetParamDetails, requiredIdParams });
           }

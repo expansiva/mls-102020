@@ -1,5 +1,7 @@
 /// <mls fileReference="_102020_/l2/agentMaterializeL2/steps/finalize70/compose.ts" enhancement="_blank"/>
 
+import { entryParamRequiresValue } from '/_102020_/l2/agentMaterializeL2/helpers/entryParamRequiresValue.js';
+
 // finalize70, pure: the frontend part of one module entry of l5/config.json, from what the run approved and the planning.
 // Deterministic, no IO. Only the fields the frontend owns are written; every other field of the entry (backendControllers,
 // persistence, headerLinks, unknown keys) is kept as it is, in its place (TASK-102020-materialize-l2-finalize70).
@@ -7,7 +9,7 @@
 // Sources and rules:
 // - pages: the pages approved by pages50 (page11 desktop), in the input20 order;
 // - first generation (no current module entry): order and label come from menu.json `tree`, depth first. A hub is not a
-//   menu entry. A page that needs a chosen record (an id param of its shared with `required: true`) is not a menu item;
+//   menu entry. A page that requires an entry param whose sources include the url is not a menu item;
 //   a page that needs no record is an item as it is, including a hub child. A page the menu does not list goes after the
 //   others, labelled from its id. Actors come from menu.json `authorities` (`actor:<id>` → page or hub ids; a hub gives
 //   its children, record pages included), fallback shared.access.actors. Description is the first sentence of the page11
@@ -191,9 +193,9 @@ export function m4FirstSentence(text: string): string {
   return match ? match[0] : trimmed;
 }
 
-/** A shared id param with `required: true` (`agentId`, `draftId`). Any other required param is not a chosen record. */
-export function m4PageNeedsRecord(params: Record<string, { required?: boolean }>): boolean {
-  return Object.entries(params).some(([name, row]) => row.required === true && name.endsWith('Id'));
+/** A shared entry param with `required: true` and `url` in `sources`. Without that value the onLoad query does not run. */
+export function m4PageNeedsRecord(params: Record<string, { required?: boolean; sources?: readonly string[] }>): boolean {
+  return Object.values(params).some(row => entryParamRequiresValue(row));
 }
 
 type M4MenuPage = { pageId: string; label: string; icon?: string };

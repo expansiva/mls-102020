@@ -273,8 +273,11 @@ test('external systems: an existing module gains the link, keeps a hand edit, an
 });
 
 test('agents: a page with a required id leaves the menu and keeps its route; the hub is not flattened', () => {
-  assert.equal(m4PageNeedsRecord({ agentId: { required: true }, agentBehaviorId: { required: false } }), true);
-  assert.equal(m4PageNeedsRecord({ agentDraftId: { required: false }, page: { required: true } }), false);
+  assert.equal(m4PageNeedsRecord({ agentId: { required: true, sources: ['url'] }, agentBehaviorId: { required: false, sources: ['url'] } }), true);
+  assert.equal(m4PageNeedsRecord({ agentDraftId: { required: false, sources: ['url'] }, page: { required: true, sources: ['localStorage'] } }), false);
+  assert.equal(m4PageNeedsRecord({ id: { required: true, sources: ['url', 'localStorage'] } }), true);
+  assert.equal(m4PageNeedsRecord({ ordenServicioId: { required: false, sources: ['url'] } }), false);
+  assert.equal(m4PageNeedsRecord({ periodo: { required: true, sources: ['url'] } }), true);
   const agentsRoot = new URL('./fixtures/agents/', import.meta.url);
   const load = (path: string) => readFileSync(new URL(path, agentsRoot), 'utf8');
   const pageIds = ['agents', 'draft_review', 'agent_overview', 'agent_behavior', 'agent_tools', 'agent_configuration', 'agent_activity', 'agent_simulation', 'my_conduct', 'person_restrictions', 'tool_catalog'];
