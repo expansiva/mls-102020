@@ -400,7 +400,7 @@ export function normalizeMenuV2(value: unknown): MenuV2 {
 
 const SPLIT_PAGE_ID = /^[a-z][A-Za-z0-9_]*$/;
 interface PageSplitGroup { actors: string[]; pageId: string }
-interface PageSplit { from: string; groups: PageSplitGroup[] }
+interface PageSplit { from: string; groups: PageSplitGroup[]; dropped: string[] }
 interface PageSplitInput {
   grants: readonly P2GrantView[];
   journeys: readonly P2JourneyView[];
@@ -412,9 +412,9 @@ interface PageSplitInput {
  * After the model answer is normalized: a page whose actors do not share L4 access
  * (scope, visible fields, or who has a grant — not the grant id) becomes one page per
  * access group. The entities are the reads and writes needs30 already gives that page.
- * `P` does not remain. Equal access stays on one page.
- * A split page that needs30 leaves with nothing to read or write is not written.
- * When another group still reads or writes, that role leaves the page.
+ * `P_<actor>` is used only when two or more groups still read or write. Equal access stays on one page.
+ * A role that needs30 leaves with nothing leaves the page when another group still reads or writes.
+ * When only one group remains, there is no split: the page keeps `P`, and the empty role leaves authorities and meta.
  * When no group keeps a read or a write and a role is named on the page, that is `P2_MENU_SPLIT_EMPTY`.
  * When nobody is named, the page stays as the model wrote it.
  */
@@ -454,7 +454,7 @@ export function splitMenuPagesByAccess(draft: MenuV2, input: PageSplitInput): Me
         taken.add(pageIdNext);
         return { actors: row, pageId: pageIdNext };
       });
-    splits.set(pageId, { from: pageId, groups });
+    splits.set(pageId, { from: pageId, groups, dropped: [] });
   }
   if (!splits.size) return draft;
 
@@ -469,8 +469,10 @@ export function splitMenuPagesByAccess(draft: MenuV2, input: PageSplitInput): Me
       else empty.push(group);
     }
     // Another group still reads or writes: the empty role leaves the page, named or only reached through a hub.
+    // One group left is not a split: the page keeps its id. Two or more keep `P_<actor>`.
     if (kept.length > 0) {
-      split.groups = kept;
+      split.dropped = empty.flatMap(group => group.actors);
+      split.groups = kept.length === 1 ? [{ ...kept[0], pageId }] : kept;
       continue;
     }
     const named = empty.some(group => group.actors.some(actor => (draft.authorities[actorAuthorityKey(actor)] ?? []).includes(pageId)));
@@ -553,6 +555,8 @@ function applyPageSplits(
       const actor = journey?.actorRef ?? '';
       const target = pageFor(pageId, actor);
       if (!target) {
+        const split = splits.get(pageId);
+        if (split?.dropped.includes(actor)) continue;
         throw new Error(`P2_MENU_SPLIT_JOURNEY: journey ${journeyId} actor ${actor || '?'} is not on page ${pageId}.`);
       }
       if (!next.includes(target)) next.push(target);
@@ -570,13 +574,15 @@ function applyPageSplits(
     processes[processId] = remapGrantPages(pages, splits, grants, entities);
   }
 
-  const placements = draft.meta.placements?.map(row => {
-    if (!splits.has(row.pageId)) return row;
+  const placements = draft.meta.placements?.flatMap(row => {
+    if (!splits.has(row.pageId)) return [row];
     const target = pageFor(row.pageId, row.actorRef);
     if (!target) {
+      const split = splits.get(row.pageId);
+      if (split?.dropped.includes(row.actorRef)) return [];
       throw new Error(`P2_MENU_SPLIT_PLACEMENT: placement of ${row.journeyId} actor ${row.actorRef} is not on page ${row.pageId}.`);
     }
-    return { ...row, pageId: target };
+    return [{ ...row, pageId: target }];
   });
 
   const meta = { ...draft.meta, journeys, processes, records, ...(placements !== undefined ? { placements } : {}) };

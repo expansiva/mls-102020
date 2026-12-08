@@ -215,9 +215,9 @@ void test('d2_315 s1: a named actor with nothing leaves when another group still
   };
   const sources = { moduleName: 'm', userLanguage: 'pt-BR', journeys, actors: [], entities: [], ontologyEntities: [] } as P2L4Sources;
   const split = splitMenuPagesByAccess(draft, { grants, journeys, processes: [], sources });
-  assert.deepEqual(pageIds(split.tree), ['both_clerk']);
+  assert.deepEqual(pageIds(split.tree), ['both']);
   assert.deepEqual(split.authorities['actor:viewer'], []);
-  assert.deepEqual(split.authorities['actor:clerk'], ['both_clerk']);
+  assert.deepEqual(split.authorities['actor:clerk'], ['both']);
 });
 
 function needsAfter(loaded: ReturnType<typeof loadModule>) {
@@ -246,28 +246,37 @@ function needsAfter(loaded: ReturnType<typeof loadModule>) {
   return { split, needs };
 }
 
-void test('d2_315 s1c: real 102047 pages follow needs30, and a split page is never left with nothing', () => {
-  const orden = needsAfter(loadModule('ordenServicio'));
+void test('d2_315 s1d: two groups with work split; one group keeps the page id and drops the passenger', () => {
+  const ordenLoaded = loadModule('ordenServicio');
+  const orden = needsAfter(ordenLoaded);
   assert.deepEqual(
     orden.needs.filter(row => row.pageId === 'orden' || row.pageId.startsWith('orden_')).map(row => row.pageId),
     ['orden_recepcionista', 'orden_tecnico'],
   );
-  for (const id of ['ordenes_del_cliente', 'mis_ordenes']) {
-    const pages = orden.needs.filter(row => row.pageId === id || row.pageId.startsWith(`${id}_`));
-    assert.equal(pages.length, 1, id);
-    assert.ok(pages[0].reads.length + pages[0].writes.length > 0, pages[0].pageId);
-  }
-  assert.deepEqual(orden.needs.find(row => row.pageId.startsWith('ordenes_del_cliente'))?.actors, ['recepcionista']);
-  assert.deepEqual(orden.needs.find(row => row.pageId.startsWith('mis_ordenes'))?.actors, ['cliente']);
+  assert.equal(orden.needs.some(row => row.pageId === 'orden'), false);
+  assert.deepEqual(orden.needs.find(row => row.pageId === 'ordenes_del_cliente')?.actors, ['recepcionista']);
+  assert.deepEqual(orden.needs.find(row => row.pageId === 'mis_ordenes')?.actors, ['cliente']);
+  assert.equal(orden.needs.some(row => row.pageId.startsWith('ordenes_del_cliente_')), false);
+  assert.equal(orden.needs.some(row => row.pageId.startsWith('mis_ordenes_')), false);
+  assert.equal(orden.split.authorities['actor:cliente']?.includes('ordenes_del_cliente'), false);
+  assert.equal(orden.split.authorities['actor:recepcionista']?.includes('mis_ordenes'), false);
+  assert.equal(orden.split.authorities['actor:recepcionista']?.includes('ordenes_del_cliente'), true);
+  assert.equal(orden.split.authorities['actor:cliente']?.includes('mis_ordenes'), true);
 
   const agentsLoaded = loadModule('agents');
   const agents = needsAfter(agentsLoaded);
-  const overview = agents.needs.filter(row => row.pageId === 'agent_overview' || row.pageId.startsWith('agent_overview_'));
-  assert.deepEqual(overview.map(row => row.pageId), ['agent_overview_organizationMember']);
-  assert.deepEqual(overview[0].actors, ['organizationMember']);
-  assert.ok(overview[0].reads.length > 0);
+  for (const id of ['agent_overview', 'my_conduct']) {
+    const pages = agents.needs.filter(row => row.pageId === id);
+    assert.equal(pages.length, 1, id);
+    assert.deepEqual(pages[0].actors, ['organizationMember']);
+    assert.ok(pages[0].reads.length > 0, id);
+    assert.equal(agents.needs.some(row => row.pageId.startsWith(`${id}_`)), false, id);
+    assert.equal(agents.split.authorities['actor:companyAdmin']?.includes(id), false, id);
+    assert.equal(agents.split.authorities['actor:organizationMember']?.includes(id), true, id);
+  }
+  const overview = agents.needs.find(row => row.pageId === 'agent_overview');
   const allowed = new Set(agentsLoaded.grants.filter(grant => grant.actorRef === 'organizationMember').flatMap(grant => grant.entityRefs));
-  for (const read of overview[0].reads) assert.ok(allowed.has(read.entity), read.entity);
+  for (const read of overview?.reads ?? []) assert.ok(allowed.has(read.entity), read.entity);
 
   const compras = needsAfter(loadModule('compras'));
   const pedidos = compras.needs.filter(row => row.pageId === 'pedidos_compra' || row.pageId.startsWith('pedidos_compra_'));
