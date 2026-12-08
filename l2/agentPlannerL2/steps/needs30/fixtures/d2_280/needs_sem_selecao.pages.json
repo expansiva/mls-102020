@@ -83,6 +83,9 @@
         "transitionRef": "",
         "from": [
           "journey:generateMonthlyFees/generateMonthlyFees"
+        ],
+        "actors": [
+          "gerencia"
         ]
       }
     ]
@@ -239,6 +242,9 @@
         "transitionRef": "",
         "from": [
           "journey:enrollStudent/createEnrollment"
+        ],
+        "actors": [
+          "recepcao"
         ]
       },
       {
@@ -247,6 +253,9 @@
         "transitionRef": "cancel",
         "from": [
           "journey:cancelEnrollment/cancelEnrollment"
+        ],
+        "actors": [
+          "recepcao"
         ]
       }
     ]
@@ -310,6 +319,9 @@
         "transitionRef": "",
         "from": [
           "journey:registerPayment/createPayment"
+        ],
+        "actors": [
+          "recepcao"
         ]
       }
     ]
@@ -338,6 +350,9 @@
         "transitionRef": "",
         "from": [
           "organism:form"
+        ],
+        "actors": [
+          "gerencia"
         ]
       },
       {
@@ -346,6 +361,9 @@
         "transitionRef": "",
         "from": [
           "organism:form"
+        ],
+        "actors": [
+          "gerencia"
         ]
       }
     ]

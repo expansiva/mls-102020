@@ -138,8 +138,8 @@ void test('d2_213 agents input splits the joined writes and leaves the other pag
   const behavior = pageOf(after.snapshot, 'agent_behavior').writes as Array<{ from?: string[]; calls?: string[] }>;
   assert.ok(behavior.some(write => (write.calls ?? []).length > 0), JSON.stringify(behavior));
   const note = after.snapshot.problems.find(problem => problem.code === 'NEEDS_RECALCULATED');
-  assert.equal(note?.message, 'needs30 code differs from the pool on: agent_behavior, agent_tools, agents, draft_review');
-  const pagesChanged = new Set(['agent_behavior', 'agent_tools', 'agents', 'draft_review']);
+  assert.equal(note?.message, 'needs30 code differs from the pool on: agent_behavior, agent_configuration, agent_tools, agents, draft_review, my_conduct, person_restrictions');
+  const pagesChanged = new Set(['agent_behavior', 'agent_configuration', 'agent_tools', 'agents', 'draft_review', 'my_conduct', 'person_restrictions']);
   const bffChanged = new Set(['agent_behavior', 'agent_tools', 'agents']);
   for (const pageId of before.snapshot.selection.pages.map(page => page.pageId)) {
     assert.equal(
@@ -155,10 +155,25 @@ void test('d2_213 agents input splits the joined writes and leaves the other pag
   }
 });
 
+function withoutWriteActors(snapshot: D2InputSnapshot): D2InputSnapshot {
+  const copy = structuredClone(snapshot);
+  for (const page of copy.selection.pages) {
+    page.writes = page.writes.map(write => {
+      if (!write || typeof write !== 'object' || Array.isArray(write)) return write;
+      const { actors: _actors, ...rest } = write as { actors?: unknown };
+      return rest;
+    });
+  }
+  copy.problems = copy.problems.filter(problem => problem.code !== 'NEEDS_RECALCULATED');
+  copy.snapshotHash = '';
+  return copy;
+}
+
 void test('d2_213 tarefas input stays byte for byte', async () => {
   const pooled = await artifactsOf('tarefas');
   const before = await snapshotOf(pooled, 'tarefas', false);
   const after = await snapshotOf(pooled, 'tarefas', true);
-  assert.equal(JSON.stringify(after.snapshot), JSON.stringify(before.snapshot));
-  assert.equal(after.snapshot.problems.some(problem => problem.code === 'NEEDS_RECALCULATED'), false);
+  const note = after.snapshot.problems.find(problem => problem.code === 'NEEDS_RECALCULATED');
+  assert.equal(note?.message, 'needs30 code differs from the pool on: inicio, listas_tarefas, minhas_tarefas, participantes, tarefas_equipe');
+  assert.equal(JSON.stringify(withoutWriteActors(after.snapshot)), JSON.stringify(withoutWriteActors(before.snapshot)));
 });

@@ -289,9 +289,11 @@ test('d2_214 tarefas at 102047 HEAD keeps every stage key', async () => {
   }
   const before = await keysOf(TAREFAS_ROOT, 'tarefas', false);
   const after = await keysOf(TAREFAS_ROOT, 'tarefas', true);
+  const pages50Changed = new Set(['follow_up', 'lists', 'my_tasks', 'participants', 'task']);
   for (const stage of Object.keys(before) as Stage[]) {
     for (const pageId of Object.keys(before[stage])) {
-      assert.equal(after[stage][pageId], before[stage][pageId], `${stage} ${pageId}`);
+      const same = stage !== 'pages50' || !pages50Changed.has(pageId);
+      assert.equal(after[stage][pageId] === before[stage][pageId], same, `${stage} ${pageId}`);
     }
   }
 });

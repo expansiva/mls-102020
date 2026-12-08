@@ -6,6 +6,9 @@
       "transitionRef": "",
       "from": [
         "journey:executarTarefa/marcarItem"
+      ],
+      "actors": [
+        "membroEquipe"
       ]
     },
     {
@@ -14,6 +17,9 @@
       "transitionRef": "aceitar",
       "from": [
         "journey:revisarTarefa/aceitarTarefa"
+      ],
+      "actors": [
+        "membroEquipe"
       ]
     },
     {
@@ -22,6 +28,9 @@
       "transitionRef": "cancelar",
       "from": [
         "journey:revisarTarefa/decidirRevisao"
+      ],
+      "actors": [
+        "membroEquipe"
       ]
     },
     {
@@ -30,6 +39,9 @@
       "transitionRef": "devolver",
       "from": [
         "journey:revisarTarefa/devolverTarefa"
+      ],
+      "actors": [
+        "membroEquipe"
       ]
     },
     {
@@ -39,6 +51,9 @@
       "from": [
         "journey:executarTarefa/enviarRevisao",
         "journey:retomarTarefa/reenviarRevisao"
+      ],
+      "actors": [
+        "membroEquipe"
       ]
     },
     {
@@ -47,6 +62,9 @@
       "transitionRef": "iniciar",
       "from": [
         "journey:executarTarefa/iniciarTarefa"
+      ],
+      "actors": [
+        "membroEquipe"
       ]
     },
     {
@@ -55,6 +73,9 @@
       "transitionRef": "retomar",
       "from": [
         "journey:retomarTarefa/retomar"
+      ],
+      "actors": [
+        "membroEquipe"
       ]
     }
   ],
@@ -65,6 +86,9 @@
       "transitionRef": "",
       "from": [
         "journey:manterListas/criarLista"
+      ],
+      "actors": [
+        "gestor"
       ]
     },
     {
@@ -73,6 +97,9 @@
       "transitionRef": "",
       "from": [
         "journey:manterListas/editarLista"
+      ],
+      "actors": [
+        "gestor"
       ]
     }
   ],
@@ -83,6 +110,9 @@
       "transitionRef": "",
       "from": [
         "journey:criarTarefa/adicionarChecklist"
+      ],
+      "actors": [
+        "membroEquipe"
       ]
     },
     {
@@ -92,6 +122,9 @@
       "from": [
         "journey:editarTarefa/ajustarChecklist",
         "journey:executarTarefa/marcarItem"
+      ],
+      "actors": [
+        "membroEquipe"
       ]
     },
     {
@@ -100,6 +133,9 @@
       "transitionRef": "",
       "from": [
         "journey:criarTarefa/preencherTarefa"
+      ],
+      "actors": [
+        "membroEquipe"
       ]
     },
     {
@@ -108,6 +144,9 @@
       "transitionRef": "aceitar",
       "from": [
         "journey:revisarTarefa/aceitarTarefa"
+      ],
+      "actors": [
+        "membroEquipe"
       ]
     },
     {
@@ -117,6 +156,9 @@
       "from": [
         "journey:cancelarTarefaCriada/cancelarCriada",
         "journey:revisarTarefa/decidirRevisao"
+      ],
+      "actors": [
+        "membroEquipe"
       ]
     },
     {
@@ -125,6 +167,9 @@
       "transitionRef": "devolver",
       "from": [
         "journey:revisarTarefa/devolverTarefa"
+      ],
+      "actors": [
+        "membroEquipe"
       ]
     },
     {
@@ -134,6 +179,9 @@
       "from": [
         "journey:executarTarefa/enviarRevisao",
         "journey:retomarTarefa/reenviarRevisao"
+      ],
+      "actors": [
+        "membroEquipe"
       ]
     },
     {
@@ -142,6 +190,9 @@
       "transitionRef": "iniciar",
       "from": [
         "journey:executarTarefa/iniciarTarefa"
+      ],
+      "actors": [
+        "membroEquipe"
       ]
     },
     {
@@ -150,6 +201,9 @@
       "transitionRef": "retomar",
       "from": [
         "journey:retomarTarefa/retomar"
+      ],
+      "actors": [
+        "membroEquipe"
       ]
     },
     {
@@ -159,6 +213,9 @@
       "from": [
         "journey:editarTarefa/alterarCampos",
         "journey:reatribuirTarefaCriada/trocarResponsavelCriada"
+      ],
+      "actors": [
+        "membroEquipe"
       ]
     }
   ],
@@ -170,6 +227,9 @@
       "transitionRef": "",
       "from": [
         "journey:configurarParticipantes/incluirParticipante"
+      ],
+      "actors": [
+        "gestor"
       ]
     },
     {
@@ -178,6 +238,9 @@
       "transitionRef": "",
       "from": [
         "journey:configurarParticipantes/marcarPermissoes"
+      ],
+      "actors": [
+        "gestor"
       ]
     }
   ],
@@ -188,6 +251,9 @@
       "transitionRef": "cancelar",
       "from": [
         "journey:cancelarTarefa/cancelar"
+      ],
+      "actors": [
+        "gestor"
       ]
     },
     {
@@ -196,6 +262,9 @@
       "transitionRef": "",
       "from": [
         "journey:reatribuirTarefa/trocarResponsavel"
+      ],
+      "actors": [
+        "gestor"
       ]
     }
   ]

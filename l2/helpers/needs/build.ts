@@ -166,12 +166,18 @@ export function collectP2NeedsPages(input: P2BuildNeedsInput): PoolNeedsPage[] {
     }
 
     const reads = new Map<string, PoolNeedsRead>();
-    const writes = new Map<string, PoolNeedsWrite & { calls?: string[] }>();
+    const writes = new Map<string, P2NeedsWrite>();
     const addRead = (entityId: string, from: string) => {
       pushRead(reads, entityId, from, entityById, grants, actors, sources);
     };
-    const addWrite = (entityId: string, operation: P2NeedsOperation, transitionRef: string, from: string) => {
-      pushWrite(writes, entityId, operation, transitionRef, from, d2CallsForFrom(from, callSets));
+    const addWrite = (
+      entityId: string,
+      operation: P2NeedsOperation,
+      transitionRef: string,
+      from: string,
+      actionActors: readonly string[],
+    ) => {
+      pushWrite(writes, entityId, operation, transitionRef, from, d2CallsForFrom(from, callSets), actionActors);
     };
 
     for (const journeyId of journeysOfPage.get(page.id) || []) {
@@ -181,7 +187,9 @@ export function collectP2NeedsPages(input: P2BuildNeedsInput): PoolNeedsPage[] {
       for (const [stepIndex, step] of journey.steps.entries()) {
         const from = journeyFrom(step.stepId, journey, sources);
         if (step.kind === 'decide' && step.entity) {
-          for (const transitionRef of decideTransitions(journey, stepIndex, sources, issues)) addWrite(step.entity, 'transition', transitionRef, from);
+          for (const transitionRef of decideTransitions(journey, stepIndex, sources, issues)) {
+            addWrite(step.entity, 'transition', transitionRef, from, actionActors(journey.actorRef, transitionBy(step.entity, transitionRef, sources)));
+          }
         }
         if (READ_STEP_KINDS.has(step.kind) && step.entity) {
           addRead(step.entity, from);
@@ -196,7 +204,8 @@ export function collectP2NeedsPages(input: P2BuildNeedsInput): PoolNeedsPage[] {
           issues.push(`P2_NEEDS_TRANSITION_WITHOUT_REF: journey ${journey.journeyId} step ${step.stepId} writes ${step.entity}.transition without a transitionRef.`);
           continue;
         }
-        addWrite(step.entity, operation, operation === 'transition' ? step.transitionRef! : '', from);
+        const transitionRef = operation === 'transition' ? step.transitionRef! : '';
+        addWrite(step.entity, operation, transitionRef, from, actionActors(journey.actorRef, transitionRef ? transitionBy(step.entity, transitionRef, sources) : []));
       }
       for (const relational of collectJourneyRelationalReads(journey, page, journeySources, sources, entityById, grants, actors)) {
         for (const from of relational.from) addRead(relational.entity, from);
@@ -227,8 +236,9 @@ export function collectP2NeedsPages(input: P2BuildNeedsInput): PoolNeedsPage[] {
         const capabilities = entityById.get(entityId)?.capabilities;
         if (!capabilities) continue;
         addRead(entityId, 'organism:form');
-        if (capabilities.includes('create') || capabilities.some(item => item.startsWith('register.'))) addWrite(entityId, 'create', '', 'organism:form');
-        if (capabilities.includes('update') || capabilities.includes('edit.platformFields')) addWrite(entityId, 'update', '', 'organism:form');
+        const formActors = formWriteActors(entityId, actors, grants);
+        if (capabilities.includes('create') || capabilities.some(item => item.startsWith('register.'))) addWrite(entityId, 'create', '', 'organism:form', formActors);
+        if (capabilities.includes('update') || capabilities.includes('edit.platformFields')) addWrite(entityId, 'update', '', 'organism:form', formActors);
       }
     }
 
@@ -237,6 +247,16 @@ export function collectP2NeedsPages(input: P2BuildNeedsInput): PoolNeedsPage[] {
     const twins = new Map<string, number>();
     for (const write of pageWrites) twins.set(`${write.entity}\0${write.operation}\0${write.transitionRef}`, (twins.get(`${write.entity}\0${write.operation}\0${write.transitionRef}`) ?? 0) + 1);
     for (const write of pageWrites) if ((twins.get(`${write.entity}\0${write.operation}\0${write.transitionRef}`) ?? 0) < 2) delete write.calls;
+    for (const write of pageWrites) {
+      const where = `page ${page.id} ${write.entity}.${write.operation}${write.transitionRef ? ` ${write.transitionRef}` : ''}`;
+      const offPage = write.actors.filter(actorRef => !actors.includes(actorRef));
+      write.actors = mergeNames(write.actors.filter(actorRef => actors.includes(actorRef)));
+      if (offPage.length) {
+        // The write keeps the intersection. Empty actors are the only case that stops the file.
+        console.error(`P2_NEEDS_WRITE_ACTOR_OFF_PAGE: ${where} keeps [${write.actors.join(', ')}] and leaves off the page [${mergeNames(offPage).join(', ')}].`);
+      }
+      if (!write.actors.length) issues.push(`P2_NEEDS_WRITE_ACTORS_EMPTY: ${where} has no actor on the page.`);
+    }
     out.push(finishPage(page.id, actors, withSelectionRead(page.id, [...reads.values()], actors), pageWrites));
   }
   if (issues.length) throw new Error([...new Set(issues)].join(' | '));
@@ -459,13 +479,53 @@ function normalizeTokens(value: string): string[] {
     .split(/[^a-z0-9]+/u).filter(Boolean);
 }
 
+/** A write of needs30. `actors` is the roles that have the action and are on the page. */
+export interface P2NeedsWrite extends PoolNeedsWrite {
+  actors: string[];
+  calls?: string[];
+}
+
+/**
+ * Roles of one write origin. The journey actor of the act or decide, plus the transition `by`
+ * when the lifecycle names it. Order and duplicates are settled by `mergeNames`.
+ */
+function actionActors(journeyActor: string, by: readonly string[]): string[] {
+  return mergeNames([journeyActor, ...by]);
+}
+
+/** `by` of the transition. Empty when the lifecycle does not name who fires it. */
+function transitionBy(entityId: string, transitionRef: string, sources: P2L4Sources): string[] {
+  const transition = sources.entities.find(item => item.entityId === entityId)?.transitions
+    .find(item => item.transitionId === transitionRef);
+  return transition?.by ?? [];
+}
+
+/**
+ * A form page without a journey. Grants do not name a write operation, so the page actors stay,
+ * except a role whose only grant on the entity is aggregateOnly: that grant never authorizes a write.
+ * When some grant is not aggregateOnly, the write actors are those grant holders.
+ */
+function formWriteActors(entityId: string, pageActors: readonly string[], grants: readonly P2GrantView[]): string[] {
+  const holders = grants
+    .filter(grant => grant.entityRefs.includes(entityId) && grant.disclosure.mode !== 'aggregateOnly')
+    .map(grant => grant.actorRef);
+  if (holders.length) return mergeNames(holders);
+  return pageActors.filter(actorRef => {
+    const modes = grants
+      .filter(grant => grant.actorRef === actorRef && grant.entityRefs.includes(entityId))
+      .map(grant => grant.disclosure.mode);
+    return !(modes.length > 0 && modes.every(mode => mode === 'aggregateOnly'));
+  });
+}
+
 function pushWrite(
-  writes: Map<string, PoolNeedsWrite & { calls?: string[] }>,
+  writes: Map<string, P2NeedsWrite>,
   entityId: string,
   operation: P2NeedsOperation,
   transitionRef: string,
   from: string,
   calls: readonly string[],
+  actionActors: readonly string[],
 ): void {
   const key = `${entityId}\0${operation}\0${transitionRef}\0${d2CallSignature(calls)}`;
   const current = writes.get(key);
@@ -476,11 +536,13 @@ function pushWrite(
       operation,
       transitionRef,
       from: mergeFrom([from]),
+      actors: mergeNames(actionActors),
       ...(sorted.length ? { calls: sorted } : {}),
     });
     return;
   }
   current.from = mergeFrom([...current.from, from]);
+  current.actors = mergeNames([...current.actors, ...actionActors]);
 }
 
 function finishPage(
