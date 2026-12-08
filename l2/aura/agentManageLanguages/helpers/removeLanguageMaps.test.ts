@@ -78,7 +78,11 @@ test('removing es and putting it back leaves the slack menu and help equal', () 
   const helpWithEs = helpFileWithLanguage(helpExisting, 'en', helpParsed);
   const helpBack = helpFileWithLanguage(helpWithoutLanguage(helpWithEs, 'en', ['es']), 'en', helpParsed);
   assert.deepEqual(helpBack, helpWithEs);
-  assert.equal(refuseSourceLanguage('en', ['es', 'en']), 'recusado: en é a língua de origem e não é removida');
+  assert.equal(refuseSourceLanguage('en', ['es', 'en']), 'refused: en is the source language and is not removed');
+  const refusal = /^(?:refused|failed):/u;
+  assert.match(refuseSourceLanguage('en', ['es', 'en']) ?? '', refusal);
+  assert.match(refuseSourceLanguage('', ['es']) ?? '', refusal);
+  assert.equal(refuseSourceLanguage('', ['es']), 'refused: the module has no source language');
 });
 
 function helpFile(): HelpFile {
@@ -140,7 +144,7 @@ test('after the maps lose es-ES, runM4Finalize drops that language from the menu
 test('the source language is refused and the files stay', async () => {
   const port = await memory();
   const beforeNav = port.files.get(key(navigationTextInfo(identity)));
-  await assert.rejects(() => removeMenuHelpThenFinalize(identity, ['pt-BR'], port), /língua de origem/u);
+  await assert.rejects(() => removeMenuHelpThenFinalize(identity, ['pt-BR'], port), /refused: pt-BR is the source language and is not removed/u);
   assert.equal(port.files.get(key(navigationTextInfo(identity))), beforeNav);
 });
 

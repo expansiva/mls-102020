@@ -16,10 +16,10 @@ import { addAgentStep, agentResult } from '/_102020_/l2/agentMaterializeL2/helpe
 import { L5_NOT_RECOMPOSED } from '/_102020_/l2/aura/agentManageLanguages/helpers/addLanguageFinalize.js';
 
 export function refuseSourceLanguage(userLanguage: string, requested: readonly string[]): string | null {
-  if (!userLanguage) return 'recusado: o módulo não tem língua de origem';
+  if (!userLanguage) return 'refused: the module has no source language';
   const hit = requested.find(code => code === userLanguage);
   if (!hit) return null;
-  return `recusado: ${hit} é a língua de origem e não é removida`;
+  return `refused: ${hit} is the source language and is not removed`;
 }
 
 function dropLanguage(map: NavLangMap | undefined, languages: ReadonlySet<string>): NavLangMap | undefined {
