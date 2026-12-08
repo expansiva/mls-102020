@@ -1173,8 +1173,9 @@ function objectNodeCarried(token: string, carried: readonly string[], entities: 
 }
 
 /**
- * Whether every segment of one field path is `required: true` in L4: the leaf, each parent group, and a relationship
- * whose `via` is that path. Null when the path is not a field of the entity, so the origin gate still names it.
+ * Whether one field path is required in L4. The leaf, and a relationship whose `via` is the path, need
+ * `required: true`. A parent group blocks only when it says `required: false` (d2_312 s1c): a missing key is not optional.
+ * Null when the path is not a field of the entity, so the origin gate still names it.
  */
 function l4FieldPathRequired(entitiesOf: Record<string, Ns5OntologyAnyEntity>, path: string): boolean | null {
   const entity = entitiesOf[entityOf(path)] as { record?: { fields?: Record<string, SliceField> }; relationships?: Record<string, { via?: string; required?: unknown }> } | undefined;
@@ -1182,11 +1183,13 @@ function l4FieldPathRequired(entitiesOf: Record<string, Ns5OntologyAnyEntity>, p
   if (!entity?.record?.fields || !parts.length) return null;
   let fields: Record<string, SliceField> | undefined = entity.record.fields;
   let prefix = entityOf(path);
-  for (const part of parts) {
+  for (let index = 0; index < parts.length; index++) {
+    const part = parts[index];
     const field: SliceField | undefined = fields?.[part];
     if (!field) return null;
     prefix = `${prefix}.${part}`;
-    if (field.required !== true) return false;
+    const parent = index < parts.length - 1;
+    if (parent ? field.required === false : field.required !== true) return false;
     for (const rel of Object.values(entity.relationships ?? {})) {
       if (rel.via === prefix && rel.required !== true) return false;
     }
