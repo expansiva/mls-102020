@@ -15,7 +15,7 @@ import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 import type { D2Page11Definition } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
 import type { D2Page11Needs } from '/_102020_/l2/agentDefsL2/helpers/page11Needs.js';
 import { findUncoveredCreateFields } from '/_102020_/l2/agentDefsL2/helpers/d2FieldOrigins.js';
-import { normalizeD2BffDesign, type D2BffDesign, type D2BffLeaf, type D2ModuleRegistration } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
+import { checkD2Bff, normalizeD2BffDesign, type D2BffCheckContext, type D2BffDesign, type D2BffLeaf, type D2ModuleRegistration } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
 import { m4FormFields } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
 import type { L2ContractDefinition } from '/_102020_/l2/agentMaterializeL2/helpers/defs/contract.js';
 import type { L2Page11Definition } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
@@ -221,4 +221,45 @@ void test('the create form edits the identification and origins does not ask the
   }
   assert.ok(seen >= 1, `forms ${seen}`);
   assert.ok(dropped >= 1, `dropped ${dropped}`);
+});
+
+void test('the create gate does not ask the foreign key once the input asks for the person', () => {
+  let seen = 0;
+  for (const module of loaded) {
+    for (const [entityId, written] of Object.entries(module.entities)) {
+      for (const [roleId, role] of Object.entries(module.entities)) {
+        const fkNames = requiredRecordFieldsTo(written, roleId);
+        if (!fkNames.length || roleId === entityId) continue;
+        const fk = fkNames[0];
+        const plain = namesOf(module, entityId, [leaf(entityId, fk)], false);
+        const fkStays = plain.some(name => name === fk || name.endsWith(`.${fk}`));
+        const input = [{ name: fk, type: 'string', origin: { kind: 'field' as const, paths: [`${roleId}.id`] } }];
+        const registers = createRegistersPerson({
+          written, role, roleId,
+          journeys: module.registration.journeys,
+          pages: module.registration.pages,
+          routeReceivesFk: fkStays,
+        });
+        if (!registers) continue;
+        seen += 1;
+        const withPerson = normalizeD2BffDesign(design(entityId, input), module.entities, '', { registration: { ...module.registration, pageId: '' } });
+        const needs = { organisms: { form: { reads: [], edits: [`${entityId}.${fk}`], selects: '', submits: [{ intentId: 'criar', write: `${entityId}.create` }] } } };
+        const context = (registration?: D2ModuleRegistration): D2BffCheckContext => ({
+          menu: { tree: [], authorities: {} }, entities: module.entities, grants: [], rules: {},
+          page11: { desktop: formDefinition(), mobile: formDefinition() },
+          drafts: { desktop: needs, mobile: needs },
+          need: { pageId: 'page', actors: [], reads: [], writes: [{ entity: entityId, operation: 'create' }] },
+          ...(registration ? { registration } : {}),
+        });
+        const marked = (row: D2BffDesign, registration?: D2ModuleRegistration) => checkD2Bff(row, context(registration))
+          .filter(item => item.code === 'D2_BFF_COMMAND_INPUT' || item.code === 'D2_BFF_ORIGIN_UNKNOWN');
+        const asksFk = (issues: ReturnType<typeof marked>) => issues.some(item => item.code === 'D2_BFF_COMMAND_INPUT' && item.message.includes(`${entityId}.${fk}`));
+        assert.deepEqual(marked(withPerson, module.registration), []);
+        const withoutPerson = design(entityId, []);
+        assert.ok(asksFk(marked(withoutPerson, module.registration)));
+        assert.ok(asksFk(marked(withPerson)));
+      }
+    }
+  }
+  assert.ok(seen >= 1, `gates ${seen}`);
 });

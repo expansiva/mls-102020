@@ -782,6 +782,32 @@ function roleLeaf(leaf: D2BffLeaf, entityId: string, roleId: string, fkNames: re
   return leaf.name === roleName || leaf.name === `${roleName}.id`;
 }
 
+/** Roles whose required record on E the create replaces with the person's identification (d2_317). One decision for the input and the gate. */
+function personsRegisteredOnCreate(
+  entity: Ns5OntologyAnyEntity | undefined,
+  entitiesOf: Record<string, Ns5OntologyAnyEntity>,
+  registration: D2ModuleRegistration | undefined,
+  routeReceivesFk: (roleId: string, fkNames: readonly string[]) => boolean,
+): Array<{ roleId: string; role: Ns5OntologyAnyEntity; fkNames: string[] }> {
+  if (!registration || !entity) return [];
+  const out: Array<{ roleId: string; role: Ns5OntologyAnyEntity; fkNames: string[] }> = [];
+  for (const [roleId, role] of Object.entries(entitiesOf)) {
+    const fkNames = requiredRecordFieldsTo(entity, roleId);
+    if (!fkNames.length || !routeReceivesFk(roleId, fkNames)) continue;
+    if (!createRegistersPerson({
+      written: entity,
+      role,
+      roleId,
+      journeys: registration.journeys,
+      pages: registration.pages,
+      pageId: registration.pageId,
+      routeReceivesFk: true,
+    })) continue;
+    out.push({ roleId, role, fkNames });
+  }
+  return out;
+}
+
 /** Identification fields a person types. `filledBy: system` stays out. Types come from the platform ontology. */
 function personIdentificationInput(): D2BffLeaf[] {
   const fields = (mdm as { groups?: { identification?: { fields?: Record<string, MdmTypeField> } } }).groups?.identification?.fields ?? {};
@@ -801,20 +827,8 @@ function commandWriteInput(rows: D2BffLeaf[], writes: string, entitiesOf: Record
   let next = kept.length === rows.length ? rows : kept;
   const entityId = entityOf(writes);
   const op = writes.slice(entityId.length + 1);
-  if (registration && op === 'create') {
-    for (const [roleId, role] of Object.entries(entitiesOf)) {
-      const fkNames = requiredRecordFieldsTo(entitiesOf[entityId], roleId);
-      if (!fkNames.length) continue;
-      const carries = next.some(leaf => roleLeaf(leaf, entityId, roleId, fkNames));
-      if (!createRegistersPerson({
-        written: entitiesOf[entityId],
-        role,
-        roleId,
-        journeys: registration.journeys,
-        pages: registration.pages,
-        pageId: registration.pageId,
-        routeReceivesFk: carries,
-      })) continue;
+  if (op === 'create') {
+    for (const { roleId, role, fkNames } of personsRegisteredOnCreate(entitiesOf[entityId], entitiesOf, registration, (roleId, fkNames) => next.some(leaf => roleLeaf(leaf, entityId, roleId, fkNames)))) {
       next = next.filter(leaf => !roleLeaf(leaf, entityId, roleId, fkNames));
       const present = new Set(next.map(leaf => leaf.name));
       next = [...next, ...personIdentificationInput().filter(leaf => !present.has(leaf.name))];
@@ -1012,6 +1026,8 @@ export interface D2BffCheckContext {
   rules: Record<string, string>;
   /** Set when the page can write an `external` entity. `entity` and `mdm` never read it. */
   external?: D2ExternalCallSources;
+  /** Absent, a create still asks for the foreign key the form edits (d2_317). */
+  registration?: D2ModuleRegistration;
 }
 
 /** The submit intents of the page (desktop and mobile) with the write each one's draft binds. */
@@ -1181,7 +1197,14 @@ export function checkD2Bff(design: D2BffDesign, context: D2BffCheckContext): D2B
       if (alien.length) warn('D2_BFF_COMMAND_INPUT', `endpoints.${command.id}.input`, `command ${command.id} (${command.writes}) carries ${alien.join(', ')}, which is not an edit of its organism (${[...split.edits].join(', ')}).`);
     }
     const askedEdits = split ? [] : edits.filter(path => !transitionPayloadEdits.some(payload => payload === path || path.startsWith(`${payload}.`)));
-    const missing = d2WriteRequiredInput(pageWrite, context.entities, askedEdits, context.external).filter(token => token.includes('.')
+    const requiredIdentification = personIdentificationInput().filter(leaf => !leaf.optional);
+    const inputAsksForPerson = requiredIdentification.length > 0
+      && requiredIdentification.every(leaf => command.input.some(row => row.name === leaf.name));
+    const registered = pageWrite.operation === 'create'
+      ? personsRegisteredOnCreate(context.entities[pageWrite.entity], context.entities, context.registration, () => inputAsksForPerson)
+      : [];
+    const replacedFk = (token: string): boolean => registered.some(role => role.fkNames.some(fk => token === `${pageWrite.entity}.${fk}` || token.endsWith(`.${fk}`)));
+    const missing = d2WriteRequiredInput(pageWrite, context.entities, askedEdits, context.external).filter(token => replacedFk(token) ? false : token.includes('.')
       ? !carried.some(origin => covers(origin, token)) && !relatedCover(token) && !objectNodeCarried(token, carried, context.entities)
       : !leaves.some(item => item.leaf.name === token));
     if (missing.length) add('D2_BFF_COMMAND_INPUT', `endpoints.${command.id}.input`, commandInputMessage(command, pageWrite, context, missing));
