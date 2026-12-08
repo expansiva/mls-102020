@@ -1,0 +1,96 @@
+{
+  "_source": "mls-102047@6875784e, module compras: the entities as the bff55 context reads them (trimmed to the fields the test uses)",
+  "Fornecedor": {
+    "capabilities": {
+      "read.byId": "Lê um fornecedor quando o id já é conhecido; usado pelas listas de produtos, opções e pedidos para preencher o fornecedor apontado.",
+      "locate.byName": "Encontra fornecedores pelo nome digitado; usado pelo comprador para procurar se o fornecedor já está cadastrado antes de criar.",
+      "locate.byDocument": "Encontra o fornecedor pelo CNPJ; usado no cadastro para deduplicar antes de criar.",
+      "register.createOrAttach": "Cria o fornecedor quando não existe e o marca com o papel compras.Fornecedor; usado pelo comprador ao cadastrar um novo fornecedor.",
+      "edit.platformFields": "Altera nome, CNPJ, razão social e endereços do fornecedor; usado pelo comprador para manter os dados cadastrais.",
+      "link.contact": "Adiciona telefone ou e-mail de contato do fornecedor; usado pelo comprador ao registrar o contato do fornecedor.",
+      "inactivate": "Tira o fornecedor de uso sem apagar e permite reativar; usado quando o fornecedor deixa de fornecer.",
+      "listLinks": "Mostra os registros relacionados ao fornecedor, como produtos fornecidos e pedidos; usado na tela do fornecedor."
+    },
+    "record": {
+      "fields": {
+        "details": {
+          "type": "object",
+          "required": true,
+          "fields": {
+            "base": {
+              "type": "object",
+              "owner": "platform",
+              "fields": {
+                "aliases": {
+                  "type": "string",
+                  "required": true,
+                  "collection": true,
+                  "description": "Outros nomes pelos quais o fornecedor é conhecido, como o nome fantasia.",
+                  "title": "Nomes alternativos"
+                },
+                "addresses": {
+                  "type": "object",
+                  "required": true,
+                  "collection": true,
+                  "of": "Address",
+                  "title": "Endereços",
+                  "description": "Endereços do fornecedor, como sede e local de entrega."
+                },
+                "contacts": {
+                  "type": "object",
+                  "required": true,
+                  "collection": true,
+                  "of": "ContactSummary",
+                  "derived": true,
+                  "description": "Resumo dos canais de contato do fornecedor (telefone, e-mail), ligados por HasContact.",
+                  "title": "Contatos"
+                },
+                "relationshipRefs": {
+                  "type": "object",
+                  "required": true,
+                  "derived": true,
+                  "description": "Chaves compactas dos relacionamentos, recalculadas a cada ligação.",
+                  "title": "Referências de relacionamento"
+                }
+              },
+              "description": "O que todo registro tem, qualquer que seja o subtipo."
+            },
+            "company": {
+              "type": "object",
+              "owner": "platform",
+              "fields": {
+                "legalName": {
+                  "type": "string",
+                  "required": true,
+                  "description": "Razão social oficial registrada do fornecedor.",
+                  "title": "Razão social"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "PainelCompras": {
+    "record": {
+      "fields": {
+        "periodo": {
+          "type": "timestamp",
+          "required": true,
+          "indexed": true,
+          "derived": true,
+          "title": "Período",
+          "description": "Mês que a linha do painel resume, como o início do mês; é a coluna de tempo pela qual o painel é filtrado e a chave da série."
+        },
+        "fornecedorId": {
+          "type": "string",
+          "indexed": true,
+          "derived": true,
+          "title": "Fornecedor",
+          "description": "Identificador MDM do fornecedor na linha do total comprado por fornecedor; ausente nas linhas de totais gerais do mês."
+        }
+      }
+    }
+  }
+}

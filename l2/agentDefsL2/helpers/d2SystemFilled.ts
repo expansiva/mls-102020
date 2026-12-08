@@ -1,21 +1,31 @@
 /// <mls fileReference="_102020_/l2/agentDefsL2/helpers/d2SystemFilled.ts" enhancement="_blank"/>
 
 /** A field the platform fills. The person never types it, so a write input and a page edit do not offer the path. */
-interface SystemFilledField { filledBy?: 'system'; fields?: Record<string, SystemFilledField> }
+interface SystemFilledField {
+  filledBy?: 'system';
+  derived?: boolean;
+  owner?: string;
+  fields?: Record<string, SystemFilledField>;
+}
 
 /**
- * True when `path` (`Entity.a.b`) or an ancestor object is `filledBy: system`.
- * Walks `record.fields` the same way the create input does. An unknown path is false.
+ * True when `path` (`Entity.a.b`) is filled by the platform: `filledBy: system`, or `derived: true`
+ * inside a group whose `owner` is `platform` (that group, or an ancestor, on the way down).
+ * A `derived` field outside a platform group stays an edit (a page filter). An unknown path is false.
+ * Walks `record.fields` the same way the create input does.
  */
 export function systemFilledPath(entities: Readonly<Record<string, unknown>>, path: string): boolean {
   const dot = path.indexOf('.');
   if (dot <= 0) return false;
   const entity = entities[path.slice(0, dot)] as { record?: { fields?: Record<string, SystemFilledField> } } | undefined;
   let fields = entity?.record?.fields;
+  let inPlatform = false;
   for (const key of path.slice(dot + 1).split('.')) {
     const field = fields?.[key];
     if (!field) return false;
+    if (field.owner === 'platform') inPlatform = true;
     if (field.filledBy === 'system') return true;
+    if (field.derived === true && inPlatform) return true;
     fields = field.fields;
   }
   return false;

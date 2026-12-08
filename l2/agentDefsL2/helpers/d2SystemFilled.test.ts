@@ -1,6 +1,7 @@
 /// <mls fileReference="_102020_/l2/agentDefsL2/helpers/d2SystemFilled.test.ts" enhancement="_blank"/>
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 import { d2WriteRequiredInput, normalizeD2BffDesign, type D2BffDesign, type D2BffLeaf } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
@@ -83,4 +84,26 @@ test('create and update with link.contact gain contacts; a transition, a query a
   const without = normalizeD2BffDesign(raw, entities(plain));
   assert.deepEqual(without.endpoints[0].input.map(item => item.name), ['details.base.name']);
   assert.equal(without.types.some(type => type.name === 'ContactChannelInput'), false);
+});
+
+const compras = JSON.parse(readFileSync(new URL('./fixtures/d2_309/compras_entities.json', import.meta.url), 'utf8')) as Record<string, Ns5OntologyAnyEntity>;
+
+test('a derived field inside a platform group is system-filled; a derived filter is not', () => {
+  assert.equal(systemFilledPath(compras, 'Fornecedor.details.base.contacts'), true);
+  assert.equal(systemFilledPath(compras, 'Fornecedor.details.base.aliases'), false);
+  assert.equal(systemFilledPath(compras, 'Fornecedor.details.company.legalName'), false);
+  assert.equal(systemFilledPath(compras, 'PainelCompras.periodo'), false);
+  assert.equal(systemFilledPath(compras, 'PainelCompras.fornecedorId'), false);
+});
+
+test('a real Fornecedor create asks for the channel, not the contact summary', () => {
+  const created = normalizeD2BffDesign(
+    design('cmd', 'Fornecedor.create', [leaf('Fornecedor.details.company.legalName'), leaf('Fornecedor.details.base.contacts')]),
+    compras,
+  );
+  const input = created.endpoints[0].input;
+  assert.deepEqual(input.map(item => item.name), ['details.company.legalName', 'contacts']);
+  assert.equal(input[1].optional, true);
+  assert.equal(input[1].type, 'ContactChannelInput[]');
+  assert.equal(input.some(item => item.origin?.kind === 'field' && item.origin.paths.includes('Fornecedor.details.base.contacts')), false);
 });
