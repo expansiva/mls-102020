@@ -4,6 +4,7 @@
 // No gate: a page that ignores the hint is still accepted. The key is omitted when the list is empty,
 // so the prompt object of every other page stays as it was.
 
+import { entryParamRequiresValue } from '/_102020_/l2/agentMaterializeL2/helpers/entryParamRequiresValue.js';
 import { grantShowsPath } from '/_102020_/l2/helpers/defsInput/grantDisclosure.js';
 
 export interface D2RecordOpenParam { required?: boolean; sources?: string[] }
@@ -16,9 +17,9 @@ export interface D2RecordOpen { page: string; entity: string; how: string }
 
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 
-/** Same criterion as finalize70: a required param whose name ends in `Id` is a chosen record. */
+/** Same criterion as finalize70: a required entry param whose sources include the url. */
 function paramsNeedRecord(params: Record<string, D2RecordOpenParam>): boolean {
-  return Object.entries(params).some(([name, row]) => row?.required === true && name.endsWith('Id'));
+  return Object.values(params).some(row => entryParamRequiresValue(row));
 }
 
 /** A list page that already requires a url param is not told to open a record. */

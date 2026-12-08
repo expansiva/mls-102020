@@ -7,6 +7,7 @@ import type { Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 import { parseL2Contract } from '/_102020_/l2/agentMaterializeL2/helpers/defs/contract.js';
 import { parseL2Page11 } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
 import { parseL2Shared } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
+import { entryParamRequiresValue } from '/_102020_/l2/agentMaterializeL2/helpers/entryParamRequiresValue.js';
 import { runM4Input } from '/_102020_/l2/agentMaterializeL2/steps/input20/run.js';
 import {
   M4_SHARED_RUNTIME_REFS, approveM4Shared, m4CheckExistingShared, m4SharedCurrent, m4SharedRules, buildM4SharedContext, buildM4SharedPrompt, buildM4SharedRepairPrompt, m4AddedMemberFindings, m4SharedEnvironmentFailure, m4SharedReuseBlocker, mergeM4Findings, m4SharedToolFindings, m4SharedToolSchema, m4SharedToolSource, recordM4SharedAttempt, reusableM4Shared, studioSharedPort, type M4SharedPort,
@@ -127,7 +128,7 @@ test('an Id param is carried from the item; a navigation without one stays the p
   const contract = `/// <mls fileReference="_102047_/l2/agents/web/contracts/${pageId}.defs.ts" enhancement="_blank"/>\n\nexport {};\n`;
   const page = parseL2Page11(desktop).definition;
   const paramsOf = (to: string) => parseL2Shared(readFileSync(new URL(`shared/${to}.defs.ts`, root), 'utf8')).definition.entry.params;
-  const requiredIdParams = (params: ReturnType<typeof paramsOf>) => Object.entries(params).filter(([name, row]) => row.required === true && name.endsWith('Id') && row.sources.includes('url')).map(([name]) => name);
+  const requiredIdParams = (params: ReturnType<typeof paramsOf>) => Object.entries(params).filter(([, row]) => entryParamRequiresValue(row)).map(([name]) => name);
   const navigations = Object.entries(page.organisms).flatMap(([organism, row]) => row.intents.flatMap(intent => intent.kind === 'navigate' && intent.to ? [{ method: intent.id, organism, to: intent.to, targetParams: Object.keys(paramsOf(intent.to)), requiredIdParams: requiredIdParams(paramsOf(intent.to)) }] : []));
   navigations.push({ method: 'openPlain', organism: 'agentsList', to: 'tool_catalog', targetParams: ['page'], requiredIdParams: [] });
   const identityAgents = { project: 102047, module: 'agents' };

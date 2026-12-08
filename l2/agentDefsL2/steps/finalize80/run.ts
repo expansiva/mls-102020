@@ -13,6 +13,7 @@ import { contractInfo, contractReceiptInfo, readD2ContractsRefusal, type D2Contr
 import { compileD2FinalSources, type D2FinalSource } from '/_102020_/l2/agentDefsL2/steps/finalize60/compile.js';
 import type { D2CompileProof } from '/_102020_/l2/agentDefsL2/steps/finalize60/contracts.js';
 import { parseD2Page11Definition } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
+import { entryParamRequiresValue } from '/_102020_/l2/agentMaterializeL2/helpers/entryParamRequiresValue.js';
 import { parseD2SharedV2 } from '/_102020_/l2/helpers/sharedV2/format.js';
 
 export const D2_PAGES_FINALIZE_VERSION = '2026-09-30-agent-defs-l2-finalize-v2' as const;
@@ -97,9 +98,9 @@ async function writeChanged<T>(info: Ns5FileInfo, value: T, port: D2PagesFinaliz
   return true;
 }
 
-/** Same criterion as `m4PageNeedsRecord` / `paramsNeedRecord`: a required param whose name ends in `Id`. */
-function paramsNeedRecord(params: Record<string, { required?: boolean }>): boolean {
-  return Object.entries(params).some(([name, row]) => row?.required === true && name.endsWith('Id'));
+/** Same criterion as `m4PageNeedsRecord` / `paramsNeedRecord`: a required entry param whose sources include the url. */
+function paramsNeedRecord(params: Record<string, { required?: boolean; sources?: readonly string[] }>): boolean {
+  return Object.values(params).some(row => entryParamRequiresValue(row));
 }
 
 function page11NavigatesTo(source: string, targetPageId: string): boolean {
