@@ -25,6 +25,12 @@ import type {
 } from '/_102035_/l2/solution/poolPlan.js';
 import { isLucideIcon } from '/_102035_/l2/solution/lucideIcons.js';
 import {
+  readNs5WorkflowTasks,
+  type Ns5AutomaticWorkflowTask,
+  type Ns5WorkflowTasksProcess,
+  type Ns5WorkflowTaskView,
+} from '/_102035_/l2/solution/workflowTasks.js';
+import {
   MENU_PLACEMENTS,
   MENU_ACTIONS as POOL_MENU_ACTIONS,
   MENU_NODE_KINDS as POOL_MENU_NODE_KINDS,
@@ -61,23 +67,6 @@ export interface P2GrantView {
   entityRefs: string[];
   dataScope: { mode: string; anchorEntity: string; description: string };
   disclosure: { mode: string; description: string };
-}
-
-export interface P2ProcessTaskView {
-  taskId: string;
-  kind: string;
-  description: string;
-  actorRef: string;
-  entityRef: string;
-  effect: string;
-  journeyRef: string;
-  transitionRef: string;
-}
-
-export interface P2ProcessView {
-  processId: string;
-  trigger: { kind: string; schedule: string; event: string; actorRef: string };
-  tasks: P2ProcessTaskView[];
 }
 
 export interface P2MenuHubCandidate {
@@ -170,40 +159,21 @@ export function parseP2Grants(access: unknown): P2GrantView[] {
   }).filter(grant => grant.grantId);
 }
 
-export function parseP2Processes(workflows: unknown): P2ProcessView[] {
-  return list(record(workflows).processes).map(item => {
-    const process = record(item);
-    const trigger = record(process.trigger);
-    return {
-      processId: memberId(text(process.processId)),
-      trigger: {
-        kind: text(trigger.kind),
-        schedule: text(trigger.schedule),
-        event: text(trigger.event),
-        actorRef: memberId(text(trigger.actorRef)),
-      },
-      tasks: list(process.tasks).map(taskItem => {
-        const task = record(taskItem);
-        return {
-          taskId: memberId(text(task.taskId)),
-          kind: text(task.kind),
-          description: text(task.description),
-          actorRef: memberId(text(task.actorRef)),
-          entityRef: text(task.entityRef),
-          effect: text(task.effect),
-          journeyRef: memberId(text(task.journeyRef)),
-          transitionRef: memberId(text(task.transitionRef)),
-        };
-      }).filter(task => task.taskId),
-    };
-  }).filter(process => process.processId);
+/** The workflows file, read only by the L4 reader. A bad file stops the step. */
+export function readP2Processes(workflows: unknown): readonly Ns5WorkflowTasksProcess[] {
+  const read = readNs5WorkflowTasks(workflows);
+  if (!read.ok) {
+    const lines = read.problems.map(problem => `${problem.path}: ${problem.message}`);
+    throw new Error(`P2_WORKFLOWS_UNREADABLE:\n${lines.join('\n')}`);
+  }
+  return read.file.processes;
 }
 
 /** Hubs = grant anchors; pages = (entity, actor) groups from workspaces20. Candidates, not the answer. */
 export function menuCandidates(
   sources: P2L4Sources,
   grants: readonly P2GrantView[],
-  processes: readonly P2ProcessView[] = [],
+  processes: readonly Ns5WorkflowTasksProcess[] = [],
 ): P2MenuCandidates {
   const hubActors = new Map<string, Set<string>>();
   for (const grant of grants) {
@@ -264,7 +234,7 @@ export function collectRecordsKept(
     .sort((left, right) => left.entityRef.localeCompare(right.entityRef));
 }
 
-export function isMechanicalEffectTask(task: P2ProcessTaskView): boolean {
+export function isMechanicalEffectTask(task: Ns5WorkflowTaskView): task is Ns5AutomaticWorkflowTask {
   return (task.kind === 'mechanical' || task.kind === 'llm')
     && (MENU_MECHANICAL_EFFECTS as readonly string[]).includes(task.effect);
 }
@@ -273,7 +243,7 @@ export function isMechanicalEffectTask(task: P2ProcessTaskView): boolean {
 export function collectBeyondJourneys(
   sources: P2L4Sources,
   grants: readonly P2GrantView[],
-  processes: readonly P2ProcessView[],
+  processes: readonly Ns5WorkflowTasksProcess[],
 ): P2ActorMustSee[] {
   const grantEntities = new Map<string, Set<string>>();
   for (const grant of grants) {
@@ -313,7 +283,7 @@ export function collectBeyondJourneys(
           processId: process.processId,
           taskId: task.taskId,
           description: task.description,
-          entityRef: task.entityRef,
+          entityRef: '', // s2
         });
       }
       if (task.kind === 'alert' && task.actorRef) {
@@ -321,7 +291,7 @@ export function collectBeyondJourneys(
           processId: process.processId,
           taskId: task.taskId,
           description: task.description,
-          entityRef: task.entityRef,
+          entityRef: '', // s2
         });
       }
       if (isMechanicalEffectTask(task) && task.entityRef) {
@@ -753,7 +723,7 @@ export function parsePreviousMenuTree(value: unknown): MenuNode[] {
 }
 
 /** Ids the code knows (entities, actors, journeys, processes, kept records) become enums of the menu schema (d2_67). */
-export function withP2MenuEnums(schema: Record<string, unknown>, sources: P2L4Sources, grants: readonly P2GrantView[], processes: readonly P2ProcessView[]): Record<string, unknown> {
+export function withP2MenuEnums(schema: Record<string, unknown>, sources: P2L4Sources, grants: readonly P2GrantView[], processes: readonly Ns5WorkflowTasksProcess[]): Record<string, unknown> {
   const copy = structuredClone(schema) as { $defs: Record<string, { properties: Record<string, Record<string, unknown>> }> };
   const limit = (def: string, field: string, values: readonly string[]) => {
     const target = copy.$defs[def]?.properties?.[field];

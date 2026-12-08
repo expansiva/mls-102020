@@ -13,8 +13,8 @@ import {
   type MenuV2,
   type P2ActorMustSeeDerived,
   type P2GrantView,
-  type P2ProcessView,
 } from '/_102020_/l2/agentPlannerL2/steps/menu20/contracts.js';
+import type { Ns5WorkflowTasksProcess } from '/_102035_/l2/solution/workflowTasks.js';
 import type { MenuNode, MenuPageNode } from '/_102035_/l2/solution/poolPlan.js';
 
 const ACTOR_KEY = /^actor:([a-z][A-Za-z0-9]*)$/;
@@ -34,7 +34,7 @@ export interface P2MenuGateResult {
 export interface P2MenuGateInput {
   sources: P2L4Sources;
   grants: readonly P2GrantView[];
-  processes: readonly P2ProcessView[];
+  processes: readonly Ns5WorkflowTasksProcess[];
 }
 
 export function validateP2Menu(draft: MenuV2, input: P2MenuGateInput): P2MenuGateResult {

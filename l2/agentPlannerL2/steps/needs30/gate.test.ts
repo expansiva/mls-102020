@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   parseP2Grants,
-  parseP2Processes,
+  readP2Processes,
 } from '/_102020_/l2/agentPlannerL2/steps/menu20/contracts.js';
 import {
   parseP2L4Sources,
@@ -86,7 +86,7 @@ function loadOk(): { file: PoolNeedsFile; menu: PoolMenuFile; sources: P2L4Sourc
     menu,
     sources,
     grants,
-    processes: parseP2Processes(extractDefsJson(readFileSync(WORKFLOWS, 'utf8'))),
+    processes: readP2Processes(extractDefsJson(readFileSync(WORKFLOWS, 'utf8'))),
     now: AT,
   });
   return { file, menu, sources, grants };

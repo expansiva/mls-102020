@@ -10,8 +10,8 @@ import {
   hubSelectionPages,
   type MenuOrganismKind,
   type P2GrantView,
-  type P2ProcessView,
 } from '/_102020_/l2/agentPlannerL2/steps/menu20/contracts.js';
+import type { Ns5WorkflowTasksProcess } from '/_102035_/l2/solution/workflowTasks.js';
 import { transitionAllowedFor, transitionGroups } from '/_102020_/l2/agentPlannerL2/helpers/p2Transitions.js';
 import {
   isDdmEntity,
@@ -55,7 +55,7 @@ export interface P2BuildNeedsInput {
   menu: PoolMenuFile;
   sources: P2L4Sources;
   grants: readonly P2GrantView[];
-  processes: readonly P2ProcessView[];
+  processes: readonly Ns5WorkflowTasksProcess[];
   now: Date;
   /** `call` rows of integration.defs. Absent means no step has a call, which is how needs30 joined writes before d2_212. */
   connections?: readonly D2CallConnection[];
@@ -207,7 +207,8 @@ export function collectP2NeedsPages(input: P2BuildNeedsInput): PoolNeedsPage[] {
       if (!process) continue;
       const from = `process:${processId}`;
       for (const task of process.tasks) {
-        if (task.entityRef) addRead(task.entityRef, from);
+        const entityRef = task.kind === 'mechanical' || task.kind === 'llm' ? task.entityRef : ''; // s2
+        if (entityRef) addRead(entityRef, from);
       }
     }
 

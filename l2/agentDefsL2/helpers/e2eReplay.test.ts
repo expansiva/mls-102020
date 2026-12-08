@@ -17,7 +17,7 @@ import { parseNs4ClassicDefsSource } from '/_102035_/l2/solution/helpers/ns4Clas
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
 import { buildD2InputSnapshot } from '/_102020_/l2/helpers/defsInput/gate.js';
 import type { D2InputArtifacts, D2InputSnapshot } from '/_102020_/l2/helpers/defsInput/contracts.js';
-import { parseP2Grants, parseP2Processes, parsePreviousMenuTree, type MenuV2 } from '/_102020_/l2/agentPlannerL2/steps/menu20/contracts.js';
+import { parseP2Grants, readP2Processes, parsePreviousMenuTree, type MenuV2 } from '/_102020_/l2/agentPlannerL2/steps/menu20/contracts.js';
 import { validateP2Menu } from '/_102020_/l2/agentPlannerL2/steps/menu20/gate.js';
 import { parseP2L4Sources } from '/_102020_/l2/agentPlannerL2/steps/workspaces20/contracts.js';
 import { buildP2NeedsFile } from '/_102020_/l2/agentPlannerL2/steps/needs30/contracts.js';
@@ -170,7 +170,7 @@ async function replay(alias: string, out?: ReplayOut): Promise<Outcome[]> {
     access, ontologyIndex: pack.defs('l4/ontology/index.defs.ts'), ontologyEntities: pack.names('l4/ontology').map(name => pack.defs(`l4/ontology/${name}`)),
   });
   const grants = parseP2Grants(access);
-  const processes = parseP2Processes(pack.defs('l4/workflows.defs.ts'));
+  const processes = readP2Processes(pack.defs('l4/workflows.defs.ts'));
   const menu = pack.json<PoolMenuFile>('pool/menu.json');
 
   // menu20: the recorded menu is the answer; its gate decides.
@@ -299,7 +299,7 @@ void test('d2_68: measured defects without a recorded answer are cases too', asy
     sources: parseP2L4Sources({ moduleName: expense.moduleName, userLanguage: expense.module.userLanguage, journeyIndex: expense.defs('l4/journeys/index.defs.ts'),
       journeys: expense.names('l4/journeys').map(name => expense.defs(`l4/journeys/${name}`)), access: expense.defs('l4/access.defs.ts'),
       ontologyIndex: expense.defs('l4/ontology/index.defs.ts'), ontologyEntities: expense.names('l4/ontology').map(name => expense.defs(`l4/ontology/${name}`)) }),
-    grants: parseP2Grants(expense.defs('l4/access.defs.ts')), processes: parseP2Processes(expense.defs('l4/workflows.defs.ts')), now: AT,
+    grants: parseP2Grants(expense.defs('l4/access.defs.ts')), processes: readP2Processes(expense.defs('l4/workflows.defs.ts')), now: AT,
   });
   const mine = needs.pages.find(item => item.pageId === 'minhas_despesas')!;
   assert.throws(() => d2NormalizeWriteKey('Despesa.transition', mine.writes), /D2_PAGE11_TRANSITION_AMBIGUOUS: .*Despesa\.enviarParaAprovacao/u);

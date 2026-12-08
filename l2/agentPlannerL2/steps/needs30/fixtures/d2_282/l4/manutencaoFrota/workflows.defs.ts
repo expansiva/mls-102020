@@ -3,5 +3,6 @@
 export const manutencaoFrotaWorkflows = {
   "schemaVersion": "2026-09-17-ns5-workflows-v3",
   "moduleName": "manutencaoFrota",
-  "processes": []
+  "processes": [],
+  "journeyDecisions": []
 };

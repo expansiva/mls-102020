@@ -8,9 +8,9 @@ import { fileURLToPath } from 'node:url';
 
 import {
   parseP2Grants,
-  parseP2Processes,
-  type P2ProcessView,
+  readP2Processes,
 } from '/_102020_/l2/agentPlannerL2/steps/menu20/contracts.js';
+import type { Ns5WorkflowTasksProcess } from '/_102035_/l2/solution/workflowTasks.js';
 import {
   parseP2L4Sources,
   type P2L4Sources,
@@ -123,7 +123,7 @@ function loadMenu(): PoolMenuFile {
 function loadBuilt() {
   const sources = loadSources();
   const grants = parseP2Grants(readDefs(L4_FIXTURE, 'access.defs.ts'));
-  const processes = parseP2Processes(extractDefsJson(readFileSync(WORKFLOWS, 'utf8')));
+  const processes = readP2Processes(extractDefsJson(readFileSync(WORKFLOWS, 'utf8')));
   const menu = loadMenu();
   const file = buildP2NeedsFile({ menu, sources, grants, processes, now: AT });
   return { sources, grants, processes, menu, file };
@@ -240,49 +240,36 @@ void test('needs message is English, one line per page, current thread round', (
   assert.equal(message.body.includes('lê'), false);
 });
 
-void test('inbox home reads the human-stage entity when entityRef is set, and nothing when it is not', () => {
+void test('inbox home does not read an entity from a human task', () => {
   const { sources, grants, menu } = loadBuilt();
   const homeOnlyInbox = structuredClone(menu);
   const home = homeOnlyInbox.tree.find(node => node.id === 'inicio_recepcao');
   assert.ok(home && home.kind === 'page');
   home.organisms = [{ kind: 'inbox', text: 'What waits for you.' }];
 
-  const humanProcess = (entityRef: string): P2ProcessView[] => [{
+  const humanProcess: Ns5WorkflowTasksProcess[] = [{
     processId: 'aprovarPedidoAcimaDoLimite',
-    trigger: { kind: 'manual', schedule: '', event: '', actorRef: 'recepcao' },
+    title: 'Aprovar',
+    description: 'Aprova o pedido.',
+    trigger: { kind: 'manual', actorRef: 'recepcao' },
     tasks: [{
       taskId: 'decidirPedidoEncaminhado',
       kind: 'human',
       description: 'The purchasing manager decides the forwarded order.',
       actorRef: 'recepcao',
-      entityRef,
-      effect: '',
-      journeyRef: '',
-      transitionRef: '',
+      journeyRef: 'decidirPedido',
+      next: [],
     }],
   }];
 
-  const withRef = buildP2NeedsFile({
+  const withoutEntity = buildP2NeedsFile({
     menu: homeOnlyInbox,
     sources,
     grants,
-    processes: humanProcess('Mensalidade'),
+    processes: humanProcess,
     now: AT,
   });
-  const inboxPage = pageOf(withRef.pages, 'inicio_recepcao');
-  assert.deepEqual(inboxPage.writes, []);
-  assert.deepEqual(inboxPage.reads.map(item => item.entity), ['Mensalidade']);
-  assert.ok(inboxPage.reads[0].from.includes('organism:inbox'));
-  assert.ok(inboxPage.reads[0].from.includes('grant:recepcaoGerenciarCadastrosEcobrancas'));
-
-  const withoutRef = buildP2NeedsFile({
-    menu: homeOnlyInbox,
-    sources,
-    grants,
-    processes: humanProcess(''),
-    now: AT,
-  });
-  const empty = pageOf(withoutRef.pages, 'inicio_recepcao');
+  const empty = pageOf(withoutEntity.pages, 'inicio_recepcao');
   assert.deepEqual(empty.reads, []);
   assert.deepEqual(empty.writes, []);
 });

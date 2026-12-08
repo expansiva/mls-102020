@@ -15,7 +15,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { parseNs4ClassicDefsSource } from '/_102035_/l2/solution/helpers/ns4ClassicDefs.js';
-import { hubSelectionPages, parseP2Grants, parseP2Processes } from '/_102020_/l2/agentPlannerL2/steps/menu20/contracts.js';
+import { hubSelectionPages, parseP2Grants, readP2Processes } from '/_102020_/l2/agentPlannerL2/steps/menu20/contracts.js';
 import { parseP2L4Sources } from '/_102020_/l2/agentPlannerL2/steps/workspaces20/contracts.js';
 import { buildP2NeedsFile } from '/_102020_/l2/agentPlannerL2/steps/needs30/contracts.js';
 import type { PoolMenuFile, PoolNeedsPage } from '/_102035_/l2/solution/poolPlan.js';
@@ -50,7 +50,7 @@ function load(menuName: string) {
   return {
     sources,
     menu,
-    processes: parseP2Processes(defs(path.join(root, 'workflows.defs.ts'))),
+    processes: readP2Processes(defs(path.join(root, 'workflows.defs.ts'))),
     grants: parseP2Grants(access),
   };
 }

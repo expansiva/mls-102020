@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import { ns4ClassicDefsSource } from '/_102035_/l2/solution/helpers/ns4ClassicDefs.js';
 import { parseP2L4Sources, type P2JourneyView } from '/_102020_/l2/agentPlannerL2/steps/workspaces20/contracts.js';
-import { parseP2Grants, parseP2Processes } from '/_102020_/l2/agentPlannerL2/steps/menu20/contracts.js';
+import { parseP2Grants, readP2Processes } from '/_102020_/l2/agentPlannerL2/steps/menu20/contracts.js';
 import { buildP2NeedsFile } from '/_102020_/l2/helpers/needs/build.js';
 import { buildD2InputSnapshot } from '/_102020_/l2/helpers/defsInput/gate.js';
 import { assertD2InputSourcesStable, readD2InputBundle } from '/_102020_/l2/helpers/defsInput/io.js';
@@ -225,7 +225,7 @@ function academiaSources() {
 void test('needs stay the same when a journey gains an explain step or an explain-only journey', () => {
   const sources = academiaSources();
   const grants = parseP2Grants(readDefsJson(readFileSync(path.join(ACADEMIA, 'access.defs.ts'), 'utf8')));
-  const processes = parseP2Processes(readDefsJson(readFileSync(WORKFLOWS, 'utf8')));
+  const processes = readP2Processes(readDefsJson(readFileSync(WORKFLOWS, 'utf8')));
   const menu = JSON.parse(readFileSync(MENU, 'utf8')) as PoolMenuFile;
   const plain = buildP2NeedsFile({ menu, sources, grants, processes, now: AT });
   const host = sources.journeys.find(journey => journey.steps.length > 0);

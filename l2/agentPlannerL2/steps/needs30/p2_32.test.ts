@@ -12,7 +12,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { parseNs4ClassicDefsSource } from '/_102035_/l2/solution/helpers/ns4ClassicDefs.js';
-import { parseP2Grants, parseP2Processes } from '/_102020_/l2/agentPlannerL2/steps/menu20/contracts.js';
+import { parseP2Grants, readP2Processes } from '/_102020_/l2/agentPlannerL2/steps/menu20/contracts.js';
 import { parseP2L4Sources, type P2L4Sources } from '/_102020_/l2/agentPlannerL2/steps/workspaces20/contracts.js';
 import { buildP2NeedsFile } from '/_102020_/l2/agentPlannerL2/steps/needs30/contracts.js';
 import { branchingTransitions } from '/_102020_/l2/agentPlannerL2/helpers/p2Transitions.js';
@@ -42,7 +42,7 @@ function load(dir: string) {
   const menu = json<PoolMenuFile>(dir, 'pool/menu.json');
   // Menus of these modules predate p2_30; the decide pages do not depend on meta.records.
   const withRecords: PoolMenuFile = { ...menu, meta: { ...menu.meta, records: menu.meta.records ?? {} } };
-  return { sources, grants: parseP2Grants(access), processes: parseP2Processes(defs(dir, 'workflows.defs.ts')), menu: withRecords, before: json<{ pages: PoolNeedsPage[] }>(dir, 'pool/needs.json') };
+  return { sources, grants: parseP2Grants(access), processes: readP2Processes(defs(dir, 'workflows.defs.ts')), menu: withRecords, before: json<{ pages: PoolNeedsPage[] }>(dir, 'pool/needs.json') };
 }
 const writesOf = (pages: readonly PoolNeedsPage[], pageId: string): string[] => {
   const page = pages.find(item => item.pageId === pageId);
@@ -181,5 +181,5 @@ void test('d2_227: the telegram change of the access key (decide, then act updat
   assert.deepEqual(journey.steps.map(step => `${step.kind}:${step.effect ?? ''}:${step.transitionRef ?? ''}`), ['locate::', 'decide::', 'act:update:']);
   const menu = JSON.parse(readFileSync(new URL('pool/l2/web/menu.json', l4), 'utf8')) as PoolMenuFile;
   const withRecords: PoolMenuFile = { ...menu, meta: { ...menu.meta, records: menu.meta.records ?? {} } };
-  assert.doesNotThrow(() => buildP2NeedsFile({ menu: withRecords, sources, grants: parseP2Grants(access), processes: parseP2Processes(read('workflows.defs.ts')), now: AT }));
+  assert.doesNotThrow(() => buildP2NeedsFile({ menu: withRecords, sources, grants: parseP2Grants(access), processes: readP2Processes(read('workflows.defs.ts')), now: AT }));
 });

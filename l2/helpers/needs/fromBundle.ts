@@ -1,6 +1,6 @@
 /// <mls fileReference="_102020_/l2/helpers/needs/fromBundle.ts" enhancement="_blank"/>
 
-import { parseP2Grants, parseP2Processes } from '/_102020_/l2/agentPlannerL2/steps/menu20/contracts.js';
+import { parseP2Grants, readP2Processes } from '/_102020_/l2/agentPlannerL2/steps/menu20/contracts.js';
 import { parseP2L4Sources } from '/_102020_/l2/agentPlannerL2/steps/workspaces20/contracts.js';
 import type { D2InputArtifacts, D2InputProblem } from '/_102020_/l2/helpers/defsInput/contracts.js';
 import type { D2CallConnection } from '/_102020_/l2/helpers/defsInput/writeCalls.js';
@@ -41,7 +41,7 @@ export function d2ArtifactsWithCurrentNeeds(artifacts: D2InputArtifacts): { arti
     menu: artifacts.menu as PoolMenuFile,
     sources,
     grants: parseP2Grants(artifacts.access),
-    processes: parseP2Processes(artifacts.workflows),
+    processes: readP2Processes(artifacts.workflows),
     connections,
     now: generatedAt ? new Date(generatedAt) : new Date(0),
   });

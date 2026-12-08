@@ -22,6 +22,8 @@ const ALLOWED_102035 = new Set([
   '/_102035_/l2/solution/poolPlan.js',
   // d2_161: the Lucide name list the menu20 checks icons against; data only, it imports nothing.
   '/_102035_/l2/solution/lucideIcons.js',
+  // d2_311: the one reader of workflows.defs.ts. Pure, no node: and no fs.
+  '/_102035_/l2/solution/workflowTasks.js',
 ]);
 
 type Offence = { file: string; reason: string };

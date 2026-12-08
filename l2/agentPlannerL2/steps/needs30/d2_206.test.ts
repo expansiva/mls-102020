@@ -14,7 +14,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { parseNs4ClassicDefsSource } from '/_102035_/l2/solution/helpers/ns4ClassicDefs.js';
-import { parseP2Grants, parseP2Processes } from '/_102020_/l2/agentPlannerL2/steps/menu20/contracts.js';
+import { parseP2Grants, readP2Processes } from '/_102020_/l2/agentPlannerL2/steps/menu20/contracts.js';
 import { parseP2L4Sources } from '/_102020_/l2/agentPlannerL2/steps/workspaces20/contracts.js';
 import { buildP2NeedsFile } from '/_102020_/l2/agentPlannerL2/steps/needs30/contracts.js';
 import { planP1Backend, parseP1Entity, parseP1Needs } from '/_102021_/l2/agentPlannerL1/steps/plan20/contracts.js';
@@ -48,7 +48,7 @@ function loadModule(root: string) {
     ontologyEntities: names('ontology').map(name => defs(path.join(root, 'ontology', name))),
   });
   const menu = JSON.parse(readFileSync(path.join(root, 'pool/l2/web/menu.json'), 'utf8')) as PoolMenuFile;
-  const processes = parseP2Processes(defs(path.join(root, 'workflows.defs.ts')));
+  const processes = readP2Processes(defs(path.join(root, 'workflows.defs.ts')));
   const grants = parseP2Grants(access);
   return { sources, menu, processes, grants, access };
 }

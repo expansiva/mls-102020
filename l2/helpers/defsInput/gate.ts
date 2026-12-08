@@ -13,6 +13,7 @@ import {
   type D2SelectedPage,
 } from '/_102020_/l2/helpers/defsInput/contracts.js';
 import { NS5_INTEGRATION_SCHEMA_VERSIONS } from '/_102035_/l2/solution/types.js';
+import { readNs5WorkflowTasks } from '/_102035_/l2/solution/workflowTasks.js';
 import type {
   PoolBackendEndpoint,
   PoolBackendFile,
@@ -35,7 +36,6 @@ const SUPPORTED = {
   journey: '2026-09-10-ns5-journey-v1',
   ontology: '2026-09-17-ns5-ontology-v3.1',
   rules: '2026-09-16-ns5-rules-v2',
-  workflows: '2026-09-17-ns5-workflows-v3',
   access: '2026-09-12-ns5-access-v3',
   integration: NS5_INTEGRATION_SCHEMA_VERSIONS,
   menu: '2026-09-20-p2-menu-v2.2',
@@ -79,7 +79,7 @@ export async function buildD2InputSnapshot(
   checkVersion(state, journeyIndex, SUPPORTED.journey, 'l4/journeys/index.defs.ts');
   checkVersion(state, ontologyIndex, SUPPORTED.ontology, 'l4/ontology/index.defs.ts');
   checkVersion(state, rules, SUPPORTED.rules, 'l4/rules.defs.ts');
-  checkVersion(state, workflows, SUPPORTED.workflows, 'l4/workflows.defs.ts');
+  checkWorkflows(state, artifacts.workflows);
   checkVersion(state, access, SUPPORTED.access, 'l4/access.defs.ts');
   checkVersion(state, integration, SUPPORTED.integration, 'l4/integration.defs.ts');
   checkVersion(state, menu, SUPPORTED.menu, 'pool/l2/web/menu.json');
@@ -541,6 +541,14 @@ function validateDestinationCollisions(state: GateState, pages: D2SelectedPage[]
       if (ids.has(id)) error(state, 'DESTINATION_ID_COLLISION', 'input20', `duplicate destination id '${id}'`);
       ids.add(id);
     }
+  }
+}
+
+function checkWorkflows(state: GateState, value: unknown): void {
+  const read = readNs5WorkflowTasks(value);
+  if (read.ok) return;
+  for (const problem of read.problems) {
+    error(state, 'UNSUPPORTED_VERSION', 'l4/workflows.defs.ts', `${problem.path}: ${problem.message}`);
   }
 }
 

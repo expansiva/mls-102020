@@ -35,7 +35,7 @@ import {
   menuIconDropWarnings,
   normalizeMenuV2,
   parseP2Grants,
-  parseP2Processes,
+  readP2Processes,
   parsePreviousMenuTree,
   type MenuV2,
 } from '/_102020_/l2/agentPlannerL2/steps/menu20/contracts.js';
@@ -108,7 +108,7 @@ function readDefs(root: string, rel: string): unknown {
 function loadModuleSources(root: string, workflowsPath = path.join(root, 'workflows.defs.ts')): {
   sources: P2L4Sources;
   grants: ReturnType<typeof parseP2Grants>;
-  processes: ReturnType<typeof parseP2Processes>;
+  processes: ReturnType<typeof readP2Processes>;
 } {
   const journeyDir = path.join(root, 'journeys');
   const ontologyDir = path.join(root, 'ontology');
@@ -134,7 +134,7 @@ function loadModuleSources(root: string, workflowsPath = path.join(root, 'workfl
       ontologyEntities,
     }),
     grants: parseP2Grants(access),
-    processes: parseP2Processes(workflows),
+    processes: readP2Processes(workflows),
   };
 }
 

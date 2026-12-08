@@ -47,11 +47,11 @@ import {
   menuIconDropWarnings,
   normalizeMenuV2,
   parseP2Grants,
-  parseP2Processes,
+  readP2Processes,
   type MenuV2,
   type P2GrantView,
-  type P2ProcessView,
 } from '/_102020_/l2/agentPlannerL2/steps/menu20/contracts.js';
+import type { Ns5WorkflowTasksProcess, Ns5WorkflowTriggerView } from '/_102035_/l2/solution/workflowTasks.js';
 import {
   formatP2MenuGate,
   formatP2MenuWarnings,
@@ -80,9 +80,15 @@ export interface P2MenuExternalSystem {
 export interface P2MenuSources {
   sources: P2L4Sources;
   grants: P2GrantView[];
-  processes: P2ProcessView[];
+  processes: readonly Ns5WorkflowTasksProcess[];
   externalSystems: P2MenuExternalSystem[];
   sourcePrompt?: string;
+}
+
+function triggerLine(trigger: Ns5WorkflowTriggerView): string {
+  if (trigger.kind === 'manual') return `manual:${trigger.actorRef}`;
+  if (trigger.kind === 'scheduled') return `scheduled:${trigger.schedule}`;
+  return `event:${trigger.event}`;
 }
 
 export function composeP2SystemPrompt(skillText: string, stepPrompt: string): string {
@@ -113,12 +119,7 @@ export function buildP2MenuHumanPrompt(input: {
     return `- ${entity.entityId} (${flags.join(', ')})`;
   });
   const processLines = processes.map(process => {
-    const trigger = [
-      process.trigger.kind,
-      process.trigger.schedule,
-      process.trigger.event,
-      process.trigger.actorRef,
-    ].filter(Boolean).join(':');
+    const trigger = triggerLine(process.trigger);
     const tasks = process.tasks.map(task => `${task.taskId}:${task.kind}`).join(', ');
     return `- ${process.processId} trigger=${trigger}\n  stages: ${tasks || '(none)'}`;
   });
@@ -187,7 +188,7 @@ export async function loadP2MenuSources(moduleName: string): Promise<P2MenuSourc
   return {
     sources,
     grants: parseP2Grants(access),
-    processes: parseP2Processes(workflows),
+    processes: readP2Processes(workflows),
     externalSystems: (integration?.externalSystems ?? []).map(system => ({
       id: system.id,
       title: system.title,
