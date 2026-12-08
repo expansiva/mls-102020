@@ -14,6 +14,7 @@ import { readCurrentSource, readModulePageSources } from '/_102020_/l2/aura/agen
 import { addLanguageSystemPrompt } from '/_102020_/l2/agentMaterializeL2/helpers/addLanguageBlock.js';
 import { helpTranslateSteps } from '/_102020_/l2/agentMaterializeL2/helpers/helpTranslate.js';
 import { m4OwnedFile, type M4RunIdentity } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
+import { identityFromPageReference, recomposeAfterAddLanguage } from '/_102020_/l2/aura/agentManageLanguages/helpers/addLanguageFinalize.js';
 import { addAgentStep } from '/_102020_/l2/agentMaterializeL2/helpers/intents.js';
 import type { HelpFile } from '/_102020_/l2/agentMaterializeL2/steps/help65/text.js';
 import { helpInfo, loadM4Finalize } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
@@ -130,7 +131,9 @@ async function afterPromptStep(
         return menuHelpAfter(context, parentStep, step, hookSequential, queued, payload);
     }
     // The file comes from the step's own args; the model's echo is only a fallback.
-    intents = await processOutput(context, output.result.i18n, stepFileReference(step.prompt, payload));
+    const fileReference = stepFileReference(step.prompt, payload);
+    intents = await processOutput(context, output.result.i18n, fileReference);
+    const report = await joinAfterPage(context, step.prompt, fileReference);
 
     const updateStatus: mls.msg.AgentIntentUpdateStatus = {
         type: 'update-status',
@@ -140,7 +143,8 @@ async function afterPromptStep(
         taskId: context.task?.PK || '',
         parentStepId: parentStep.stepId,
         stepId: step.stepId,
-        status
+        status,
+        ...(report ? { traceMsg: report } : {}),
     };
 
     return [...intents, updateStatus];
@@ -199,7 +203,7 @@ async function readJsonStrict<T>(info: Ns5FileInfo, label: string): Promise<T | 
 }
 
 async function menuHelpFacts(identity: M4RunIdentity): Promise<MenuHelpFacts> {
-    const hasMaterializeReceipt = studioPagePort.exists(m4OwnedFile(identity, 'input20'));
+    const hasMaterializeReceipt = studioPagePort.exists(m4OwnedFile(identity, 'input'));
     const help = await readJsonStrict<HelpFile>(helpInfo(identity), 'help.json');
     if (!hasMaterializeReceipt) {
         return { hasMaterializeReceipt, list: null, navigation: null, help, userLanguage: '', productLanguages: [] };
@@ -333,13 +337,46 @@ async function menuHelpAfter(
         ];
     }
     if (decision.action === 'fail') {
+        await joinFinalize(context, identity, data.languages, true);
         return [statusIntent(context, parentStep, step, hookSequential, 'failed', decision.diagnostic)];
     }
     if (!context.isTest) {
         const info = data.kind === 'menu' ? navigationInfo(identity) : helpInfo(identity);
         await studioPagePort.writeJson(info, decision.file);
     }
-    return [statusIntent(context, parentStep, step, hookSequential, 'completed')];
+    const report = await joinFinalize(context, identity, data.languages, false);
+    return [statusIntent(context, parentStep, step, hookSequential, 'completed', report)];
+}
+
+async function joinAfterPage(context: mls.msg.ExecutionContext, raw: string | undefined, fileReference: string): Promise<string | undefined> {
+    let requested: string[] = [];
+    try {
+        const data = JSON.parse(raw ?? '') as { languages?: unknown };
+        if (Array.isArray(data.languages)) requested = data.languages.filter((item): item is string => typeof item === 'string');
+    } catch {
+        throw new Error(`[agentAddLanguage] page args are not valid JSON`);
+    }
+    const identity = identityFromPageReference(fileReference);
+    if (!identity) throw new Error(`[agentAddLanguage] cannot read project and module from ${fileReference}`);
+    return joinFinalize(context, identity, requested, false);
+}
+
+async function joinFinalize(
+    context: mls.msg.ExecutionContext,
+    identity: M4RunIdentity,
+    requested: readonly string[],
+    stepFailed: boolean,
+): Promise<string | undefined> {
+    if (context.isTest) return undefined;
+    const pages = await readModulePageSources(identity.project, identity.module);
+    const facts = await menuHelpFacts(identity);
+    const result = await recomposeAfterAddLanguage({
+        identity, requested, pages, stepFailed,
+        hasMaterializeReceipt: facts.hasMaterializeReceipt,
+        list: facts.list, navigation: facts.navigation, help: facts.help,
+        port: studioPagePort,
+    });
+    return result.report;
 }
 
 
