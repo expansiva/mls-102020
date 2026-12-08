@@ -44,3 +44,24 @@ void test('d2_314 a write route keeps the action role and a read route keeps the
   assert.deepEqual(save?.access.grants, ['manageItem']);
   assert.equal(save?.access.scope, 'own');
 });
+
+void test('d2_314 a marked access from another design throws and a literal access stays on every route', () => {
+  const page = d2BffAccess(design, need, grants);
+  const same = buildD2ContractFromBff({
+    module: 'alpha', pageId: 'rows', design, access: page, entities: {}, userLanguage: 'en',
+  });
+  const save = same.routes.find(route => route.route.endsWith('.save'));
+  assert.deepEqual(save?.access.actors, ['clerk']);
+
+  const cloned = structuredClone(design);
+  assert.throws(
+    () => buildD2ContractFromBff({ module: 'alpha', pageId: 'rows', design: cloned, access: page, entities: {}, userLanguage: 'en' }),
+    (error: Error) => error.message.includes('D2_BFF_WRITE_ACCESS_DESIGN_MISMATCH') && error.message.includes('rows') && error.message.includes('save'),
+  );
+
+  const literal = { actors: ['clerk', 'viewer'], grants: ['manageItem', 'seeItem', 'itemTotals'], scope: 'own' };
+  const open = buildD2ContractFromBff({
+    module: 'alpha', pageId: 'rows', design, access: literal, entities: {}, userLanguage: 'en',
+  });
+  assert.deepEqual(open.routes.map(route => route.access.actors), [['clerk', 'viewer'], ['clerk', 'viewer']]);
+});

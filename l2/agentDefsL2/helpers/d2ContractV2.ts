@@ -4,7 +4,7 @@ import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 import type { D2ContractV2Definition, D2ContractV2Projection, D2ContractV2Route } from '/_102020_/l2/helpers/contractV2/types.js';
 import { parseD2WriteKey } from '/_102020_/l2/helpers/defsInput/writeKey.js';
 import type { D2FieldOrigin } from '/_102020_/l2/agentDefsL2/helpers/d2FieldOrigins.js';
-import { d2BffTypeRoot, d2BffWriteAccess, parseD2BffType, type D2BffDesign, type D2BffEndpoint, type D2BffJsdoc, type D2BffLeaf } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
+import { d2BffMarkedWriteAccess, d2BffTypeRoot, parseD2BffType, type D2BffAccess, type D2BffDesign, type D2BffEndpoint, type D2BffJsdoc, type D2BffLeaf } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
 
 export type { D2ContractV2Definition, D2ContractV2Projection, D2ContractV2Route } from '/_102020_/l2/helpers/contractV2/types.js';
 
@@ -20,7 +20,7 @@ export function buildD2ContractFromBff(input: {
   module: string;
   pageId: string;
   design: D2BffDesign;
-  access: { actors: string[]; grants: string[]; scope: string };
+  access: D2BffAccess;
   entities: Record<string, Ns5OntologyAnyEntity>;
   userLanguage: string;
   fieldOrigins?: readonly D2ContractFieldOrigin[];
@@ -43,7 +43,7 @@ export function buildD2ContractFromBff(input: {
     output: inline(endpoint.output, entities, true),
     meta: { output: {}, lists: {}, params: {} },
     rules: endpoint.rules,
-    access: (endpoint.kind === 'cmd' && endpoint.writes ? d2BffWriteAccess(design, endpoint.id) : undefined) ?? input.access,
+    access: (endpoint.kind === 'cmd' && endpoint.writes ? d2BffMarkedWriteAccess(input.access, design, endpoint.id, input.pageId) : undefined) ?? input.access,
     jsdoc: jsdocOf(endpoint, labels, keys, input.fieldOrigins),
   }));
   return { module: input.module, pageId: input.pageId, projections, routes };

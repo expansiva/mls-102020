@@ -1084,9 +1084,24 @@ export interface D2BffAccess { actors: string[]; grants: string[]; scope: string
 /** Per-command access recorded by `d2BffAccess` on the design the contracts later render. */
 const writeAccessByDesign = new WeakMap<D2BffDesign, Map<string, D2BffAccess>>();
 
+/** The access object `d2BffAccess` returned, tied to the design that produced it (d2_314 s3c). A hand-built access has no mark. */
+const writeAccessByReturned = new WeakMap<D2BffAccess, { design: D2BffDesign; byEndpoint: Map<string, D2BffAccess> }>();
+
 /** Access of one command, when the needs write it fulfills names its actors. Absent keeps the page access. */
 export function d2BffWriteAccess(design: D2BffDesign, endpointId: string): D2BffAccess | undefined {
   return writeAccessByDesign.get(design)?.get(endpointId);
+}
+
+/**
+ * Write-route access when `access` is the object `d2BffAccess` returned for `design`.
+ * A literal access (no mark) returns undefined, and the caller keeps it on every route.
+ * A marked access from another design throws: falling back to the page would reopen the write.
+ */
+export function d2BffMarkedWriteAccess(access: D2BffAccess, design: D2BffDesign, endpointId: string, pageId: string): D2BffAccess | undefined {
+  const mark = writeAccessByReturned.get(access);
+  if (!mark) return undefined;
+  if (mark.design !== design) throw new Error(`D2_BFF_WRITE_ACCESS_DESIGN_MISMATCH: page ${pageId} route ${endpointId}`);
+  return mark.byEndpoint.get(endpointId);
 }
 
 /**
@@ -1110,6 +1125,7 @@ export function d2BffAccess(design: D2BffDesign, need: D2NeedPage, grants: reado
     byEndpoint.set(endpoint.id, { ...accessOf(write.actors, onEntity, need), actors: write.actors });
   }
   writeAccessByDesign.set(design, byEndpoint);
+  writeAccessByReturned.set(page, { design, byEndpoint });
   return page;
 }
 
