@@ -222,9 +222,30 @@ export async function help65DataHash(input: HelpModelInput): Promise<string> {
   }));
 }
 
-/** The model is not called when the receipt already holds this dataHash. */
-export function help65SkipsCall(receiptDataHash: string | undefined, dataHash: string): boolean {
-  return !!receiptDataHash && receiptDataHash === dataHash;
+/** Same facts as `help65DataHash`, without `languages`. A language-only change keeps this hash. */
+export async function help65FactsHash(input: HelpModelInput): Promise<string> {
+  const promptHash = await sha256Text(input.promptText);
+  return sha256Text(stableJson({
+    moduleTitle: input.moduleTitle,
+    pages: input.pages,
+    steps: input.steps,
+    promptHash,
+  }));
+}
+
+/**
+ * Skip the model when today's `dataHash` matches.
+ * A receipt that also stores `dataHashWithoutLanguages` skips a language-only change when `help.json`
+ * already has every requested language. A receipt without that field keeps today's decision.
+ */
+export function help65SkipsCall(
+  receiptDataHash: string | undefined,
+  dataHash: string,
+  translated?: { receiptFactsHash?: string; factsHash: string; helpHasLanguages: boolean },
+): boolean {
+  if (!!receiptDataHash && receiptDataHash === dataHash) return true;
+  if (!translated?.receiptFactsHash) return false;
+  return translated.receiptFactsHash === translated.factsHash && translated.helpHasLanguages;
 }
 
 export function helpPageFacts(menu: unknown, pageIds: readonly string[]): HelpPageFacts[] {

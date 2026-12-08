@@ -10,9 +10,9 @@ import { addAgentStep, agentResult, updateAgentStatus } from '/_102020_/l2/agent
 import { m4DefsInfo, studioInputPort } from '/_102020_/l2/agentMaterializeL2/steps/input20/io.js';
 import { studioPagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
 import { helpInfo, m4ModuleLanguages, menuInfo, moduleDefsInfo } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
-import { collectExplainSteps, help65DataHash, help65SkipsCall, helpPageFacts, linkExplainSteps, type HelpJourney, type HelpJourneyStep, type HelpModelInput, type HelpPlan } from '/_102020_/l2/agentMaterializeL2/steps/help65/plan.js';
+import { collectExplainSteps, help65DataHash, help65FactsHash, help65SkipsCall, helpPageFacts, linkExplainSteps, type HelpJourney, type HelpJourneyStep, type HelpModelInput, type HelpPlan } from '/_102020_/l2/agentMaterializeL2/steps/help65/plan.js';
 import {
-  HELP_TOOL, gateHelp, help65AfterGate, help65Failure, help65HumanPrompt, help65RepairHuman, help65Usage, helpFactsFromDefs, help65AttemptRecord, helpFileFromAnswer, helpToolSchema, parseHelpTool, type HelpFile,
+  HELP_TOOL, gateHelp, help65AfterGate, help65Failure, help65HumanPrompt, help65RepairHuman, help65Usage, helpFactsFromDefs, help65AttemptRecord, helpFileCoversLanguages, helpFileFromAnswer, helpToolSchema, parseHelpTool, type HelpFile,
 } from '/_102020_/l2/agentMaterializeL2/steps/help65/text.js';
 
 const promptInfo: Ns5FileInfo = { project: 102020, level: 2, folder: 'agentMaterializeL2/steps/help65', shortName: 'prompt', extension: '.md' };
@@ -158,8 +158,14 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
     const input = await modelInput(identity, plan, promptText);
     if (!input.languages.length) throw new Error('HELP_NO_LANGUAGES: module.defs.ts has no productLanguages.');
     const dataHash = await help65DataHash(input);
-    const receipt = await studioPagePort.readJson<{ dataHash?: string }>(m4OwnedFile(identity, 'help65'));
-    if (!repair && help65SkipsCall(receipt?.dataHash, dataHash)) {
+    const factsHash = await help65FactsHash(input);
+    const receipt = await studioPagePort.readJson<{ dataHash?: string; dataHashWithoutLanguages?: string }>(m4OwnedFile(identity, 'help65'));
+    const help = studioPagePort.exists(helpInfo(identity)) ? await studioPagePort.readJson<HelpFile>(helpInfo(identity)) : null;
+    if (!repair && help65SkipsCall(receipt?.dataHash, dataHash, {
+      receiptFactsHash: receipt?.dataHashWithoutLanguages,
+      factsHash,
+      helpHasLanguages: helpFileCoversLanguages(help, input.languages, plan.pages),
+    })) {
       await markM4Step(identity, 'help65', { status: 'approved' });
       const report = 'Help reused. No call and no rewrite.';
       return [
@@ -212,6 +218,7 @@ async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCon
       schemaVersion: file.schemaVersion,
       ...identity,
       dataHash: await help65DataHash(input),
+      dataHashWithoutLanguages: await help65FactsHash(input),
       cost: spent.cost,
       tokens: spent.tokens,
       ...(previous ? { previous: previous.pages ?? previous } : {}),

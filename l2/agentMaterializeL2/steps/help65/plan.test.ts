@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { help65DataHash, help65SkipsCall, HELP_STEP_NO_PAGE, linkExplainSteps, type HelpJourney, type HelpModelInput } from '/_102020_/l2/agentMaterializeL2/steps/help65/plan.js';
+import { help65DataHash, help65FactsHash, help65SkipsCall, HELP_STEP_NO_PAGE, linkExplainSteps, type HelpJourney, type HelpModelInput } from '/_102020_/l2/agentMaterializeL2/steps/help65/plan.js';
 
 const step = (stepId: string, kind: string, entity: string) => ({ stepId, kind, entity, title: stepId, description: `intent ${stepId}` });
 
@@ -107,4 +107,26 @@ test('the dataHash is stable and changes when the model input changes', async ()
   assert.equal(help65SkipsCall(first, first), true);
   assert.equal(help65SkipsCall(undefined, first), false);
   assert.equal(help65SkipsCall(first, `${first}x`), false);
+});
+
+test('a language-only change reuses help when the file already has the languages; a changed fact or an old receipt does not', async () => {
+  const plan = linkExplainSteps([mixed], menu());
+  const input: HelpModelInput = {
+    moduleTitle: 'Orders',
+    languages: ['en'],
+    pages: [{ pageId: 'pageA', label: 'Page A', intent: '', sections: [], organisms: [], actions: [], fields: [] }],
+    steps: plan.pages[0].steps,
+    promptText: 'prompt v1',
+  };
+  const withEs: HelpModelInput = { ...input, languages: ['en', 'es'] };
+  const facts = await help65FactsHash(input);
+  assert.equal(facts, await help65FactsHash(withEs));
+  assert.notEqual(await help65DataHash(input), await help65DataHash(withEs));
+  const reuse = { receiptFactsHash: facts, factsHash: facts, helpHasLanguages: true };
+  assert.equal(help65SkipsCall(await help65DataHash(input), await help65DataHash(withEs), reuse), true);
+  const changed = { ...input, pages: input.pages.map(page => ({ ...page, intent: 'edited' })) };
+  assert.equal(help65SkipsCall('old', await help65DataHash(changed), { receiptFactsHash: facts, factsHash: await help65FactsHash(changed), helpHasLanguages: true }), false);
+  assert.equal(help65SkipsCall(await help65DataHash(input), await help65DataHash(withEs)), false);
+  assert.equal(help65SkipsCall(await help65DataHash(input), await help65DataHash(withEs), { ...reuse, helpHasLanguages: false }), false);
+  assert.equal(help65SkipsCall(await help65DataHash(input), await help65DataHash(input), { receiptFactsHash: 'other', factsHash: 'nope', helpHasLanguages: false }), true);
 });

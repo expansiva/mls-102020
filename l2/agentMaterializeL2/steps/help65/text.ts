@@ -22,6 +22,27 @@ export interface HelpFile {
   pages: Record<string, HelpStepText[]>;
 }
 
+/** Every linked step already has a non-empty title and text in each requested language. */
+export function helpFileCoversLanguages(
+  file: HelpFile | null | undefined,
+  languages: readonly string[],
+  linked: ReadonlyArray<{ pageId: string; steps: readonly { stepId: string }[] }>,
+): boolean {
+  if (!file?.pages || !languages.length || !linked.length) return false;
+  for (const page of linked) {
+    const steps = file.pages[page.pageId];
+    if (!steps) return false;
+    for (const link of page.steps) {
+      const step = steps.find(item => item.stepId === link.stepId);
+      if (!step) return false;
+      for (const language of languages) {
+        if (!step.title?.[language]?.trim() || !step.text?.[language]?.trim()) return false;
+      }
+    }
+  }
+  return true;
+}
+
 export interface HelpCallUsage { cost: number; tokens: number }
 
 /** `repair` on the first refusal, `fail` on the second. There is no third call. */
