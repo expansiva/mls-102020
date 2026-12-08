@@ -27,12 +27,17 @@ export interface D2SharedV2Definition {
   journeys: D2SharedV2Journey[];
   rules: string[];
   access: { actors: string[]; grants: string[] };
+  /**
+   * d2_330 (decisão 189, 08/12): whole state key → label, per product language.
+   * Absent when the page has no required leaf, required entry param, or selection.
+   */
+  requiredLabels?: Record<string, Record<string, string>>;
 }
 
 export interface D2SharedV2Issue { code: string; path: string; message: string }
 
 export function buildD2SharedV2(value: unknown): D2SharedV2Definition {
-  const root = exact(value, ['entry', 'requests', 'states', 'journeys', 'rules', 'access'], 'D2_SHARED_V2_KEYS');
+  const root = exact(value, ['entry', 'requests', 'states', 'journeys', 'rules', 'access'], 'D2_SHARED_V2_KEYS', ['requiredLabels']);
   const entryRow = exact(root.entry, ['params'], 'D2_SHARED_V2_ENTRY');
   const paramsRaw = object(entryRow.params, 'D2_SHARED_V2_PARAMS');
   const params: D2SharedV2Definition['entry']['params'] = {};
@@ -77,7 +82,12 @@ export function buildD2SharedV2(value: unknown): D2SharedV2Definition {
   if (!Array.isArray(root.rules) || !root.rules.every(item => typeof item === 'string')) throw new Error('D2_SHARED_V2_RULES');
   const access = exact(root.access, ['actors', 'grants'], 'D2_SHARED_V2_ACCESS');
   if (!Array.isArray(access.actors) || !Array.isArray(access.grants)) throw new Error('D2_SHARED_V2_ACCESS');
-  return { entry: { params }, requests, states, journeys, rules: root.rules as string[], access: { actors: access.actors as string[], grants: access.grants as string[] } };
+  const requiredLabels = 'requiredLabels' in root ? labelMap(root.requiredLabels) : undefined;
+  return {
+    entry: { params }, requests, states, journeys, rules: root.rules as string[],
+    access: { actors: access.actors as string[], grants: access.grants as string[] },
+    ...(requiredLabels ? { requiredLabels } : {}),
+  };
 }
 
 export function d2SharedV2Path(location: D2SharedV2Location): string {
@@ -101,9 +111,29 @@ function object(value: unknown, code: string): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(code);
   return value as Record<string, unknown>;
 }
-function exact(value: unknown, allowed: readonly string[], code: string): Record<string, unknown> {
+function exact(value: unknown, allowed: readonly string[], code: string, optional: readonly string[] = []): Record<string, unknown> {
   const row = object(value, code);
-  for (const key of Object.keys(row)) if (!allowed.includes(key)) throw new Error(`${code}: forbidden field ${key}`);
+  const known = [...allowed, ...optional];
+  for (const key of Object.keys(row)) if (!known.includes(key)) throw new Error(`${code}: forbidden field ${key}`);
   for (const key of allowed) if (!(key in row)) throw new Error(`${code}: missing field ${key}`);
   return row;
+}
+
+/** Non-empty language → non-empty key → non-empty label. An empty map is refused, same as an empty `refreshes`. */
+function labelMap(value: unknown): Record<string, Record<string, string>> {
+  const languages = object(value, 'D2_SHARED_V2_REQUIRED_LABELS');
+  const out: Record<string, Record<string, string>> = {};
+  for (const [language, raw] of Object.entries(languages)) {
+    if (!language) throw new Error('D2_SHARED_V2_REQUIRED_LABELS');
+    const labels = object(raw, `D2_SHARED_V2_REQUIRED_LABELS: ${language}`);
+    const one: Record<string, string> = {};
+    for (const [key, label] of Object.entries(labels)) {
+      if (!key || typeof label !== 'string' || !label) throw new Error(`D2_SHARED_V2_REQUIRED_LABELS: ${language}`);
+      one[key] = label;
+    }
+    if (Object.keys(one).length === 0) throw new Error(`D2_SHARED_V2_REQUIRED_LABELS: ${language}`);
+    out[language] = one;
+  }
+  if (Object.keys(out).length === 0) throw new Error('D2_SHARED_V2_REQUIRED_LABELS');
+  return out;
 }

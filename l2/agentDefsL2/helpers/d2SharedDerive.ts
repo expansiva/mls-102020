@@ -1,6 +1,7 @@
 /// <mls fileReference="_102020_/l2/agentDefsL2/helpers/d2SharedDerive.ts" enhancement="_blank"/>
 
 import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
+import mdm from '/_102034_/l4/ontology/mdm.defs.js';
 import type { D2Page11Definition, D2Page11Device } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
 import type { D2Page11Needs } from '/_102020_/l2/agentDefsL2/helpers/page11Needs.js';
 import { d2BffTypeRoot, parseD2BffType, type D2BffDesign, type D2BffEndpoint, type D2BffLeaf, type D2Menu, type D2NeedPage } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
@@ -24,6 +25,11 @@ export interface D2SharedDeriveInput {
   entities: Record<string, Ns5OntologyAnyEntity>;
   /** The other selected pages, for the navigations that open this one with an id. */
   siblings: Array<{ pageId: string; page11: D2Page11Definition; drafts: D2Page11Needs[] }>;
+  /**
+   * d2_330: module id, its product languages, and the module language (`userLanguage`).
+   * Absent on callers that only check other facts: then `requiredLabels` is omitted.
+   */
+  labels?: { module: string; languages: readonly string[]; language: string };
 }
 
 const camel = (value: string): string => (value ? value[0].toLowerCase() + value.slice(1) : value);
@@ -107,6 +113,7 @@ export function deriveD2Shared(input: D2SharedDeriveInput): D2SharedV2Definition
     }
   }
 
+  const requiredLabels = requiredLabelMap(input, params);
   return {
     entry: { params },
     requests,
@@ -114,6 +121,7 @@ export function deriveD2Shared(input: D2SharedDeriveInput): D2SharedV2Definition
     journeys: design.bindings.journeys.map(row => ({ step: row.step, organisms: row.organisms, ...(row.continuesIn ? { continuesIn: row.continuesIn } : {}) })),
     rules,
     access: input.access,
+    ...(requiredLabels ? { requiredLabels } : {}),
   };
 }
 
@@ -275,7 +283,113 @@ function onLoadRefreshesForWrite(design: D2BffDesign, organisms: Map<string, Org
   return added;
 }
 
-/** Names that require an entry param: the leaf name, and `<entity>Id` when a required onLoad leaf originates at `<Entity>.id` (d2_319). Name match stays. */
+const PLATFORM_LABEL_IDS = new Set(['name', 'docType', 'docId', 'countryCode']);
+
+interface Titled { title?: string; titles?: Readonly<Record<string, string>> }
+
+/** `titles[language]`, else the module language, else `title`, else the id (d2_330). */
+function phrase(source: Titled | undefined, id: string, language: string, moduleLanguage: string): string {
+  const own = source?.titles?.[language];
+  if (own) return own;
+  return source?.titles?.[moduleLanguage] ?? source?.title ?? id;
+}
+
+function fieldNode(entities: Record<string, Ns5OntologyAnyEntity>, path: string): Titled | undefined {
+  let fields = (entities[path.split('.')[0]] as { record?: { fields?: Record<string, Titled & { fields?: Record<string, Titled> }> } } | undefined)?.record?.fields;
+  let field: (Titled & { fields?: Record<string, Titled> }) | undefined;
+  for (const part of path.split('.').slice(1)) {
+    field = fields?.[part];
+    if (!field) return undefined;
+    fields = field.fields;
+  }
+  return field;
+}
+
+/** Platform identification fields titled per language (rt370). Missing titles: the key stays out of the map. */
+function platformNode(id: string): Titled | null {
+  const field = mdm.groups.identification.fields[id as keyof typeof mdm.groups.identification.fields] as Titled | undefined;
+  if (!field?.titles && !field?.title) return null;
+  return field ?? null;
+}
+
+function labelForPath(entities: Record<string, Ns5OntologyAnyEntity>, path: string, language: string, moduleLanguage: string): string | null {
+  const id = path.split('.').pop() ?? '';
+  if (!id) return null;
+  if (PLATFORM_LABEL_IDS.has(id)) {
+    const platform = platformNode(id);
+    if (!platform) return null;
+    return phrase(platform, id, language, moduleLanguage);
+  }
+  return phrase(fieldNode(entities, path), id, language, moduleLanguage);
+}
+
+/** First field origin whose leaf name is this entry param. */
+function paramOriginPath(design: D2BffDesign, name: string): string {
+  for (const item of design.endpoints) {
+    for (const leaf of item.input) {
+      if (leaf.name.split('.').pop() !== name || leaf.origin?.kind !== 'field') continue;
+      const path = leaf.origin.paths[0];
+      if (path) return path;
+    }
+  }
+  return '';
+}
+
+/**
+ * d2_330: keys the shared publishes when it follows the mold.
+ * A required command leaf is `<command>Draft.<leaf>`. A required entry param is its own name.
+ * A selection is `selected<Entity>`, titled by the entity the selection resolves, not by the organism.
+ * A draft path the model invented, and a state that is not one of these, is left out.
+ */
+type LabelSlot = { kind: 'path'; path: string } | { kind: 'id'; id: string } | { kind: 'entity'; entity: string };
+
+function requiredLabelMap(input: D2SharedDeriveInput, params: D2SharedV2Definition['entry']['params']): D2SharedV2Definition['requiredLabels'] {
+  const where = input.labels;
+  if (!where?.module || where.languages.length === 0) return undefined;
+  const rows = new Map<string, LabelSlot>();
+  const note = (member: string, slot: LabelSlot): void => {
+    const key = `ui.${where.module}.${input.pageId}.${member}`;
+    if (!rows.has(key)) rows.set(key, slot);
+  };
+  for (const item of input.design.endpoints) {
+    if (item.kind !== 'cmd') continue;
+    for (const leaf of item.input) {
+      if (leaf.optional === true) continue;
+      const path = leaf.origin?.kind === 'field' ? leaf.origin.paths[0] ?? '' : '';
+      note(`${item.id}Draft.${leaf.name}`, path ? { kind: 'path', path } : { kind: 'id', id: leaf.name.split('.').pop() ?? leaf.name });
+    }
+  }
+  for (const [name, param] of Object.entries(params)) {
+    if (!param.required) continue;
+    const path = paramOriginPath(input.design, name);
+    note(name, path ? { kind: 'path', path } : { kind: 'id', id: name });
+  }
+  const seenEntity = new Set<string>();
+  for (const row of input.design.bindings.selections) {
+    const entity = selectionEntity(row.via, input.design);
+    if (!entity || seenEntity.has(entity)) continue;
+    seenEntity.add(entity);
+    note(`selected${entity}`, { kind: 'entity', entity });
+  }
+  if (rows.size === 0) return undefined;
+  const requiredLabels: NonNullable<D2SharedV2Definition['requiredLabels']> = {};
+  for (const language of [...new Set(where.languages)]) {
+    const labels: Record<string, string> = {};
+    for (const key of [...rows.keys()].sort()) {
+      const text = labelText(input.entities, rows.get(key)!, language, where.language);
+      if (text) labels[key] = text;
+    }
+    if (Object.keys(labels).length > 0) requiredLabels[language] = labels;
+  }
+  return Object.keys(requiredLabels).length > 0 ? requiredLabels : undefined;
+}
+
+function labelText(entities: Record<string, Ns5OntologyAnyEntity>, slot: LabelSlot, language: string, moduleLanguage: string): string | null {
+  if (slot.kind === 'entity') return phrase(entities[slot.entity] as Titled | undefined, slot.entity, language, moduleLanguage);
+  if (slot.kind === 'path') return labelForPath(entities, slot.path, language, moduleLanguage);
+  return slot.id;
+}
+
 function onLoadRequiredNames(design: D2BffDesign): Set<string> {
   const names = new Set<string>();
   for (const item of design.endpoints) {

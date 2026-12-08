@@ -135,6 +135,9 @@ export function d2SharedPageFrom(input: {
   entities: Record<string, Ns5OntologyAnyEntity>;
   design: D2SharedDeriveInput['design'];
   siblings: D2SharedDeriveInput['siblings'];
+  /** d2_330: product languages of the module. Absent: the shared omits `requiredLabels`. */
+  productLanguages?: readonly string[];
+  userLanguage?: string;
 }): D2SharedPage {
   const page11: Record<D2Page11Device, D2Page11Definition> = { desktop: parseD2Page11Definition(input.page11Text.desktop).definition, mobile: parseD2Page11Definition(input.page11Text.mobile).definition };
   const drafts: Record<D2Page11Device, D2Page11Needs> = { desktop: buildD2Page11Needs(input.drafts.desktop), mobile: buildD2Page11Needs(input.drafts.mobile) };
@@ -145,6 +148,7 @@ export function d2SharedPageFrom(input: {
     derive: {
       pageId: input.pageId, page11, drafts, need: input.need, menu: input.menu, design: input.design,
       access: { actors: access.actors, grants: access.grants }, entities: input.entities, siblings: input.siblings,
+      ...(input.productLanguages?.length ? { labels: { module: input.identity.module, languages: input.productLanguages, language: input.userLanguage || input.productLanguages[0] } } : {}),
     },
   };
 }
@@ -171,6 +175,7 @@ export async function productionSharedPort(identity: D2RunIdentity): Promise<D2S
     upstreamRefusal: async pageId => (await readD2BffRefusal(identity, pageId))?.diagnostic ?? null,
     load: async pageId => {
       const entities = bundle.artifacts.entities as Record<string, Ns5OntologyAnyEntity>;
+      const moduleArtifact = bundle.artifacts.module as { productLanguages?: string[]; userLanguage?: string } | null;
       const design = await readUsableD2Bff(identity, pageId, bundle.artifacts, entities);
       if (!design) throw new Error(`D2_SHARED_BFF_MISSING: ${pageId} has no approved BFF design; bff55 runs first.`);
       const need = (bundle.artifacts.needs as { pages: D2NeedPage[] }).pages.find(item => item.pageId === pageId);
@@ -184,6 +189,7 @@ export async function productionSharedPort(identity: D2RunIdentity): Promise<D2S
       return d2SharedPageFrom({
         identity, inputHash: snapshot.snapshotHash, pageId, page11Text: own.texts, drafts: own.drafts, need, menu: bundle.artifacts.menu as D2Menu,
         grants: (bundle.artifacts.access as { grants?: D2Grant[] } | null)?.grants ?? [], entities, design, siblings,
+        productLanguages: moduleArtifact?.productLanguages, userLanguage: moduleArtifact?.userLanguage,
       });
     },
     readExisting: async pageId => {

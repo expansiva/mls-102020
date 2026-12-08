@@ -56,6 +56,17 @@ test('refreshes is refused off a query, on a query id, or as an empty list', () 
   assert.throws(() => buildD2SharedV2(empty), /D2_SHARED_V2_REQUEST_REFRESHES: abrir/);
 });
 
+test('requiredLabels round-trips and an empty map is refused', () => {
+  const withLabels: D2SharedV2Definition = {
+    ...shared,
+    requiredLabels: { 'pt-BR': { 'ui.modulo.pagina.criarContratoDraft.cliente': 'Cliente' } },
+  };
+  assert.deepEqual(parseD2SharedV2(renderD2SharedV2(location, withLabels)).definition, withLabels);
+  assert.equal('requiredLabels' in parseD2SharedV2(renderD2SharedV2(location, shared)).definition, false);
+  assert.throws(() => buildD2SharedV2({ ...shared, requiredLabels: {} }), /D2_SHARED_V2_REQUIRED_LABELS/);
+  assert.throws(() => buildD2SharedV2({ ...shared, requiredLabels: { 'pt-BR': {} } }), /D2_SHARED_V2_REQUIRED_LABELS: pt-BR/);
+});
+
 test('param without required is refused', () => {
   const { required: _required, ...param } = shared.entry.params.filtro;
   const value = { ...shared, entry: { params: { filtro: param } } };
