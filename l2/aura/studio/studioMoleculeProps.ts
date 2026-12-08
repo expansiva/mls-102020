@@ -7,15 +7,13 @@
 // That split is what keeps the floating and the docked panel from answering the same click two ways.
 //
 // TWO SOURCES, NO HEURISTIC
-// What is editable — and how — comes from the group's hand-written `configuration.ts` (filtered by the
-// tag's `only`). The molecule's own class confirms it at runtime (`elementProperties`): an entry the
-// registered class does not declare is hidden, unless it is a `data-*`, which is read with
-// `getAttribute` and is never a Lit property.
+// What is editable — and how — comes from the group's hand-written `configuration.ts`, which never
+// names a molecule. The molecule's own class decides the rest at runtime: an entry the registered
+// class does not declare (`elementProperties`) is hidden, unless it is a `data-*`, which is read with
+// `getAttribute` and is never a Lit property; and the default shown is the one the class starts with
+// (`withMoleculeDefaults`, applied by the editor).
 
-import {
-  configurationFor,
-  type IMoleculeConfigProp,
-} from '/_102020_/l2/aura/molecules/shared/configuration.js';
+import type { IMoleculeConfigProp } from '/_102020_/l2/aura/molecules/shared/configuration.js';
 import { readAttributes, type IOpenTagAttribute } from '/_102020_/l2/aura/studio/studioClassEdit.js';
 import type { IMessageRef } from '/_102020_/l2/aura/studio/studioMessages.js';
 
@@ -139,17 +137,21 @@ export function declaredAttributes(
  * declare is dropped (a molecule loaded from another version), and one it reads under ANOTHER
  * attribute is written under the molecule's: the `ml-enter-text` declares `inputType` with no
  * `attribute`, so it reads `inputtype` while its group says `input-type` — writing the group's name
- * there would change nothing on screen. A `data-*` is not a Lit property and passes as it is.
+ * there would change nothing on screen. A `data-*` is not a Lit property, so `elementProperties`
+ * cannot confirm it: it holds only when the class lists it in `static dataAttributes` (`dataAttributes`,
+ * from `dataAttributesOf`).
  *
  * `declared` null means the tag is not defined yet: the configuration is trusted as it is.
  */
 export function reconcileWithRuntime(
   configuration: readonly IMoleculeConfigProp[],
   declared: ReadonlyMap<string, string | false> | null,
+  dataAttributes: readonly string[] = [],
 ): IMoleculeConfigProp[] {
   if (!declared) return [...configuration];
+  const reads = new Set(dataAttributes.map((name) => name.toLowerCase()));
   return configuration.flatMap((prop): IMoleculeConfigProp[] => {
-    if (prop.property.startsWith('data-')) return [prop];
+    if (prop.property.startsWith('data-')) return reads.has(prop.property.toLowerCase()) ? [prop] : [];
     const runtime = declared.get(prop.property);
     if (runtime === undefined || runtime === false) return [];
     if (runtime.toLowerCase() === propAttribute(prop).toLowerCase()) return [prop];
@@ -172,8 +174,8 @@ export function moleculePropsSchema(input: {
   configuration: readonly IMoleculeConfigProp[];
   attributes: readonly IOpenTagAttribute[];
 }): IMoleculePropRow[] {
-  const { tag, configuration, attributes } = input;
-  return configurationFor(tag, configuration)
+  const { configuration, attributes } = input;
+  return configuration
     .map((prop) => {
       const found = findPropAttribute(attributes, prop);
       const row: IMoleculePropRow = {

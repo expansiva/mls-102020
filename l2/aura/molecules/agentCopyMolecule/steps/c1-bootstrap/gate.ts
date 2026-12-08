@@ -33,6 +33,10 @@ export interface CBootstrapInputs {
   refsFound: number;          // complete references parsed from the mention
   probes: CItemProbe[];       // one per item, after reading the origin
   context: CopyContext | null;
+  // Direct rename (object form `rename`, spec.md "Renomear direto"); '' / undefined = keep the name.
+  rename?: string;
+  // Whether a file of the NEW name already exists in the destination group.
+  renameCollides?: boolean;
 }
 
 export function runBootstrapGate(inputs: CBootstrapInputs): CGateIssue[] {
@@ -113,6 +117,25 @@ export function runBootstrapGate(inputs: CBootstrapInputs): CGateIssue[] {
     if (!item.origin.ref) issues.push({ code: 'copied_from', message: 'item sem referência de origem para o copiedFrom' });
     if (item.origin.chain.isShell && !item.origin.chain.parentRef) {
       issues.push({ code: 'parent_ref', message: `${item.origin.ref}: casca sem referência do pai no contexto` });
+    }
+  }
+
+  // Direct rename: one molecule, a valid name, a different one, and a free one. The caller chose the
+  // name, so a collision fails here instead of opening the checkpoint: the caller asks for another.
+  const rename = (inputs.rename || '').trim();
+  if (rename) {
+    if (ctx.mode !== 'single' || ctx.items.length !== 1) {
+      issues.push({ code: 'rename_mode', message: 'renomear direto existe apenas ao copiar uma molécula — em lote, rode item a item' });
+    } else {
+      if (!/^ml-[a-z0-9]+(-[a-z0-9]+)*$/.test(rename)) {
+        issues.push({ code: 'rename_format', message: `nome inválido '${rename}' — use kebab-case começando com 'ml-'` });
+      }
+      if (rename === ctx.items[0].origin.shortName) {
+        issues.push({ code: 'rename_same', message: 'o novo nome é igual ao da origem — para copiar com o mesmo nome, não informe rename' });
+      }
+      if (inputs.renameCollides) {
+        issues.push({ code: 'rename_collision', message: `'${rename}' já existe no grupo do projeto atual — escolha outro nome` });
+      }
     }
   }
 

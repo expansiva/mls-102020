@@ -1,7 +1,12 @@
 /// <mls fileReference="_102020_/l2/aura/molecules/shared/widgetDecisionClarification.less" enhancement="enhancementStyle"/>
 
+// Colours are the role tokens of the Collab design system as CSS custom properties (the same ones the task card
+// reads in the Detail tab). The design system switches them for dark mode; each var carries the light value as a
+// fallback. Less theme variables (@...) would not do: they are fixed at compile time, light only.
+
 widget-decision-clarification-102020 {
   display: block;
+  color: var(--text-default, #403f3f);
 
   .dc {
     display: flex;
@@ -14,11 +19,12 @@ widget-decision-clarification-102020 {
     font-size: 1.1rem;
     font-weight: 700;
     margin: 0;
+    color: var(--text-strong, #000000);
   }
 
   .dc-intro {
     margin: 0;
-    color: #64748b;
+    color: var(--text-muted, #535353);
     font-size: 0.9rem;
   }
 
@@ -27,7 +33,8 @@ widget-decision-clarification-102020 {
     flex-direction: column;
     gap: 0.5rem;
     padding: 0.75rem;
-    border: 1px solid #e2e8f0;
+    background: var(--surface-alt-bg, #fafafa);
+    border: 1px solid var(--border-default, #e6e6e6);
     border-radius: 0.5rem;
   }
 
@@ -36,11 +43,12 @@ widget-decision-clarification-102020 {
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: #94a3b8;
+    color: var(--text-muted, #535353);
   }
 
   .dc-q-text {
     font-weight: 600;
+    color: var(--text-strong, #000000);
   }
 
   .dc-options {
@@ -55,6 +63,10 @@ widget-decision-clarification-102020 {
     gap: 0.5rem;
     cursor: pointer;
 
+    input {
+      accent-color: var(--button-primary-bg, #0a6dc9);
+    }
+
     &.is-recommended .dc-option-label {
       font-weight: 600;
     }
@@ -65,22 +77,25 @@ widget-decision-clarification-102020 {
     font-size: 0.65rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: #2563eb;
-    background: #eff6ff;
-    border: 1px solid #bfdbfe;
+    color: var(--selected-text, #1890ff);
+    background: var(--selected-bg, #e3f1ff);
+    border: 1px solid var(--selected-border, #1890ff);
     border-radius: 999px;
     padding: 0 0.4rem;
   }
 
   .dc-option-desc {
-    color: #94a3b8;
+    color: var(--text-muted, #535353);
     font-size: 0.8rem;
   }
 
   .dc-notes {
     width: 100%;
+    box-sizing: border-box;
     min-height: 2.5rem;
-    border: 1px solid #e2e8f0;
+    color: var(--text-default, #403f3f);
+    background: var(--input-bg, #ffffff);
+    border: 1px solid var(--border-default, #e6e6e6);
     border-radius: 0.375rem;
     padding: 0.4rem 0.5rem;
     font: inherit;
@@ -96,9 +111,11 @@ widget-decision-clarification-102020 {
   .dc-btn {
     padding: 0.45rem 1rem;
     border-radius: 0.375rem;
-    border: 1px solid #cbd5e1;
-    background: #fff;
+    border: 1px solid var(--button-secondary-border, #c3cedb);
+    background: var(--button-secondary-bg, #ffffff);
+    color: var(--button-secondary-text, #2f3a48);
     cursor: pointer;
+    font: inherit;
     font-weight: 600;
 
     &:disabled {
@@ -108,13 +125,13 @@ widget-decision-clarification-102020 {
   }
 
   .dc-continue {
-    background: #2563eb;
-    border-color: #2563eb;
-    color: #fff;
+    background: var(--button-primary-bg, #0a6dc9);
+    border-color: var(--button-primary-bg, #0a6dc9);
+    color: var(--button-primary-text, #ffffff);
   }
 
   .empty {
     padding: 1rem;
-    color: #94a3b8;
+    color: var(--text-muted, #535353);
   }
 }

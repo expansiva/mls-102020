@@ -1,5 +1,13 @@
 # CHANGELOG — i3-edit
 
+## 2026-12-04 — a declaração da molécula sobrevive à edição
+
+O `configuration.ts` dos grupos deixou de citar moléculas; o que é de uma molécula está na classe dela
+(`static reorderableSlots`, `static dataAttributes`). O prompt ganha `{{classFacts}}` (a mesma seção
+gerada do NM2, mais a regra da edição) e o gate ganha `reorderable_slot` / `data_attribute` (só o que
+a edição introduziu) e `class_fact_removed`: tirar um nome declarado só passa na rota A ou quando o
+pedido fala dele (o slot, o atributo, colunas, ordem).
+
 ## 2026-11-04 — teste esquecido da mudança de 10/09 (no-op pulado)
 
 `applyEdits.test.ts` › "find e content iguais a menos de espaçamento é erro, não substituição

@@ -18,6 +18,7 @@ import { MoleculePlan } from '/_102020_/l2/aura/molecules/agentNewMolecule2/help
 import { MoleculeContext } from '/_102020_/l2/aura/molecules/agentNewMolecule2/helpers/nmContext.js';
 import { NmGateIssue } from '/_102020_/l2/aura/molecules/agentNewMolecule2/steps/n1-bootstrap/gate.js';
 import { extractMlClassesFromTs } from '/_102020_/l2/aura/molecules/shared/moleculeInspect.js';
+import { classFactsIssues, type IGroupClassFacts } from '/_102020_/l2/aura/molecules/shared/moleculeClassFacts.js';
 
 // Tailwind's named palette. `-white`/`-black` included: they are colours too.
 const TW_PALETTE = 'slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose';
@@ -33,6 +34,11 @@ const STYLE_APPEARANCE = /(^|[;\s])(color|background|background-color|background
 
 export interface NmRenderGateOptions {
   compileErrors: string[];   // from modelTs.compilerResults.errors ([] when it compiles)
+  /**
+   * The group's configuration and slot order, for what the class declares about itself
+   * (`static reorderableSlots`, `static dataAttributes`). Absent: those checks do not run.
+   */
+  classFacts?: IGroupClassFacts;
 }
 
 export function runNm2RenderGate(
@@ -130,6 +136,11 @@ export function runNm2RenderGate(
       message: `'${helper}' is declared outside the class — a molecule is the class and nothing else. If you need to omit an attribute, import 'nothing' from 'lit' and write attr=\${value || nothing}; a local sentinel returning null, undefined or '' renders attr="" instead of removing it`,
     });
   }
+
+  // What the class declares about itself: only what the group offers, and every data-* it reads.
+  // Whether the molecule really reads its cells by column position cannot be proven here; the prompt
+  // asks, and the Studio smoke shows it.
+  if (options.classFacts) issues.push(...classFactsIssues(text, options.classFacts));
 
   for (const error of options.compileErrors) {
     issues.push({ code: 'compile', message: error });

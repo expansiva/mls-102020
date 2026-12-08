@@ -402,3 +402,37 @@ test('without the group contract the check admits — unmeasured is not forbidde
   const result = runImEditGate(inputs({ groupSkill: '', files: [file({ before: withSurface("'Label'"), after })] }));
   assert.equal(result.ok, true);
 });
+
+// ---- what the class declares about itself ----
+
+const FACTS = {
+  configuration: [],
+  slotOrder: [{ slot: 'Column', pairs: [{ slot: 'Cell', within: 'Row' }], scope: 'optIn' as const }],
+};
+const DECLARED = `${HEADER}\nexport class X extends Y {\n  static reorderableSlots = ['Column'];\n  render() { return html\`<div class="ml-row"></div>\`; }\n}`;
+const WITHOUT = DECLARED.replace("  static reorderableSlots = ['Column'];\n", '');
+
+test('an edit that keeps reorderableSlots passes', () => {
+  const after = DECLARED.replace('ml-row', 'ml-row ml-tight');
+  assert.ok(runImEditGate(inputs({ files: [file({ before: DECLARED, after })], classFacts: FACTS, userPrompt: 'tighter rows' })).ok);
+});
+
+test('removing reorderableSlots on a request that is not about it is refused', () => {
+  const gate = runImEditGate(inputs({ files: [file({ before: DECLARED, after: WITHOUT })], classFacts: FACTS, userPrompt: 'make the padding smaller' }));
+  assert.equal(gate.ok, false);
+  assert.ok(gate.errors.some(error => error.startsWith('class_fact_removed')));
+});
+
+test('removing it is allowed when the request is about the columns, or on route A', () => {
+  for (const userPrompt of ['as colunas não devem mais ser reordenadas', 'stop the column reorder']) {
+    assert.ok(runImEditGate(inputs({ files: [file({ before: DECLARED, after: WITHOUT })], classFacts: FACTS, userPrompt })).ok, userPrompt);
+  }
+  assert.ok(runImEditGate(inputs({ route: 'A', files: [file({ before: DECLARED, after: WITHOUT })], classFacts: FACTS, userPrompt: 'x' })).ok);
+});
+
+test('declaring a slot the group does not offer is refused; a pre-existing wrong one is not this run\'s fault', () => {
+  const wrong = DECLARED.replace("['Column']", "['Row']");
+  const gate = runImEditGate(inputs({ files: [file({ before: WITHOUT, after: wrong })], classFacts: FACTS, userPrompt: 'x' }));
+  assert.ok(gate.errors.some(error => error.startsWith('reorderable_slot')));
+  assert.ok(runImEditGate(inputs({ files: [file({ before: wrong, after: wrong.replace('ml-row', 'ml-row ml-tight') })], classFacts: FACTS, userPrompt: 'x' })).ok);
+});

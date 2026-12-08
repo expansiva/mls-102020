@@ -170,3 +170,34 @@ test('origem sem .less é AVISO, não bloqueio', () => {
   const blocking = issues.filter(issue => !C_BOOTSTRAP_NON_BLOCKING.includes(issue.code));
   assert.deepEqual(blocking, [], 'nada bloqueante: o lote segue');
 });
+
+// ---- direct rename (spec.md "Renomear direto") ----
+
+const codes = (list: { code: string }[]) => list.map(issue => issue.code);
+
+test('renomear direto: um nome novo e livre passa', () => {
+  assert.deepEqual(runBootstrapGate(inputs({ rename: 'ml-indeterminate-spinner-home', renameCollides: false })), []);
+});
+
+test('renomear direto: só com uma molécula', () => {
+  const two = ctx([item(), item('ml-progress-ring')]);
+  const issues = runBootstrapGate(inputs({ refsFound: 2, probes: [probe(), probe()], context: two, rename: 'ml-x' }));
+  assert.deepEqual(codes(issues), ['rename_mode']);
+});
+
+test('renomear direto: formato ml- em kebab-case', () => {
+  assert.deepEqual(codes(runBootstrapGate(inputs({ rename: 'SpinnerHome' }))), ['rename_format']);
+  assert.deepEqual(codes(runBootstrapGate(inputs({ rename: 'ml-Spinner' }))), ['rename_format']);
+});
+
+test('renomear direto: igual à origem é a cópia sem rename', () => {
+  assert.deepEqual(codes(runBootstrapGate(inputs({ rename: 'ml-indeterminate-spinner' }))), ['rename_same']);
+});
+
+test('renomear direto: nome que já existe no grupo do destino falha, sem checkpoint', () => {
+  assert.deepEqual(codes(runBootstrapGate(inputs({ rename: 'ml-indeterminate-spinner-home', renameCollides: true }))), ['rename_collision']);
+});
+
+test('sem rename, nada muda nas verificações', () => {
+  assert.deepEqual(runBootstrapGate(inputs({ rename: '', renameCollides: true })), []);
+});

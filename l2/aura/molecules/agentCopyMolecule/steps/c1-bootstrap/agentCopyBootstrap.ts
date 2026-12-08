@@ -79,12 +79,15 @@ async function beforePromptStep(
   const items: CopyItem[] = [];
   const copiedFromDate = new Date().toISOString().slice(0, 10);
 
+  // Direct rename (spec.md "Renomear direto"): only meaningful for ONE molecule; the gate refuses the rest.
+  const rename = input.rename && expanded.refs.length === 1 ? input.rename : '';
+
   for (const ref of expanded.refs) {
     const probe = await probeItem(ref);
     probes.push(probe);
     if (!probe.tsFound || probe.chainError) continue;
 
-    items.push(await buildItem(ref, probe));
+    items.push(await buildItem(ref, probe, rename));
   }
 
   const ctx: CopyContext | null = items.length || expanded.refs.length ? {
@@ -105,6 +108,8 @@ async function beforePromptStep(
     refsFound: parsed.refs.length,
     probes,
     context: ctx,
+    rename: input.rename,
+    renameCollides: !!(rename && items[0]?.collision),
   };
   const issues = runBootstrapGate(gateInputs);
   const blocking = issues.filter(issue => !C_BOOTSTRAP_NON_BLOCKING.includes(issue.code));
@@ -184,25 +189,28 @@ async function probeItem(ref: CopyRef): Promise<CItemProbe> {
 }
 
 // The chain comes from the probe (read once, above) — never re-derived here.
-async function buildItem(ref: CopyRef, probe: CItemProbe): Promise<CopyItem> {
+// `rename` (direct rename): the destination files and the collision are those of the NEW name, and the
+// item carries it so c3–c5 write the new identity — the same field the collision checkpoint sets.
+async function buildItem(ref: CopyRef, probe: CItemProbe, rename = ''): Promise<CopyItem> {
+  const destName = rename || ref.shortName;
   const files = {
-    ts: toDisplayPath(cDestMoleculeFile(ref.group, ref.shortName, '.ts')),
-    defs: toDisplayPath(cDestMoleculeFile(ref.group, ref.shortName, '.defs.ts')),
-    less: toDisplayPath(cDestMoleculeFile(ref.group, ref.shortName, '.less')),
-    html: toDisplayPath(cDestMoleculeFile(ref.group, ref.shortName, '.html')),
+    ts: toDisplayPath(cDestMoleculeFile(ref.group, destName, '.ts')),
+    defs: toDisplayPath(cDestMoleculeFile(ref.group, destName, '.defs.ts')),
+    less: toDisplayPath(cDestMoleculeFile(ref.group, destName, '.less')),
+    html: toDisplayPath(cDestMoleculeFile(ref.group, destName, '.html')),
   };
 
   // Collision = ANY of the 4 destination files already exists (the Variant's criterion): a
   // leftover .less from an earlier copy surviving under a fresh .ts is the worse outcome.
   const existing: string[] = [];
   for (const extension of C_MOLECULE_EXTENSIONS) {
-    const fileInfo = cDestMoleculeFile(ref.group, ref.shortName, extension);
+    const fileInfo = cDestMoleculeFile(ref.group, destName, extension);
     if (cFileExists(fileInfo)) existing.push(toDisplayPath(fileInfo));
   }
   let collisionCopiedFrom: string | undefined;
   if (existing.length) {
     // WHEN the existing copy was made is what makes 'replace' an informed choice.
-    const existingTs = await readStorText(cDestMoleculeFile(ref.group, ref.shortName, '.ts'));
+    const existingTs = await readStorText(cDestMoleculeFile(ref.group, destName, '.ts'));
     collisionCopiedFrom = extractCopiedFrom(existingTs) || undefined;
   }
 
@@ -218,7 +226,7 @@ async function buildItem(ref: CopyRef, probe: CItemProbe): Promise<CopyItem> {
     },
     destination: { group: ref.group, files },
     collision: existing.length ? { files: existing, ...(collisionCopiedFrom ? { copiedFrom: collisionCopiedFrom } : {}) } : null,
-    rename: null,
+    rename: rename || null,
     skip: false,
   };
 }

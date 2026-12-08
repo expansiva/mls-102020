@@ -24,6 +24,6 @@ export const slotOrder: readonly IMoleculeSlotOrder[] = [
   {
     slot: 'Column',
     pairs: [{ slot: 'Cell', within: 'Item' }],
-    only: ['groupselectmany--ml-table-multi-select'],
+    scope: 'optIn',
   },
 ] as const;

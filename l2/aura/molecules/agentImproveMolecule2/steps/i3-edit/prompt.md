@@ -27,6 +27,8 @@ Return **targeted edits**, not rewritten files. Each edit quotes the exact text 
 - **`render()` is pure.** No `setTimeout`, no `requestAnimationFrame`, no `this.setAttribute` inside it — it runs on every update. Side effects go in `updated()`.
 - **Type selectors are case-insensitive in HTML.** `'tablecell, TableCell'` spells the same thing twice; the second form is dead.
 
+{{classFacts}}
+
 {{definitionChanges}}
 
 {{inheritance}}

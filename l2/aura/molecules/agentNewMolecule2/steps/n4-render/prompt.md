@@ -28,6 +28,8 @@ The molecule carries **no appearance of its own**. Its sibling `.less` paints it
 - Accessibility as the contract states it (roles, labels, live regions).
 - Write ALL code comments in English, regardless of the user's language.
 
+{{classFacts}}
+
 ## The contract to implement (`.defs.ts`)
 
 {{defsSkill}}

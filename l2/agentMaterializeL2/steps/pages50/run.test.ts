@@ -765,3 +765,38 @@ test('a receipt whose form fields changed is repaired; an old receipt is kept an
   assert.equal(port.files.get(pageKey), disk);
   assert.equal(JSON.parse(port.files.get(key(receiptInfo))!).dataHash, 'sha256:stale');
 });
+
+test('a molecule copied into the project: the prompt, the events and the gate use the copy; a new project molecule swapped to in the Studio is kept', async () => {
+  const port = await studio();
+  const card = 'groupviewcard--ml-vertical-card';
+  const put = (project: number, folder: string, name: string, extension: string, text: string) => port.files.set(`${project}/l2/${folder}/${name}${extension}`, text);
+  // The library sources the pages read, and a copy of ml-vertical-card in the project that dispatches its own event.
+  put(102040, 'molecules/groupviewcard', 'ml-vertical-card', '.ts', "this.dispatchEvent(new CustomEvent('card-click', { detail: { id } }));");
+  put(identity.project, 'molecules/groupviewcard', 'ml-vertical-card', '.ts', "this.dispatchEvent(new CustomEvent('card-pick', { detail: { id } }));");
+  // A molecule that exists only in the project (created there), and the user's swap to it.
+  put(identity.project, 'molecules/groupviewmetric', 'ml-kpi-card', '.ts', '');
+  const defs = '102047/l2/controleEstoque/web/desktop/page11/produtos.defs.ts';
+  const swap: DefsHistoryEntry = { kind: 'molecule', organism: null, target: 'groupviewmetric--ml-metric-card', at: '2026-12-02T00:00:00Z', from: 'groupviewmetric--ml-metric-card', to: 'groupviewmetric--ml-kpi-card', scope: 'all' };
+  port.files.set(defs, withDefsHistory(port.files.get(defs)!, [swap]));
+
+  const context = await buildM4PageContext(identity, 'produtos', 'desktop', port);
+  assert.deepEqual(context.target.moleculeProjects, { [card]: identity.project, 'groupviewmetric--ml-kpi-card': identity.project });
+  assert.deepEqual(context.target.history, [swap], 'the swap to the project-only molecule is not dropped');
+  assert.deepEqual(context.target.moleculeEvents?.[card], ['card-pick'], 'the events of the copy');
+  const { humanPrompt } = buildM4PagePrompt(context);
+  assert.ok(humanPrompt.includes(`- <${card}> — import '/_102047_/l2/molecules/groupviewcard/ml-vertical-card.js'`));
+  assert.ok(humanPrompt.includes("- <groupviewmetric--ml-kpi-card> — import '/_102047_/l2/molecules/groupviewmetric/ml-kpi-card.js'"));
+  assert.ok(!humanPrompt.includes("'/_102040_/l2/molecules/groupviewcard/ml-vertical-card.js'"));
+  assert.ok(humanPrompt.includes("'/_102040_/l2/molecules/groupviewtable/ml-data-table.js'"), 'a molecule with no copy stays in the library');
+
+  // A page that imports the library version of the copied molecule is refused (the gate is not enforced: in the receipt).
+  const receipt = await approveM4Page(context, pageRef.source, 1, port);
+  assert.ok(JSON.stringify(receipt).includes('M4_PAGE_MOLECULE_LIBRARY_IMPORT'));
+});
+
+test('with no copy in the project, every molecule comes from the library, as before', async () => {
+  const port = await studio();
+  const context = await buildM4PageContext(identity, 'produtos', 'desktop', port);
+  assert.equal(context.target.moleculeProjects, undefined);
+  assert.ok(!buildM4PagePrompt(context).humanPrompt.includes('/_102047_/l2/molecules/'));
+});

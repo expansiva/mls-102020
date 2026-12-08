@@ -65,6 +65,14 @@ import {
 import { getImRunKey } from '/_102020_/l2/aura/molecules/agentImproveMolecule2/helpers/imRootPlan.js';
 import { ImEdit, ImFileState, applyEdits } from '/_102020_/l2/aura/molecules/agentImproveMolecule2/steps/i3-edit/applyEdits.js';
 import { ImEditedFile, runImEditGate } from '/_102020_/l2/aura/molecules/agentImproveMolecule2/steps/i3-edit/gate.js';
+import { classFactsPromptSection, loadGroupClassFacts, type IGroupClassFacts } from '/_102020_/l2/aura/molecules/shared/moleculeClassFacts.js';
+
+/** The creation section, plus what an EDIT owes it: keep the declarations unless the change is about them. */
+function renderClassFacts(facts: IGroupClassFacts): string {
+  const section = classFactsPromptSection(facts);
+  if (!section) return '';
+  return `${section}\n\nOn an edit: a change to how the content is read updates these declarations; every other change leaves them exactly as they are. Removing one the request is not about is rejected.`;
+}
 
 const AGENT_NAME = 'agentIm2Edit';
 const PLAN_ID = 'i3-edit';
@@ -271,6 +279,7 @@ async function beforePromptStep(
     .split('{{userLanguage}}').join(ctx.userLanguage || 'the language of the request')
     .split('{{triage}}').join(renderTriage(triage))
     .split('{{definitionChanges}}').join(renderDefinitionChanges(definition))
+    .split('{{classFacts}}').join(renderClassFacts(await loadGroupClassFacts(ctx.target.groupCanonical)))
     .split('{{groupUsage}}').join(groupUsage || '(the group usage contract could not be read — rely on the molecule\'s own contract below)')
     .split('{{moleculeGeneration}}').join(moleculeGenerationSkill)
     .split('{{tokenVocabulary}}').join(tokenVocabularySkill)
@@ -406,6 +415,8 @@ async function afterPromptStep(
     groupSkill: await readGroupSkill(ctx.groupSkill.usageReference),
     compileErrors,
     compileErrorsBefore,
+    classFacts: await loadGroupClassFacts(ctx.target.groupCanonical),
+    userPrompt: ctx.userPrompt,
   });
   const errorText = gate.errors.join('\n');
 

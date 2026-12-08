@@ -66,11 +66,16 @@ import {
   type IMoleculePropRow,
   type PropWrite,
 } from '/_102020_/l2/aura/studio/studioMoleculeProps.js';
+import { projectedSlotText, slotHint, slotTagsOf } from '/_102020_/l2/aura/studio/studioSlotHint.js';
 import {
-  configurationFor,
+  dataAttributesOf,
   loadGroupConfiguration,
+  loadGroupSlotLabels,
   loadGroupSlotOrder,
+  reorderableSlotsOf,
+  slotLabelsFor,
   slotOrderFor,
+  withMoleculeDefaults,
   type IMoleculeConfigProp,
   type IMoleculeSlotOrder,
 } from '/_102020_/l2/aura/molecules/shared/configuration.js';
@@ -357,30 +362,6 @@ const MEDIA_SOURCE_TAG = MEDIA_SOURCE_SLOT.toUpperCase();
 
 /** Long enough for a molecule's debounced slot re-render to land before its player reloads. */
 const MEDIA_RELOAD_DELAY_MS = 120;
-
-function slotTagsOf(el: Element): Set<string> | null {
-  const tags = (el as unknown as { slotTags?: unknown }).slotTags;
-  if (!Array.isArray(tags) || !tags.length) return null;
-  return new Set(tags.map((tag) => String(tag).toUpperCase()));
-}
-
-/**
- * What tells a slot from its same-name siblings in the panel's tree, cut short.
- *
- * A naming attribute first: a `<Tab title="…">` is named by its `title`, and its text is the tab's
- * CONTENT — two tabs with the same paragraph would read the same. Otherwise the slot's own text (a
- * `<TableHead>`'s is its column title), only for a slot with no slot inside it: a `<TableRow>` would
- * read as all of its cells glued together.
- */
-function slotHint(el: HTMLElement, tags: Set<string>): string {
-  const cut = (text: string): string => (text.length > 24 ? `${text.slice(0, 24)}…` : text);
-  for (const attribute of ['title', 'label']) {
-    const named = (el.getAttribute(attribute) ?? '').replace(/\s+/gu, ' ').trim();
-    if (named) return cut(named);
-  }
-  if (Array.from(el.children).some((child) => tags.has(child.tagName))) return '';
-  return cut((el.textContent ?? '').replace(/\s+/gu, ' ').trim());
-}
 
 function anchorPathOf(anchor: ClassAnchor | null): IDomPathStep[] | null {
   if (!anchor || anchor.kind === 'occurrence') return null;
@@ -961,6 +942,7 @@ export class StudioEditor {
       if (tag === this.lastPageTag) return;
       this.lastPageTag = tag;
       this.selectedEl = null;
+      this.selectedPath = null;
       this.lastHoveredEl = null;
       this.hideClassPanel();
       this.publishSelection(null);
@@ -996,7 +978,11 @@ export class StudioEditor {
    * the bug this guards against.
    */
   public setOverlayVisible(visible: boolean): void {
-    const hidden = !visible;
+    // Visible means the panel says so AND the region is on screen. The two arrive from different places (the
+    // edit slot sends the panel's state on every publish, the resize observer the region's): taking either alone,
+    // a publish while another tab hides the page "showed" the overlay over nothing, and coming back changed
+    // nothing, so the selection was never put back.
+    const hidden = !visible || !this.isHostVisible();
     if (hidden === this.overlayHidden) return;
     this.overlayHidden = hidden;
     this.layoutLines?.setVisible(!hidden);
@@ -1005,6 +991,10 @@ export class StudioEditor {
       this.lastHoveredEl = null;
       this.clearOverlay();
       this.hideClassPanel();
+    } else if (this.selectedPath) {
+      // Back from another tab (the Detail tab, a service switch): select again whatever is at the position
+      // the selection had — the same restore a remount uses. Gone for real, it lets the selection go.
+      this.restoreSelection(this.selectedPath, 0);
     } else {
       this.drawSelection();
     }
@@ -2680,7 +2670,11 @@ export class StudioEditor {
     // Which slots may be reordered is the group's decision, read from its `configuration.ts`.
     const tag = molecule.tagName.toLowerCase();
     const group = declared ? await moleculeGroupOf(tag) : null;
-    const order = group ? slotOrderFor(tag, await loadGroupSlotOrder(group)) : [];
+    // An opt-in pair holds only when the molecule's own class lists the slot (`static reorderableSlots`).
+    const ctor = typeof customElements !== 'undefined' ? customElements.get(tag) : undefined;
+    const order = group ? slotOrderFor(await loadGroupSlotOrder(group), reorderableSlotsOf(ctor)) : [];
+    // Which attributes name an item of a slot, when the group says (its `slotLabels`).
+    const labels = group ? await loadGroupSlotLabels(group) : {};
     const seen = new Set<string>();
     const counts = new Map<string, number>();
     const sides: ISlotSide[] = [];
@@ -2688,7 +2682,7 @@ export class StudioEditor {
       if (!declared) break;
       const name = names.find((tag) => tag.toUpperCase() === el.tagName) ?? el.tagName.toLowerCase();
       const side: ISlotSide = {
-        el, name, index: 0, depth: this.slotDepth(el, molecule), hint: slotHint(el, declared),
+        el, name, index: 0, depth: this.slotDepth(el, molecule), hint: slotHint(el, declared, () => projectedSlotText(molecule, el), slotLabelsFor(labels, name)),
         literal: el.getAttribute('data-class') ?? '', file: null, anchor: null,
         order: order.find((entry) => entry.slot.toUpperCase() === el.tagName) ?? null,
       };
@@ -3274,14 +3268,15 @@ export class StudioEditor {
 
     const tag = el.tagName.toLowerCase();
     props.group = await moleculeGroupOf(tag);
-    // The group's configuration, for THIS tag (its `only`, its own defaults) and as the REGISTERED
-    // class reads it: what it does not declare is dropped, and an attribute it reads under another
-    // name is written under its name. Resolved once here, so the write — and the default a removal
+    // The group's configuration as the REGISTERED class of THIS tag reads it: what it does not declare
+    // is dropped, an attribute it reads under another name is written under its name, and the default
+    // is the one the class starts with. Resolved once here, so the write — and the default a removal
     // puts back on the live element — use the same entry the row shows.
     if (props.group) {
       props.configuration = reconcileWithRuntime(
-        configurationFor(tag, await loadGroupConfiguration(props.group)),
+        withMoleculeDefaults(await loadGroupConfiguration(props.group), this.initialValues(el)),
         this.declaredProperties(tag),
+        dataAttributesOf(typeof customElements !== 'undefined' ? customElements.get(tag) : undefined),
       );
     }
     if (this.props !== props || this.selectedEl !== el) return;
@@ -3346,6 +3341,25 @@ export class StudioEditor {
       elementProperties?: Map<PropertyKey, { attribute?: unknown } | undefined>;
     }) | undefined;
     return ctor?.elementProperties ? declaredAttributes(ctor.elementProperties) : null;
+  }
+
+  /**
+   * The values the molecule's class starts its properties with, read from a FRESH instance of the
+   * registered tag: created, never connected, so nothing renders and nothing subscribes — the class
+   * fields run and that is all. The element on the page is not read: its values are what the page
+   * wrote, not the molecule's defaults. A tag not defined yet answers nothing (the group's defaults
+   * stand).
+   */
+  private initialValues(el: HTMLElement): (property: string) => unknown {
+    const tag = el.tagName.toLowerCase();
+    if (typeof customElements === 'undefined' || !customElements.get(tag)) return () => undefined;
+    let probe: Record<string, unknown> | null = null;
+    try {
+      probe = el.ownerDocument.createElement(tag) as unknown as Record<string, unknown>;
+    } catch {
+      return () => undefined;
+    }
+    return (property) => probe?.[property];
   }
 
   /** The molecule's element in a file, by position, and only when the tag there is the same tag. */
@@ -4927,7 +4941,8 @@ export class StudioEditor {
     if (!molecule) return;
     const owner = molecule;
     for (const pair of order.pairs ?? []) {
-      const holders = Array.from(owner.getElementsByTagName(pair.within))
+      // No `within`: the paired slots are the moved slot's own siblings.
+      const holders = !pair.within ? [parent] : Array.from(owner.getElementsByTagName(pair.within))
         // Not a nested molecule's own rows: the nearest molecule above the holder has to be this one.
         .filter((holder) => {
           let up = holder.parentElement;
@@ -5119,6 +5134,7 @@ export class StudioEditor {
 
     // Nothing is selected any more: the element the panel was describing is gone from the screen.
     this.selectedEl = null;
+    this.selectedPath = null;
     this.lastHoveredEl = null;
     this.hideClassPanel();
     this.clearOverlay();
@@ -5459,6 +5475,7 @@ export class StudioEditor {
     this.adoptChoice = null;
     this.adoptPreviewEl = null;
     this.selectedEl = null;
+    this.selectedPath = null;
     this.lastHoveredEl = null;
     this.hideClassPanel();
     this.clearOverlay();
@@ -5547,6 +5564,7 @@ export class StudioEditor {
     if (step.node.isConnected) step.node.remove();
     if (this.selectedEl === step.node) {
       this.selectedEl = null;
+      this.selectedPath = null;
       this.hideClassPanel();
       this.clearOverlay();
       this.publishSelection(null);

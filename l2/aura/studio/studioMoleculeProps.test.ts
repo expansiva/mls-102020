@@ -25,7 +25,7 @@ import {
   findPropAttribute,
   type IMoleculePropRow,
 } from '/_102020_/l2/aura/studio/studioMoleculeProps.js';
-import type { IMoleculeConfigProp } from '/_102020_/l2/aura/molecules/shared/configuration.js';
+import { withMoleculeDefaults, type IMoleculeConfigProp } from '/_102020_/l2/aura/molecules/shared/configuration.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MOLECULES = path.join(HERE, '..', '..', '..', '..', 'mls-102040', 'l2', 'molecules');
@@ -38,22 +38,45 @@ const ENTER_TEXT = 'groupentertext--ml-enter-text';
  * What `elementProperties` would hold for a molecule, read off its source: every
  * `@propertyDataSource({…}) name` with the `attribute` option when it has one.
  */
-function declaredOf(tag: string): Map<string, string | false> {
+function sourceOf(tag: string): string {
   const [folder, name] = tag.split('--');
-  const source = readFileSync(path.join(MOLECULES, folder, `${name}.ts`), 'utf8');
+  return readFileSync(path.join(MOLECULES, folder, `${name}.ts`), 'utf8');
+}
+
+function declaredOf(tag: string): Map<string, string | false> {
   const properties = new Map<string, { attribute?: unknown }>();
-  for (const match of source.matchAll(/@propertyDataSource\((\{[^}]*\})?\)\s*(?:(?:public|private|protected|declare|override)\s+)*(\w+)/gu)) {
+  for (const match of sourceOf(tag).matchAll(/@propertyDataSource\((\{[^}]*\})?\)\s*(?:(?:public|private|protected|declare|override)\s+)*(\w+)/gu)) {
     const attribute = /attribute:\s*['"]([^'"]+)['"]/u.exec(match[1] ?? '')?.[1];
     properties.set(match[2], attribute ? { attribute } : {});
   }
   return declaredAttributes(properties);
 }
 
-/** The tab for a tag, over an open tag written as the page would write it. */
+/** What `static dataAttributes` says on the class, read off its source. */
+function dataAttributesOfSource(tag: string): string[] {
+  const list = /static\s+dataAttributes\s*(?::[^=]+)?=\s*\[([^\]]*)\]/u.exec(sourceOf(tag))?.[1] ?? '';
+  return [...list.matchAll(/['"]([^'"]+)['"]/gu)].map((m) => m[1]);
+}
+
+/** The value each field starts with — what a fresh instance would answer. */
+function initialValuesOf(tag: string): (property: string) => unknown {
+  const values = new Map<string, unknown>();
+  const decl = /@propertyDataSource\((?:\{[^}]*\})?\)\s*(?:(?:public|private|protected|declare|override|readonly)\s+)*(\w+)\s*[!?]?\s*(?::\s*[^=;\n]+?)?\s*=\s*([^;\n]+?)\s*;/gu;
+  for (const match of sourceOf(tag).matchAll(decl)) {
+    const raw = match[2];
+    const quoted = /^(['"])(.*)\1$/u.exec(raw);
+    if (quoted) values.set(match[1], quoted[2]);
+    else if (raw === 'true' || raw === 'false') values.set(match[1], raw === 'true');
+    else if (/^-?\d+(\.\d+)?$/u.test(raw)) values.set(match[1], Number(raw));
+  }
+  return (property) => values.get(property);
+}
+
+/** The tab for a tag, over an open tag written as the page would write it — as the Studio builds it. */
 function rowsFor(tag: string, config: readonly IMoleculeConfigProp[], openTag: string): IMoleculePropRow[] {
   return moleculePropsSchema({
     tag,
-    configuration: reconcileWithRuntime(config, declaredOf(tag)),
+    configuration: reconcileWithRuntime(withMoleculeDefaults(config, initialValuesOf(tag)), declaredOf(tag), dataAttributesOfSource(tag)),
     attributes: readAttributes(openTag, 0),
   });
 }
@@ -81,7 +104,7 @@ test('ml-button-standard: size, type, icon position and variant — and nothing 
   assert.ok(!rows.some((entry) => entry.property === 'disabled' || entry.property === 'loading'));
 });
 
-test('ml-icon-button: the same group, without data-variant (the `only` of the configuration)', () => {
+test('ml-icon-button: the same group, without data-variant (its class does not list it)', () => {
   const rows = rowsFor(ICON_BUTTON, triggerAction, `<${ICON_BUTTON}>`);
   assert.ok(rows.length > 0);
   assert.ok(!rows.some((entry) => entry.property === 'data-variant'));
@@ -128,10 +151,13 @@ test('a molecule with a default of its own shows THAT default, and going back to
 
 // ── The runtime confirms the configuration ──────────────────────────────────
 
-test('an entry the registered class does not declare is hidden; a data-* passes as it is', () => {
+test('an entry the registered class does not declare is hidden; a data-* only when the class lists it', () => {
   const declared = new Map<string, string | false>([['size', 'size']]);
-  const reconciled = reconcileWithRuntime(triggerAction, declared);
-  assert.deepEqual(reconciled.map((entry) => entry.property), ['size', 'data-variant']);
+  assert.deepEqual(reconcileWithRuntime(triggerAction, declared).map((entry) => entry.property), ['size']);
+  assert.deepEqual(
+    reconcileWithRuntime(triggerAction, declared, ['data-variant']).map((entry) => entry.property),
+    ['size', 'data-variant'],
+  );
   // Not upgraded yet: nothing to confirm with, the configuration is trusted.
   assert.equal(reconcileWithRuntime(triggerAction, null).length, triggerAction.length);
 });

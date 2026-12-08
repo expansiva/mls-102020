@@ -66,6 +66,8 @@ Retry 1 with the gate errors; a 2nd failure fails the step, molecule untouched.
 | `definition_changed` | on routes B and C: the edit adds a public slot/property/event the GROUP contract does not declare — that is route A, through the checkpoint |
 | `definition_removed` | on routes B and C: the edit removes one. Removal is never a repair |
 | `tag_display_removed` | the `.less` had the tag's own `display` rule and the edit removed it (or folded it into the portal list) |
+| `reorderable_slot` / `data_attribute` | the edit introduced a `static reorderableSlots` / `static dataAttributes` the group does not back (same check as n4-render, delta rule) |
+| `class_fact_removed` | the edit removed a declared name on a request that is not about it (route A, or a request naming the slot, the attribute, columns or the order, may) |
 | `compile` | an error the edit added |
 
 ## The group contracts are the authority on the surface

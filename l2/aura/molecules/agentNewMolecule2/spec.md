@@ -132,6 +132,17 @@ literal in the markup. Nothing checks this today, and it is precisely the proper
 molecule derivable by `agentNewMoleculeVariant` later. A molecule born with a hardcoded colour is a
 molecule that can never be themed, and we only find out one Studio run later.
 
+**What the class declares about itself (`n4-render`).** The group's `configuration.ts` never names a
+molecule — molecules live in many projects, and a list of tags in 102020 would need this project
+edited for each one. What is particular to a molecule lives in its class, and two of those facts
+must be born with it: `static reorderableSlots` (the opt-in to a slot order with `scope: 'optIn'`,
+e.g. `Column` for a molecule that shows each row's cells by column position) and
+`static dataAttributes` (the `data-*` configuration attributes it reads with `getAttribute`). The
+prompt section is GENERATED from the group's configuration (`shared/moleculeClassFacts`), so a group
+that gains an opt-in needs no prompt edit; a group with neither gets no section. The gate checks the
+names against the group; whether the cells are really read by position stays with the model and the
+smoke.
+
 ## 8. Shared, not duplicated
 
 - **`shared/widgetDefsClarification.ts`** (new, decision D2) reproduces the interface of the current
@@ -146,7 +157,15 @@ molecule that can never be themed, and we only find out one Studio run later.
   Migrating `v3-less` happens in the **same batch** (Q6): a shared skill with one consumer is a
   future divergence.
 - **`shared/mentionEntry`** parses the prose mention. `mls.common.safeParseArgs` is never called on
-  prose — it throws (lesson A2). Prose is the only accepted entry form (decision D6).
+  prose — it throws (lesson A2). Prose is the entry form people type (decision D6).
+- **Revision of D6 (2026-12-02): `{ group, prompt }`.** The Studio's "Nova molécula neste grupo" already
+  knows the group (the selected element's), and asking the classifier to guess it again can only add a
+  wrong guess. So one object form is accepted, through `mentionEntry.tryParseArgs`: it parses only text
+  that opens with `{` and catches the throw, so prose never reaches the parser and lesson A2 still
+  holds. The group is resolved case-insensitively to its canonical name (`groupviewmetric` →
+  `groupViewMetric`); an unknown group fails before the run starts. It is kept in task memory and wins
+  over the classifier's `group` in `normalizeNmRootPlan`, for the root and for every step that rereads
+  the plan.
 
 ## 9. Disk is the truth
 

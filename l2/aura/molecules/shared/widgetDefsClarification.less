@@ -1,7 +1,12 @@
 /// <mls fileReference="_102020_/l2/aura/molecules/shared/widgetDefsClarification.less" enhancement="enhancementStyle"/>
 
+// Colours are the role tokens of the Collab design system as CSS custom properties (the same ones the task card
+// reads in the Detail tab). The design system switches them for dark mode; each var carries the light value as a
+// fallback. Less theme variables (@...) would not do: they are fixed at compile time, light only.
+
 widget-defs-clarification-102020 {
   display: block;
+  color: var(--text-default, #403f3f);
 
   .dfc {
     display: flex;
@@ -21,6 +26,7 @@ widget-defs-clarification-102020 {
     font-size: 1.1rem;
     font-weight: 700;
     margin: 0;
+    color: var(--text-strong, #000000);
   }
 
   .dfc-group-chip {
@@ -28,29 +34,29 @@ widget-defs-clarification-102020 {
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: #2563eb;
-    background: #eff6ff;
-    border: 1px solid #bfdbfe;
+    color: var(--selected-text, #1890ff);
+    background: var(--selected-bg, #e3f1ff);
+    border: 1px solid var(--selected-border, #1890ff);
     border-radius: 999px;
     padding: 0.1rem 0.5rem;
   }
 
   .dfc-intro {
     margin: 0;
-    color: #64748b;
+    color: var(--text-muted, #535353);
     font-size: 0.85rem;
   }
 
   .dfc-fields {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: 0.6rem;
   }
 
   .dfc-row {
     display: flex;
     flex-direction: column;
-    gap: 0.2rem;
+    gap: 0.25rem;
   }
 
   .dfc-label {
@@ -58,22 +64,28 @@ widget-defs-clarification-102020 {
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: #94a3b8;
+    color: var(--text-muted, #535353);
   }
 
+  // An editable field: field background, border and pencil.
   .dfc-value {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
     gap: 0.5rem;
-    padding: 0.4rem 0.5rem;
-    border: 1px solid #e2e8f0;
+    padding: 0.45rem 0.6rem;
+    color: var(--text-default, #403f3f);
+    background: var(--input-bg, #ffffff);
+    border: 1px solid var(--border-default, #e6e6e6);
     border-radius: 0.375rem;
     cursor: pointer;
 
     &:hover:not(.is-locked) {
-      border-color: #cbd5e1;
-      background: #f8fafc;
+      border-color: var(--selected-border, #1890ff);
+
+      .dfc-pencil {
+        color: var(--selected-text, #1890ff);
+      }
     }
 
     &.is-locked {
@@ -81,24 +93,42 @@ widget-defs-clarification-102020 {
     }
   }
 
+  // A long value (the final prompt) scrolls inside its field.
   .dfc-value-text {
     white-space: pre-wrap;
     word-break: break-word;
+    max-height: 16rem;
+    overflow: auto;
   }
 
   .dfc-pencil {
-    color: #94a3b8;
+    color: var(--text-muted, #535353);
     flex: none;
   }
 
-  .dfc-row-readonly .dfc-readonly-value {
-    padding: 0.4rem 0.5rem;
+  // Derived values (tag, group, theme): label/value lines in one quiet block, no field box.
+  .dfc-derived {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.5rem 0.6rem;
+    background: var(--surface-alt-bg, #fafafa);
+    border: 1px solid var(--border-subtle, #f2f2f2);
+    border-radius: 0.375rem;
+  }
+
+  .dfc-row-readonly {
+    display: grid;
+    grid-template-columns: 9rem 1fr;
+    align-items: baseline;
+    gap: 0.5rem;
+    padding: 0.1rem 0;
+  }
+
+  .dfc-readonly-value {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 0.8rem;
-    color: #475569;
-    background: #f1f5f9;
-    border: 1px solid #e2e8f0;
-    border-radius: 0.375rem;
+    color: var(--text-muted, #535353);
     word-break: break-all;
   }
 
@@ -111,9 +141,12 @@ widget-defs-clarification-102020 {
   .dfc-input,
   .dfc-textarea {
     width: 100%;
-    border: 1px solid #cbd5e1;
+    box-sizing: border-box;
+    color: var(--text-default, #403f3f);
+    background: var(--input-bg, #ffffff);
+    border: 1px solid var(--selected-border, #1890ff);
     border-radius: 0.375rem;
-    padding: 0.4rem 0.5rem;
+    padding: 0.45rem 0.6rem;
     font: inherit;
   }
 
@@ -133,7 +166,7 @@ widget-defs-clarification-102020 {
   }
 
   .dfc-section {
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--border-default, #e6e6e6);
     border-radius: 0.5rem;
     overflow: hidden;
   }
@@ -143,7 +176,8 @@ widget-defs-clarification-102020 {
     align-items: center;
     gap: 0.5rem;
     padding: 0.5rem 0.65rem;
-    background: #f8fafc;
+    color: var(--text-strong, #000000);
+    background: var(--surface-alt-bg, #fafafa);
     cursor: pointer;
     user-select: none;
   }
@@ -155,14 +189,15 @@ widget-defs-clarification-102020 {
 
   .dfc-count {
     font-size: 0.7rem;
-    color: #64748b;
-    background: #e2e8f0;
+    color: var(--text-muted, #535353);
+    background: var(--surface-bg, #ffffff);
+    border: 1px solid var(--border-default, #e6e6e6);
     border-radius: 999px;
     padding: 0 0.4rem;
   }
 
   .dfc-toggle {
-    color: #94a3b8;
+    color: var(--text-muted, #535353);
     font-size: 0.7rem;
   }
 
@@ -182,7 +217,7 @@ widget-defs-clarification-102020 {
   }
 
   .dfc-item-index {
-    color: #94a3b8;
+    color: var(--text-muted, #535353);
     font-variant-numeric: tabular-nums;
     flex: none;
   }
@@ -192,7 +227,7 @@ widget-defs-clarification-102020 {
     cursor: pointer;
 
     &:hover {
-      color: #2563eb;
+      color: var(--selected-text, #1890ff);
     }
   }
 
@@ -205,21 +240,23 @@ widget-defs-clarification-102020 {
   .dfc-icon {
     border: none;
     background: transparent;
-    color: #94a3b8;
+    color: var(--text-muted, #535353);
     cursor: pointer;
     padding: 0 0.15rem;
 
     &:hover {
-      color: #2563eb;
+      color: var(--selected-text, #1890ff);
     }
   }
 
   .dfc-btn {
     padding: 0.35rem 0.85rem;
     border-radius: 0.375rem;
-    border: 1px solid #cbd5e1;
-    background: #fff;
+    border: 1px solid var(--button-secondary-border, #c3cedb);
+    background: var(--button-secondary-bg, #ffffff);
+    color: var(--button-secondary-text, #2f3a48);
     cursor: pointer;
+    font: inherit;
     font-weight: 600;
 
     &:disabled {
@@ -236,9 +273,9 @@ widget-defs-clarification-102020 {
 
   .dfc-save,
   .dfc-confirm {
-    background: #2563eb;
-    border-color: #2563eb;
-    color: #fff;
+    background: var(--button-primary-bg, #0a6dc9);
+    border-color: var(--button-primary-bg, #0a6dc9);
+    color: var(--button-primary-text, #ffffff);
   }
 
   .dfc-axes {
@@ -252,7 +289,7 @@ widget-defs-clarification-102020 {
   .dfc-axes-hint {
     margin: 0.35rem 0.65rem 0.5rem;
     font-size: 0.75rem;
-    color: #64748b;
+    color: var(--text-muted, #535353);
   }
 
   .dfc-axis {
@@ -265,16 +302,17 @@ widget-defs-clarification-102020 {
   .dfc-axis-label {
     flex: 0 0 40%;
     font-size: 0.8rem;
-    color: #475569;
+    color: var(--text-default, #403f3f);
   }
 
   .dfc-axis-select {
     flex: 1;
-    border: 1px solid #cbd5e1;
+    color: var(--text-default, #403f3f);
+    background: var(--input-bg, #ffffff);
+    border: 1px solid var(--border-default, #e6e6e6);
     border-radius: 0.375rem;
     padding: 0.3rem 0.4rem;
     font: inherit;
-    background: #fff;
 
     &:disabled {
       opacity: 0.6;
@@ -282,10 +320,15 @@ widget-defs-clarification-102020 {
     }
   }
 
+  // Warning: normal text on the warning background, the warning colour as a bar (yellow text on it is unreadable).
   .dfc-warning {
     margin: 0;
     font-size: 0.8rem;
-    color: #b45309;
+    color: var(--text-strong, #000000);
+    background: var(--status-warning-bg, #fff7e8);
+    border-left: 3px solid var(--status-warning-text, #faad14);
+    border-radius: 0.375rem;
+    padding: 0.35rem 0.6rem;
   }
 
   .dfc-footer {
@@ -296,6 +339,6 @@ widget-defs-clarification-102020 {
 
   .dfc-empty {
     padding: 1rem;
-    color: #94a3b8;
+    color: var(--text-muted, #535353);
   }
 }

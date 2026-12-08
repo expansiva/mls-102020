@@ -21,7 +21,7 @@ import { loadMoleculeCatalog, m4DefsInfo, moleculeIndexInfo, templateInfo, type 
 import { M4_REUSE_FINGERPRINT, deleteGeneratedFile, m4SharedReuseBlocker, readM4Snapshot, sharedDeclarationInfo, sharedSourceInfo, storedHash, studioSharedPort, undoGeneratedWrite, type M4SharedPort } from '/_102020_/l2/agentMaterializeL2/steps/shared40/run.js';
 import { m4SharedClassName } from '/_102020_/l2/agentMaterializeL2/steps/shared40/gate.js';
 import {
-  M4_SCENARY_IMPORT, M4_SCENARY_TAG, gateM4PageSource, m4MoleculeEvents, m4MoleculeImport, m4MoleculeSurfaceLine, m4PageHistory, m4PageOnlyRequests, m4PageClassName, m4PageMoleculeTags, m4PagePath, m4PageTag, m4SharedImport, type M4PageTarget,
+  M4_MOLECULE_LIBRARY, M4_SCENARY_IMPORT, M4_SCENARY_TAG, gateM4PageSource, m4MoleculeEvents, m4MoleculeImport, m4MoleculeProject, m4MoleculeProjects, m4MoleculeSurfaceLine, m4ResolveMoleculeProject, m4TargetMoleculeImport, m4PageHistory, m4PageOnlyRequests, m4PageClassName, m4PageMoleculeTags, m4PagePath, m4PageTag, m4SharedImport, type M4PageTarget,
 } from '/_102020_/l2/agentMaterializeL2/steps/pages50/gate.js';
 import { extractExportedObject } from '/_102020_/l2/helpers/assistantCatalog/asSource.js';
 import { defsWithoutHistory, type DefsHistoryEntry } from '/_102020_/l2/helpers/defsHistory/defsHistory.js';
@@ -336,8 +336,10 @@ export async function buildM4PageContext(identity: M4RunIdentity, pageId: string
   const page11Source = defsWithoutHistory(fileSource);
   if (await sha256Text(page11Source) !== expected) throw new Error(`M4_PAGE_INPUT_STALE: ${pageId} ${device}${variant ? ` ${genome}` : ''} changed after input20; run the agent again.`);
   const { definition: page11, history: fileHistory } = parseL2Page11(fileSource);
-  const moleculeSource = (tag: string): Ns5FileInfo => ({ ...moleculeIndexInfo(tag), shortName: tag.slice(tag.indexOf('--') + 2), extension: '.ts' });
-  const history = m4PageHistory(page11, fileHistory, tag => port.exists(moleculeSource(tag)));
+  // Where each molecule comes from: the project's own copy first (Studio "Personalizar", or a molecule the
+  // project created and the user swapped to), then the dependencies, then the library.
+  const resolveMolecule = m4MoleculeResolver(identity.project, m4ProjectDependencies(identity.project), port);
+  const history = m4PageHistory(page11, fileHistory, tag => resolveMolecule(tag) !== null);
   const shared = parseL2Shared(await port.read(m4DefsInfo(identity, 'shared', pageId))).definition;
   const declaration = await port.read(sharedDeclarationInfo(identity, pageId));
   // What the shared starts by itself is read from its code; the other requests are the page's to start.
@@ -356,6 +358,7 @@ export async function buildM4PageContext(identity: M4RunIdentity, pageId: string
   const locales = port.exists(moduleInfo) ? productLocales(await port.read(moduleInfo)) : ['en'];
 
   const tags = m4PageMoleculeTags(page11, history.kept);
+  const moleculeProjects = m4MoleculeProjects(tags, resolveMolecule);
   const groups = new Map<string, { index: string; usage: string }>();
   for (const tag of tags) {
     const folder = moleculeGroupFolder(tag);
@@ -370,7 +373,9 @@ export async function buildM4PageContext(identity: M4RunIdentity, pageId: string
   // desktop and mobile guessed differently what ml-search-bar emits when its text is cleared).
   const skills: Array<{ tag: string; skill: string }> = [];
   for (const tag of tags) {
-    const info = { ...moleculeIndexInfo(tag), shortName: tag.slice(tag.indexOf('--') + 2) };
+    // A copy's skill when it has one (it may have been changed with the copy), else the library's.
+    const copy = m4MoleculeFile(tag, moleculeProjects[tag] ?? M4_MOLECULE_LIBRARY, '.defs.ts');
+    const info = port.exists(copy) ? copy : m4MoleculeFile(tag, M4_MOLECULE_LIBRARY, '.defs.ts');
     const source = port.exists(info) ? await port.read(info) : '';
     const skill = /export const skill = `([\s\S]*?)`;/u.exec(source)?.[1]?.trim() ?? '';
     if (skill) skills.push({ tag, skill });
@@ -399,7 +404,7 @@ export async function buildM4PageContext(identity: M4RunIdentity, pageId: string
     sharedClassName: m4SharedClassName(identity.module, pageId),
     locales, tokens,
     methods: page.methods ?? {},
-    moleculeEvents: await m4PageMoleculeEvents(tags, port),
+    moleculeEvents: await m4PageMoleculeEvents(tags, port, moleculeProjects),
     pageOnlyRequests,
     sharedSource: sharedText,
     sharedDefs: shared,
@@ -407,6 +412,7 @@ export async function buildM4PageContext(identity: M4RunIdentity, pageId: string
     ...(refusingConnections.length ? { refusingConnections } : {}),
     contract: parseL2Contract(contractSource).definition,
     ...(history.kept.length ? { history: history.kept } : {}),
+    ...(Object.keys(moleculeProjects).length ? { moleculeProjects } : {}),
   };
   const prompt = await port.read(pagePromptInfo);
   const parts = [
@@ -450,10 +456,10 @@ export async function buildM4PageContext(identity: M4RunIdentity, pageId: string
     ...m4FormFieldsSection({ page11: target.page11, contract: target.contract, sharedDefs: target.sharedDefs, l4Fields }),
     '# Molecules of this page',
     ...(tags.length ? (await Promise.all(tags.map(async tag => {
-      const info = { ...moleculeIndexInfo(tag), shortName: tag.slice(tag.indexOf('--') + 2), extension: '.ts' };
+      const info = m4MoleculeFile(tag, moleculeProjects[tag] ?? M4_MOLECULE_LIBRARY, '.ts');
       let surface = '';
       try { if (port.exists(info)) surface = m4MoleculeSurfaceLine(tag, await port.read(info)); } catch { /* unreadable: the line is omitted */ }
-      return [`- <${tag}> — import '${m4MoleculeImport(tag)}'`, ...(surface ? [surface] : [])];
+      return [`- <${tag}> — import '${m4TargetMoleculeImport(target, tag)}'`, ...(surface ? [surface] : [])];
     }))).flat() : ['(none: this page has no molecule recommendation. Build it with semantic HTML and Tailwind only, and import no molecule.)']),
     '',
     ...[...groups.entries()].flatMap(([folder, group]) => [`## Usage contract — ${folder}`, group.usage.trim() || '(usage contract not found)', '']),
@@ -487,9 +493,35 @@ export function m4PageHistorySection(history: readonly DefsHistoryEntry[]): stri
  * The events each molecule of the page dispatches, read from its .ts (the code, not the description, decides what
  * reaches the page), plus the scene host. A molecule whose source cannot be read is left out, so it is not checked.
  */
-export async function m4PageMoleculeEvents(tags: string[], port: Pick<M4PagePort, 'exists' | 'read'>): Promise<Record<string, string[]>> {
+/** A molecule's own file in `project`: `molecules/<group>/<name><extension>`. */
+export function m4MoleculeFile(tag: string, project: number, extension: '.ts' | '.defs.ts'): Ns5FileInfo {
+  return { project, level: 2, folder: `molecules/${moleculeGroupFolder(tag)}`, shortName: tag.slice(tag.indexOf('--') + 2), extension };
+}
+
+/** The dependencies of `project` as the runtime sees them; none outside the Studio (tests, a cold session). */
+export function m4ProjectDependencies(project: number): number[] {
+  try {
+    const found = mls.l5.getProjectDependencies(project, false);
+    return Array.isArray(found) ? found : [];
+  } catch {
+    return [];
+  }
+}
+
+/** tag → the project the page takes it from (m4ResolveMoleculeProject over the port), one lookup per tag. */
+export function m4MoleculeResolver(project: number, dependencies: readonly number[], port: Pick<M4PagePort, 'exists'>): (tag: string) => number | null {
+  const order = [project, ...dependencies];
+  const known = new Map<string, number | null>();
+  return (tag: string) => {
+    if (!known.has(tag)) known.set(tag, m4ResolveMoleculeProject(tag, order, candidate => port.exists(m4MoleculeFile(tag, candidate, '.ts'))));
+    return known.get(tag) ?? null;
+  };
+}
+
+export async function m4PageMoleculeEvents(tags: string[], port: Pick<M4PagePort, 'exists' | 'read'>, moleculeProjects: Record<string, number> = {}): Promise<Record<string, string[]>> {
   const sources: Array<[string, Ns5FileInfo]> = [
-    ...tags.map(tag => [tag, { ...moleculeIndexInfo(tag), shortName: tag.slice(tag.indexOf('--') + 2), extension: '.ts' }] as [string, Ns5FileInfo]),
+    // The events of the copy the page imports: a copy changed with IA may dispatch others.
+    ...tags.map(tag => [tag, m4MoleculeFile(tag, moleculeProjects[tag] ?? M4_MOLECULE_LIBRARY, '.ts')] as [string, Ns5FileInfo]),
     [M4_SCENARY_TAG, { project: 102020, level: 2, folder: 'molecules', shortName: 'ml-scenary', extension: '.ts' }],
   ];
   const moleculeEvents: Record<string, string[]> = {};
@@ -760,7 +792,7 @@ const SUFFIXED_MOLECULE = /\b(group[a-z0-9]*--ml-[a-z][a-z0-9-]*)-(\d+)\b/gu;
  * index becomes that form, in the tag and in its import. One report line per tag; never a refusal.
  * A suffix whose bare tag is not indexed is left for the gate.
  */
-export async function normalizeSuffixedMoleculeTags(source: string, port: M4PagePort): Promise<{ text: string; lines: string[] }> {
+export async function normalizeSuffixedMoleculeTags(source: string, port: M4PagePort, target: Pick<M4PageTarget, 'moleculeProjects'> = {}): Promise<{ text: string; lines: string[] }> {
   const found = [...source.matchAll(SUFFIXED_MOLECULE)].map(match => ({ base: match[1], full: `${match[1]}-${match[2]}` }));
   const bases = [...new Set(found.map(item => item.base))];
   if (!bases.length) return { text: source, lines: [] };
@@ -771,7 +803,9 @@ export async function normalizeSuffixedMoleculeTags(source: string, port: M4Page
   for (const full of [...new Set(found.map(item => item.full))].sort()) {
     const base = full.replace(/-\d+$/u, '');
     if (!listed(base)) continue;
-    text = text.split(m4MoleculeImport(full)).join(m4MoleculeImport(base));
+    const baseImport = m4TargetMoleculeImport(target, base);
+    text = text.split(m4MoleculeImport(full, m4MoleculeProject(target, base))).join(baseImport);
+    text = text.split(m4MoleculeImport(full)).join(baseImport);
     text = text.split(full).join(base);
     lines.push(`${full} -> ${base}`);
   }
@@ -829,7 +863,7 @@ export function m4MoveI18nBeforeClass(text: string): string {
 export async function approveM4Page(context: M4PageContext, source: unknown, attempt: number, port: M4PagePort = studioPagePort, design: unknown = null): Promise<M4PageReceipt> {
   if (typeof source !== 'string' || !source.trim()) throw new Error('M4_PAGE_EMPTY: submitPageTs.source must be the whole file.');
   const raw = source.replace(/\r\n/gu, '\n').replace(/\n*$/u, '\n');
-  const normalized = await normalizeSuffixedMoleculeTags(raw, port);
+  const normalized = await normalizeSuffixedMoleculeTags(raw, port, context.target);
   const text = m4MoveI18nBeforeClass(normalized.text);
   const i18nMoved = text !== normalized.text;
   const issues = gateM4PageSource(text, context.target);

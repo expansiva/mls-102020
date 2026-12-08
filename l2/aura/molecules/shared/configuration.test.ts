@@ -17,7 +17,14 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { IMoleculeConfigProp, IMoleculeSlotOrder } from '/_102020_/l2/aura/molecules/shared/configuration.js';
+import {
+  DATA_ATTRIBUTES_FIELD,
+  REORDERABLE_SLOTS_FIELD,
+  slotOrderFor,
+  withMoleculeDefaults,
+  type IMoleculeConfigProp,
+  type IMoleculeSlotOrder,
+} from '/_102020_/l2/aura/molecules/shared/configuration.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SKILLS_DIR = join(HERE, '..', 'skills');
@@ -70,6 +77,13 @@ function declaredDefaults(text: string): Map<string, string | number | boolean> 
 /** The tag of a molecule of a group's folder: `grouptriggeraction--ml-button-standard`. */
 function tagOf(group: string, name: string): string {
   return `${group.toLowerCase()}--${name}`;
+}
+
+/** A `static <field> = ['a', 'b']` list of a molecule's source, comments stripped; empty when absent. */
+function staticList(text: string, field: string): string[] {
+  const list = new RegExp(String.raw`static\s+` + field + String.raw`\s*(?::[^=]+)?=\s*\[([^\]]*)\]`, 'u').exec(text)?.[1];
+  if (!list) return [];
+  return [...list.replace(/\/\/[^\n]*/gu, '').matchAll(/['"]([^'"]+)['"]/gu)].map((m) => m[1]);
 }
 
 /**
@@ -225,56 +239,53 @@ for (const group of GROUPS) {
   });
 }
 
-// ─── guard 5: molecules declare the property (or read the data-* attribute) ──
+// ─── guard 0: a group's configuration never names a molecule ─────────────────
+//
+// Molecules live in many projects; a tag listed here would need this project edited for each one of
+// them, and the lists drifted (one named a molecule that never had the property). What is particular to
+// a molecule comes from its own class: `elementProperties`, `static dataAttributes`,
+// `static reorderableSlots`, and the values its fields start with.
 
 for (const group of GROUPS) {
-  test(`${group}: molecules declare configured properties`, () => {
+  test(`${group}: configuration.ts names no molecule`, () => {
+    const path = join(SKILLS_DIR, group, 'configuration.ts');
+    if (!existsSync(path)) return;
+    const text = readFileSync(path, 'utf8');
+    const tags = [...text.matchAll(/group[a-z]+--ml-[a-z0-9-]+/gu)].map((m) => m[0]);
+    assert.deepEqual(tags, [], `${group}: a molecule's facts belong in its class, not in the group's configuration`);
+    assert.ok(!/^\s*(only|defaults)\s*:/mu.test(text), `${group}: 'only' and 'defaults' are gone — the molecule's class says it`);
+  });
+}
+
+// ─── guard 5: some molecule of the group reads each configured property ──────
+//
+// Which molecule reads it is the molecule's own answer (the Studio asks the registered class); here
+// only a property no molecule of the library reads is refused — it would be an entry for nobody.
+// A data-* is read with getAttribute, and a molecule that reads it says so in `static dataAttributes`.
+
+for (const group of GROUPS) {
+  test(`${group}: some molecule reads each configured property`, () => {
     const config = loadGroupConfig(group);
     if (!config || config.length === 0) return;
     const sources = moleculeSources(group);
-    if (sources.length === 0) return; // no compiled molecules in 102040 yet — skip
-
+    if (sources.length === 0) return; // no molecules in 102040 yet — skip
     for (const prop of config) {
       const attr = attrOf(prop);
-      const isDataAttr = prop.property.startsWith('data-') || (prop.attribute?.startsWith('data-') ?? false);
+      const reads = prop.property.startsWith('data-')
+        ? sources.filter((m) => m.text.includes(`getAttribute('${attr}')`) || m.text.includes(`getAttribute("${attr}")`))
+        : sources.filter((m) => declaredAttributes(m.text).has(prop.property));
+      assert.ok(reads.length > 0, `${group}: no molecule reads '${prop.property}' — remove it from configuration.ts`);
+    }
+  });
 
-      // Which molecules are candidates for this property?
-      // With `only`: every listed molecule must declare it (strict).
-      // Without `only`: at least half the molecules in the group must declare it (majority rule).
-      // The majority rule allows groups where only some implementations add optional properties.
-      const candidates = prop.only
-        ? sources.filter((m) => prop.only!.some((tag) => tag.endsWith(`--${m.name}`)))
-        : sources;
-
-      if (candidates.length === 0) continue;
-
-      if (prop.only) {
-        // Strict: every listed molecule must declare the property.
-        for (const mol of candidates) {
-          if (isDataAttr) {
-            assert.ok(
-              mol.text.includes(`getAttribute('${attr}')`) || mol.text.includes(`getAttribute("${attr}")`),
-              `${group}/${mol.name}: missing getAttribute('${attr}') for data attribute '${prop.property}'`,
-            );
-          } else {
-            assert.ok(
-              mol.text.includes(prop.property),
-              `${group}/${mol.name}: missing property '${prop.property}' (listed in only[])`,
-            );
-          }
-        }
-      } else {
-        // Majority: at least half the group molecules must declare the property.
-        const declaringCount = candidates.filter((m) =>
-          isDataAttr
-            ? m.text.includes(`getAttribute('${attr}')`) || m.text.includes(`getAttribute("${attr}")`)
-            : m.text.includes(prop.property),
-        ).length;
-        assert.ok(
-          declaringCount >= Math.ceil(candidates.length / 2),
-          `${group}: property '${prop.property}' declared in only ${declaringCount}/${candidates.length} molecules — ` +
-          `use \`only\` to restrict it or remove it from configuration.ts`,
-        );
+  test(`${group}: a molecule lists in dataAttributes exactly the data-* it reads`, () => {
+    const config = loadGroupConfig(group);
+    if (!config) return;
+    for (const prop of config.filter((entry) => entry.property.startsWith('data-'))) {
+      for (const mol of moleculeSources(group)) {
+        const reads = mol.text.includes(`getAttribute('${prop.property}')`) || mol.text.includes(`getAttribute("${prop.property}")`);
+        const lists = staticList(mol.text, DATA_ATTRIBUTES_FIELD).includes(prop.property);
+        assert.equal(lists, reads, `${group}/${mol.name}: reads '${prop.property}' ${reads ? 'without' : 'never, but'} listing it in static dataAttributes`);
       }
     }
   });
@@ -289,11 +300,10 @@ for (const group of GROUPS) {
     for (const mol of moleculeSources(group)) {
       const declared = declaredAttributes(mol.text);
       for (const prop of config) {
-        // A data-* is read with getAttribute (guard 5); and a molecule outside `only` never reads it.
+        // A data-* is read with getAttribute (guard 5).
         if (prop.property.startsWith('data-')) continue;
-        if (prop.only && !prop.only.some((tag) => tag.endsWith(`--${mol.name}`))) continue;
         const observed = declared.get(prop.property);
-        if (observed === undefined) continue; // presence is guard 5's question
+        if (observed === undefined) continue; // the molecule does not read it: the Studio hides it
         const key = `${group}/${mol.name}.${prop.property}`;
         const known = KNOWN_ATTRIBUTE_DIVERGENCES[key];
         if (known !== undefined) {
@@ -313,43 +323,29 @@ for (const group of GROUPS) {
 // ─── guard 7: the default the picker shows is the one the molecule uses ─────────
 //
 // The picker says "not written — the default applies: X" and "back to the default" REMOVES the
-// attribute. Both are only true if X is what the molecule falls back to — so a molecule whose own
-// default differs from its group's declares it in `defaults[tag]`.
+// attribute. Both are only true if X is what the molecule falls back to. The Studio reads X from the
+// class (`withMoleculeDefaults` over a fresh instance); here the same rule runs over the literal each
+// field starts with, so a molecule whose own value the rule cannot use (an empty text where the group
+// says something) is caught before the picker shows the wrong default.
 
 for (const group of GROUPS) {
-  test(`${group}: each molecule's default is the configured one`, () => {
+  test(`${group}: the default the Studio derives is the one each molecule uses`, () => {
     const config = loadGroupConfig(group);
     if (!config || config.length === 0) return;
     for (const mol of moleculeSources(group)) {
-      const tag = tagOf(group, mol.name);
-      const declared = declaredDefaults(mol.text);
-      for (const prop of config) {
-        if (prop.only && !prop.only.includes(tag)) continue;
-        if (!declared.has(prop.property)) continue;
-        const configured = prop.defaults && tag in prop.defaults ? prop.defaults[tag] : prop.default;
-        if (configured === null) continue;
+      const literals = declaredDefaults(mol.text);
+      const shown = withMoleculeDefaults(config, (property) => literals.get(property));
+      for (const prop of shown) {
+        if (!literals.has(prop.property)) continue;
+        const own = literals.get(prop.property);
+        const groupEntry = config.find((entry) => entry.property === prop.property)!;
+        if (groupEntry.default === null) continue;
         assert.equal(
-          declared.get(prop.property),
-          configured,
-          `${tag}.${prop.property}: the molecule defaults to ${JSON.stringify(declared.get(prop.property))}, `
-          + `the configuration says ${JSON.stringify(configured)} — set defaults['${tag}']`,
+          prop.default,
+          own,
+          `${tagOf(group, mol.name)}.${prop.property}: the molecule starts with ${JSON.stringify(own)}, `
+          + `the Studio would show ${JSON.stringify(prop.default)}`,
         );
-      }
-    }
-  });
-
-  test(`${group}: per-tag defaults name real molecules and differ from the group's`, () => {
-    const config = loadGroupConfig(group);
-    if (!config) return;
-    const tags = new Set(moleculeSources(group).map((mol) => tagOf(group, mol.name)));
-    for (const prop of config) {
-      for (const [tag, value] of Object.entries(prop.defaults ?? {})) {
-        assert.ok(tags.has(tag), `${group}.${prop.property}: defaults names '${tag}', not a molecule of the group`);
-        assert.ok(!prop.only || prop.only.includes(tag), `${group}.${prop.property}: defaults['${tag}'] is outside only`);
-        assert.notEqual(value, prop.default, `${group}.${prop.property}: defaults['${tag}'] repeats the group's default`);
-        if (prop.type === 'enum' && value !== null) {
-          assert.ok(prop.values?.includes(value as string), `${group}.${prop.property}: defaults['${tag}'] not in values`);
-        }
       }
     }
   });
@@ -406,15 +402,16 @@ test("groupViewTable: 'page' and 'totalItems' are NOT in configuration (page dat
   assert.ok(!names.includes('totalItems'), "'totalItems' must not be in configuration — it is page data");
 });
 
-test("groupTriggerAction: 'data-variant' is enum with 'only' for ml-button-standard", () => {
+test("groupTriggerAction: 'data-variant' is an enum the button lists in static dataAttributes", () => {
   const config = loadGroupConfig('groupTriggerAction');
   assert.ok(config, 'config must load');
   const prop = config!.find((p) => p.property === 'data-variant');
   assert.ok(prop, "data-variant must be in configuration");
   assert.equal(prop!.type, 'enum');
   assert.ok(Array.isArray(prop!.values) && prop!.values.length > 0, 'values must be set');
-  assert.ok(Array.isArray(prop!.only) && prop!.only.length > 0, 'only must be set');
-  assert.ok(prop!.only!.some((t) => t.includes('ml-button-standard')), 'only must include ml-button-standard');
+  const button = moleculeSources('groupTriggerAction').find((m) => m.name === 'ml-button-standard');
+  assert.ok(button, 'ml-button-standard must exist');
+  assert.deepEqual(staticList(button!.text, DATA_ATTRIBUTES_FIELD), ['data-variant']);
 });
 
 // ─── slot order ──────────────────────────────────────────────────────────────
@@ -453,6 +450,18 @@ function groupSlotTags(group: string): Map<string, string[]> {
   return tags;
 }
 
+/** Every molecule of the group: tag → its `static reorderableSlots`, read from the 102040 sources. */
+function groupReorderable(group: string): Map<string, string[]> {
+  const folder = join(MOLECULES_ROOT, group.toLowerCase());
+  const lists = new Map<string, string[]>();
+  if (!existsSync(folder)) return lists;
+  for (const file of readdirSync(folder)) {
+    if (!/^ml-.*\.ts$/u.test(file) || file.endsWith('.test.ts') || file.endsWith('.defs.ts')) continue;
+    lists.set(tagOf(group, file.replace(/\.ts$/u, '')), staticList(readFileSync(join(folder, file), 'utf8'), REORDERABLE_SLOTS_FIELD));
+  }
+  return lists;
+}
+
 test('every slot named in a slotOrder is a slot of every molecule it applies to', () => {
   const problems: string[] = [];
   let declared = 0;
@@ -460,15 +469,12 @@ test('every slot named in a slotOrder is a slot of every molecule it applies to'
     const order = loadGroupSlotOrder(group);
     if (!order) continue;
     const molecules = groupSlotTags(group);
+    const reorderable = groupReorderable(group);
     for (const entry of order) {
       declared += 1;
-      for (const tag of entry.only ?? []) {
-        if (!molecules.has(tag)) problems.push(`${group}: only names ${tag}, which is not a molecule of the group`);
-      }
-      const applies = [...molecules.keys()].filter((tag) => !entry.only || entry.only.includes(tag));
-      const names = [entry.slot, ...(entry.pairs ?? []).flatMap((pair) => [pair.slot, pair.within])];
-      for (const tag of applies) {
-        const slots = molecules.get(tag) ?? [];
+      const names = [entry.slot, ...(entry.pairs ?? []).flatMap((pair) => (pair.within ? [pair.slot, pair.within] : [pair.slot]))];
+      for (const [tag, slots] of molecules) {
+        if (!slotOrderFor([entry], reorderable.get(tag) ?? []).length) continue;
         for (const name of names) {
           if (!slots.includes(name)) problems.push(`${group}: ${tag} has no slot ${name}`);
         }
@@ -477,4 +483,32 @@ test('every slot named in a slotOrder is a slot of every molecule it applies to'
   }
   assert.ok(declared > 0, 'the scan found the declarations');
   assert.deepEqual(problems, []);
+});
+
+test('a molecule opts only into slots its group offers as optIn', () => {
+  const problems: string[] = [];
+  let opted = 0;
+  for (const group of GROUPS) {
+    const optIn = new Set((loadGroupSlotOrder(group) ?? []).filter((entry) => entry.scope === 'optIn').map((entry) => entry.slot));
+    for (const [tag, slots] of groupReorderable(group)) {
+      for (const slot of slots) {
+        opted += 1;
+        if (!optIn.has(slot)) problems.push(`${tag}: static reorderableSlots names '${slot}', not an optIn slot of ${group}`);
+      }
+    }
+  }
+  assert.ok(opted > 0, 'the scan found the opt-ins');
+  assert.deepEqual(problems, []);
+});
+
+test('the opt-ins of the library are the molecules that show their slots in source order', () => {
+  const opted = GROUPS.flatMap((group) => [...groupReorderable(group)].filter(([, slots]) => slots.length).map(([tag]) => tag)).sort();
+  assert.deepEqual(opted, [
+    'groupplaymedia--ml-image-gallery',
+    'groupselectmany--ml-table-multi-select',
+    'groupselectone--ml-table-single-select',
+    'groupviewdata--ml-card-grid',
+    'groupviewdata--ml-timeline-view',
+    'groupviewdata--ml-vertical-record-list',
+  ]);
 });

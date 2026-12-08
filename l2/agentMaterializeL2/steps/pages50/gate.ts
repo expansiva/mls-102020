@@ -54,6 +54,13 @@ export interface M4PageTarget {
   refusingConnections?: string[];
   /** Page contract. The navigation-id check runs only for a param that is a required field of some projection. */
   contract?: L2ContractDefinition;
+  /**
+   * Molecule tag → the project whose copy the page imports, for the tags that do not come from the library
+   * (M4_MOLECULE_LIBRARY). A project copy keeps the tag (Studio "Personalizar" for the whole project), and the
+   * first definition of a tag wins in the window: importing the library one would hide the copy. Absent = every
+   * molecule from the library.
+   */
+  moleculeProjects?: Record<string, number>;
 }
 
 export interface M4PageOnlyRequest { fn: string; steps: string[] }
@@ -403,9 +410,43 @@ export function m4PagePath(target: Pick<M4PageTarget, 'project' | 'module' | 'de
 export function m4SharedImport(target: Pick<M4PageTarget, 'project' | 'module' | 'pageId'>): string {
   return `/_${target.project}_/l2/${target.module}/web/shared/${target.pageId}.js`;
 }
-/** `groupviewtable--ml-data-table` → `/_102040_/l2/molecules/groupviewtable/ml-data-table.js`. */
-export function m4MoleculeImport(tag: string): string {
-  return `/_102040_/l2/molecules/${moleculeGroupFolder(tag)}/${tag.slice(tag.indexOf('--') + 2)}.js`;
+/** The molecule library: where a tag comes from when no project in the search order has its own copy. */
+export const M4_MOLECULE_LIBRARY = 102040;
+
+/** `groupviewtable--ml-data-table` → `/_102040_/l2/molecules/groupviewtable/ml-data-table.js`; another project → its copy. */
+export function m4MoleculeImport(tag: string, project: number = M4_MOLECULE_LIBRARY): string {
+  return `/_${project}_/l2/molecules/${moleculeGroupFolder(tag)}/${tag.slice(tag.indexOf('--') + 2)}.js`;
+}
+
+/** The project a page takes `tag` from: its copy (moleculeProjects) or the library. */
+export function m4MoleculeProject(target: Pick<M4PageTarget, 'moleculeProjects'>, tag: string): number {
+  return target.moleculeProjects?.[tag] ?? M4_MOLECULE_LIBRARY;
+}
+
+/** The import a page of `target` must use for `tag`. */
+export function m4TargetMoleculeImport(target: Pick<M4PageTarget, 'moleculeProjects'>, tag: string): string {
+  return m4MoleculeImport(tag, m4MoleculeProject(target, tag));
+}
+
+/**
+ * The first project of `searchOrder` that has the molecule's .ts, the order the runtime resolves a tag in
+ * (utils.resolveNewTag: the current project, then its dependencies); the library closes the order. null = nowhere.
+ */
+export function m4ResolveMoleculeProject(tag: string, searchOrder: readonly number[], hasSource: (project: number) => boolean): number | null {
+  for (const project of new Set([...searchOrder, M4_MOLECULE_LIBRARY])) {
+    if (hasSource(project)) return project;
+  }
+  return null;
+}
+
+/** moleculeProjects for `tags`: only the tags that resolve to a project other than the library. */
+export function m4MoleculeProjects(tags: readonly string[], resolve: (tag: string) => number | null): Record<string, number> {
+  const projects: Record<string, number> = {};
+  for (const tag of tags) {
+    const project = resolve(tag);
+    if (project !== null && project !== M4_MOLECULE_LIBRARY) projects[tag] = project;
+  }
+  return projects;
 }
 /** The page's molecules: the defs recommendations plus the molecules the user swapped to in the Studio. */
 export function m4PageMoleculeTags(page11: L2Page11Definition, history: readonly DefsHistoryEntry[] = []): string[] {
@@ -558,11 +599,16 @@ export function gateM4PageSource(source: string, target: M4PageTarget): M4PageIs
 
   // Imports: lit, the given molecules and the shared module only.
   const moleculeTags = m4PageMoleculeTags(target.page11, target.history);
-  const allowed = new Set(['lit', 'lit/decorators.js', m4SharedImport(target), M4_SCENARY_IMPORT, ...moleculeTags.map(m4MoleculeImport)]);
+  const allowed = new Set(['lit', 'lit/decorators.js', m4SharedImport(target), M4_SCENARY_IMPORT, ...moleculeTags.map(tag => m4TargetMoleculeImport(target, tag))]);
+  // The library path of a molecule the project has its own copy of: it would load the library module first and hide
+  // the copy (the Studio then warns "this page uses the library version").
+  const hiddenCopies = new Map(moleculeTags.filter(tag => m4MoleculeProject(target, tag) !== M4_MOLECULE_LIBRARY).map(tag => [m4MoleculeImport(tag), tag]));
   const imported = new Set<string>();
   for (const match of code.matchAll(/\bimport\s+(?:[^'";]*?\bfrom\s+)?['"]([^'"]+)['"]/gu)) {
     imported.add(match[1]);
-    if (!allowed.has(match[1])) push('M4_PAGE_IMPORT', `Import ${match[1]} is not allowed. Use only lit, lit/decorators.js, ${m4SharedImport(target)} and the molecule paths of this page.`);
+    const copied = hiddenCopies.get(match[1]);
+    if (copied) push('M4_PAGE_MOLECULE_LIBRARY_IMPORT', `Import ${match[1]} loads the library version of <${copied}>, but this project has its own copy: import ${m4TargetMoleculeImport(target, copied)} instead.`);
+    else if (!allowed.has(match[1])) push('M4_PAGE_IMPORT', `Import ${match[1]} is not allowed. Use only lit, lit/decorators.js, ${m4SharedImport(target)} and the molecule paths of this page.`);
   }
   if (/\bimport\s*\(/u.test(code)) push('M4_PAGE_IMPORT', 'Dynamic import() is not allowed.');
   if (/\bexecBff\b|\bfetch\s*\(|XMLHttpRequest/u.test(code)) push('M4_PAGE_BACKEND', 'The page must not call the backend; call the shared functions.');
@@ -610,7 +656,7 @@ export function gateM4PageSource(source: string, target: M4PageTarget): M4PageIs
   const usedTags = new Set([...code.matchAll(/<([a-z][a-z0-9]*--ml-[a-z0-9-]+)\b/gu)].map(match => match[1]).filter(used => used !== M4_SCENARY_TAG));
   for (const used of usedTags) {
     if (!moleculeTags.includes(used)) push('M4_PAGE_MOLECULE', `Molecule <${used}> is not in this page's list.`);
-    else if (!imported.has(m4MoleculeImport(used))) push('M4_PAGE_MOLECULE_IMPORT', `Molecule <${used}> is used but ${m4MoleculeImport(used)} is not imported.`);
+    else if (!imported.has(m4TargetMoleculeImport(target, used))) push('M4_PAGE_MOLECULE_IMPORT', `Molecule <${used}> is used but ${m4TargetMoleculeImport(target, used)} is not imported.`);
   }
   // A listener for an event the molecule never dispatches compiles and does nothing (agendaClinica/consultas,
   // 08/10/2026: @search on ml-combobox, which emits input). Listening to only some of its events is fine.

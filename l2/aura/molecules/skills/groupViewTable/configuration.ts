@@ -22,11 +22,6 @@ export const configuration: readonly IMoleculeConfigProp[] = [
     attribute: 'fit-height',
     type: 'boolean',
     default: false,
-    only: [
-      'groupviewtable--ml-data-table-minimal',
-      'groupviewtable--ml-record-form-table',
-      'groupviewtable--ml-side-detail-table',
-    ],
   },
 ] as const;
 
