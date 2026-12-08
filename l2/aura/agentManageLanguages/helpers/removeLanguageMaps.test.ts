@@ -15,7 +15,7 @@ import type { Nav67List } from '/_102020_/l2/agentMaterializeL2/steps/nav67/list
 import { nav67SourceBlock, navFileWithLanguage, parseNavBlock, type NavFile } from '/_102020_/l2/agentMaterializeL2/steps/nav67/text.js';
 import type { Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 import { L5_NOT_RECOMPOSED } from '/_102020_/l2/aura/agentManageLanguages/helpers/addLanguageFinalize.js';
-import { helpWithoutLanguage, navWithoutLanguage, refuseSourceLanguage, removeMenuHelpThenFinalize } from '/_102020_/l2/aura/agentManageLanguages/helpers/removeLanguageMaps.js';
+import { helpWithoutLanguage, navWithoutLanguage, refuseSourceLanguage, removeMenuHelpThenFinalize, removeOpeningIntents, removeStatusIntent, removeStatusText } from '/_102020_/l2/aura/agentManageLanguages/helpers/removeLanguageMaps.js';
 
 const SLACK_NAV = new URL('../../../agentMaterializeL2/helpers/fixtures/d2_305/slack/navigation.json', import.meta.url);
 const SLACK_HELP = new URL('../../../agentMaterializeL2/helpers/fixtures/d2_305/slack/help.json', import.meta.url);
@@ -142,6 +142,32 @@ test('the source language is refused and the files stay', async () => {
   const beforeNav = port.files.get(key(navigationTextInfo(identity)));
   await assert.rejects(() => removeMenuHelpThenFinalize(identity, ['pt-BR'], port), /língua de origem/u);
   assert.equal(port.files.get(key(navigationTextInfo(identity))), beforeNav);
+});
+
+test('maps written and no screen returns one status intent', () => {
+  const text = removeStatusText(['es'], true, true, true);
+  assert.equal(text, 'es tirado do navigation.json e do help.json. l5 recomposto');
+  const status = removeStatusIntent('agentRemoveLanguage', 'thread-1', 'user said', text);
+  const screens = { type: 'add-message-ai' as const, request: { action: 'addMessageAI' as const, agentName: 'agentRemoveLanguage', inputAI: [], taskTitle: 'Remove language', threadId: 'thread-1', userMessage: 'user said', longTermMemory: {} } };
+  const intents = removeOpeningIntents([], true, status, screens);
+  assert.equal(intents.length, 1);
+  assert.equal(intents[0], status);
+  assert.equal(status.skipRootLLM, true);
+  assert.equal(status.request.inputAI[0].content, `<!-- modelType: general -->\n${text}`);
+  assert.equal(status.request.inputAI[1].content, text);
+  assert.equal(status.request.taskTitle, 'Remove language');
+  assert.deepEqual(status.request.longTermMemory, { statusOnly: 'true' });
+  const notRecomposed = removeStatusText(['es'], true, false, false);
+  assert.equal(notRecomposed, `es tirado do navigation.json. ${L5_NOT_RECOMPOSED}`);
+});
+
+test('with screens the opening stays the screen intent', () => {
+  const status = removeStatusIntent('agentRemoveLanguage', 'thread-1', 'user said', 'ignored');
+  const screens = { type: 'add-message-ai' as const, request: { action: 'addMessageAI' as const, agentName: 'agentRemoveLanguage', inputAI: [], taskTitle: 'Remove language', threadId: 'thread-1', userMessage: 'user said', longTermMemory: {} } };
+  const path = { languages: ['es'], fileReference: 'l2/web/page.ts' };
+  assert.deepEqual(removeOpeningIntents([path], true, status, screens), [screens]);
+  assert.equal('skipRootLLM' in screens, false);
+  assert.throws(() => removeOpeningIntents([], false, status, screens), /No find files to remove language/);
 });
 
 test('without the Materialize receipt the maps change and l5 does not', async () => {

@@ -85,27 +85,86 @@ export async function removeMenuHelpThenFinalize(
   identity: M4RunIdentity,
   requested: readonly string[],
   port: M4FinalizePort = studioPagePort,
-): Promise<{ ran: boolean; wrote: boolean; report?: string }> {
+): Promise<{ ran: boolean; wrote: boolean; navigation: boolean; help: boolean; report?: string }> {
   const defs = moduleDefsInfo(identity);
   if (!port.exists(defs)) throw new Error(`[agentRemoveLanguage] ${identity.module} has no module.defs`);
   const { userLanguage } = m4ModuleLanguages(await port.read(defs));
   const refusal = refuseSourceLanguage(userLanguage, requested);
   if (refusal) throw new Error(refusal);
 
-  let wrote = false;
+  let navigation = false;
+  let help = false;
   const navInfo = navigationInfo(identity);
   if (port.exists(navInfo)) {
     const file = await readJsonStrict<NavFile>(port, navInfo, 'navigation.json');
     await port.writeJson(navInfo, navWithoutLanguage(file, requested));
-    wrote = true;
+    navigation = true;
   }
   const helpPath = helpInfo(identity);
   if (port.exists(helpPath)) {
     const file = await readJsonStrict<HelpFile>(port, helpPath, 'help.json');
     await port.writeJson(helpPath, helpWithoutLanguage(file, userLanguage, requested));
-    wrote = true;
+    help = true;
   }
-  if (!port.exists(m4OwnedFile(identity, 'input'))) return { ran: false, wrote, report: L5_NOT_RECOMPOSED };
+  const wrote = navigation || help;
+  if (!port.exists(m4OwnedFile(identity, 'input'))) return { ran: false, wrote, navigation, help, report: L5_NOT_RECOMPOSED };
   await runM4Finalize(identity, port);
-  return { ran: true, wrote };
+  return { ran: true, wrote, navigation, help };
+}
+
+/** What the status intent says: which maps lost the languages, and whether l5 was recomposed. */
+export function removeStatusText(
+  codes: readonly string[],
+  navigation: boolean,
+  help: boolean,
+  recomposed: boolean,
+): string {
+  const files: string[] = [];
+  if (navigation) files.push('navigation.json');
+  if (help) files.push('help.json');
+  const where = files.map(name => `do ${name}`).join(' e ');
+  const l5 = recomposed ? 'l5 recomposto' : L5_NOT_RECOMPOSED;
+  return `${codes.join(', ')} tirado ${where}. ${l5}`;
+}
+
+/** One status intent, no model. Same shape as p2StatusMessage, kept here so the remove does not import the planner. */
+export function removeStatusIntent(
+  agentName: string,
+  threadId: string,
+  userMessage: string,
+  message: string,
+): mls.msg.AgentIntentAddMessageAI {
+  return {
+    type: 'add-message-ai',
+    skipRootLLM: true,
+    request: {
+      action: 'addMessageAI',
+      agentName,
+      inputAI: [
+        { type: 'system', content: `<!-- modelType: general -->\n${message}` },
+        { type: 'human', content: message },
+      ],
+      taskTitle: 'Remove language',
+      threadId,
+      userMessage,
+      longTermMemory: { statusOnly: 'true' },
+    },
+  };
+}
+
+/**
+ * Maps written and no screen: one status intent. Screens present: the screen intent, unchanged.
+ * Nothing written and no screen: the same error as before.
+ */
+export function removeOpeningIntents(
+  paths: readonly unknown[],
+  mapsWritten: boolean,
+  status: mls.msg.AgentIntent,
+  screens: mls.msg.AgentIntent,
+): mls.msg.AgentIntent[] {
+  if (paths.length === 0) {
+    if (mapsWritten) return [status];
+    throw new Error('No find files to remove language');
+  }
+  return [screens];
 }

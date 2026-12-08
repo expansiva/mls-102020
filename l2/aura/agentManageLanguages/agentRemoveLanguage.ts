@@ -4,7 +4,7 @@ import { IAgentAsync, IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
 import { skill as skilli18n } from '/_102020_/l2/skills/aura/language.js';
 import { waitModelIdle } from '/_102027_/l2/libModel.js';
 import { stepFileReference, unflattenBlock } from '/_102020_/l2/aura/agentManageLanguages/helpers/addLanguageCore.js';
-import { removeMenuHelpThenFinalize } from '/_102020_/l2/aura/agentManageLanguages/helpers/removeLanguageMaps.js';
+import { removeMenuHelpThenFinalize, removeOpeningIntents, removeStatusIntent, removeStatusText } from '/_102020_/l2/aura/agentManageLanguages/helpers/removeLanguageMaps.js';
 
 export function createAgent(): IAgentAsync {
     return {
@@ -25,21 +25,20 @@ async function beforePromptImplicit(
     userPrompt: string,
 ): Promise<mls.msg.AgentIntent[]> {
     const [dataUser] = JSON.parse(userPrompt) as { languages: { code: string, name: string }[], projectId: number, moduleName: string }[];
+    const codes = dataUser.languages.map(lang => lang.code);
     let mapsWritten = false;
+    let statusText = '';
     if (!context.isTest) {
         const removed = await removeMenuHelpThenFinalize(
             { project: dataUser.projectId, module: dataUser.moduleName },
-            dataUser.languages.map(lang => lang.code),
+            codes,
         );
         mapsWritten = removed.wrote;
+        statusText = removeStatusText(codes, removed.navigation, removed.help, removed.ran);
         if (removed.report) console.info(`[agentRemoveLanguage] ${removed.report}`);
     }
     const paths: { languages: string[], fileReference: string }[] = await getPaths(dataUser.languages, dataUser.projectId, dataUser.moduleName);
 
-    if (paths.length === 0) {
-        if (mapsWritten) return [];
-        throw new Error('No find files to remove language');
-    }
     const inputs: mls.msg.IAMessageInputType[] = [{ type: "system", content: system1.replace('{{ skillLanguage }}', skilli18n) }];
 
     const addMessageAI: mls.msg.AgentIntentAddMessageAI = {
@@ -58,7 +57,12 @@ async function beforePromptImplicit(
             args: paths.map((item) => JSON.stringify(item))
         }
     };
-    return [addMessageAI];
+    return removeOpeningIntents(
+        paths,
+        mapsWritten,
+        removeStatusIntent(agent.agentName, context.message.threadId, context.message.content, statusText),
+        addMessageAI,
+    );
 
 }
 
