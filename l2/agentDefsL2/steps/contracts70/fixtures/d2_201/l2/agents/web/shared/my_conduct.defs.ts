@@ -35,7 +35,10 @@ export const definition = {
       "returns": [
         "conduct"
       ],
-      "writes": "PersonalConduct.update"
+      "writes": "PersonalConduct.update",
+      "refreshes": [
+        "listMyConductHistory"
+      ]
     }
   },
   "states": {

@@ -442,7 +442,8 @@ void test('d2_75: the shared comes from the design by code: entry params, refres
   assert.deepEqual(shared.rules, [...new Set(design.endpoints.flatMap(item => item.rules))].sort());
   for (const journey of shared.journeys) assert.equal('functions' in journey, false);
   // requests, rules and access are A's.
-  assert.deepEqual(shared.requests.lancarItem, { kind: 'cmd', trigger: 'lancarItem', writes: 'ItemComanda.create', returns: ['comanda'] });
+  // d2_308: the command carries what its design says it reloads.
+  assert.deepEqual(shared.requests.lancarItem, { kind: 'cmd', trigger: 'lancarItem', writes: 'ItemComanda.create', returns: ['comanda'], refreshes: ['carregarAtendimento'] });
   assert.deepEqual(shared.access, { actors: ['garcom'], grants: ['garcomAtendimentoComandas'] });
   assert.equal(shared.journeys.length, 8);
 });

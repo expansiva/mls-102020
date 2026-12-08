@@ -54,7 +54,10 @@ export const definition = {
       "returns": [
         "action"
       ],
-      "writes": "AgentTool.update"
+      "writes": "AgentTool.update",
+      "refreshes": [
+        "listAutomaticToolChoices"
+      ]
     }
   },
   "states": {

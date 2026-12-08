@@ -44,7 +44,10 @@ export const definition = {
       "returns": [
         "behavior"
       ],
-      "writes": "AgentBehavior.update"
+      "writes": "AgentBehavior.update",
+      "refreshes": [
+        "listBehaviorChanges"
+      ]
     }
   },
   "states": {
