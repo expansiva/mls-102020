@@ -418,15 +418,51 @@ interface PageSplitInput {
  * When no group keeps a read or a write and a role is named on the page, that is `P2_MENU_SPLIT_EMPTY`.
  * When nobody is named, the page stays as the model wrote it.
  */
+/**
+ * A journey linked to page P gives that page to `journey.actorRef` when the
+ * actor does not already reach P (the page id itself or a group that contains it).
+ * A missing actor entry is created.
+ * Process tasks are not copied onto pages here.
+ */
+function grantJourneyActorPages(draft: MenuV2, journeys: readonly P2JourneyView[]): MenuV2 {
+  const actorOf = new Map(journeys.map(journey => [journey.journeyId, journey.actorRef]));
+  const reached = actorsByPage(draft);
+  const pages = new Set<string>();
+  for (const [id, node] of indexMenuNodes(draft.tree)) {
+    if (node.kind === 'page') pages.add(id);
+  }
+  const authorities: Record<string, string[]> = {};
+  for (const [key, ids] of Object.entries(draft.authorities)) authorities[key] = [...ids];
+  let changed = false;
+  for (const [journeyId, linked] of Object.entries(draft.meta.journeys)) {
+    const actor = actorOf.get(journeyId);
+    if (!actor) continue;
+    const key = actorAuthorityKey(actor);
+    const listed = authorities[key] ?? [];
+    const next = [...listed];
+    for (const pageId of linked) {
+      if (!pages.has(pageId) || next.includes(pageId)) continue;
+      if ((reached.get(pageId) ?? []).includes(actor)) continue;
+      next.push(pageId);
+    }
+    if (!(key in authorities) || next.length !== listed.length) {
+      authorities[key] = next;
+      changed = true;
+    }
+  }
+  return changed ? { ...draft, authorities } : draft;
+}
+
 export function splitMenuPagesByAccess(draft: MenuV2, input: PageSplitInput): MenuV2 {
+  const granted = grantJourneyActorPages(draft, input.journeys);
   const journeyById = new Map(input.journeys.map(journey => [journey.journeyId, journey]));
   const processById = new Map(input.processes.map(process => [process.processId, process]));
-  const actorsOf = actorsByPage(draft);
-  const byId = indexMenuNodes(draft.tree);
+  const actorsOf = actorsByPage(granted);
+  const byId = indexMenuNodes(granted.tree);
   const taken = new Set<string>();
-  collectNodeIds(draft.tree, taken);
+  collectNodeIds(granted.tree, taken);
   const splits = new Map<string, PageSplit>();
-  const needsBefore = needsOfMenu(draft, input);
+  const needsBefore = needsOfMenu(granted, input);
   const entitiesOf = new Map(needsBefore.map(page => [page.pageId, needsEntityIds(page)]));
 
   for (const [pageId, actors] of actorsOf) {
@@ -456,9 +492,9 @@ export function splitMenuPagesByAccess(draft: MenuV2, input: PageSplitInput): Me
       });
     splits.set(pageId, { from: pageId, groups, dropped: [] });
   }
-  if (!splits.size) return draft;
+  if (!splits.size) return granted;
 
-  const drafted = applyPageSplits(draft, splits, byId, journeyById, processById, input.grants);
+  const drafted = applyPageSplits(granted, splits, byId, journeyById, processById, input.grants);
   const needsAfter = new Map(needsOfMenu(drafted, input).map(page => [page.pageId, page]));
   for (const [pageId, split] of [...splits]) {
     const kept: PageSplitGroup[] = [];
@@ -475,15 +511,15 @@ export function splitMenuPagesByAccess(draft: MenuV2, input: PageSplitInput): Me
       split.groups = kept.length === 1 ? [{ ...kept[0], pageId }] : kept;
       continue;
     }
-    const named = empty.some(group => group.actors.some(actor => (draft.authorities[actorAuthorityKey(actor)] ?? []).includes(pageId)));
+    const named = empty.some(group => group.actors.some(actor => (granted.authorities[actorAuthorityKey(actor)] ?? []).includes(pageId)));
     if (named) {
       const group = empty[0];
       throw new Error(`P2_MENU_SPLIT_EMPTY: page ${group.pageId} from ${pageId} has nothing to read or write for ${group.actors.join(', ')}.`);
     }
     splits.delete(pageId);
   }
-  if (!splits.size) return draft;
-  return applyPageSplits(draft, splits, byId, journeyById, processById, input.grants);
+  if (!splits.size) return granted;
+  return applyPageSplits(granted, splits, byId, journeyById, processById, input.grants);
 }
 
 function needsOfMenu(draft: MenuV2, input: PageSplitInput): PoolNeedsPage[] {
