@@ -225,7 +225,7 @@ void test('d2_120: distinct leaves of one object field stay distinct, with the a
     }),
   );
   const iface = /export interface PrivacyConsent \{([\s\S]*?)\n\}/u.exec(source)?.[1] ?? '';
-  assert.match(iface, /textId: string;/u);
+  assert.match(iface, /textId\??: string;/u);
   assert.doesNotMatch(iface, /privacyConsent: \{/u);
 });
 

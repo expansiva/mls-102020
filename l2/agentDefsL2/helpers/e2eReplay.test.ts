@@ -452,8 +452,8 @@ void test('d2_75/d2_78: the contract takes names and types from the ontology, ha
   const { out } = await dining();
   const atendimento = out.contracts.atendimento;
   // d2_79: a field leaf keeps its path in the ontology; a field of another entity sits under that entity's name.
-  assert.match(atendimento, /export interface ComandaComItens \{\n {2}id: string;\n {2}number: number;\n {2}mesaId: string;\n {2}mesa: \{\n {4}code: string;\n {2}\};\n {2}status: 'open' \| 'closed';\n {2}details: \{\n {4}readonly subtotal: string;\n {2}\};\n {2}itens: ItemDaComanda\[\];\n\}/u);
-  assert.match(atendimento, /export interface MesaDoSalao \{\n {2}id: string;\n {2}code: string;\n {2}details: \{\n {4}readonly disponivel: boolean;\n {2}\};\n {2}comanda: \{\n {4}id\?: string;/u);
+  assert.match(atendimento, /export interface ComandaComItens \{\n {2}id: string;\n {2}number: number;\n {2}mesaId\?: string;\n {2}mesa: \{\n {4}code: string;\n {2}\};\n {2}status: 'open' \| 'closed';\n {2}details: \{\n {4}readonly subtotal\?: string;\n {2}\};\n {2}itens: ItemDaComanda\[\];\n\}/u);
+  assert.match(atendimento, /export interface MesaDoSalao \{\n {2}id: string;\n {2}code: string;\n {2}details: \{\n {4}readonly disponivel\?: boolean;\n {2}\};\n {2}comanda: \{\n {4}id: string;/u);
   assert.match(atendimento, /input: \{ comandaId: string; itemCardapioId: string; details: \{ quantidade: number; observacao\?: string \} \};/u);
   assert.match(atendimento, /'comandaRestaurante\.atendimento\.cancelarItem': \{\n {4}kind: 'cmd';\n {4}writes: 'ItemComanda\.cancelarItemComanda';\n {4}input: \{ id: string; version: number \};/u);
   for (const endpointId of ['carregarAtendimento', 'carregarComanda', 'buscarItemCardapio', 'abrirComanda', 'lancarItem', 'cancelarItem']) {
@@ -468,7 +468,7 @@ void test('d2_75/d2_78: the contract takes names and types from the ontology, ha
   assert.match(lancar.jsdoc?.processing ?? '', /^Recusa se a comanda não estiver open \(itensSomenteEmComandaAberta\)/u);
   const comanda = parsed.projections.find(item => item.name === 'ComandaComItens')!;
   assert.equal(comanda.jsdoc, 'Comanda pronta para a tela do garçom: cabeçalho, itens e subtotal.');
-  assert.deepEqual(comanda.fields?.find(field => field.name === 'details.subtotal'), { name: 'details.subtotal', type: 'string', optional: false, readonly: true });
+  assert.deepEqual(comanda.fields?.find(field => field.name === 'details.subtotal'), { name: 'details.subtotal', type: 'string', optional: true, readonly: true });
   assert.deepEqual(comanda.fields?.find(field => field.name === 'mesa.code'), { name: 'mesa.code', type: 'string', optional: false, readonly: false });
   assert.deepEqual(comanda.fields?.find(field => field.name === 'id'), { name: 'id', type: 'string', optional: false, readonly: false });
   for (const contract of Object.values(out.contracts)) assert.doesNotMatch(contract, /origin|aggregate/u);

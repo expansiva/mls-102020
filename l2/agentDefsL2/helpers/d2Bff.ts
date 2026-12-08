@@ -420,7 +420,7 @@ export function normalizeD2BffDesign(raw: D2BffDesign, entitiesOf: Record<string
   const platformTypes = new Set<string>();
   // A field leaf of a type or an input keeps its path in the ontology (d2_79): relative to the root entity, or under the
   // other entity's name when it is a join. An output key stays one name (bindings and states point at it).
-  const fix = (rows: D2BffLeaf[], at: string, fallbackRoot = '', nested = true, keepSameOrigin = false, mountChains: string[][] = [], nameUnderField = false, keepAnswerNames = false, writtenRoot = false): { rows: D2BffLeaf[]; renamed: Map<string, string> } => {
+  const fix = (rows: D2BffLeaf[], at: string, fallbackRoot = '', nested = true, keepSameOrigin = false, mountChains: string[][] = [], nameUnderField = false, keepAnswerNames = false, writtenRoot = false, fromOutput = false): { rows: D2BffLeaf[]; renamed: Map<string, string> } => {
     const field = (leaf: D2BffLeaf): string => (leaf.origin?.kind === 'field' ? leaf.origin.paths[0] : '');
     // A query input uses two leaves of one field as two roles (from/to). They keep the names the answer wrote.
     // A type with several leaves of one field keeps each answer name and type (d2_120). A command input folds them.
@@ -478,6 +478,13 @@ export function normalizeD2BffDesign(raw: D2BffDesign, entitiesOf: Record<string
       // A platform `object of X` takes the MDM type, including its list, whatever type the answer wrote (d2_121).
       if (type?.base === 'ref') platformTypes.add(type.ref);
       const next = { ...leaf, name, type: type && ref ? renderD2BffType(type.base === 'ref' ? type : { ...type, list: ref.list }) : leaf.type };
+      // d2_312: an output field leaf is optional exactly when some origin path is not required in L4. The answer's
+      // `optional` stays for input leaves and for aggregate or context origins. A path that is not in L4 is left as written.
+      if (fromOutput && leaf.origin?.kind === 'field') {
+        const optional = l4OutputFieldOptional(entitiesOf, leaf.origin.paths);
+        if (optional === true) next.optional = true;
+        else if (optional === false) delete next.optional;
+      }
       if (next.name !== leaf.name) renamed.set(leaf.name, next.name);
       return next;
     });
@@ -518,11 +525,26 @@ export function normalizeD2BffDesign(raw: D2BffDesign, entitiesOf: Record<string
     if (!incoming.length) return [[]];
     return incoming.flatMap(mount => chainsOf(mount.parent, [...seen, name]).map(chain => [...chain, mount.field]));
   };
-  const types = design.types.map(type => ({ ...type, fields: fix(type.fields, `types.${type.name}.fields`, '', true, false, chainsOf(type.name), true).rows }));
+  const citedFromOutput = new Set<string>();
+  const pending: string[] = [];
+  const cite = (typeText: string): void => {
+    const parsed = parseD2BffType(typeText);
+    if (parsed?.base !== 'ref' || citedFromOutput.has(parsed.ref)) return;
+    citedFromOutput.add(parsed.ref);
+    pending.push(parsed.ref);
+  };
+  for (const endpoint of design.endpoints) for (const row of endpoint.output) cite(row.type);
+  while (pending.length) {
+    const name = pending.pop()!;
+    const type = design.types.find(item => item.name === name);
+    if (!type) continue;
+    for (const row of type.fields) cite(row.type);
+  }
+  const types = design.types.map(type => ({ ...type, fields: fix(type.fields, `types.${type.name}.fields`, '', true, false, chainsOf(type.name), true, false, false, citedFromOutput.has(type.name)).rows }));
   const outputs = new Map<string, Map<string, string>>();
   const contactInput = { on: false };
   const endpoints = design.endpoints.map(endpoint => {
-    const output = fix(endpoint.output, `endpoints.${endpoint.id}.output`, '', false);
+    const output = fix(endpoint.output, `endpoints.${endpoint.id}.output`, '', false, false, [], false, false, false, true);
     outputs.set(endpoint.id, output.renamed);
     const written = endpoint.writes ? entityOf(endpoint.writes) : '';
     const keepCallNames = endpoint.kind === 'cmd' && (entitiesOf[written] as { kind?: string } | undefined)?.kind === 'external';
@@ -1148,6 +1170,41 @@ export function d2ReadCovered(path: string, origins: readonly string[], entities
 function objectNodeCarried(token: string, carried: readonly string[], entities: Record<string, Ns5OntologyAnyEntity>): boolean {
   const leaves = ontologyLeaves(entities[entityOf(token)], token);
   return !!leaves?.length && leaves.some(leaf => carried.some(origin => origin.startsWith(`${token}.`) && covers(origin, leaf)));
+}
+
+/**
+ * Whether every segment of one field path is `required: true` in L4: the leaf, each parent group, and a relationship
+ * whose `via` is that path. Null when the path is not a field of the entity, so the origin gate still names it.
+ */
+function l4FieldPathRequired(entitiesOf: Record<string, Ns5OntologyAnyEntity>, path: string): boolean | null {
+  const entity = entitiesOf[entityOf(path)] as { record?: { fields?: Record<string, SliceField> }; relationships?: Record<string, { via?: string; required?: unknown }> } | undefined;
+  const parts = path.split('.').slice(1);
+  if (!entity?.record?.fields || !parts.length) return null;
+  let fields: Record<string, SliceField> | undefined = entity.record.fields;
+  let prefix = entityOf(path);
+  for (const part of parts) {
+    const field: SliceField | undefined = fields?.[part];
+    if (!field) return null;
+    prefix = `${prefix}.${part}`;
+    if (field.required !== true) return false;
+    for (const rel of Object.values(entity.relationships ?? {})) {
+      if (rel.via === prefix && rel.required !== true) return false;
+    }
+    fields = field.fields;
+  }
+  return true;
+}
+
+/** True when the output leaf is optional, false when every path is required, null when a path is not in L4. */
+function l4OutputFieldOptional(entitiesOf: Record<string, Ns5OntologyAnyEntity>, paths: readonly string[]): boolean | null {
+  if (!paths.length) return null;
+  let optional = false;
+  for (const path of paths) {
+    const required = l4FieldPathRequired(entitiesOf, path);
+    if (required === null) return null;
+    if (!required) optional = true;
+  }
+  return optional;
 }
 
 function fieldAt(entity: Ns5OntologyAnyEntity | undefined, path: string): SliceField | undefined {

@@ -13,8 +13,8 @@ export interface AgentToolChoiceDetails {
   readonly decidedAt: string;
   decidedBy?: string;
   automaticOrigin?: 'draftSuggestion' | 'agentSuggestion';
-  readonly toolName: string;
-  readonly toolRemoved: boolean;
+  readonly toolName?: string;
+  readonly toolRemoved?: boolean;
 }
 
 /** The on or off choice of one tool for one agent, with who made it. */
@@ -66,7 +66,7 @@ export interface Agent_toolsContracts {
   'agents.agent_tools.getAgentToolTree': {
     kind: 'qry';
     input: { agentId: string };
-    output: { name: string; actions: ToolTreeAction[]; definition: string };
+    output: { name: string; actions: ToolTreeAction[]; definition?: string };
     rules: ['agentToolsShowWholeCatalog', 'noTechnicalIdsOnScreen', 'removedToolNeverSent'];
     access: { actors: ['companyAdmin']; grants: ['adminManageAgents', 'adminManageTools']; scope: 'organization' };
   };

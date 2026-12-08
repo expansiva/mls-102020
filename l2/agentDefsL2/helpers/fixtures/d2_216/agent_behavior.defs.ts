@@ -18,10 +18,10 @@ export interface AgentBehaviorView {
 
 /** One change in an agent’s behavior history: the cm reference, who made it, when, a one-line summary and whether it was undone. */
 export interface BehaviorChange {
-  changeRef: string;
-  changedBy: string;
-  changedAt: string;
-  summary: string;
+  changeRef?: string;
+  changedBy?: string;
+  changedAt?: string;
+  summary?: string;
   undone?: boolean;
 }
 
