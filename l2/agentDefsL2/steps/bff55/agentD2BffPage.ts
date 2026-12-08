@@ -6,10 +6,11 @@ import { sha256Text } from '/_102020_/l2/helpers/hash.js';
 import { d2LlmModelOf, d2LlmResponseInfo, recordD2LlmResponse, recordD2LlmVerdict, type D2LlmResponseRecord } from '/_102020_/l2/helpers/llmResponses.js';
 import { readD2Input } from '/_102020_/l2/helpers/defsInput/io.js';
 import { D2_BFF_PAGE_AGENT_NAME, markD2StepApproved, moduleTokenOk, readD2Pipeline } from '/_102020_/l2/agentDefsL2/helpers/d2Core.js';
+import { d2BffWarningsOf, type D2BffDesign } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
 import { addD2Step, d2Result, updateD2Status } from '/_102020_/l2/agentDefsL2/helpers/d2Intents.js';
 import { d2PagesRefusedMessage, d2ToolPayload, settleD2Pages, type D2PageSettlePort } from '/_102020_/l2/agentDefsL2/helpers/d2PageSettle.js';
 import {
-  approveD2BffUnit, bffDesignInfo, bffReceiptInfo, bffSchemaFor, bffUnitInputHash, buildD2BffPrompt, loadD2BffContext, readD2BffReceipt, readD2BffRefusal,
+  approveD2BffUnit, bffDesignInfo, d2BffApproved, bffReceiptInfo, bffSchemaFor, bffUnitInputHash, buildD2BffPrompt, loadD2BffContext, readD2BffReceipt, readD2BffRefusal,
   D2_BFF_REFUSAL_VERSION, D2_BFF_VERSION, type D2BffContext, type D2BffReceipt,
 } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
 
@@ -29,21 +30,87 @@ export function createAgent(): IAgentAsync {
   return { agentName: D2_BFF_PAGE_AGENT_NAME, agentProject: 102020, agentFolder: 'agentDefsL2/steps/bff55', agentDescription: 'Design the BFF endpoints of one page and check them against L4', visibility: 'private', beforePromptStep, afterPromptStep };
 }
 
+/** What the reapproval of a kept design needs: the recorded answers, the current gate and the writer. */
+export interface D2BffReapprovePort {
+  readResponse(info: Ns5FileInfo): Promise<unknown>;
+  approve(context: D2BffContext, raw: unknown): D2BffDesign;
+  writeJson(info: Ns5FileInfo, value: unknown): Promise<unknown>;
+}
 export interface D2BffReusePort {
   readReceipt(identity: Identity, pageId: string): Promise<D2BffReceipt | null>;
   context(identity: Identity, pageId: string): Promise<D2BffContext>;
   readDesign(info: Ns5FileInfo): Promise<unknown>;
+  /** Absent in a port that never reapproves; the production port has it (d2_332). */
+  reapprove?: D2BffReapprovePort;
 }
-const reusePort: D2BffReusePort = { readReceipt: readD2BffReceipt, context: loadD2BffContext, readDesign: readJson };
+const reapprovePort: D2BffReapprovePort = { readResponse: readJson, approve: d2BffApproved, writeJson };
+const reusePort: D2BffReusePort = { readReceipt: readD2BffReceipt, context: loadD2BffContext, readDesign: readJson, reapprove: reapprovePort };
 
-/** Reused when the receipt approves the same unit input, the same prompt and the design bytes on disk. */
+/** `same`: the current code approves the kept design as it is. `changed`: it was rewritten. `refused`: the current gate refuses the recorded answer. `no-record`: no usable recorded answer, the design is kept. */
+export type D2BffReapproval = 'same' | 'changed' | 'refused' | 'no-record';
+
+/** Older receipts carry the attempt that made the design; the current writer does not (then both attempts are read and the receipt's `promptChars` picks the one). */
+function receiptAttempt(receipt: D2BffReceipt): '1' | '2' | null {
+  const attempt = (receipt as D2BffReceipt & { attempt?: unknown }).attempt;
+  return attempt === 1 || attempt === 2 ? String(attempt) as '1' | '2' : null;
+}
+
+/**
+ * d2_332: a design kept by the hashes is approved again, by the current code, from the answer that made it (the recorded attempt with verdict `accepted`).
+ * Same design: nothing is written. Changed: the design and the receipt (its other fields kept) are written, without a model.
+ * Refused: the page goes to the model. No usable record: the design is kept and the cause is said.
+ */
+export async function reapproveRecordedD2Bff(identity: Identity, pageId: string, context: D2BffContext, receipt: D2BffReceipt, port: D2BffReapprovePort): Promise<D2BffReapproval> {
+  const folder = `${identity.module}/pipeline/agentDefsL2/bff55/responses`;
+  const attempt = receiptAttempt(receipt);
+  const causes: string[] = [];
+  const matches: Array<{ record: D2LlmResponseRecord; at: string }> = [];
+  for (const tag of attempt ? [attempt] : ['1', '2']) {
+    try {
+      const record = await port.readResponse(d2LlmResponseInfo(identity.project, folder, pageId, tag)) as D2LlmResponseRecord | null;
+      if (!record) causes.push(`attempt ${tag}: record absent`);
+      else if (record.verdict !== 'accepted') causes.push(`attempt ${tag}: verdict is not accepted`);
+      else if (record.promptHash !== undefined && record.promptHash !== receipt.promptHash) causes.push(`attempt ${tag}: record of another prompt`);
+      else if (!attempt && record.promptChars !== receipt.promptChars) causes.push(`attempt ${tag}: record of another prompt size`);
+      else matches.push({ record, at: String(record.receivedAt) });
+    } catch (error) { causes.push(`attempt ${tag}: ${error instanceof Error ? error.message : String(error)}`); }
+  }
+  // Both attempts match only when the receipt names none: the latest one made the design.
+  const chosen = [...matches].sort((left, right) => right.at.localeCompare(left.at))[0]?.record;
+  let raw: unknown;
+  let readable = false;
+  try { if (chosen) { raw = d2ToolPayload(chosen.raw, 'submitD2Bff', 'D2_BFF'); readable = true; } }
+  catch (error) { causes.push(`answer unreadable: ${error instanceof Error ? error.message : String(error)}`); }
+  if (!readable) {
+    console.warn(`agentDefsL2 bff55: ${pageId} kept without reapproval, no usable recorded answer (${causes.join('; ')})`);
+    return 'no-record';
+  }
+  let design: D2BffDesign;
+  try { design = port.approve(context, raw); }
+  catch (error) {
+    console.warn(`agentDefsL2 bff55: ${pageId} recorded answer refused by the current gate, the page goes to the model: ${error instanceof Error ? error.message : String(error)}`);
+    return 'refused';
+  }
+  const designHash = await sha256Text(JSON.stringify(design));
+  if (designHash === receipt.designHash) return 'same';
+  const next: D2BffReceipt = { ...receipt, designHash };
+  delete next.warnings;
+  const warnings = d2BffWarningsOf(design).map(({ code, path, message }) => ({ code, path, message }));
+  if (warnings.length) next.warnings = warnings;
+  await port.writeJson(bffDesignInfo(identity, pageId), design);
+  await port.writeJson(bffReceiptInfo(identity, pageId), next);
+  return 'changed';
+}
+
+/** Reused when the receipt approves the same unit input, the same prompt and the design bytes on disk, and the current code still approves that design (d2_332). */
 export async function reusableD2Bff(identity: Identity, pageId: string, port: D2BffReusePort = reusePort): Promise<boolean> {
   const receipt = await port.readReceipt(identity, pageId);
   if (!receipt || receipt.schemaVersion !== D2_BFF_VERSION || receipt.project !== identity.project || receipt.module !== identity.module || receipt.pageId !== pageId) return false;
   try {
     const context = await port.context(identity, pageId);
     if (await sha256Text(context.prompt) !== receipt.promptHash || await bffUnitInputHash(context) !== receipt.unitInputHash) return false;
-    return await sha256Text(JSON.stringify(await port.readDesign(bffDesignInfo(identity, pageId)))) === receipt.designHash;
+    if (await sha256Text(JSON.stringify(await port.readDesign(bffDesignInfo(identity, pageId)))) !== receipt.designHash) return false;
+    return !port.reapprove || await reapproveRecordedD2Bff(identity, pageId, context, receipt, port.reapprove) !== 'refused';
   } catch (error) {
     // Not reusable means the page is designed again; the cause is still said (no silent error).
     console.warn(`agentDefsL2 bff55: ${pageId} is not reusable: ${error instanceof Error ? error.message : String(error)}`);
