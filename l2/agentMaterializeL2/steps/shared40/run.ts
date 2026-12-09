@@ -263,13 +263,14 @@ function navigationLines(target: M4SharedTarget): string[] {
       const asParam = field === name ? '' : ` as ${name}`;
       return [`; carry the item's ${field} field (see the contract)${asParam}, never its display name or label`];
     }).join('');
+    const choiceData = (nav.choiceParams ?? []).length ? `; choiceParams: ${(nav.choiceParams ?? []).join(', ')}` : '';
     const details = nav.targetParamDetails;
     if (!details) {
       const params = nav.targetParams ?? [];
       const listed = params.length ? params.join(', ') : 'none';
-      return [`- ${nav.method} (organism ${nav.organism}) → /${target.module}/${nav.to}; entry params of ${nav.to}: ${listed}${carry}`];
+      return [`- ${nav.method} (organism ${nav.organism}) → /${target.module}/${nav.to}; entry params of ${nav.to}: ${listed}${carry}${choiceData}`];
     }
-    const head = `- ${nav.method} (organism ${nav.organism}) → /${target.module}/${nav.to}${carry}`;
+    const head = `- ${nav.method} (organism ${nav.organism}) → /${target.module}/${nav.to}${carry}${choiceData}`;
     const lines = details.length
       ? details.map(param => `  - ${param.name} — ${param.effect} (${param.sources.join(', ')})`)
       : ['  - none'];

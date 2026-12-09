@@ -101,8 +101,10 @@ export interface M4Navigation {
   targetParams: string[];
   /** Effect and sources of each entry param of the target, in the same order as `targetParams`. */
   targetParamDetails?: M4TargetParam[];
-  /** Params the destination requires from the url whose name ends in `Id` (`draftId`). A filter id (`produtoId`, `required: false`) is not one. */
+  /** Params the destination requires from the url. A filter id (`required: false`) is not one. */
   requiredIdParams: string[];
+  /** Required url params of the destination whose row has `choice`. The origin still lists them in `requiredIdParams`. */
+  choiceParams?: string[];
 }
 
 /**
@@ -331,8 +333,9 @@ function checkPage(page: M4ParsedPage, all: Record<string, M4ParsedPage>, knownP
           if (!page.navigations.some(item => item.method === intent.id)) {
             const params = all[to]?.shared.entry.params ?? {};
             const requiredIdParams = Object.entries(params).filter(([, row]) => entryParamRequiresValue(row)).map(([name]) => name);
+            const choiceParams = Object.entries(params).filter(([, row]) => entryParamRequiresValue(row) && Boolean(row.choice)).map(([name]) => name);
             const targetParamDetails = Object.entries(params).map(([name, row]) => ({ name, effect: row.effect, sources: row.sources }));
-            page.navigations.push({ method: intent.id, organism, to, targetParams: Object.keys(params), targetParamDetails, requiredIdParams });
+            page.navigations.push({ method: intent.id, organism, to, targetParams: Object.keys(params), targetParamDetails, requiredIdParams, ...(choiceParams.length ? { choiceParams } : {}) });
           }
           continue;
         }

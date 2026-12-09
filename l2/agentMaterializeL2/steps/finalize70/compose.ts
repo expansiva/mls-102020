@@ -1,6 +1,6 @@
 /// <mls fileReference="_102020_/l2/agentMaterializeL2/steps/finalize70/compose.ts" enhancement="_blank"/>
 
-import { entryParamRequiresValue } from '/_102020_/l2/agentMaterializeL2/helpers/entryParamRequiresValue.js';
+import { entryParamNeedsValueToEnter } from '/_102020_/l2/agentMaterializeL2/helpers/entryParamRequiresValue.js';
 
 // finalize70, pure: the frontend part of one module entry of l5/config.json, from what the run approved and the planning.
 // Deterministic, no IO. Only the fields the frontend owns are written; every other field of the entry (backendControllers,
@@ -193,9 +193,9 @@ export function m4FirstSentence(text: string): string {
   return match ? match[0] : trimmed;
 }
 
-/** A shared entry param with `required: true` and `url` in `sources`. Without that value the onLoad query does not run. */
-export function m4PageNeedsRecord(params: Record<string, { required?: boolean; sources?: readonly string[] }>): boolean {
-  return Object.values(params).some(row => entryParamRequiresValue(row));
+/** A required url entry param the page cannot fill itself. A param with `choice` is a choice the page shows, so the page stays on the menu. */
+export function m4PageNeedsRecord(params: Record<string, { required?: boolean; sources?: readonly string[]; choice?: string }>): boolean {
+  return Object.values(params).some(row => entryParamNeedsValueToEnter(row, Boolean(row.choice)));
 }
 
 type M4MenuPage = { pageId: string; label: string; icon?: string };

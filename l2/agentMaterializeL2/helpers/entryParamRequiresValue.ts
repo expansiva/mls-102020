@@ -6,6 +6,8 @@
 export interface EntryParamValueRule {
   required?: boolean;
   sources?: readonly string[];
+  /** Id of the query that lists the record. Present when the page shows that choice. */
+  choice?: string;
 }
 
 /** True when the shared entry param is required and one of its sources is the url. */
