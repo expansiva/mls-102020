@@ -145,8 +145,9 @@ void test('d2_319: every onLoad query input is stored; a field path Entity.id do
     assert.equal(params[name]?.persist, true);
   }
   assert.equal(params.linkId, undefined);
-  assert.deepEqual(params.itemId?.sources, ['url']);
-  assert.equal(params.itemId?.persist, false);
+  // d2_335: this select is required, so it is remembered like a filter.
+  assert.deepEqual(params.itemId?.sources, ['url', 'localStorage']);
+  assert.equal(params.itemId?.persist, true);
   assert.equal(params.itemId?.effect, 'select:body');
 });
 

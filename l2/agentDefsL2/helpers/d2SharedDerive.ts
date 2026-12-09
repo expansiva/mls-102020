@@ -36,6 +36,11 @@ const camel = (value: string): string => (value ? value[0].toLowerCase() + value
 const pascal = (value: string): string => (value ? value[0].toUpperCase() + value.slice(1) : value);
 const SOURCES: Array<'url' | 'localStorage'> = ['url', 'localStorage'];
 const URL_SOURCES: Array<'url'> = ['url'];
+
+/** d2_335: a required record id on `select:` is remembered like a filter (url, then localStorage). An optional one stays in the URL. */
+function selectParam(target: string, required: boolean): D2SharedV2Definition['entry']['params'][string] {
+  return { type: 'string', sources: required ? SOURCES : URL_SOURCES, effect: `select:${target}`, persist: required, required };
+}
 const sortedUnique = (ids: string[]): string[] => [...new Set(ids)].sort();
 const uniqueInOrder = (ids: string[]): string[] => [...new Set(ids)];
 
@@ -97,7 +102,7 @@ export function deriveD2Shared(input: D2SharedDeriveInput): D2SharedV2Definition
       draftFields.add(fk.split('.').pop() ?? '');
       continue;
     }
-    if (!selected.has(param)) params[param] = { type: 'string', sources: URL_SOURCES, effect: `select:${target}`, persist: false, required: requiredByLoad.has(param) };
+    if (!selected.has(param)) params[param] = selectParam(target, requiredByLoad.has(param));
     selected.add(param);
     const stateId = `selected${entity}`;
     // d2_80: the selecting organism and its target, over every selection that lands in this state.
@@ -225,7 +230,7 @@ function navigationParams(input: D2SharedDeriveInput, requiredByLoad: Set<string
         const reader = organismFor(entity);
         if (!entity || !reader) continue;
         const name = `${camel(entity)}Id`;
-        params[name] = params[name] ?? { type: 'string', sources: URL_SOURCES, effect: `select:${reader}`, persist: false, required: requiredByLoad.has(name) };
+        params[name] = params[name] ?? selectParam(reader, requiredByLoad.has(name));
       }
     }
   }
