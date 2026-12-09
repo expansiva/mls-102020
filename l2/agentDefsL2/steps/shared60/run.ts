@@ -10,6 +10,8 @@ import { buildD2Page11Needs, type D2Page11Needs } from '/_102020_/l2/agentDefsL2
 import { d2BffAccess, type D2Grant, type D2Menu, type D2NeedPage } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
 import { renderD2SharedV2 } from '/_102020_/l2/helpers/sharedV2/format.js';
 import { d2SharedDeriveIssues, deriveD2Shared, type D2SharedDeriveInput } from '/_102020_/l2/agentDefsL2/helpers/d2SharedDerive.js';
+import { ns5RuleRecord } from '/_102035_/l2/solution/rulesView.js';
+import type { Ns5RulesAny } from '/_102035_/l2/solution/types.js';
 import { readD2BffRefusal, readUsableD2Bff } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
 
 /** d2_75: the shared is derived by code from the approved BFF; no LLM call. */
@@ -123,6 +125,11 @@ export async function readD2SharedRefusal(identity: D2RunIdentity, pageId: strin
 }
 
 /** The pure part: the page pair, the approved BFF, the access it implies and the siblings that navigate here. */
+function ruleCatalog(rules: unknown): Record<string, string> | undefined {
+  if (!rules || typeof rules !== 'object' || !('rules' in rules)) return undefined;
+  return ns5RuleRecord(rules as Ns5RulesAny);
+}
+
 export function d2SharedPageFrom(input: {
   identity: D2RunIdentity;
   inputHash: string;
@@ -135,9 +142,11 @@ export function d2SharedPageFrom(input: {
   entities: Record<string, Ns5OntologyAnyEntity>;
   design: D2SharedDeriveInput['design'];
   siblings: D2SharedDeriveInput['siblings'];
-  /** d2_330: product languages of the module. Absent: the shared omits `requiredLabels`. */
+  /** d2_330: product languages of the module. Absent: the shared omits `requiredLabels` and `ruleLabels`. */
   productLanguages?: readonly string[];
   userLanguage?: string;
+  /** d2_338: rule id → sentence from the L4 catalog. Absent: the shared omits `ruleLabels`. */
+  rules?: Readonly<Record<string, string>>;
 }): D2SharedPage {
   const page11: Record<D2Page11Device, D2Page11Definition> = { desktop: parseD2Page11Definition(input.page11Text.desktop).definition, mobile: parseD2Page11Definition(input.page11Text.mobile).definition };
   const drafts: Record<D2Page11Device, D2Page11Needs> = { desktop: buildD2Page11Needs(input.drafts.desktop), mobile: buildD2Page11Needs(input.drafts.mobile) };
@@ -149,6 +158,7 @@ export function d2SharedPageFrom(input: {
       pageId: input.pageId, page11, drafts, need: input.need, menu: input.menu, design: input.design,
       access: { actors: access.actors, grants: access.grants }, entities: input.entities, siblings: input.siblings,
       ...(input.productLanguages?.length ? { labels: { module: input.identity.module, languages: input.productLanguages, language: input.userLanguage || input.productLanguages[0] } } : {}),
+      ...(input.rules ? { rules: input.rules } : {}),
     },
   };
 }
@@ -190,6 +200,7 @@ export async function productionSharedPort(identity: D2RunIdentity): Promise<D2S
         identity, inputHash: snapshot.snapshotHash, pageId, page11Text: own.texts, drafts: own.drafts, need, menu: bundle.artifacts.menu as D2Menu,
         grants: (bundle.artifacts.access as { grants?: D2Grant[] } | null)?.grants ?? [], entities, design, siblings,
         productLanguages: moduleArtifact?.productLanguages, userLanguage: moduleArtifact?.userLanguage,
+        rules: ruleCatalog(bundle.artifacts.rules),
       });
     },
     readExisting: async pageId => {

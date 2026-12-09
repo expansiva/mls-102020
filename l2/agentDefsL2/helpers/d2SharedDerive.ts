@@ -27,9 +27,14 @@ export interface D2SharedDeriveInput {
   siblings: Array<{ pageId: string; page11: D2Page11Definition; drafts: D2Page11Needs[] }>;
   /**
    * d2_330: module id, its product languages, and the module language (`userLanguage`).
-   * Absent on callers that only check other facts: then `requiredLabels` is omitted.
+   * Absent on callers that only check other facts: then `requiredLabels` and `ruleLabels` are omitted.
    */
   labels?: { module: string; languages: readonly string[]; language: string };
+  /**
+   * d2_338: rule id → the one sentence in `rules.defs.ts`. Absent: `ruleLabels` is omitted.
+   * Read through `ns5RuleRecord` so either artifact form arrives as this map.
+   */
+  rules?: Readonly<Record<string, string>>;
 }
 
 const camel = (value: string): string => (value ? value[0].toLowerCase() + value.slice(1) : value);
@@ -119,6 +124,7 @@ export function deriveD2Shared(input: D2SharedDeriveInput): D2SharedV2Definition
   }
 
   const requiredLabels = requiredLabelMap(input, params);
+  const ruleLabels = ruleLabelMap(input, rules);
   return {
     entry: { params },
     requests,
@@ -127,6 +133,7 @@ export function deriveD2Shared(input: D2SharedDeriveInput): D2SharedV2Definition
     rules,
     access: input.access,
     ...(requiredLabels ? { requiredLabels } : {}),
+    ...(ruleLabels ? { ruleLabels } : {}),
   };
 }
 
@@ -377,16 +384,44 @@ function requiredLabelMap(input: D2SharedDeriveInput, params: D2SharedV2Definiti
     note(`selected${entity}`, { kind: 'entity', entity });
   }
   if (rows.size === 0) return undefined;
-  const requiredLabels: NonNullable<D2SharedV2Definition['requiredLabels']> = {};
-  for (const language of [...new Set(where.languages)]) {
-    const labels: Record<string, string> = {};
+  return textsByLanguage(where.languages, (language, labels) => {
     for (const key of [...rows.keys()].sort()) {
       const text = labelText(input.entities, rows.get(key)!, language, where.language);
       if (text) labels[key] = text;
     }
-    if (Object.keys(labels).length > 0) requiredLabels[language] = labels;
+  });
+}
+
+/**
+ * d2_338: each rule id on this page, with the L4 sentence, and only in the module language.
+ * Another product language does not receive a copy. An id with no sentence is left out.
+ * No rules on the page, no catalog, or no product language: the field is omitted.
+ */
+function ruleLabelMap(input: D2SharedDeriveInput, ruleIds: readonly string[]): D2SharedV2Definition['ruleLabels'] {
+  const where = input.labels;
+  const catalog = input.rules;
+  if (!where?.module || where.languages.length === 0 || !catalog || ruleIds.length === 0) return undefined;
+  return textsByLanguage(where.languages, (language, labels) => {
+    if (language !== where.language) return;
+    for (const id of ruleIds) {
+      const text = catalog[id];
+      if (text) labels[id] = text;
+    }
+  });
+}
+
+/** One map per product language. A language whose map is empty is left out; an empty result is omitted. */
+function textsByLanguage(
+  languages: readonly string[],
+  fill: (language: string, labels: Record<string, string>) => void,
+): Record<string, Record<string, string>> | undefined {
+  const out: Record<string, Record<string, string>> = {};
+  for (const language of [...new Set(languages)]) {
+    const labels: Record<string, string> = {};
+    fill(language, labels);
+    if (Object.keys(labels).length > 0) out[language] = labels;
   }
-  return Object.keys(requiredLabels).length > 0 ? requiredLabels : undefined;
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 function labelText(entities: Record<string, Ns5OntologyAnyEntity>, slot: LabelSlot, language: string, moduleLanguage: string): string | null {

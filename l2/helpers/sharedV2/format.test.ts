@@ -67,6 +67,17 @@ test('requiredLabels round-trips and an empty map is refused', () => {
   assert.throws(() => buildD2SharedV2({ ...shared, requiredLabels: { 'pt-BR': {} } }), /D2_SHARED_V2_REQUIRED_LABELS: pt-BR/);
 });
 
+test('ruleLabels round-trips and an empty map is refused', () => {
+  const withRules: D2SharedV2Definition = {
+    ...shared,
+    ruleLabels: { es: { reglaCierra: 'La orden se cierra.' } },
+  };
+  assert.deepEqual(parseD2SharedV2(renderD2SharedV2(location, withRules)).definition, withRules);
+  assert.equal('ruleLabels' in parseD2SharedV2(renderD2SharedV2(location, shared)).definition, false);
+  assert.throws(() => buildD2SharedV2({ ...shared, ruleLabels: {} }), /D2_SHARED_V2_RULE_LABELS/);
+  assert.throws(() => buildD2SharedV2({ ...shared, ruleLabels: { es: {} } }), /D2_SHARED_V2_RULE_LABELS: es/);
+});
+
 test('param without required is refused', () => {
   const { required: _required, ...param } = shared.entry.params.filtro;
   const value = { ...shared, entry: { params: { filtro: param } } };
