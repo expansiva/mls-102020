@@ -11,6 +11,7 @@ import { buildD2Page11WithExperience, parseD2Page11TemplateReference, gateD2Page
 import { d2Page11KeepingHistory, renderD2Page11Definition, type D2Page11Definition, type D2Page11Device } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
 import { buildD2Page11Needs, type D2Page11Needs } from '/_102020_/l2/agentDefsL2/helpers/page11Needs.js';
 import { d2BffL4Slice, type D2NeedPage } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
+import type { PathGrant } from '/_102020_/l2/helpers/defsInput/grantDisclosure.js';
 import { systemFilledPath } from '/_102020_/l2/agentDefsL2/helpers/d2SystemFilled.js';
 import type { D2MoleculeInventory, D2MoleculeGroup } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeContext.js';
 import { gateD2MoleculeRoles, moleculeDecisionContext } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeSelection.js';
@@ -107,6 +108,27 @@ export function d2PagesPromptPage(context: D2PagesContext): Record<string, unkno
   return opensRecordPages.length ? { ...body, opensRecordPages } : body;
 }
 
+function pathGrants(access: unknown): PathGrant[] {
+  return ((record(access).grants as unknown[] | undefined) ?? []).flatMap(raw => {
+    const grant = record(raw);
+    const disclosure = record(grant.disclosure);
+    const actorRef = text(grant.actorRef);
+    if (!actorRef) return [];
+    const strings = (value: unknown): string[] | undefined => Array.isArray(value) ? value.map(text) : undefined;
+    const allowedFields = strings(disclosure.allowedFields);
+    const deniedFields = strings(disclosure.deniedFields);
+    return [{
+      actorRef,
+      entityRefs: strings(grant.entityRefs) ?? [],
+      disclosure: {
+        mode: text(disclosure.mode),
+        ...(allowedFields ? { allowedFields } : {}),
+        ...(deniedFields ? { deniedFields } : {}),
+      },
+    }];
+  });
+}
+
 /** The `ontology` object of the pages50 decision prompt. Prompt and unit hash share this. */
 export function d2PagesPromptOntology(context: D2PagesContext): Record<string, unknown> {
   const { page, artifacts } = context;
@@ -115,6 +137,7 @@ export function d2PagesPromptOntology(context: D2PagesContext): Record<string, u
     (artifacts.rules ?? {}) as Record<string, string>,
     page as D2NeedPage,
     [],
+    pathGrants(artifacts.access),
   ).entities;
 }
 

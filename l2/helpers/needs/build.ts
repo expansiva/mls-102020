@@ -32,6 +32,7 @@ import type {
 } from '/_102035_/l2/solution/poolPlan.js';
 import { POOL_NEEDS_FAMILIES, POOL_NEEDS_OPERATIONS, POOL_NEEDS_SCHEMA_VERSION, POOL_NEEDS_SCOPES } from '/_102035_/l2/solution/poolPlan.js';
 import { createRegistersPerson } from '/_102020_/l2/helpers/createRegistersPerson.js';
+import { derivedPathStays } from '/_102020_/l2/helpers/defsInput/grantDisclosure.js';
 import { d2CallSetsByStep, d2CallSignature, d2CallsForFrom, type D2CallConnection } from '/_102020_/l2/helpers/defsInput/writeCalls.js';
 
 const P2_NEEDS_SCHEMA_VERSION = POOL_NEEDS_SCHEMA_VERSION;
@@ -367,7 +368,7 @@ function pushRead(
   );
   if (!scope) return;
   const provenance = [...from.split('\n'), ...eligibleGrants.map(grant => `grant:${grant.grantId}`)];
-  const derived = derivedFieldNames(entityId, sources);
+  const derived = derivedFieldNames(entityId, sources, actors, grants);
   const current = reads.get(entityId);
   if (!current) {
     reads.set(entityId, {
@@ -666,13 +667,18 @@ function pageHubContext(menu: PoolMenuFile): Map<string, string> {
   return out;
 }
 
-function derivedFieldNames(entityId: string, sources: P2L4Sources): string[] {
+function derivedFieldNames(
+  entityId: string,
+  sources: P2L4Sources,
+  actors: readonly string[],
+  grants: readonly P2GrantView[],
+): string[] {
   const raw = sources.ontologyEntities.find(item => item.entityId === entityId);
   if (!raw) return [];
   const names: string[] = [];
   const entity = record(raw);
   walkDerivedFields(record(record(entity.record).fields), false, '', (path) => names.push(path));
-  return mergeNames(names);
+  return mergeNames(names).filter(name => derivedPathStays(`${entityId}.${name}`, actors, grants));
 }
 
 function walkDerivedFields(

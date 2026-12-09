@@ -138,8 +138,8 @@ void test('d2_213 agents input splits the joined writes and leaves the other pag
   const behavior = pageOf(after.snapshot, 'agent_behavior').writes as Array<{ from?: string[]; calls?: string[] }>;
   assert.ok(behavior.some(write => (write.calls ?? []).length > 0), JSON.stringify(behavior));
   const note = after.snapshot.problems.find(problem => problem.code === 'NEEDS_RECALCULATED');
-  assert.equal(note?.message, 'needs30 code differs from the pool on: agent_behavior, agent_configuration, agent_tools, agents, draft_review, my_conduct, person_restrictions');
-  const pagesChanged = new Set(['agent_behavior', 'agent_tools', 'agents', 'draft_review']);
+  assert.equal(note?.message, 'needs30 code differs from the pool on: agent_activity, agent_behavior, agent_configuration, agent_overview, agent_simulation, agent_tools, agents, draft_review, my_conduct, person_restrictions, tool_catalog');
+  const pagesChanged = new Set(['agent_activity', 'agent_behavior', 'agent_overview', 'agent_simulation', 'agent_tools', 'agents', 'draft_review', 'my_conduct', 'tool_catalog']);
   const bffChanged = new Set(['agent_behavior', 'agent_tools', 'agents']);
   for (const pageId of before.snapshot.selection.pages.map(page => page.pageId)) {
     assert.equal(

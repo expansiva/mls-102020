@@ -5,7 +5,7 @@ import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 import mdm from '/_102034_/l4/ontology/mdm.defs.js';
 import type { D2Page11Definition, D2Page11Device } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
 import type { D2Page11Needs, D2Page11OrganismNeeds } from '/_102020_/l2/agentDefsL2/helpers/page11Needs.js';
-import { grantShowsPath } from '/_102020_/l2/helpers/defsInput/grantDisclosure.js';
+import { derivedPathStays, isIdentity, isMdmPlatformPath, pageActorsSeePath, type PathGrant } from '/_102020_/l2/helpers/defsInput/grantDisclosure.js';
 import { d2ExternalCallAsk, explainD2ExternalCall, type D2ExternalCallGap, type D2ExternalCallSources } from '/_102020_/l2/helpers/defsInput/operationSemantics.js';
 import { externalConnectionId } from '/_102020_/l2/helpers/connections/catalogPath.js';
 import { d2WriteByKey, d2WriteKey } from '/_102020_/l2/helpers/defsInput/writeKey.js';
@@ -1129,7 +1129,6 @@ const externalCallGapMessage = (entityId: string, operation: string, gap: D2Exte
   return `external write ${write} has no catalog for the connection, or the catalog has no call operation for that line.`;
 };
 const entityOf = (path: string): string => path.split('.')[0];
-const isIdentity = (path: string): boolean => { const [, field, extra] = path.split('.'); return !extra && (field === 'id' || field === 'version'); };
 
 export interface D2BffCheckContext {
   page11: Record<D2Page11Device, D2Page11Definition>;
@@ -1374,7 +1373,7 @@ export function checkD2Bff(design: D2BffDesign, context: D2BffCheckContext): D2B
         const entity = context.entities[entityOf(path)];
         if (!entity || !resolvableFieldPaths(entity).includes(path)) add('D2_BFF_ORIGIN_UNKNOWN', at, `origin ${path} is not a field of the L4 ontology.`);
         else if (!isIdentity(path)) {
-          const blind = actors.filter(actor => !granted(path, [actor], context.grants));
+          const blind = actors.filter(actor => !pageActorsSeePath(path, [actor], context.grants));
           if (blind.length) add('D2_BFF_ORIGIN_GRANT', at, `origin ${path} is not visible to ${blind.join(', ')} by its grants.`);
         }
       }
@@ -1466,7 +1465,7 @@ function accessOf(actors: readonly string[], grants: readonly D2Grant[], need: D
 }
 
 /** The entities a page touches (reads, writes, drafted paths), as the prompt of A reads them, and the rule texts that reach them. */
-export function d2BffL4Slice(entities: Record<string, Ns5OntologyAnyEntity>, rules: Record<string, string>, need: D2NeedPage, drafts: readonly D2Page11Needs[]): { entities: Record<string, unknown>; rules: Record<string, string> } {
+export function d2BffL4Slice(entities: Record<string, Ns5OntologyAnyEntity>, rules: Record<string, string>, need: D2NeedPage, drafts: readonly D2Page11Needs[], grants?: readonly PathGrant[]): { entities: Record<string, unknown>; rules: Record<string, string> } {
   const touched = new Set<string>([...need.reads.map(read => read.entity), ...need.writes.map(write => write.entity)]);
   for (const draft of drafts) for (const row of Object.values(draft.organisms)) for (const path of [...row.reads, ...row.edits]) touched.add(entityOf(path));
   const linkedBy = (entity: Ns5OntologyAnyEntity | undefined): string[] => {
@@ -1493,6 +1492,7 @@ export function d2BffL4Slice(entities: Record<string, Ns5OntologyAnyEntity>, rul
       for (const [key, field] of Object.entries(rows ?? {})) {
         const path = `${prefix}.${key}`;
         if (field.fields) { walk(field.fields, path); continue; }
+        if (grants && field.derived === true && !derivedPathStays(path, need.actors, grants)) continue;
         fields.push({
           path, type: field.type ?? '', ...(field.required ? { required: true } : {}), ...(field.derived ? { derived: true } : {}),
           ...(field.filledBy === 'system' ? { filledBy: 'system' } : {}),
@@ -1601,9 +1601,7 @@ function fieldAt(entity: Ns5OntologyAnyEntity | undefined, path: string): SliceF
 }
 
 function granted(path: string, actors: readonly string[], grants: readonly D2Grant[]): boolean {
-  const entity = entityOf(path);
-  return grants.some(grant =>
-    actors.includes(grant.actorRef) && grant.entityRefs.includes(entity) && grantShowsPath(grant.disclosure, path));
+  return actors.some(actor => pageActorsSeePath(path, [actor], grants));
 }
 
 function record(value: unknown): Record<string, unknown> | null {

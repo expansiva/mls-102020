@@ -114,7 +114,7 @@ function unitInput(context: D2BffContext): Record<string, unknown> {
     page11Needs: { desktop: context.drafts.desktop.organisms, mobile: context.drafts.mobile.organisms },
     writes: pageWrites(context.need),
     submits: [...d2PageSubmits(context)].map(([intent, write]) => ({ intent, write })),
-    l4: d2BffL4Slice(context.entities, context.rules, context.need, [context.drafts.desktop, context.drafts.mobile]),
+    l4: d2BffL4Slice(context.entities, context.rules, context.need, [context.drafts.desktop, context.drafts.mobile], context.grants),
     coverage: d2CoverageObligation([context.drafts.desktop, context.drafts.mobile], context.entities),
     journeys: context.journeys,
     journeySteps: d2PageJourneySteps(context.need, context.menu),
@@ -142,7 +142,7 @@ export function buildD2BffPrompt(context: D2BffContext, repair?: { diagnostic: s
  * optional closed list carries the neutral '' (a page without writes gets [''], never a free string).
  */
 export function bffSchemaFor(context: D2BffContext): Record<string, unknown> {
-  const slice = d2BffL4Slice(context.entities, context.rules, context.need, [context.drafts.desktop, context.drafts.mobile]);
+  const slice = d2BffL4Slice(context.entities, context.rules, context.need, [context.drafts.desktop, context.drafts.mobile], context.grants);
   const paths = Object.values(slice.entities).flatMap(entity => ((entity as { fields: Array<{ path: string }> }).fields).map(field => field.path));
   const branches = new Set<string>();
   for (const path of paths) { const parts = path.split('.'); for (let i = 2; i < parts.length; i += 1) branches.add(parts.slice(0, i).join('.')); }
