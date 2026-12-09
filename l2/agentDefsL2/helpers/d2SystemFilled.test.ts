@@ -62,7 +62,7 @@ test('create and update with link.contact gain contacts; a transition, a query a
   assert.deepEqual(input.map(item => item.name), ['details.base.name', 'contacts']);
   assert.equal(input[1].optional, true);
   assert.equal(input[1].type, 'ContactChannelInput[]');
-  assert.equal(input[1].origin, undefined);
+  assert.deepEqual(input[1].origin, { kind: 'field', paths: ['E.details.base.contacts'] });
   const channel = created.types.find(type => type.name === 'ContactChannelInput');
   assert.ok(channel);
   assert.deepEqual(channel.fields.map(field => field.name), ['contactType', 'value']);
@@ -105,5 +105,5 @@ test('a real Fornecedor create asks for the channel, not the contact summary', (
   assert.deepEqual(input.map(item => item.name), ['details.company.legalName', 'contacts']);
   assert.equal(input[1].optional, true);
   assert.equal(input[1].type, 'ContactChannelInput[]');
-  assert.equal(input.some(item => item.origin?.kind === 'field' && item.origin.paths.includes('Fornecedor.details.base.contacts')), false);
+  assert.equal(input.some(item => item.name === 'contacts' && item.origin?.kind === 'field' && item.origin.paths.includes('Fornecedor.details.base.contacts')), true);
 });
