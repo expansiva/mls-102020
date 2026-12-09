@@ -421,3 +421,62 @@ test('navigation.json copies labels, descriptions and titles when the source tex
   assert.deepEqual((noFile.entry.navigation as Array<{ labels?: unknown }>)[0].labels, { [lang]: item.label, en: 'Kept' }, 'no file: the maps stay');
   assert.deepEqual(composeM4ModuleEntry(src).entry, composeM4ModuleEntry({ ...src, navigationText: undefined }).entry);
 });
+
+test('a page that left the menu leaves the item, the route and the landing; a record page and a config-only page stay', () => {
+  const ids = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'];
+  const pages: M4FinalizePage[] = [
+    ...ids.map(pageId => ({ pageId, intent: `Abre ${pageId}. Mais.`, sharedActors: pageId === 'p1' || pageId === 'p2' ? ['a'] : ['b'] })),
+    { pageId: 'inicio', intent: 'Abre o início. Mais.', sharedActors: ['a', 'b'] },
+    { pageId: 'ficha', intent: 'Abre a ficha. Mais.', sharedActors: ['a'], needsRecord: true },
+  ];
+  const menu = {
+    tree: [
+      { id: 'hub_a', kind: 'group', children: [{ id: 'p1', kind: 'page', label: 'P1' }, { id: 'p2', kind: 'page', label: 'P2' }] },
+      { id: 'p3', kind: 'page', label: 'P3' },
+      { id: 'p4', kind: 'page', label: 'P4' },
+      { id: 'p5', kind: 'page', label: 'P5' },
+      { id: 'p6', kind: 'page', label: 'P6' },
+    ],
+    authorities: { 'actor:a': ['hub_a'], 'actor:b': ['p3', 'p4', 'p5', 'p6'] },
+  };
+  assert.equal(m4MenuPages(menu, new Set(['ficha'])).order.length, 6);
+  const src: M4FinalizeSources = { project: 1, module: 'mod', pages, menu, productLanguages: ['pt-BR'], userLanguage: 'pt-BR' };
+  const current = {
+    moduleId: 'mod',
+    navigation: [
+      { id: 'inicio', label: 'Início editado', href: '/mod/inicio', description: 'à mão', actors: ['a', 'b'], landing: true as const },
+      { id: 'p1', label: 'Primeira', href: '/mod/p1', description: 'à mão', actors: ['a'] },
+      { id: 'so_no_config', label: 'Do l3', href: '/mod/so_no_config', description: 'à mão', actors: ['b'] },
+    ],
+    landings: [
+      { actorId: 'a', pageId: 'inicio', route: '/mod/inicio' },
+      { actorId: 'b', pageId: 'inicio', route: '/mod/inicio' },
+    ],
+    frontend: { layer: 'l2', pages: [
+      { pageId: 'inicio', route: '/mod/inicio', title: 'Início editado' },
+      { pageId: 'ficha', route: '/mod/ficha', title: 'Ficha à mão' },
+      { pageId: 'so_no_config', route: '/mod/so_no_config', title: 'Do l3' },
+    ] },
+  };
+  const once = composeM4ModuleEntry(src, current);
+  assert.equal(JSON.stringify(once.entry).includes('inicio'), false);
+  const navigation = once.entry.navigation as Array<{ id: string; label: string; landing?: true }>;
+  assert.deepEqual(navigation.map(item => item.id), ['p1', 'so_no_config', 'p2', 'p3', 'p4', 'p5', 'p6']);
+  assert.equal(navigation.find(item => item.id === 'p1')!.label, 'Primeira');
+  assert.equal(navigation.find(item => item.id === 'p1')!.landing, true);
+  assert.equal(navigation.find(item => item.id === 'p3')!.landing, true);
+  assert.equal(navigation.find(item => item.id === 'so_no_config')!.label, 'Do l3');
+  assert.deepEqual(once.entry.landings, [
+    { actorId: 'a', pageId: 'p1', route: '/mod/p1' },
+    { actorId: 'b', pageId: 'p3', route: '/mod/p3' },
+  ]);
+  const written = (once.entry.frontend as { pages: Array<{ pageId: string; title?: string }> }).pages;
+  assert.equal(written.some(item => item.pageId === 'inicio'), false);
+  assert.equal(written.find(item => item.pageId === 'ficha')!.title, 'Ficha à mão');
+  assert.equal(written.find(item => item.pageId === 'so_no_config')!.title, 'Do l3');
+  assert.equal(JSON.stringify(composeM4ModuleEntry(src, once.entry).entry), JSON.stringify(once.entry));
+
+  const still = sources('reembolsoDespesas', ['inicio', 'minhas_despesas', 'despesas_da_equipe', 'despesas_aprovadas']);
+  const today = composeM4ModuleEntry(still, configEntry('reembolsoDespesas'));
+  assert.equal(JSON.stringify(composeM4ModuleEntry(still, today.entry).entry), JSON.stringify(today.entry));
+});

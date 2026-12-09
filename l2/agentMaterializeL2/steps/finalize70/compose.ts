@@ -16,8 +16,11 @@ import { entryParamNeedsValueToEnter } from '/_102020_/l2/agentMaterializeL2/hel
 //   desktop intent. The landing of each actor is the first page of its own authorities list (fallback: its first page in
 //   menu order). A record page gets its actors, its route and that landing, and no menu item.
 // - module already generated: current navigation items stay (order, label, description, actors, landing), except a page
-//   that needs a record: it leaves the menu and its route stays. Approved pages the navigation does not have are
-//   appended, in plan order, built as on the first generation. A page that exists only in the config stays. The
+//   that needs a record (it leaves the menu and its route stays) and an approved page that is no longer on the menu
+//   (its item, its route and its landing leave). A page that exists only in the config stays. An actor whose landing
+//   left receives one the way a new actor does: the first page of its own authorities list. Approved pages the
+//   navigation does not have are appended, in plan order, built as on the first generation; one that is not on the
+//   menu is then removed the same way. The
 //   external-systems item (`external_systems`) is appended when the module declares a system and dropped when it no
 //   longer does. The one label an existing item can lose is a repeated one: see actor titles below.
 // - actor titles (l4 access.defs.ts `actors[].title`, or the actorId when the title is missing): after the navigation
@@ -401,6 +404,34 @@ export function composeM4ModuleEntry(sources: M4FinalizeSources, current?: Recor
       if (have.has(item.id)) continue;
       pages.push(frontendPage(item));
       have.add(item.id);
+    }
+    // A page that left the menu leaves the block. A record page stays (it still has a route). A page that exists
+    // only in the config is not an approved page, so it stays. An actor whose landing left lands as a new actor.
+    const onMenu = new Set<string>([...menuPages.keys(), ...recordPageIds]);
+    const dropped = new Set<string>();
+    const note = (id: unknown) => {
+      if (typeof id !== 'string' || !id || id === M4_EXTERNAL_SYSTEMS_NAV_ID || onMenu.has(id) || !approved.has(id)) return;
+      dropped.add(id);
+    };
+    for (const item of navigation) note(item.id);
+    for (const page of pages) note(page.pageId);
+    for (const landing of landings) note(landing.pageId);
+    if (dropped.size) {
+      const lostActors = [...new Set(landings.filter(landing => dropped.has(landing.pageId)).map(landing => landing.actorId))];
+      navigation = navigation.filter(item => !dropped.has(item.id));
+      pages = pages.filter(page => !dropped.has(String(page.pageId)));
+      landings = landings.filter(landing => !dropped.has(landing.pageId));
+      navigationAdded = navigationAdded.filter(id => !dropped.has(id));
+      const routed = [...navigation, ...recordItems];
+      for (const actor of lostActors) {
+        if (landings.some(landing => landing.actorId === actor)) continue;
+        const preferred = firstByActor.get(actor)?.find(pageId => routed.some(other => other.id === pageId && other.actors.includes(actor)));
+        const target = routed.find(other => other.id === preferred) ?? routed.find(other => other.actors.includes(actor));
+        if (!target) continue;
+        landings.push({ actorId: actor, pageId: target.id, route: target.href });
+        const navItem = navigation.find(other => other.id === target.id);
+        if (navItem) navItem.landing = true;
+      }
     }
   } else {
     navigation = planned.map(({ pageId, label, icon }) => composeApproved(pageId, label, icon));
