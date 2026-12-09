@@ -140,6 +140,15 @@ test('d2_345: the recorded ordenes create says the person is identified, in plac
   assert.equal(againCommand?.jsdoc.input.match(/is given by its identification/gu)?.length, 1);
   assert.deepEqual(againCommand?.input.find(leaf => leaf.name === 'contacts')?.origin, contacts.origin);
   assert.equal(againCommand?.input.some(leaf => leaf.origin?.paths.includes('Cliente.id')), false);
+  const doc = command.jsdoc.input;
+  const lines = [...doc.matchAll(/(?:\S+ is given by its identification \([^)]*\), not by its id; the server creates or links the person|contacts \(optional\): the \S+'s contact channels as ContactChannelInput \(contactType, value\), stored by the platform; not the ContactSummary of a read)\./gu)].map(match => match[0]);
+  assert.equal(lines.length, 2);
+  assert.equal(lines.filter(line => line.startsWith('contacts (optional):')).length, 1);
+  assert.equal(lines.filter(line => line.includes(' is given by its identification ')).length, 1);
+  assert.ok(doc.includes(`${lines[0]} ${lines[1]}`));
+  const before = doc.slice(0, doc.indexOf(lines[0]));
+  if (before.trim()) assert.match(before, /[.!?]\s*$/u);
+  assert.equal(againCommand?.jsdoc.input, doc);
 });
 
 test('d2_345: a command without link.contact and without a registered person stays the same', () => {

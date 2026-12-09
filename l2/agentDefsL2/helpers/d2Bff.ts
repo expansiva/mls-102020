@@ -922,8 +922,8 @@ function personIdentificationInput(): D2BffLeaf[] {
   }));
 }
 
-const GENERATED_CONTACT_NOTE = / ?contacts \(optional\): the \S+'s contact channels as ContactChannelInput \(contactType, value\), stored by the platform; not the ContactSummary of a read/gu;
-const GENERATED_IDENTIFICATION_NOTE = / ?\S+ is given by its identification \([^)]*\), not by its id; the server creates or links the person/gu;
+const GENERATED_CONTACT_NOTE = / ?contacts \(optional\): the \S+'s contact channels as ContactChannelInput \(contactType, value\), stored by the platform; not the ContactSummary of a read\.?/gu;
+const GENERATED_IDENTIFICATION_NOTE = / ?\S+ is given by its identification \([^)]*\), not by its id; the server creates or links the person\.?/gu;
 
 /** Drops the lines this file appends, so a second normalize does not rename or repeat them. */
 function withoutGeneratedInputNotes(text: string): string {
@@ -933,7 +933,8 @@ function withoutGeneratedInputNotes(text: string): string {
 function appendInputNotes(text: string, notes: readonly string[]): string {
   const fresh = [...new Set(notes)].filter(line => line && !text.includes(line));
   if (!fresh.length) return text;
-  return text ? `${text} ${fresh.join(' ')}` : fresh.join(' ');
+  const body = text && !/[.!?]\s*$/u.test(text) ? `${text}.` : text;
+  return body ? `${body} ${fresh.join(' ')}` : fresh.join(' ');
 }
 
 function contactOrigin(entityId: string): D2BffOrigin {
@@ -941,12 +942,12 @@ function contactOrigin(entityId: string): D2BffOrigin {
 }
 
 function contactNote(entityId: string): string {
-  return `contacts (optional): the ${entityId}'s contact channels as ContactChannelInput (contactType, value), stored by the platform; not the ContactSummary of a read`;
+  return `contacts (optional): the ${entityId}'s contact channels as ContactChannelInput (contactType, value), stored by the platform; not the ContactSummary of a read.`;
 }
 
 function identificationNote(roleId: string): string {
   const names = personIdentificationInput().map(leaf => leaf.name);
-  return `${roleId} is given by its identification (${names.join(', ')}), not by its id; the server creates or links the person`;
+  return `${roleId} is given by its identification (${names.join(', ')}), not by its id; the server creates or links the person.`;
 }
 
 /** The identification leaves this function adds carry no field origin. A later normalize still recognizes them. */
