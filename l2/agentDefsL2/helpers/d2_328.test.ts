@@ -83,7 +83,7 @@ function readsRole(design: D2BffDesign, roleId: string): boolean {
   return design.endpoints.some(endpoint => endpoint.kind === 'qry' && visit(endpoint.output, new Set()));
 }
 
-void test('a form that chooses a role gains list<R>, and a page that already reads the role does not', () => {
+void test('a form that chooses a role gains list<R>', () => {
   let added = 0;
   let already = 0;
   const gainedIds: string[] = [];
@@ -140,7 +140,7 @@ void test('a form that chooses a role gains list<R>, and a page that already rea
         assert.equal(type.fields[0].origin?.kind, 'field');
         const roleId = type.fields[0].origin?.paths[0]?.split('.')[0] ?? '';
         assert.equal(endpoint.id, `list${roleId}`);
-        assert.equal(coveredBefore.has(roleId), false);
+        // d2_335 adds list<R> for an onLoad record id even when another query reads a field of R.
         const display = (entities[roleId] as { displayField?: string } | undefined)?.displayField ?? '';
         assert.equal(type.fields[1].name, display);
         assert.deepEqual(type.fields[1].origin, { kind: 'field', paths: [`${roleId}.${display}`] });
@@ -148,11 +148,10 @@ void test('a form that chooses a role gains list<R>, and a page that already rea
         const reads = out.bindings.organisms.filter(row => row.reads === `${endpoint.id}.options`);
         assert.ok(reads.length >= 1);
       }
-      for (const roleId of coveredBefore) assert.equal(gained.some(endpoint => endpoint.id === `list${roleId}`), false);
       if (coveredBefore.size) already += 1;
     }
   }
-  assert.equal(added, 3, `added ${added}: ${gainedIds.join(',')}`);
+  assert.equal(added, 15, `added ${added}: ${gainedIds.join(',')}`);
   assert.ok(already >= 1, `already ${already}`);
 });
 

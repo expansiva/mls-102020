@@ -635,28 +635,99 @@ function queryReadsEntity(design: D2BffDesign, entityId: string): boolean {
     item.leaf.origin?.kind === 'field' && item.leaf.origin.paths.some(path => entityOf(path) === entityId)));
 }
 
+/** Value leaves under `rows`, with whether the leaf sits inside a list (`parseD2BffType`, d2_335). */
+function leavesInList(rows: readonly D2BffLeaf[], design: Pick<D2BffDesign, 'types'>, inList = false, seen: ReadonlySet<string> = new Set()): Array<{ leaf: D2BffLeaf; inList: boolean }> {
+  const out: Array<{ leaf: D2BffLeaf; inList: boolean }> = [];
+  for (const leaf of rows) {
+    const ref = parseD2BffType(leaf.type);
+    const here = inList || Boolean(ref?.list);
+    if (ref?.base === 'ref') {
+      if (seen.has(ref.ref)) continue;
+      if (leaf.origin) out.push({ leaf, inList: here });
+      const type = design.types.find(item => item.name === ref.ref);
+      if (type) out.push(...leavesInList(type.fields, design, here, new Set([...seen, ref.ref])));
+    } else out.push({ leaf, inList: here });
+  }
+  return out;
+}
+
+const leafName = (name: string): string => name.split('.').at(-1) ?? name;
+const camelId = (entityId: string): string => `${entityId[0].toLowerCase()}${entityId.slice(1)}Id`;
+const isRecordIdName = (name: string): boolean => name === 'id' || /Id$/u.test(name);
+const idPathOf = (paths: readonly string[]): string | undefined => paths.find(path => path.split('.').length === 2 && path.endsWith('.id'));
+
+/** The record an onLoad query requires: origin `R.id`, else `<camel(E)>Id`, else the first `X.id` of that query's output (d2_335). */
+function entryRecords(design: D2BffDesign, entityIds: readonly string[]): Array<{ param: string; entity: string; queryId: string }> {
+  const out: Array<{ param: string; entity: string; queryId: string }> = [];
+  for (const query of design.endpoints) {
+    if (query.kind !== 'qry' || query.when !== 'onLoad') continue;
+    for (const leaf of query.input) {
+      if (leaf.optional === true) continue;
+      const name = leafName(leaf.name);
+      if (name === 'page' || name === 'pageSize' || !isRecordIdName(name) || out.some(row => row.param === name)) continue;
+      const fromOrigin = leaf.origin?.kind === 'field' ? idPathOf(leaf.origin.paths) : undefined;
+      if (fromOrigin) {
+        const entity = entityOf(fromOrigin);
+        out.push({ param: camelId(entity), entity, queryId: query.id });
+        continue;
+      }
+      const byName = entityIds.filter(id => camelId(id) === name);
+      if (byName.length === 1) {
+        out.push({ param: name, entity: byName[0], queryId: query.id });
+        continue;
+      }
+      const firstId = idPathOf(leavesInList(query.output, design).flatMap(row => row.leaf.origin?.kind === 'field' ? row.leaf.origin.paths : []));
+      if (firstId) out.push({ param: name, entity: entityOf(firstId), queryId: query.id });
+    }
+  }
+  return out;
+}
+
+/** A query lists rows of R when a leaf inside a list has origin exactly `R.id` and the input does not require that id (d2_335). */
+function queryListsRecord(design: D2BffDesign, entityId: string, param: string): boolean {
+  const idPath = `${entityId}.id`;
+  return design.endpoints.some(endpoint => {
+    if (endpoint.kind !== 'qry') return false;
+    const requiresId = endpoint.input.some(leaf => leaf.optional !== true && (leafName(leaf.name) === param || (leaf.origin?.kind === 'field' && leaf.origin.paths.includes(idPath))));
+    if (requiresId) return false;
+    return leavesInList(endpoint.output, design).some(row => row.inList && row.leaf.origin?.kind === 'field' && row.leaf.origin.paths.includes(idPath));
+  });
+}
+
+function openingReader(design: D2BffDesign, queryId: string): string | undefined {
+  const direct = design.bindings.organisms.find(row => row.reads.split('.')[0] === queryId)?.organism;
+  if (direct) return direct;
+  return design.bindings.updates
+    .filter(row => row.endpoint === queryId)
+    .map(row => design.bindings.organisms.find(item => item.reads === row.state)?.organism)
+    .find((item): item is string => Boolean(item));
+}
+
 /**
  * A form that edits a `record` fk by a field leaf gains `list<R>` when no query of the page reads R (d2_328).
+ * A page whose onLoad requires a record id gains the same `list<R>` when no query lists `R.id` inside a list (d2_335).
  * The output is `{ options: <R>Option[] }`, `onLoad`, empty input. The display field must be readable by every
  * page actor; otherwise the role is recorded and the query is not added. A create that registers the person has
- * already dropped the fk, and a context origin is not a field leaf, so both stay out.
+ * already dropped the fk, and a context origin is not a field leaf, so both stay out. An external entity gains no
+ * entry list.
  */
 function addD2FormChoiceLists(design: D2BffDesign, entitiesOf: Record<string, Ns5OntologyAnyEntity>, facts: D2BffNormalizeFacts): D2BffDesign {
   const forms = facts.forms;
   const actors = facts.actors;
   const grants = facts.grants;
-  if (!forms || !actors || !grants) return design;
+  if (!actors || !grants) return design;
+  const formRows = forms ?? [];
   const skips: D2FormChoiceSkip[] = [];
   const wanted = new Map<string, { display: string; organisms: Set<string> }>();
   const covered = (roleId: string): boolean => queryReadsEntity(design, roleId) || design.endpoints.some(endpoint => endpoint.id === `list${roleId}`);
-  for (const endpoint of design.endpoints) {
+  for (const endpoint of forms ? design.endpoints : []) {
     if (endpoint.kind !== 'cmd' || !endpoint.writes) continue;
     const written = entityOf(endpoint.writes);
     for (const fk of recordFkTargets(entitiesOf[written], written)) {
       const carries = endpoint.input.some(leaf => leaf.origin?.kind === 'field' && leaf.origin.paths.includes(fk.path));
       if (!carries || covered(fk.to)) continue;
       // The form is the organism that submits the command. Its edits list can omit the fk the command already carries.
-      const organisms = forms.filter(form => form.writes.some(write => write.split('+').includes(endpoint.writes!))).map(form => form.organism);
+      const organisms = formRows.filter(form => form.writes.some(write => write.split('+').includes(endpoint.writes!))).map(form => form.organism);
       if (!organisms.length) continue;
       const role = entitiesOf[fk.to] as { displayField?: string } | undefined;
       const display = role?.displayField ?? '';
@@ -670,6 +741,24 @@ function addD2FormChoiceLists(design: D2BffDesign, entitiesOf: Record<string, Ns
       for (const organism of organisms) row.organisms.add(organism);
       wanted.set(fk.to, row);
     }
+  }
+  for (const entry of entryRecords(design, Object.keys(entitiesOf))) {
+    if (wanted.has(entry.entity) || design.endpoints.some(endpoint => endpoint.id === `list${entry.entity}`)) continue;
+    if (queryListsRecord(design, entry.entity, entry.param)) continue;
+    const role = entitiesOf[entry.entity] as { displayField?: string; kind?: string } | undefined;
+    if (!role || role.kind === 'external') continue;
+    const display = role.displayField ?? '';
+    const displayPath = display ? `${entry.entity}.${display}` : '';
+    const readable = displayPath && d2OntologyLeafType(entitiesOf[entry.entity], displayPath) && actors.every(actor => granted(displayPath, [actor], grants));
+    if (!readable) {
+      if (!skips.some(row => row.entity === entry.entity && row.field === display)) skips.push({ entity: entry.entity, field: display });
+      continue;
+    }
+    const organism = openingReader(design, entry.queryId);
+    if (!organism) continue;
+    const row = wanted.get(entry.entity) ?? { display, organisms: new Set<string>() };
+    row.organisms.add(organism);
+    wanted.set(entry.entity, row);
   }
   if (!wanted.size) {
     formChoiceSkips.set(design, skips);
