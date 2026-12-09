@@ -781,7 +781,19 @@ export class PluginSelectDesignSystem extends StateLitElement {
         return region && t instanceof Element && region.contains(t) ? t : null;
     }
 
+    /**
+     * Inspect mode belongs to this panel on screen. Switching the Studio level (L5 → L3) only hides the panel — it is
+     * not disconnected — and the window listeners kept taking every click of the page from the L3 editor. Hidden
+     * means done: the mode stops and the event goes on untouched.
+     */
+    private _inspectStillMine(): boolean {
+        if (this.isConnected && this.getClientRects().length > 0) return true;
+        this._stopInspect();
+        return false;
+    }
+
     private _onInspectPointer = (e: Event) => {
+        if (!this._inspectStillMine()) return;
         const el = this._pageTarget(e);
         if (!el) return;
         e.preventDefault();
@@ -790,6 +802,7 @@ export class PluginSelectDesignSystem extends StateLitElement {
     };
 
     private _onInspectMove = (e: MouseEvent) => {
+        if (!this._inspectStillMine()) return;
         const el = this._pageTarget(e);
         if (el) this._hl.show([el], el === this._inspectedEl ? 'pick' : 'hover');
         else if (this._inspectedEl?.isConnected) this._hl.show([this._inspectedEl], 'pick');
@@ -797,6 +810,7 @@ export class PluginSelectDesignSystem extends StateLitElement {
     };
 
     private _onInspectKey = (e: KeyboardEvent) => {
+        if (!this._inspectStillMine()) return;
         if (e.key !== 'Escape') return;
         e.preventDefault();
         e.stopImmediatePropagation();
