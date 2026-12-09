@@ -22,9 +22,9 @@ function paramsNeedRecord(params: Record<string, D2RecordOpenParam>): boolean {
   return Object.values(params).some(row => entryParamRequiresValue(row));
 }
 
-/** A list page that already requires a url param is not told to open a record. */
+/** A list page that already requires a url param is not told to open a record. Same criterion as the query. */
 function paramsRequireUrl(params: Record<string, D2RecordOpenParam>): boolean {
-  return Object.values(params).some(row => row?.required === true && (row.sources ?? []).includes('url'));
+  return Object.values(params).some(row => entryParamRequiresValue(row));
 }
 
 function hubEntityByPage(menu: unknown): Map<string, string> {
