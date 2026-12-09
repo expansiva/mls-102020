@@ -176,9 +176,12 @@ export function buildD2BffDesign(value: unknown, collected?: D2BffIssue[]): D2Bf
         ref = { ...parsed, ref: target };
       }
       // A leaf that names a type has its origins in that type: whatever origin it carries is ignored (d2_74).
-      const origin = ref.base === 'ref' || row.origin === undefined || row.origin === null ? undefined : parseOrigin(row.origin, `${path}.${name}.origin`, assert, note);
+      // A type the MDM catalog owns is the exception: the leaf keeps the origin the answer wrote. The normalizer
+      // drops it again unless this page replaces that type with the MDM shape (d2_341).
+      const keepOrigin = ref.base === 'ref' && ref.ref in mdmTypeTable();
+      const origin = (ref.base === 'ref' && !keepOrigin) || row.origin === undefined || row.origin === null ? undefined : parseOrigin(row.origin, `${path}.${name}.origin`, assert, note);
       if (ref.base !== 'ref' && !origin) assert(`${path}.${name}.origin`, 'a value leaf names its origin');
-      const leaf: D2BffLeaf = { name, type: renderD2BffType(ref), ...(row.optional === true ? { optional: true } : {}), ...(ref.base !== 'ref' && origin ? { origin } : {}), ...(row.paginated === true && ref.list ? { paginated: true } : {}) };
+      const leaf: D2BffLeaf = { name, type: renderD2BffType(ref), ...(row.optional === true ? { optional: true } : {}), ...(origin && (ref.base !== 'ref' || keepOrigin) ? { origin } : {}), ...(row.paginated === true && ref.list ? { paginated: true } : {}) };
       if (written && written !== name) renamed?.set(written, name);
       const same = out.find(item => item.name === name);
       if (same && JSON.stringify(same) !== JSON.stringify(leaf)) fail(`${path}.${name}`, 'declared twice with different types or origins');
@@ -601,8 +604,14 @@ export function normalizeD2BffDesign(raw: D2BffDesign, entitiesOf: Record<string
   };
   const bindings = design.bindings;
   const platform = addMdmTypes(types, platformTypes);
+  const typesKept = platform.types.map(type => ({ ...type, fields: withoutUnreplacedRefOrigin(type.fields, platform.replaced) }));
+  const endpointsKept = endpoints.map(endpoint => ({
+    ...endpoint,
+    input: withoutUnreplacedRefOrigin(endpoint.input, platform.replaced),
+    output: withoutUnreplacedRefOrigin(endpoint.output, platform.replaced),
+  }));
   return addD2FormChoiceLists(addD2RecordVersion({
-    types: contactInput.on ? withContactChannelInput(platform) : platform, endpoints,
+    types: contactInput.on ? withContactChannelInput(typesKept) : typesKept, endpoints: endpointsKept,
     bindings: {
       ...bindings,
       organisms: bindings.organisms.map(row => ({ ...row, reads: ref(row.reads) })),
@@ -986,7 +995,7 @@ function mdmTypeLeaves(name: string): D2BffLeaf[] {
  * Types an ontology `object of X` resolved to (d2_121). A response type of the same name is replaced by the MDM shape.
  * Nested `of` names are included. A name that is not in `mdm.types` is left as the answer wrote it.
  */
-function addMdmTypes(types: D2BffType[], resolved: ReadonlySet<string>): D2BffType[] {
+function addMdmTypes(types: D2BffType[], resolved: ReadonlySet<string>): { types: D2BffType[]; replaced: ReadonlySet<string> } {
   const table = mdmTypeTable();
   const wanted = new Set<string>();
   const queue = [...resolved];
@@ -1002,9 +1011,21 @@ function addMdmTypes(types: D2BffType[], resolved: ReadonlySet<string>): D2BffTy
     wanted.add(name);
     take(mdmTypeLeaves(name));
   }
-  if (!wanted.size) return types;
+  if (!wanted.size) return { types, replaced: wanted };
   const kept = types.filter(type => !wanted.has(type.name));
-  return [...kept, ...[...wanted].map(name => ({ name, description: '', fields: mdmTypeLeaves(name) }))];
+  return { types: [...kept, ...[...wanted].map(name => ({ name, description: '', fields: mdmTypeLeaves(name) }))], replaced: wanted };
+}
+
+/** A field origin kept on an MDM type name is real only when this page replaced that type. Other origins stay (d2_74, d2_327). */
+function withoutUnreplacedRefOrigin(rows: D2BffLeaf[], replaced: ReadonlySet<string>): D2BffLeaf[] {
+  const table = mdmTypeTable();
+  return rows.map(leaf => {
+    const parsed = parseD2BffType(leaf.type);
+    if (leaf.origin?.kind !== 'field' || parsed?.base !== 'ref' || !(parsed.ref in table) || replaced.has(parsed.ref)) return leaf;
+    const next = { ...leaf };
+    delete next.origin;
+    return next;
+  });
 }
 
 /** The contract type of one ontology field, as the v2 contract of main renders it; null for a branch. */
