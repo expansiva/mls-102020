@@ -1258,20 +1258,47 @@ export function parsePreviousMenuTree(value: unknown): MenuNode[] {
   ));
 }
 
+/** Enum lists the menu schema and the input hash share. Order is first-seen, with blanks dropped. */
+export interface P2MenuEnumValues {
+  hubContext: readonly string[];
+  actorRef: readonly string[];
+  journeyId: readonly string[];
+  processId: readonly string[];
+  recordEntityId: readonly string[];
+}
+
+function uniqueEnumIds(values: readonly string[]): string[] {
+  return [...new Set(values.filter(Boolean))];
+}
+
+export function p2MenuEnumValues(
+  sources: P2L4Sources,
+  grants: readonly P2GrantView[],
+  processes: readonly Ns5WorkflowTasksProcess[],
+): P2MenuEnumValues {
+  return {
+    hubContext: uniqueEnumIds(sources.entities.map(entity => entity.entityId)),
+    actorRef: uniqueEnumIds(sources.actors.map(actor => actor.actorId)),
+    journeyId: uniqueEnumIds(sources.journeys.map(journey => journey.journeyId)),
+    processId: uniqueEnumIds(processes.map(process => process.processId)),
+    recordEntityId: uniqueEnumIds(collectRecordsKept(sources, grants).map(row => row.entityRef)),
+  };
+}
+
 /** Ids the code knows (entities, actors, journeys, processes, kept records) become enums of the menu schema (d2_67). */
 export function withP2MenuEnums(schema: Record<string, unknown>, sources: P2L4Sources, grants: readonly P2GrantView[], processes: readonly Ns5WorkflowTasksProcess[]): Record<string, unknown> {
   const copy = structuredClone(schema) as { $defs: Record<string, { properties: Record<string, Record<string, unknown>> }> };
+  const values = p2MenuEnumValues(sources, grants, processes);
   const limit = (def: string, field: string, values: readonly string[]) => {
     const target = copy.$defs[def]?.properties?.[field];
     if (!target) throw new Error(`menu.schema.json has no $defs.${def}.properties.${field}.`);
-    const list = [...new Set(values.filter(Boolean))];
-    if (list.length) target.enum = list;
+    if (values.length) target.enum = [...values];
   };
-  limit('hubNode', 'context', sources.entities.map(entity => entity.entityId));
-  limit('authority', 'actorRef', sources.actors.map(actor => actor.actorId));
-  limit('journeyPages', 'journeyId', sources.journeys.map(journey => journey.journeyId));
-  limit('processPages', 'processId', processes.map(process => process.processId));
-  limit('recordPages', 'entityId', collectRecordsKept(sources, grants).map(row => row.entityRef));
+  limit('hubNode', 'context', values.hubContext);
+  limit('authority', 'actorRef', values.actorRef);
+  limit('journeyPages', 'journeyId', values.journeyId);
+  limit('processPages', 'processId', values.processId);
+  limit('recordPages', 'entityId', values.recordEntityId);
   const page = copy.$defs.pageNode;
   if (!page?.properties) throw new Error('menu.schema.json has no $defs.pageNode.properties.');
   page.properties.actsOnChosen = { type: 'boolean' };

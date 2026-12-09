@@ -1,9 +1,11 @@
 /// <mls fileReference="_102020_/l2/agentPlannerL2/steps/menu20/agentP2Menu.ts" enhancement="_blank"/>
 
 import type { IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
-import { d2LlmModelOf, d2LlmResponseInfo, recordD2LlmResponse, recordD2LlmVerdict } from '/_102020_/l2/helpers/llmResponses.js';
+import { sha256Text } from '/_102020_/l2/helpers/hash.js';
+import { d2LlmModelOf, d2LlmResponseInfo, recordD2LlmResponse, recordD2LlmVerdict, type D2LlmResponseRecord } from '/_102020_/l2/helpers/llmResponses.js';
 import {
   accessFile,
+  displayPath,
   integrationFile,
   moduleFile,
   readDefsJson,
@@ -40,6 +42,7 @@ import {
 import {
   buildP2MenuFile,
   buildP2MenuTool,
+  p2MenuEnumValues,
   withP2MenuEnums,
   dropUnknownMenuIcons,
   menuActionCounts,
@@ -176,6 +179,33 @@ export function buildP2MenuHumanPrompt(input: {
   ].filter(item => item !== '').join('\n');
 }
 
+/** `{inputHash, attempt}` beside the menu20 responses. `attempt` names the accepted `menu-<attempt>.json`. */
+export interface P2MenuInputRecord {
+  inputHash: string;
+  attempt: string;
+}
+
+/**
+ * Hash of what the menu model reads from data: the human prompt without repair, draft or current
+ * navigation, plus the enum lists of the tool schema. System prompt and the base schema stay out.
+ * Canonical JSON, sorted keys, no date.
+ */
+export async function p2MenuInputHash(menuSources: P2MenuSources): Promise<string> {
+  const humanPrompt = buildP2MenuHumanPrompt({ menuSources });
+  const enums = p2MenuEnumValues(menuSources.sources, menuSources.grants, menuSources.processes);
+  return sha256Text(canonicalJson({ enums, humanPrompt }));
+}
+
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(item => canonicalJson(item)).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    const keys = Object.keys(record).filter(key => record[key] !== undefined).sort();
+    return `{${keys.map(key => `${JSON.stringify(key)}:${canonicalJson(record[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
 export async function loadP2MenuSources(moduleName: string): Promise<P2MenuSources> {
   const sources = await loadP2L4Sources(moduleName);
   const [access, workflows, moduleArtifact, integration] = await Promise.all([
@@ -212,6 +242,8 @@ export async function beforeP2MenuPromptStep(
     const parsed = resolveArgs(context, args || step.prompt);
     moduleName = parsed.moduleName;
     const menuSources = await loadP2MenuSources(moduleName);
+    const reused = await reuseAcceptedMenu(context, parentStep, step, hookSequential, moduleName, menuSources);
+    if (reused) return reused;
     const [skill, prompt, schema, previous, currentNavigation] = await Promise.all([
       readP2AgentText('skills', 'menu', '.md'),
       readP2AgentText('steps/menu20', 'prompt', '.md'),
@@ -286,76 +318,36 @@ export async function afterP2MenuPromptStep(
       updatedAt: new Date().toISOString(),
     });
     const draftPath = await writeJson(p2DraftFile(moduleName, 'menu20'), payload);
-    let draft: MenuV2;
-    try {
-      draft = normalizeMenuV2(payload);
-    } catch (error) {
-      const feedback = errorMessage(error);
-      await verdict(feedback);
+    const applied = await applyMenuAnswer({
+      moduleName,
+      menuSources,
+      payload,
+      attempt,
+      draftPath,
+      pipelineTouch: 'always',
+    });
+    if (applied.kind !== 'accepted') {
+      await verdict(applied.feedback);
       if (parsed.repairAttempt < MAX_REPAIRS) {
         return [
-          addStep(context, mutationParent, createP2RetryStep('menu20', moduleName, 'repair', parsed.repairAttempt + 1, { gateFeedback: feedback })),
+          addStep(context, mutationParent, createP2RetryStep('menu20', moduleName, 'repair', parsed.repairAttempt + 1, { gateFeedback: applied.feedback })),
           updateStatus(context, mutationParent, step, hookSequential, 'completed', `menu20 gate scheduled repair ${parsed.repairAttempt + 1}.`),
         ];
       }
       await writeStepState(pipeline, {
         status: 'failed',
         updatedAt: new Date().toISOString(),
-        error: feedback,
+        error: applied.feedback,
         artifactPaths: [draftPath],
       });
-      throw new Error(feedback);
-    }
-    const iconDrop = dropUnknownMenuIcons(draft);
-    draft = iconDrop.draft;
-    const gate = validateP2Menu(draft, menuSources);
-    if (!gate.ok) {
-      const feedback = formatP2MenuGate(gate.issues);
-      await verdict(feedback);
-      if (parsed.repairAttempt < MAX_REPAIRS) {
-        return [
-          addStep(context, mutationParent, createP2RetryStep('menu20', moduleName, 'repair', parsed.repairAttempt + 1, { gateFeedback: feedback })),
-          updateStatus(context, mutationParent, step, hookSequential, 'completed', `menu20 gate scheduled repair ${parsed.repairAttempt + 1}.`),
-        ];
-      }
-      await writeStepState(pipeline, {
-        status: 'failed',
-        updatedAt: new Date().toISOString(),
-        error: feedback,
-        artifactPaths: [draftPath],
-      });
-      throw new Error(feedback);
+      throw new Error(applied.feedback);
     }
 
     await verdict('accepted');
-    const artifact = buildP2MenuFile({
-      moduleName,
-      userLanguage: menuSources.sources.userLanguage,
-      device: P2_MENU_DEVICE,
-      draft,
-      grants: menuSources.grants,
-      journeys: menuSources.sources.journeys,
-      sources: menuSources.sources,
-      processes: menuSources.processes,
-    });
-    const menuPath = await writeJson(p2MenuFile(moduleName, P2_MENU_DEVICE), artifact);
-    const warnings = [...formatP2MenuWarnings(gate.issues), ...menuIconDropWarnings(iconDrop.dropped)];
-    pipeline = await writeStepState(pipeline, {
-      status: 'approved',
-      updatedAt: new Date().toISOString(),
-      artifactPaths: [menuPath, draftPath],
-    });
-    pipeline = {
-      ...pipeline,
-      warnings,
-      device: P2_MENU_DEVICE,
-      actionCounts: menuActionCounts(artifact),
-    };
-    await writeJson(p2PipelineFile(pipeline.moduleName), pipeline);
-    const warningNote = warnings.length ? ` (${warnings.length} warning(s))` : '';
+    const warningNote = applied.warnings.length ? ` (${applied.warnings.length} warning(s))` : '';
     return [
-      doneAnchor(context, mutationParent, moduleName, artifact, menuPath, pipeline.sourceMessages || []),
-      updateStatus(context, mutationParent, step, hookSequential, 'completed', `menu20 approved: ${menuPath}${warningNote}`),
+      doneAnchor(context, mutationParent, moduleName, applied.artifact, applied.menuPath, pipeline.sourceMessages || []),
+      updateStatus(context, mutationParent, step, hookSequential, 'completed', `menu20 approved: ${applied.menuPath}${warningNote}`),
     ];
   } catch (error) {
     const message = errorMessage(error);
@@ -365,6 +357,123 @@ export async function afterP2MenuPromptStep(
       updateStatus(context, parentStep, step, hookSequential, 'failed', message),
     ];
   }
+}
+
+type MenuAnswerResult =
+  | { kind: 'bad-shape' | 'refused'; feedback: string }
+  | { kind: 'accepted'; artifact: PoolMenuFile; menuPath: string; warnings: string[]; unchanged: boolean };
+
+/** One body for the model path and the reused-answer path: normalize, gate, build, then write. */
+async function applyMenuAnswer(input: {
+  moduleName: string;
+  menuSources: P2MenuSources;
+  payload: unknown;
+  attempt: string;
+  draftPath?: string;
+  pipelineTouch: 'on-change' | 'always';
+}): Promise<MenuAnswerResult> {
+  let draft: MenuV2;
+  try {
+    draft = normalizeMenuV2(input.payload);
+  } catch (error) {
+    return { kind: 'bad-shape', feedback: errorMessage(error) };
+  }
+  const iconDrop = dropUnknownMenuIcons(draft);
+  draft = iconDrop.draft;
+  const gate = validateP2Menu(draft, input.menuSources);
+  if (!gate.ok) return { kind: 'refused', feedback: formatP2MenuGate(gate.issues) };
+  const artifact = buildP2MenuFile({
+    moduleName: input.moduleName,
+    userLanguage: input.menuSources.sources.userLanguage,
+    device: P2_MENU_DEVICE,
+    draft,
+    grants: input.menuSources.grants,
+    journeys: input.menuSources.sources.journeys,
+    sources: input.menuSources.sources,
+    processes: input.menuSources.processes,
+  });
+  const menuInfo = p2MenuFile(input.moduleName, P2_MENU_DEVICE);
+  const existing = await readJson<PoolMenuFile>(menuInfo);
+  const unchanged = existing != null && canonicalJson(existing) === canonicalJson(artifact);
+  const warnings = [...formatP2MenuWarnings(gate.issues), ...menuIconDropWarnings(iconDrop.dropped)];
+  const menuPath = unchanged ? displayPath(menuInfo) : await writeJson(menuInfo, artifact);
+  const writeFiles = !unchanged || input.pipelineTouch === 'always';
+  if (writeFiles) {
+    let pipeline = await requirePipeline(input.moduleName);
+    pipeline = await writeStepState(pipeline, {
+      status: 'approved',
+      updatedAt: new Date().toISOString(),
+      artifactPaths: [menuPath, ...(input.draftPath ? [input.draftPath] : [])],
+    });
+    pipeline = {
+      ...pipeline,
+      warnings,
+      device: P2_MENU_DEVICE,
+      actionCounts: menuActionCounts(artifact),
+    };
+    await writeJson(p2PipelineFile(pipeline.moduleName), pipeline);
+  }
+  if (writeFiles) {
+    await writeJson(menuInputInfo(input.moduleName), {
+      inputHash: await p2MenuInputHash(input.menuSources),
+      attempt: input.attempt,
+    } satisfies P2MenuInputRecord);
+  }
+  return { kind: 'accepted', artifact, menuPath, warnings, unchanged };
+}
+
+/** Same input and an accepted stored answer: finish by code. Otherwise the caller asks the model. */
+async function reuseAcceptedMenu(
+  context: mls.msg.ExecutionContext,
+  parentStep: mls.msg.AIAgentStep,
+  step: mls.msg.AIAgentStep,
+  hookSequential: number,
+  moduleName: string,
+  menuSources: P2MenuSources,
+): Promise<mls.msg.AgentIntent[] | null> {
+  const inputHash = await p2MenuInputHash(menuSources);
+  const record = await readJson<P2MenuInputRecord>(menuInputInfo(moduleName));
+  if (!record || record.inputHash !== inputHash || !record.attempt) return null;
+  const stored = await readJson<D2LlmResponseRecord>(menuResponseInfo(moduleName, record.attempt));
+  if (!stored || stored.verdict !== 'accepted') return null;
+  const payload = unwrapP2ArtifactPayload(stored.raw);
+  const applied = await applyMenuAnswer({
+    moduleName,
+    menuSources,
+    payload,
+    attempt: record.attempt,
+    draftPath: displayPath(p2DraftFile(moduleName, 'menu20')),
+    pipelineTouch: 'on-change',
+  });
+  if (applied.kind !== 'accepted') {
+    console.warn(`menu20 reused answer refused: ${applied.feedback}`);
+    return null;
+  }
+  const pipeline = await readP2Pipeline(moduleName);
+  const mutationParent = findMutableParent(context, parentStep);
+  const trace = applied.unchanged
+    ? 'menu20 reused the accepted answer unchanged'
+    : `menu20 reused the accepted answer: ${applied.menuPath}`;
+  return [
+    doneAnchor(context, mutationParent, moduleName, applied.artifact, applied.menuPath, pipeline?.sourceMessages || []),
+    updateStatus(context, mutationParent, step, hookSequential, 'completed', trace),
+  ];
+}
+
+function menuResponseInfo(moduleName: string, attempt: string) {
+  const draftInfo = p2DraftFile(moduleName, 'menu20');
+  return d2LlmResponseInfo(draftInfo.project, `${draftInfo.folder}/responses/menu20`, 'menu', attempt, 4);
+}
+
+function menuInputInfo(moduleName: string) {
+  const draftInfo = p2DraftFile(moduleName, 'menu20');
+  return {
+    project: draftInfo.project,
+    level: 4 as const,
+    folder: `${draftInfo.folder}/responses/menu20`,
+    shortName: 'input',
+    extension: '.json',
+  };
 }
 
 async function requirePipeline(moduleName: string): Promise<P2PipelineState> {
