@@ -4,7 +4,7 @@ import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 import mdm from '/_102034_/l4/ontology/mdm.defs.js';
 import type { D2Page11Definition, D2Page11Device } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
 import type { D2Page11Needs } from '/_102020_/l2/agentDefsL2/helpers/page11Needs.js';
-import { d2BffTypeRoot, parseD2BffType, type D2BffDesign, type D2BffEndpoint, type D2BffLeaf, type D2Menu, type D2NeedPage } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
+import { d2BffTypeRoot, entryRecords, firstQueryListingRecord, parseD2BffType, type D2BffDesign, type D2BffEndpoint, type D2BffLeaf, type D2Menu, type D2NeedPage } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
 import { gateD2SharedV2 } from '/_102020_/l2/agentDefsL2/helpers/d2SharedV2.js';
 import type { D2SharedV2Definition, D2SharedV2Issue } from '/_102020_/l2/helpers/sharedV2/format.js';
 
@@ -41,6 +41,18 @@ const camel = (value: string): string => (value ? value[0].toLowerCase() + value
 const pascal = (value: string): string => (value ? value[0].toUpperCase() + value.slice(1) : value);
 const SOURCES: Array<'url' | 'localStorage'> = ['url', 'localStorage'];
 const URL_SOURCES: Array<'url'> = ['url'];
+
+/**
+ * d2_335b: a required record param that arrives by url names the first qry that lists R.
+ * R is the entity `entryRecords` already binds to that param. No list, an optional param, no url, or an external R: the field stays absent.
+ */
+function withRecordChoice(input: D2SharedDeriveInput, name: string, param: D2SharedV2Definition['entry']['params'][string]): D2SharedV2Definition['entry']['params'][string] {
+  if (!param.required || !param.sources.includes('url')) return param;
+  const entity = entryRecords(input.design, Object.keys(input.entities)).find(row => row.param === name)?.entity;
+  if (!entity || (input.entities[entity] as { kind?: string } | undefined)?.kind === 'external') return param;
+  const choice = firstQueryListingRecord(input.design, entity, name);
+  return choice ? { ...param, choice } : param;
+}
 
 /** d2_335: a required record id on `select:` is remembered like a filter (url, then localStorage). An optional one stays in the URL. */
 function selectParam(target: string, required: boolean): D2SharedV2Definition['entry']['params'][string] {
@@ -122,6 +134,8 @@ export function deriveD2Shared(input: D2SharedDeriveInput): D2SharedV2Definition
       if (name.endsWith('Id') && !params[name] && !draftFields.has(name)) params[name] = { type: 'string', sources: SOURCES, effect: `prefill:${organismId}`, persist: false, required: false };
     }
   }
+
+  for (const [name, param] of Object.entries(params)) params[name] = withRecordChoice(input, name, param);
 
   const requiredLabels = requiredLabelMap(input, params);
   const ruleLabels = ruleLabelMap(input, rules);

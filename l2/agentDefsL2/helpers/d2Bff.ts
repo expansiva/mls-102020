@@ -657,7 +657,7 @@ const isRecordIdName = (name: string): boolean => name === 'id' || /Id$/u.test(n
 const idPathOf = (paths: readonly string[]): string | undefined => paths.find(path => path.split('.').length === 2 && path.endsWith('.id'));
 
 /** The record an onLoad query requires: origin `R.id`, else `<camel(E)>Id`, else the first `X.id` of that query's output (d2_335). */
-function entryRecords(design: D2BffDesign, entityIds: readonly string[]): Array<{ param: string; entity: string; queryId: string }> {
+export function entryRecords(design: D2BffDesign, entityIds: readonly string[]): Array<{ param: string; entity: string; queryId: string }> {
   const out: Array<{ param: string; entity: string; queryId: string }> = [];
   for (const query of design.endpoints) {
     if (query.kind !== 'qry' || query.when !== 'onLoad') continue;
@@ -683,15 +683,20 @@ function entryRecords(design: D2BffDesign, entityIds: readonly string[]): Array<
   return out;
 }
 
-/** A query lists rows of R when a leaf inside a list has origin exactly `R.id` and the input does not require that id (d2_335). */
-function queryListsRecord(design: D2BffDesign, entityId: string, param: string): boolean {
+/** First qry, in design order, that lists rows of R: a leaf inside a list has origin exactly `R.id` and the input does not require that id (d2_335). */
+export function firstQueryListingRecord(design: D2BffDesign, entityId: string, param: string): string | undefined {
   const idPath = `${entityId}.id`;
-  return design.endpoints.some(endpoint => {
+  return design.endpoints.find(endpoint => {
     if (endpoint.kind !== 'qry') return false;
     const requiresId = endpoint.input.some(leaf => leaf.optional !== true && (leafName(leaf.name) === param || (leaf.origin?.kind === 'field' && leaf.origin.paths.includes(idPath))));
     if (requiresId) return false;
     return leavesInList(endpoint.output, design).some(row => row.inList && row.leaf.origin?.kind === 'field' && row.leaf.origin.paths.includes(idPath));
-  });
+  })?.id;
+}
+
+/** A query lists rows of R when a leaf inside a list has origin exactly `R.id` and the input does not require that id (d2_335). */
+function queryListsRecord(design: D2BffDesign, entityId: string, param: string): boolean {
+  return firstQueryListingRecord(design, entityId, param) !== undefined;
 }
 
 function openingReader(design: D2BffDesign, queryId: string): string | undefined {

@@ -21,7 +21,7 @@ export interface D2SharedV2Request {
 export interface D2SharedV2State { source: string; description: string; organisms: string[] }
 export interface D2SharedV2Journey { step: string; organisms: string[]; continuesIn?: string }
 export interface D2SharedV2Definition {
-  entry: { params: Record<string, { type: string; sources: string[]; effect: string; persist: boolean; required: boolean }> };
+  entry: { params: Record<string, { type: string; sources: string[]; effect: string; persist: boolean; required: boolean; choice?: string }> };
   requests: Record<string, D2SharedV2Request>;
   states: Record<string, D2SharedV2State>;
   journeys: D2SharedV2Journey[];
@@ -47,10 +47,11 @@ export function buildD2SharedV2(value: unknown): D2SharedV2Definition {
   const paramsRaw = object(entryRow.params, 'D2_SHARED_V2_PARAMS');
   const params: D2SharedV2Definition['entry']['params'] = {};
   for (const [id, raw] of Object.entries(paramsRaw)) {
-    const row = exact(raw, ['type', 'sources', 'effect', 'persist', 'required'], `D2_SHARED_V2_PARAM: ${id}`);
+    const row = exact(raw, ['type', 'sources', 'effect', 'persist', 'required'], `D2_SHARED_V2_PARAM: ${id}`, ['choice']);
     if (typeof row.type !== 'string' || typeof row.effect !== 'string' || typeof row.persist !== 'boolean' || typeof row.required !== 'boolean') throw new Error(`D2_SHARED_V2_PARAM: ${id}`);
+    if ('choice' in row && (typeof row.choice !== 'string' || row.choice === '')) throw new Error(`D2_SHARED_V2_PARAM: ${id}`);
     if (!Array.isArray(row.sources) || !row.sources.every(item => item === 'url' || item === 'localStorage')) throw new Error(`D2_SHARED_V2_PARAM_SOURCES: ${id}`);
-    params[id] = { type: row.type, sources: row.sources as string[], effect: row.effect, persist: row.persist, required: row.required };
+    params[id] = { type: row.type, sources: row.sources as string[], effect: row.effect, persist: row.persist, required: row.required, ...('choice' in row ? { choice: row.choice as string } : {}) };
   }
   const requests: D2SharedV2Definition['requests'] = {};
   const refreshLists = new Map<string, unknown>();
