@@ -31,12 +31,19 @@ export interface MethodInfo {
   navigates: boolean;
 }
 
+export interface DraftPick {
+  field: string;
+  value: unknown;
+  reason: 'first literal of the union';
+}
+
 export interface PropInfo {
   name: string;
   fill: unknown;
   shape: string;
   deduced: boolean;
   gaps: string[];
+  picked: DraftPick[];
 }
 
 export interface SharedSurface {
@@ -51,11 +58,13 @@ interface Resolved {
   fill: unknown;
   empty: unknown;
   deduced: boolean;
+  literal: boolean;
+  picked: { path: string; value: unknown }[];
   fields: { name: string; optional: boolean; resolved: Resolved }[];
 }
 
-function leaf(shape: string, fill: unknown, empty: unknown, deduced: boolean): Resolved {
-  return { shape, fill: deduced ? fill : undefined, empty, deduced, fields: [] };
+function leaf(shape: string, fill: unknown, empty: unknown, deduced: boolean, literal = false): Resolved {
+  return { shape, fill: deduced ? fill : undefined, empty, deduced, literal, picked: [], fields: [] };
 }
 
 const NULL_KINDS = new Set<ts.SyntaxKind>([
@@ -111,7 +120,7 @@ function resolveType(sf: ts.SourceFile, node: ts.TypeNode | undefined, depth: nu
   if (NULL_KINDS.has(node.kind)) return leaf('null', null, null, true);
   if (ts.isLiteralTypeNode(node)) {
     const value = literalValue(node);
-    return leaf(JSON.stringify(value), value, value, true);
+    return leaf(JSON.stringify(value), value, value, true, true);
   }
   if (ts.isUnionTypeNode(node)) return resolveUnion(sf, node, depth, stack);
   if (ts.isArrayTypeNode(node)) return resolveArray(sf, node.elementType, depth, stack);
@@ -137,13 +146,27 @@ function resolveName(sf: ts.SourceFile, node: ts.TypeReferenceNode, depth: numbe
 function resolveUnion(sf: ts.SourceFile, node: ts.UnionTypeNode, depth: number, stack: string[]): Resolved {
   const parts = node.types.map((part) => resolveType(sf, part, depth + 1, stack));
   const present = parts.filter((part) => part.shape !== 'null');
-  const chosen = present.length === 1 ? present[0] : null;
   const shape = parts.map((part) => part.shape).sort().join('|');
-  if (chosen && present.length === 1) {
-    return { shape, fill: chosen.fill, empty: null, deduced: chosen.deduced, fields: chosen.fields };
+  if (present.length === 1) {
+    const chosen = present[0];
+    if (!chosen) return { shape, fill: undefined, empty: null, deduced: false, literal: false, picked: [], fields: [] };
+    return { shape, fill: chosen.fill, empty: null, deduced: chosen.deduced, literal: false, picked: chosen.picked, fields: chosen.fields };
   }
-  // More than one concrete arm: picking one would be a guess.
-  return { shape, fill: undefined, empty: null, deduced: false, fields: [] };
+  // Every remaining arm is a literal: the first one in source order is valid by construction.
+  if (present.length > 1 && present.every((part) => part.literal)) {
+    const first = present[0];
+    if (!first) return { shape, fill: undefined, empty: null, deduced: false, literal: false, picked: [], fields: [] };
+    return {
+      shape,
+      fill: first.fill,
+      empty: null,
+      deduced: true,
+      literal: true,
+      picked: [{ path: '', value: first.fill }],
+      fields: [],
+    };
+  }
+  return { shape, fill: undefined, empty: null, deduced: false, literal: false, picked: [], fields: [] };
 }
 
 function resolveArray(sf: ts.SourceFile, element: ts.TypeNode, depth: number, stack: string[]): Resolved {
@@ -153,6 +176,8 @@ function resolveArray(sf: ts.SourceFile, element: ts.TypeNode, depth: number, st
     fill: item.deduced ? [item.fill] : undefined,
     empty: [],
     deduced: item.deduced,
+    literal: false,
+    picked: item.picked,
     fields: item.fields,
   };
 }
@@ -173,16 +198,20 @@ function resolveMembers(sf: ts.SourceFile, members: ts.NodeArray<ts.TypeElement>
   const shape = `{${ordered.map((field) => `${field.name}${field.optional ? '?' : ''}:${field.resolved.shape}`).join(',')}}`;
   const fill: Record<string, unknown> = {};
   const empty: Record<string, unknown> = {};
+  const picked: Resolved['picked'] = [];
   let deduced = true;
   for (const field of fields) {
     empty[field.name] = field.resolved.empty;
+    for (const pick of field.resolved.picked) {
+      picked.push({ path: pick.path ? `${field.name}.${pick.path}` : field.name, value: pick.value });
+    }
     if (!field.resolved.deduced) {
       if (!field.optional) deduced = false;
       continue;
     }
     fill[field.name] = field.resolved.fill;
   }
-  return { shape, fill, empty, deduced, fields };
+  return { shape, fill, empty, deduced, literal: false, picked, fields };
 }
 
 /** Paths whose value the draft type does not determine. Optional gaps are omitted, not guessed. */
@@ -306,6 +335,11 @@ export function readShared(file: string): SharedSurface {
         shape: resolved.shape,
         deduced: resolved.deduced,
         gaps: undeducible(resolved, ''),
+        picked: resolved.picked.map((pick) => ({
+          field: pick.path ? `${name}.${pick.path}` : name,
+          value: pick.value,
+          reason: 'first literal of the union' as const,
+        })),
       });
       if (member.type) propTypes.set(name, member.type);
     }
@@ -392,23 +426,31 @@ function memberFromKey(moduleName: string, page: string, key: string): { member:
   return { member: rest.slice(0, dot), relative: rest.slice(dot + 1) };
 }
 
+function isConvertedState(member: string, relative: string): boolean {
+  if (relative) return false;
+  return member.startsWith('selected') || member.endsWith('Draft');
+}
+
 export function commandFindings(route: RouteContract, surface: SharedSurface, moduleName: string, page: string, required: string[], sent: unknown, refused: boolean): RuleFinding[] {
   const findings: RuleFinding[] = [];
+  const executed = sent !== null && sent !== undefined;
   const leaves: string[] = [];
-  sentLeaves(sent, '', leaves);
+  if (executed) sentLeaves(sent, '', leaves);
   const sentSet = new Set(leaves);
-  for (const field of route.fields) {
-    if (field.required && !sentSet.has(field.path)) {
-      findings.push({ kind: 'a', field: field.path, detail: `required contract field ${field.path} was not sent` });
+  if (executed) {
+    for (const field of route.fields) {
+      if (field.required && !sentSet.has(field.path)) {
+        findings.push({ kind: 'a', field: field.path, detail: `required contract field ${field.path} was not sent` });
+      }
     }
-  }
-  const known = new Set(route.fields.map((field) => field.path));
-  for (const leafPath of sentSet) {
-    if (!known.has(leafPath)) findings.push({ kind: 'b', field: leafPath, detail: `sent field ${leafPath} is not in the contract` });
+    const known = new Set(route.fields.map((field) => field.path));
+    for (const leafPath of sentSet) {
+      if (!known.has(leafPath)) findings.push({ kind: 'b', field: leafPath, detail: `sent field ${leafPath} is not in the contract` });
+    }
   }
   for (const key of required) {
     const parsed = memberFromKey(moduleName, page, key);
-    if (!parsed) continue;
+    if (!parsed || isConvertedState(parsed.member, parsed.relative)) continue;
     const relative = parsed.relative || parsed.member;
     const field = matchField(relative, route.fields);
     const sharedShape = surface.shapeAt(parsed.member, parsed.relative) ?? 'unknown';
@@ -424,8 +466,25 @@ export function commandFindings(route: RouteContract, surface: SharedSurface, mo
       });
     }
   }
-  if (refused) findings.push({ kind: 'd', field: route.route, detail: 'command refused with the draft filled' });
+  if (executed && refused) findings.push({ kind: 'd', field: route.route, detail: 'command refused with the draft filled' });
   return findings;
+}
+
+/** Fill and literal picks for one type alias written in `source`. Used by the focal test. */
+export function sampleAlias(source: string, name: string): { fill: unknown; deduced: boolean; picked: DraftPick[] } {
+  const sf = ts.createSourceFile('sample.ts', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const decl = findTypeName(sf, name);
+  if (!decl || !ts.isTypeAliasDeclaration(decl)) throw new Error(`type ${name} missing`);
+  const resolved = resolveType(sf, decl.type, 0, []);
+  return {
+    fill: resolved.fill,
+    deduced: resolved.deduced,
+    picked: resolved.picked.map((pick) => ({
+      field: pick.path || name,
+      value: pick.value,
+      reason: 'first literal of the union' as const,
+    })),
+  };
 }
 
 export function matchField(relativePath: string, fields: ContractField[]): ContractField | null {

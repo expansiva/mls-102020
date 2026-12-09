@@ -10,7 +10,7 @@ import { register } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { installMlsStub } from '../../../../../test/mlsStub.js';
 import { commandFindings, methodForRoute, readRoutes, readShared } from './contractShape.js';
-import type { MethodInfo, RouteContract, RuleFinding, SharedSurface } from './contractShape.js';
+import type { DraftPick, MethodInfo, RouteContract, RuleFinding, SharedSurface } from './contractShape.js';
 import { installDiskCjs } from './diskCompile.js';
 import { installNodeDom, openPage, prepareInstance } from './nodeDom.js';
 import type { SharedInstance } from './nodeDom.js';
@@ -38,9 +38,11 @@ type Finding = RuleFinding;
 interface CommandReport {
   route: string;
   method: string | null;
+  outcome: 'executou' | 'nao_executou' | 'nao_medido' | 'sem_metodo';
   findings: Finding[];
   sent: unknown;
   requiredMissing: string[];
+  draft?: { picked: DraftPick[] };
   note: string | null;
 }
 
@@ -159,13 +161,23 @@ function fillInstance(instance: SharedInstance, surface: SharedSurface): void {
   }
 }
 
+function picksFor(method: MethodInfo, surface: SharedSurface): DraftPick[] {
+  const picked: DraftPick[] = [];
+  for (const prop of surface.props) {
+    if (!method.bodyText.includes(`this.${prop.name}`)) continue;
+    picked.push(...prop.picked);
+  }
+  return picked;
+}
+
 function draftGaps(method: MethodInfo, surface: SharedSurface): string[] {
   const gaps: string[] = [];
   for (const param of method.params) {
     if (!param.optional && !param.deduced) gaps.push(param.name);
   }
   for (const prop of surface.props) {
-    if (!prop.name.endsWith('Draft') || prop.gaps.length === 0) continue;
+    const usedByCommand = prop.name.endsWith('Draft') || prop.name.startsWith('selected');
+    if (!usedByCommand || prop.gaps.length === 0) continue;
     if (!method.bodyText.includes(`this.${prop.name}`)) continue;
     for (const gap of prop.gaps) gaps.push(gap === '(value)' ? prop.name : `${prop.name}.${gap}`);
   }
@@ -181,11 +193,22 @@ async function callMethod(instance: SharedInstance, method: MethodInfo, filled: 
   if (isRecord(result) && typeof result.then === 'function') await result;
 }
 
-async function runCommand(Ctor: new () => SharedInstance, surface: SharedSurface, route: RouteContract, moduleName: string, page: string): Promise<CommandReport> {
+function stoppedNote(instance: SharedInstance, required: string[]): string {
+  const codes = [...new Set(errorsOf(instance).map((error) => error.code))];
+  const parts = ['nao_executou'];
+  if (required.length > 0) parts.push(`requiredMissing=${required.join(',')}`);
+  const guards = codes.filter((code) => code !== 'client.requiredMissing');
+  if (guards.length > 0) parts.push(`guard=${guards.join(',')}`);
+  return parts.join('; ');
+}
+
+export async function runCommand(Ctor: new () => SharedInstance, surface: SharedSurface, route: RouteContract, moduleName: string, page: string): Promise<CommandReport> {
   const method = methodForRoute(route.route, surface.methods);
   if (!method) {
-    return { route: route.route, method: null, findings: [], sent: null, requiredMissing: [], note: 'no method calls this route' };
+    return { route: route.route, method: null, outcome: 'sem_metodo', findings: [], sent: null, requiredMissing: [], note: 'no method calls this route' };
   }
+  const picked = picksFor(method, surface);
+  const draft = picked.length > 0 ? { picked } : undefined;
   calls.length = 0;
   const probe = fresh(Ctor);
   try {
@@ -196,14 +219,14 @@ async function runCommand(Ctor: new () => SharedInstance, surface: SharedSurface
   const required = [...new Set(errorsOf(probe).filter((error) => error.code === 'client.requiredMissing').flatMap(stateKeys))];
   const gaps = draftGaps(method, surface);
   if (gaps.length > 0) {
-    const shapeOnly = commandFindings(route, surface, moduleName, page, required, null, false)
-      .filter((finding) => finding.kind === 'c');
     return {
       route: route.route,
       method: method.name,
-      findings: shapeOnly,
+      outcome: 'nao_medido',
+      findings: commandFindings(route, surface, moduleName, page, required, null, false),
       sent: null,
       requiredMissing: required,
+      draft,
       note: `rascunho_nao_deduzido: ${gaps.join(', ')}`,
     };
   }
@@ -218,13 +241,27 @@ async function runCommand(Ctor: new () => SharedInstance, surface: SharedSurface
     console.error(`[sharedRunner] filled ${route.route} failed`, error);
   }
   const sentCall = calls.find((call) => call.routine === route.route) ?? null;
-  const refused = !sentCall && (thrown !== null || errorsOf(instance).some((error) => error.code === 'client.requiredMissing' || error.code === 'client.preconditionMissing'));
+  if (!sentCall) {
+    const blocked = errorsOf(instance).filter((error) => error.code === 'client.requiredMissing').flatMap(stateKeys);
+    return {
+      route: route.route,
+      method: method.name,
+      outcome: 'nao_executou',
+      findings: commandFindings(route, surface, moduleName, page, required, null, false),
+      sent: null,
+      requiredMissing: required,
+      draft,
+      note: thrown ? `nao_executou; guard=${thrown}` : stoppedNote(instance, blocked.length > 0 ? blocked : required),
+    };
+  }
   return {
     route: route.route,
     method: method.name,
-    findings: commandFindings(route, surface, moduleName, page, required, sentCall?.params ?? null, refused),
-    sent: sentCall?.params ?? null,
+    outcome: 'executou',
+    findings: commandFindings(route, surface, moduleName, page, required, sentCall.params, false),
+    sent: sentCall.params,
     requiredMissing: required,
+    draft,
     note: thrown,
   };
 }
@@ -385,7 +422,10 @@ async function main(): Promise<void> {
   console.log(`json: ${writeReports(moduleName, reports)}`);
 }
 
-main().catch((error: unknown) => {
-  console.error('[sharedRunner] failed', error);
-  process.exit(1);
-});
+const invokedDirectly = process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (invokedDirectly) {
+  main().catch((error: unknown) => {
+    console.error('[sharedRunner] failed', error);
+    process.exit(1);
+  });
+}
