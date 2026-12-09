@@ -48,7 +48,7 @@ interface CommandReport {
 
 interface NavReport {
   method: string;
-  result: 'refused' | 'navigated' | 'empty-id' | 'threw';
+  result: 'refused' | 'navigated' | 'empty-id' | 'nao_observada' | 'threw';
   href: string | null;
   detail: string | null;
 }
@@ -82,6 +82,9 @@ function installCapture(): void {
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
+
+// Explicit refusal on a filled attempt. Other client.* codes stay in the JSON and do not count as (d).
+const REFUSAL_CODES = new Set(['client.preconditionMissing', 'client.requiredMissing']);
 
 function readError(value: unknown): ClientError | null {
   if (!isRecord(value) || typeof value.code !== 'string') return null;
@@ -254,15 +257,27 @@ export async function runCommand(Ctor: new () => SharedInstance, surface: Shared
       note: thrown ? `nao_executou; guard=${thrown}` : stoppedNote(instance, blocked.length > 0 ? blocked : required),
     };
   }
+  // (d) only when this filled attempt sent and published client.preconditionMissing or client.requiredMissing.
+  // client.unexpected, client.snapshotMissing, a generic throw, or a guard stay in `note` and do not count.
+  // No send stays nao_executou above, never (a), (b) or (d).
+  const codes = errorsOf(instance).map((error) => error.code);
+  const signals = codes.filter((code) => REFUSAL_CODES.has(code));
+  const other = codes.filter((code) => !REFUSAL_CODES.has(code));
+  const refused = signals.length > 0;
+  const note = [
+    thrown,
+    signals.length > 0 ? `refused=${signals.join(',')}` : null,
+    other.length > 0 ? `client=${other.join(',')}` : null,
+  ].filter((part) => part !== null).join('; ') || null;
   return {
     route: route.route,
     method: method.name,
     outcome: 'executou',
-    findings: commandFindings(route, surface, moduleName, page, required, sentCall.params, false),
+    findings: commandFindings(route, surface, moduleName, page, required, sentCall.params, refused),
     sent: sentCall.params,
     requiredMissing: required,
     draft,
-    note: thrown,
+    note,
   };
 }
 
@@ -278,7 +293,9 @@ async function runNavigation(Ctor: new () => SharedInstance, method: MethodInfo)
   const href = navs[0]?.href ?? null;
   if (!href) {
     const refused = errorsOf(instance).some((error) => error.code === 'client.preconditionMissing' || error.code === 'client.requiredMissing');
-    return { method: method.name, result: refused ? 'refused' : 'navigated', href: null, detail: null };
+    if (refused) return { method: method.name, result: 'refused', href: null, detail: null };
+    // Silent return: the method names auraNavigate but produced no href and no refusal. Not an empty id.
+    return { method: method.name, result: 'nao_observada', href: null, detail: 'no href and no refusal signal' };
   }
   const missing = queryKeys(method.bodyText).filter((key) => hrefOmits(href, key));
   if (missing.length > 0) {
@@ -299,6 +316,7 @@ async function runEntry(Ctor: new () => SharedInstance, location: ReturnType<typ
   }
   const refused = errorsOf(instance).find((error) => error.code === 'client.preconditionMissing');
   if (refused) return { result: 'refused', code: refused.code };
+  // `entered` means this trial saw no refusal. It does not prove the page rendered in a browser.
   return { result: 'entered', code: null };
 }
 
