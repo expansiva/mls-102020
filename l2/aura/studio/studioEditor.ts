@@ -201,6 +201,7 @@ import {
 } from '/_102020_/l2/aura/studio/studioEditTarget.js';
 import { ensurePageVersion, notePageEdit, versionedPage } from '/_102020_/l2/aura/studio/pageVersions.js';
 import { isPageInReview, onPageReviewChange } from '/_102020_/l2/aura/studio/studioPageReview.js';
+import { overlayClipPath, visibleArea } from '/_102020_/l2/aura/studio/studioOverlayClip.js';
 import {
   organismOf,
   pathWithinOrganism,
@@ -1395,6 +1396,7 @@ export class StudioEditor {
   /** A line in the overlay showing where the element would land. */
   private drawDropLine(sibling: HTMLElement, side: 'before' | 'after'): void {
     if (!this.overlayEl) return;
+    this.clipOverlay();
     let line = this.overlayEl.querySelector<HTMLDivElement>('.se-drop-line');
     if (!line) {
       line = document.createElement('div');
@@ -5975,6 +5977,7 @@ export class StudioEditor {
   /** The hover box over any rectangle — one element's, or the area of a group of them (the tree). */
   private drawHoverRect(rect: { top: number; left: number; width: number; height: number } | null): void {
     if (!this.overlayEl || this.overlayHidden) return;
+    this.clipOverlay();
     let html = this.selectionHtml();
 
     if (rect) {
@@ -6059,7 +6062,20 @@ export class StudioEditor {
 
   private drawSelection(): void {
     if (!this.overlayEl || this.overlayHidden) return;
+    this.clipOverlay();
     this.overlayEl.innerHTML = this.selectionHtml();
+  }
+
+  /**
+   * The marking layer is fixed on the body, in viewport coordinates, with no clipping ancestor: an element scrolled
+   * out of the page's scroll area kept its box drawn over the tab bar and the header. The layer is cut to the part
+   * of the viewport where the page is visible (the bound host and its clipping ancestors), on every draw — and every
+   * scroll redraws.
+   */
+  private clipOverlay(): void {
+    if (!this.overlayEl) return;
+    const area = this.host?.isConnected ? visibleArea(this.host) : null;
+    this.overlayEl.style.clipPath = overlayClipPath(area, { width: window.innerWidth, height: window.innerHeight });
   }
 
   private selectionHtml(): string {
@@ -6080,6 +6096,7 @@ export class StudioEditor {
 
   private drawBoxModel(el: HTMLElement): void {
     if (!this.overlayEl || this.overlayHidden) return;
+    this.clipOverlay();
     const rect = el.getBoundingClientRect();
     const cs = getComputedStyle(el);
     const mt = parseFloat(cs.marginTop);
