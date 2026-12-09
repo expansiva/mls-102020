@@ -1149,6 +1149,35 @@ function externalAsk(write: D2NeedWrite, entities: Record<string, Ns5OntologyAny
   });
 }
 
+/** Paths a create or an update does not ask for: the L4 writes them only in a transition payload.
+ * Update keeps the payload of a transition the same organism submits (d2_296).
+ * Create drops that and every transition payload the create itself does not require (d2_341). */
+function transitionOnlyEdits(
+  operation: string,
+  entity: Ns5OntologyAnyEntity | undefined,
+  entityId: string,
+  intentId: string,
+  context: D2BffCheckContext,
+  submits: Map<string, string>,
+): string[] {
+  if (operation !== 'create' && operation !== 'update') return [];
+  if ((entity as { kind?: string } | undefined)?.kind === 'external') return [];
+  const sibling = (['desktop', 'mobile'] as const).flatMap(device => Object.values(context.drafts[device].organisms)
+    .filter(row => row.submits.some(submit => submit.intentId === intentId))
+    .flatMap(row => row.submits.flatMap(other => {
+      if (other.intentId === intentId) return [];
+      const otherWrite = d2WriteByKey(context.need.writes, submits.get(other.intentId) || other.write);
+      if (!otherWrite || otherWrite.operation !== 'transition' || otherWrite.entity !== entityId) return [];
+      return d2TransitionPayload(entity, entityId, otherWrite.transitionRef ?? '');
+    })));
+  if (operation === 'update') return sibling;
+  const required = d2CreateRequiredInput(entity, entityId);
+  const declared = ((entity as { transitions?: Array<{ transitionId?: string }> } | undefined)?.transitions ?? [])
+    .flatMap(item => d2TransitionPayload(entity, entityId, item.transitionId ?? ''));
+  const onlyPayload = declared.filter(path => !required.some(item => item === path || item.startsWith(`${path}.`) || path.startsWith(`${item}.`)));
+  return [...new Set([...sibling, ...onlyPayload])];
+}
+
 function commandInputMessage(command: D2BffEndpoint, write: D2NeedWrite, context: D2BffCheckContext, missing: string[]): string {
   const callTokens = missing.filter(token => !token.includes('.'));
   const fieldTokens = missing.filter(token => token.includes('.'));
@@ -1257,17 +1286,7 @@ export function checkD2Bff(design: D2BffDesign, context: D2BffCheckContext): D2B
         && row.submits.some(other => other.intentId !== intentId && d2WriteByKey(context.need.writes, submits.get(other.intentId) || other.write)?.entity === pageWrite.entity)));
     const createInput = sharesOrganism ? d2CreateRequiredInput(context.entities[pageWrite.entity], pageWrite.entity) : [];
     const edits = sharesOrganism ? ownedOrPage.filter(path => createInput.some(required => required === path || required.startsWith(`${path}.`))) : ownedOrPage;
-    // d2_296: an update outside a d2_228 group does not ask for an edit that is the payload of a transition the same organism submits.
-    const transitionPayloadEdits = pageWrite.operation === 'update' && (context.entities[pageWrite.entity] as { kind?: string } | undefined)?.kind !== 'external'
-      ? (['desktop', 'mobile'] as const).flatMap(device => Object.values(context.drafts[device].organisms)
-        .filter(row => row.submits.some(submit => submit.intentId === intentId))
-        .flatMap(row => row.submits.flatMap(other => {
-          if (other.intentId === intentId) return [];
-          const otherWrite = d2WriteByKey(context.need.writes, submits.get(other.intentId) || other.write);
-          if (!otherWrite || otherWrite.operation !== 'transition' || otherWrite.entity !== pageWrite.entity) return [];
-          return d2TransitionPayload(context.entities[pageWrite.entity], pageWrite.entity, otherWrite.transitionRef ?? '');
-        })))
-      : [];
+    const transitionPayloadEdits = transitionOnlyEdits(pageWrite.operation, context.entities[pageWrite.entity], pageWrite.entity, intentId, context, submits);
     const leaves = d2BffValueLeaves(command.input, design);
     const carried = leaves.filter(item => item.leaf.origin?.kind === 'field').flatMap(item => item.leaf.origin!.paths);
     const relatedCover = (path: string): boolean => d2RequiredRelationTargets(context.entities[pageWrite.entity], pageWrite.entity).some(rel =>
