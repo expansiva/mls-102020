@@ -1022,10 +1022,15 @@ export function readPageDefinition(defsBase: string): PageDefinitionDigest | nul
   };
 }
 
-/** Color token names declared in `l2/designSystem.ts` (the `color` block of its first theme; variants dropped). */
+/**
+ * Color token names declared in `l2/designSystem.ts` (the `color` block of its first theme; variants dropped). The key
+ * may be bare (`color: {`) or quoted (`"color": {`, what the DS editor writes with JSON.stringify).
+ */
 export function designSystemColorTokens(source: string): string[] {
-  const start = source.indexOf('color: {');
-  if (start < 0) return [];
+  const key = /"?\bcolor"?\s*:\s*\{/u.exec(source);
+  if (!key) return [];
+  // From the brace on: a quoted key would otherwise be read as a token name itself.
+  const start = key.index + key[0].length - 1;
   const block = source.slice(start, source.indexOf('}', start));
   return unique([...block.matchAll(/"([a-z0-9-]+)"\s*:/gu)].map(m => m[1]).filter(name => !name.startsWith('_dark-')));
 }

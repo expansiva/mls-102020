@@ -208,6 +208,9 @@ test('the page definition is read as data', () => {
 test('design system color tokens', () => {
   const ds = 'export const tokens = { themes: [{ color: {\n "page-bg": "#fff",\n "text-muted": "#666",\n "_dark-page-bg": "#000"\n }, spacing: {} }] };';
   assert.deepEqual(designSystemColorTokens(ds), ['page-bg', 'text-muted']);
+  // The DS editor saves each theme with JSON.stringify: the key comes quoted.
+  const saved = 'export const tokens: IDesignSystemTokens[] = [\n{\n    "themeName": "Default",\n    "color": {\n        "page-bg": "#fff",\n        "text-muted": "#666"\n    }\n}\n];';
+  assert.deepEqual(designSystemColorTokens(saved), ['page-bg', 'text-muted']);
 });
 
 test('the Studio entry', () => {

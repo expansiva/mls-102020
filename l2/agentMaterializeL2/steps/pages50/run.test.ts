@@ -105,6 +105,9 @@ test('locales and design tokens are read from the real module and design system'
   assert.deepEqual(productLocales('"productLanguages": ["pt-BR", "pt-PT", "pt_br"], "defaultLanguage": "pt-BR"'), ['pt-br', 'pt-pt']);
   const tokens = designTokenNames(real('mls-102047/l2/designSystem.ts'));
   assert.ok(tokens.includes('page-bg') && tokens.includes('status-error-text') && !tokens.some(name => name.endsWith('-hover')));
+  // The DS editor saves each theme with JSON.stringify: the key comes quoted, and the tokens must still be found.
+  const saved = 'export const tokens: IDesignSystemTokens[] = [\n{\n    "themeName": "Default",\n    "description": "color: none",\n    "color": {\n        "page-bg": "#fff",\n        "page-bg-hover": "#eee",\n        "_dark-page-bg": "#000"\n    }\n}\n];';
+  assert.deepEqual(designTokenNames(saved), ['page-bg']);
 });
 
 test('a molecule surface line is the properties and detail keys of its real .ts', () => {
