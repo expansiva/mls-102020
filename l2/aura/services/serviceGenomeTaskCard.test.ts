@@ -65,7 +65,7 @@ test('the in-place editor selects again what it had when its region shows after 
     const start = editor.indexOf('public setOverlayVisible(visible: boolean): void {');
     assert.ok(start > 0);
     const body = editor.slice(start, editor.indexOf('\n  }\n', start));
-    assert.match(body, /else if \(this\.selectedPath\) \{[\s\S]*this\.restoreSelection\(this\.selectedPath, 0\);/);
+    assert.match(body, /else if \(this\.selectedPath && this\.mode !== 'off'\) \{[\s\S]*this\.restoreSelection\(this\.selectedPath, 0\);/);
     // Shown only when the region is on screen too: a publish while the Detail tab hides the page must not count.
     assert.match(body, /const hidden = !visible \|\| !this\.isHostVisible\(\);/);
 });
