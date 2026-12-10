@@ -9,7 +9,9 @@
 
 import { displayPath, type Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 import { sha256Text } from '/_102020_/l2/agentMaterializeL2/helpers/hash.js';
-import { readL4Module, renderL4Slice, resolveL4Refs } from '/_102020_/l2/agentMaterializeL2/helpers/l4/context.js';
+import { readL4Module, renderL4Slice, resolveL4Refs, type L4PageSlice } from '/_102020_/l2/agentMaterializeL2/helpers/l4/context.js';
+import type { PathGrant } from '/_102020_/l2/helpers/defsInput/grantDisclosure.js';
+import { unseenByRoleFields, UNSEEN_BY_ROLE_NOTE } from '/_102020_/l2/helpers/defsInput/unseenByRole.js';
 import { compileWithDeclaration } from '/_102020_/l2/agentMaterializeL2/helpers/studioDeclaration.js';
 import { m4LocaleKey } from '/_102020_/l2/agentMaterializeL2/helpers/locale.js';
 import { L2_PRIMARY_GENOME, moleculeGroupFolder, parseL2Page11, type L2Page11Definition, type L2Page11Device } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
@@ -67,6 +69,12 @@ export interface M4PageContext {
   platformTypes: string;
   /** The Studio edit history of the page11: how many entries the generation was given, and which were dropped. Absent = none. */
   history?: M4PageHistoryReport;
+  /**
+   * L4 leaves the page actors cannot see (d2_347). Empty when there is nothing to omit.
+   * It is prompt text only. `dataHash` stays the page11 unit plus the shared declaration, so an existing
+   * page whose unit and declaration still match is reused and this section is not sent.
+   */
+  unseenLines: string[];
 }
 export interface M4PageHistoryReport { given: number; dropped: Array<{ entry: string; reason: string }> }
 export interface M4PageReceipt {
@@ -384,6 +392,7 @@ export async function buildM4PageContext(identity: M4RunIdentity, pageId: string
   const l4Context = page.l4 ? await readL4Module(identity.project, identity.module, { listDefs: (project, folder) => port.listDefs(project, folder, 4), exists: port.exists, read: port.read }) : null;
   const l4Slice = l4Context && page.l4 ? resolveL4Refs(l4Context, page.l4) : null;
   const l4 = l4Slice ? renderL4Slice(l4Slice) : '';
+  const unseenLines = l4Slice ? m4UnseenSection(l4Slice, l4Context?.grants) : [];
   const l4Fields = l4Slice && !l4Slice.wide
     ? l4Slice.entities.flatMap(entity => entity.fields.filter(field => field.title).map(field => ({ entityId: entity.entityId, path: field.path, title: field.title })))
     : [];
@@ -445,6 +454,7 @@ export async function buildM4PageContext(identity: M4RunIdentity, pageId: string
     '# Business context (L4): labels, meanings, rules, journeys, actors',
     l4 || '(the module has no L4 context)',
     '',
+    ...unseenLines,
     ...outsideSystems,
     ...m4ConnectionCallsLines(connectionCalls),
     `# Template — ${page11.template.category}`,
@@ -471,7 +481,7 @@ export async function buildM4PageContext(identity: M4RunIdentity, pageId: string
   const unitHash = (variant ? variant.units : page.units).find(item => item.kind === device)?.inputHash ?? '';
   const dataHash = await sha256Text([unitHash, await storedHash(declaration)].join('\n'));
   return {
-    identity, pageId, device, genome, prompt, target, humanPrompt, contextHash: await sha256Text(`${prompt}\n---\n${humanPrompt}`), dataHash, declaration, rowTypes, routeOutputs, platformTypes,
+    identity, pageId, device, genome, prompt, target, humanPrompt, contextHash: await sha256Text(`${prompt}\n---\n${humanPrompt}`), dataHash, declaration, rowTypes, routeOutputs, platformTypes, unseenLines,
     ...(fileHistory.length ? { history: { given: history.kept.length, dropped: history.dropped } } : {}),
   };
 }
@@ -751,6 +761,28 @@ function m4RouteOutputsSection(pageId: string, routeOutputs: string): string[] {
   ];
 }
 
+/**
+ * Own prompt section, after the L4 meanings and outside the row-type and route-output fences.
+ * A wide slice has no fields. An empty list adds no lines, so that page's prompt stays as it was.
+ * Object nodes (`container`) are not leaves. The calculation is the description of a derived leaf.
+ */
+export function m4UnseenSection(slice: L4PageSlice, grants: readonly PathGrant[] | undefined): string[] {
+  if (slice.wide) return [];
+  const fields = slice.entities.flatMap(entity => entity.fields.filter(field => !field.container).map(field => ({
+    path: `${entity.entityId}.${field.path}`,
+    ...(field.description ? { description: field.description } : {}),
+    ...(field.derived ? { derived: true } : {}),
+  })));
+  const hidden = unseenByRoleFields(fields, slice.actors.map(actor => actor.actorId), grants);
+  if (!hidden.length) return [];
+  return [
+    '# Fields this page role cannot see',
+    UNSEEN_BY_ROLE_NOTE,
+    ...hidden.map(item => `- \`${item.path}\`${item.calculation ? `: ${item.calculation}` : ''}`),
+    '',
+  ];
+}
+
 export function buildM4PagePrompt(context: M4PageContext): { systemPrompt: string; humanPrompt: string } {
   return { systemPrompt: context.prompt, humanPrompt: context.humanPrompt };
 }
@@ -784,6 +816,7 @@ export async function buildM4PageRepairPrompt(context: M4PageContext, repair: { 
     '```ts', context.rowTypes, '```',
     ...(context.routeOutputs ? ['', ...m4RouteOutputsSection(target.pageId, context.routeOutputs).slice(0, -1)] : []),
     ...(context.platformTypes ? ['', ...m4PlatformTypesSection(context.platformTypes).slice(0, -1)] : []),
+    ...(context.unseenLines?.length ? ['', ...context.unseenLines] : []),
   ];
   return { systemPrompt: await port.read(pageRepairPromptInfo), humanPrompt: parts.join('\n') };
 }

@@ -9,7 +9,7 @@ import { d2WriteKey } from '/_102020_/l2/helpers/defsInput/writeKey.js';
 import { d2Page11Base, parseD2Page11Definition, type D2Page11Definition, type D2Page11Device } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
 import { buildD2Page11Needs, type D2Page11Needs } from '/_102020_/l2/agentDefsL2/helpers/page11Needs.js';
 import {
-  addD2RecordVersion, buildD2BffDesign, checkD2Bff, d2BffAccess, d2BffWarningsOf, d2ContractsTypeName, d2CoverageObligation, d2BffL4Slice, d2MenuPages, d2PageJourneySteps, d2PageSubmits, normalizeD2BffDesign, rememberD2BffWarnings, D2_BFF_TYPE_PATTERN, D2_BFF_UPDATE_MODES,
+  addD2RecordVersion, buildD2BffDesign, checkD2Bff, d2BffAccess, d2BffWarningsOf, d2ContractsTypeName, d2CoverageObligation, d2BffL4Slice, d2BffUnseenFields, d2MenuPages, d2PageJourneySteps, d2PageSubmits, normalizeD2BffDesign, rememberD2BffWarnings, D2_BFF_TYPE_PATTERN, D2_BFF_UPDATE_MODES, D2_BFF_UNSEEN_NOTE,
   type D2BffDesign, type D2BffIssue, type D2BffNormalizeFacts, type D2Grant, type D2Menu, type D2NeedPage,
 } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
 import type { D2ExternalCallSources } from '/_102020_/l2/helpers/defsInput/operationSemantics.js';
@@ -99,6 +99,13 @@ function pageWrites(need: D2NeedPage): Array<{ key: string; operation: string; t
   });
 }
 
+/** Own section, present only when the page actors cannot see some L4 leaf. The note is the instruction to omit them. */
+function unseenSection(context: D2BffContext): Record<string, unknown> {
+  const fields = d2BffUnseenFields(context.entities, context.need, [context.drafts.desktop, context.drafts.mobile], context.grants);
+  if (!fields.length) return {};
+  return { unseenByRole: { note: D2_BFF_UNSEEN_NOTE, fields } };
+}
+
 /** Everything A reads except the prompt text: its hash decides reuse. */
 function unitInput(context: D2BffContext): Record<string, unknown> {
   const pageOf = (device: D2Page11Device) => ({
@@ -122,6 +129,8 @@ function unitInput(context: D2BffContext): Record<string, unknown> {
     grants: pageGrants(context),
     // Only when the page had an origin to record: no key at all otherwise, so the hash and the prompt stay what they were.
     ...(context.fieldOrigins?.length ? { fieldOrigins: context.fieldOrigins } : {}),
+    // Only when some L4 leaf is outside the page actors' grants. An empty list adds no key, so that page's input and reuse hash stay as they were.
+    ...unseenSection(context),
   };
 }
 

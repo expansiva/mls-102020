@@ -16,7 +16,7 @@ import type { D2InputArtifacts } from '/_102020_/l2/helpers/defsInput/contracts.
 import { d2ArtifactsWithCurrentNeeds } from '/_102020_/l2/helpers/needs/fromBundle.js';
 import { checkD2Bff, type D2BffDesign, type D2Menu, type D2NeedPage } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
 import { d2Page11Base } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
-import { bffUnitInputHash, d2BffApproved, d2BffContextFrom, D2_BFF_VERSION, type D2BffContext, type D2BffReceipt } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
+import { bffUnitInputHash, buildD2BffPrompt, d2BffApproved, d2BffContextFrom, D2_BFF_VERSION, type D2BffContext, type D2BffReceipt } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../mls-102047');
 const BASE = path.dirname(REPO);
@@ -123,6 +123,15 @@ async function contextFor(root: string, moduleName: string, artifacts: D2InputAr
   };
 }
 
+/** Receipts pinned at de260e47 predate unseenByRole. Drop that section (and the prompt envelope) to compare the previous unit input. */
+function historicalUnitInput(context: D2BffContext): Record<string, unknown> {
+  const body = JSON.parse(buildD2BffPrompt(context).humanPrompt) as Record<string, unknown>;
+  delete body.unseenByRole;
+  delete body.approved;
+  delete body.repair;
+  return body;
+}
+
 function gate(context: D2BffContext, raw: unknown): string {
   try {
     d2BffApproved(context, raw);
@@ -180,8 +189,11 @@ test('d2_217 the separate-step gate applies only on the page that sends', async 
     const receipt = jsonAt<D2BffReceipt>(AGENTS_ROOT, `l2/agents/pipeline/agentDefsL2/bff55/${pageId}.json`);
     const context = await contextFor(AGENTS_ROOT, 'agents', agents, pageId);
     const design = jsonAt(AGENTS_ROOT, `l2/agents/pipeline/agentDefsL2/bff/${pageId}.json`);
+    const sent = JSON.parse(buildD2BffPrompt(context).humanPrompt) as { unseenByRole?: { fields?: unknown[] } };
+    assert.ok((sent.unseenByRole?.fields?.length ?? 0) > 0, pageId);
     assert.equal(await sha256Text(PROMPT), receipt.promptHash, pageId);
-    assert.equal(await bffUnitInputHash(context), receipt.unitInputHash, pageId);
+    assert.equal(await sha256Text(JSON.stringify(historicalUnitInput(context))), receipt.unitInputHash, pageId);
+    assert.notEqual(await bffUnitInputHash(context), receipt.unitInputHash, pageId);
     assert.equal(await sha256Text(JSON.stringify(design)), receipt.designHash, pageId);
   }
 });
