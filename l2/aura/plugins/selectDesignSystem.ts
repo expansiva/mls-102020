@@ -23,6 +23,10 @@ import { fontFromFileName, roleFromFamily } from '/_102020_/l2/aura/plugins/help
 import { readConfig, writeConfig } from '/_102020_/l2/aura/plugins/helpers/configIo.js';
 import { designSystemNames, withModuleDesignSystems } from '/_102020_/l2/aura/plugins/helpers/dsConfigList.js';
 import { groupColorRows, splitState, type ColorGroup } from '/_102020_/l2/aura/plugins/helpers/dsColorGroups.js';
+import {
+    AA, AAA, SURFACES, SURFACE_TEXTS, adjustForContrast, belowAA, contrastLevel, contrastRatio, findColorPairs, formatRatio, modeValue,
+    type ColorPair, type ContrastLevel, type ContrastMode,
+} from '/_102020_/l2/aura/plugins/helpers/dsContrast.js';
 import { createHighlighter, elementsUsingTokens, isMoleculeTag, moleculeHost, moleculeTokenUses, tokensForElement } from '/_102020_/l2/aura/plugins/helpers/dsTokenInspect.js';
 import {
     BORDER_STYLES, ML_GROUP_ORDER, classifyMlToken, colorMapToRows, isComponentToken, literalFallback, loadMoleculeTokenCatalog, mlTokenGroup,
@@ -139,7 +143,9 @@ const message_en = {
     noMatch: 'No tokens match',
     viewGrouped: 'Grouped',
     viewFlat: 'List',
-    viewHint: 'Grouped: one row per role, states inside. List: every token on its own row.',
+    viewContrast: 'Contrast',
+    contrastNoPairs: 'This design system has no -bg/-text pair to measure.',
+    viewHint: 'Grouped: one row per role, states inside. List: every token on its own row. Contrast: only the -bg/-text pairs, measured.',
     inspect: 'Inspect',
     inspectHint: 'Click an element of the page to see the tokens it reads. Esc exits.',
     inspectPick: 'Click an element of the page…',
@@ -188,6 +194,32 @@ const message_en = {
     mlSectionTheme: 'Theme {name} · colors have light and dark',
     mlSectionEmpty: 'This theme gives no value to component tokens yet.',
     mlSectionAddHint: 'To add a token, inspect a component on the page.',
+    contrastFailN: '{n} pair(s) below AA (light + dark)',
+    contrastAllOk: 'All pairs pass AA in both modes',
+    contrastAll: 'All',
+    contrastOnlyFail: 'Only below AA',
+    contrastNoFail: 'No pair below AA.',
+    contrastHint: 'WCAG 2.x contrast of the pair: AAA ≥ 7 · AA ≥ 4.5 · AA large ≥ 3 (large or bold text only).',
+    contrastUnmeasured: 'Not measured: only hex colors (#rrggbb) are measured.',
+    contrastLevel_aaa: 'AAA',
+    contrastLevel_aa: 'AA',
+    contrastLevel_large: 'AA large',
+    contrastLevel_fail: 'fail',
+    contrastFix: 'Adjust',
+    contrastFixTitle: 'Suggested adjustment — hue kept, only the lightness moves:',
+    contrastFixText: 'change the text',
+    contrastFixBg: 'the background',
+    contrastFixAAA: 'aim for AAA',
+    contrastApply: 'Apply',
+    contrastCancel: 'Cancel',
+    contrastBefore: 'Before',
+    contrastAfter: 'After',
+    contrastFixStates: 'Applying recalculates the -hover/-focus/-disabled states of the changed color.',
+    contrastNothingToFix: 'Nothing to adjust: the pair already reaches the target.',
+    contrastOver: 'Over {bg}',
+    contrastSampleHint: 'The square shows the text over its pair background; the ring is the contrast level.',
+    contrastSurfaceTitle: 'Text on surfaces',
+    contrastSurfaceHint: 'Top: light · bottom: dark. text-muted is secondary text — AA large is acceptable there.',
     mlGroup_colors: 'Colors',
     mlGroup_border: 'Border & shape',
     mlGroup_focus: 'Focus & state',
@@ -306,7 +338,9 @@ const messages: Record<string, MessageType> = {
         noMatch: 'Nenhum token encontrado',
         viewGrouped: 'Agrupado',
         viewFlat: 'Lista',
-        viewHint: 'Agrupado: uma linha por papel, estados dentro. Lista: cada token na sua linha.',
+        viewContrast: 'Contraste',
+        contrastNoPairs: 'Este design system não tem par -bg/-text para medir.',
+        viewHint: 'Agrupado: uma linha por papel, estados dentro. Lista: cada token na sua linha. Contraste: só os pares -bg/-text, medidos.',
         inspect: 'Inspecionar',
         inspectHint: 'Clique num elemento da página para ver os tokens que ele usa. Esc sai.',
         inspectPick: 'Clique num elemento da página…',
@@ -355,6 +389,32 @@ const messages: Record<string, MessageType> = {
         mlSectionTheme: 'Tema {name} · as cores têm claro e escuro',
         mlSectionEmpty: 'Este tema ainda não dá valor a nenhum token de componente.',
         mlSectionAddHint: 'Para adicionar um token, inspecione um componente na página.',
+        contrastFailN: '{n} par(es) abaixo de AA (claro + escuro)',
+        contrastAllOk: 'Todos os pares passam em AA nos dois modos',
+        contrastAll: 'Todos',
+        contrastOnlyFail: 'Só abaixo de AA',
+        contrastNoFail: 'Nenhum par abaixo de AA.',
+        contrastHint: 'Contraste WCAG 2.x do par: AAA ≥ 7 · AA ≥ 4,5 · AA grande ≥ 3 (só texto grande ou negrito).',
+        contrastUnmeasured: 'Não medido: só cores hex (#rrggbb) são medidas.',
+        contrastLevel_aaa: 'AAA',
+        contrastLevel_aa: 'AA',
+        contrastLevel_large: 'AA grande',
+        contrastLevel_fail: 'falha',
+        contrastFix: 'Ajustar',
+        contrastFixTitle: 'Ajuste sugerido — o matiz fica, só a luminosidade muda:',
+        contrastFixText: 'mexer no texto',
+        contrastFixBg: 'no fundo',
+        contrastFixAAA: 'mirar AAA',
+        contrastApply: 'Aplicar',
+        contrastCancel: 'Cancelar',
+        contrastBefore: 'Antes',
+        contrastAfter: 'Depois',
+        contrastFixStates: 'Ao aplicar, os estados -hover/-focus/-disabled da cor alterada são recalculados.',
+        contrastNothingToFix: 'Nada a ajustar: o par já atinge o alvo.',
+        contrastOver: 'Sobre {bg}',
+        contrastSampleHint: 'O quadrado mostra o texto sobre o fundo do par; o anel é o nível de contraste.',
+        contrastSurfaceTitle: 'Texto sobre superfícies',
+        contrastSurfaceHint: 'Em cima: claro · embaixo: escuro. text-muted é texto secundário — AA grande é aceitável nele.',
         mlGroup_colors: 'Cores',
         mlGroup_border: 'Borda e forma',
         mlGroup_focus: 'Foco e estado',
@@ -470,7 +530,9 @@ const messages: Record<string, MessageType> = {
         noMatch: 'Ningún token encontrado',
         viewGrouped: 'Agrupado',
         viewFlat: 'Lista',
-        viewHint: 'Agrupado: una fila por rol, estados dentro. Lista: cada token en su fila.',
+        viewContrast: 'Contraste',
+        contrastNoPairs: 'Este design system no tiene un par -bg/-text para medir.',
+        viewHint: 'Agrupado: una fila por rol, estados dentro. Lista: cada token en su fila. Contraste: solo los pares -bg/-text, medidos.',
         inspect: 'Inspeccionar',
         inspectHint: 'Haga clic en un elemento de la página para ver los tokens que usa. Esc sale.',
         inspectPick: 'Haga clic en un elemento de la página…',
@@ -519,6 +581,32 @@ const messages: Record<string, MessageType> = {
         mlSectionTheme: 'Tema {name} · los colores tienen claro y oscuro',
         mlSectionEmpty: 'Este tema aún no da valor a ningún token de componente.',
         mlSectionAddHint: 'Para agregar un token, inspeccione un componente en la página.',
+        contrastFailN: '{n} par(es) por debajo de AA (claro + oscuro)',
+        contrastAllOk: 'Todos los pares pasan AA en los dos modos',
+        contrastAll: 'Todos',
+        contrastOnlyFail: 'Solo por debajo de AA',
+        contrastNoFail: 'Ningún par por debajo de AA.',
+        contrastHint: 'Contraste WCAG 2.x del par: AAA ≥ 7 · AA ≥ 4,5 · AA grande ≥ 3 (solo texto grande o negrita).',
+        contrastUnmeasured: 'No medido: solo se miden colores hex (#rrggbb).',
+        contrastLevel_aaa: 'AAA',
+        contrastLevel_aa: 'AA',
+        contrastLevel_large: 'AA grande',
+        contrastLevel_fail: 'falla',
+        contrastFix: 'Ajustar',
+        contrastFixTitle: 'Ajuste sugerido — el matiz se mantiene, solo cambia la luminosidad:',
+        contrastFixText: 'cambiar el texto',
+        contrastFixBg: 'el fondo',
+        contrastFixAAA: 'apuntar a AAA',
+        contrastApply: 'Aplicar',
+        contrastCancel: 'Cancelar',
+        contrastBefore: 'Antes',
+        contrastAfter: 'Después',
+        contrastFixStates: 'Al aplicar, se recalculan los estados -hover/-focus/-disabled del color cambiado.',
+        contrastNothingToFix: 'Nada que ajustar: el par ya alcanza el objetivo.',
+        contrastOver: 'Sobre {bg}',
+        contrastSampleHint: 'El cuadrado muestra el texto sobre el fondo del par; el anillo es el nivel de contraste.',
+        contrastSurfaceTitle: 'Texto sobre superficies',
+        contrastSurfaceHint: 'Arriba: claro · abajo: oscuro. text-muted es texto secundario — AA grande es aceptable ahí.',
         mlGroup_colors: 'Colores',
         mlGroup_border: 'Borde y forma',
         mlGroup_focus: 'Foco y estado',
@@ -590,11 +678,16 @@ interface IMlEditor {
 }
 const COLOR_VIEW_KEY = 'aura-ds-editor-color-view';
 
-function readColorView(): 'grouped' | 'flat' {
-    try { return localStorage.getItem(COLOR_VIEW_KEY) === 'flat' ? 'flat' : 'grouped'; } catch { return 'grouped'; }
+type ColorView = 'grouped' | 'flat' | 'contrast';
+
+function readColorView(): ColorView {
+    try {
+        const v = localStorage.getItem(COLOR_VIEW_KEY);
+        return v === 'flat' || v === 'contrast' ? v : 'grouped';
+    } catch { return 'grouped'; }
 }
 
-function writeColorView(view: 'grouped' | 'flat'): void {
+function writeColorView(view: ColorView): void {
     try { localStorage.setItem(COLOR_VIEW_KEY, view); } catch { /* storage blocked — the choice lasts this session only */ }
 }
 
@@ -658,7 +751,14 @@ export class PluginSelectDesignSystem extends StateLitElement {
     // Color roles expanded to show their -hover/-focus/-disabled rows (UI only, keyed by base name).
     @state() private _openGroups: Set<string> = new Set();
     // Colors view: one row per role (states inside) or the flat list of every token. Per-viewer preference.
-    @state() private _colorView: 'grouped' | 'flat' = readColorView();
+    @state() private _colorView: ColorView = readColorView();
+    // Contrast of the -bg/-text pairs: only the failing ones, and the "Adjust" box open on one role.
+    @state() private _contrastOnlyFail = false;
+    @state() private _contrastFixRole: string | null = null;
+    @state() private _contrastFixMove: 'text' | 'bg' = 'text';
+    @state() private _contrastFixAAA = false;
+    // -text rows (base and hover/focus states) that show the pair sample in their cells; set by the grouped render.
+    private _samples = new Map<string, { pair: ColorPair; bg: string; base: boolean }>();
     // Token ↔ page element: hover a row to outline its elements; inspect mode picks an element.
     private _hl = createHighlighter(document);
     @state() private _inspecting = false;
@@ -849,7 +949,7 @@ export class PluginSelectDesignSystem extends StateLitElement {
         if (!row) return;
         if (!this._rowVisible(row)) { this._query = ''; this._onlyUsed = false; }
         const split = splitState(name);
-        if (split && this._colorView === 'grouped' && this._colors.some(r => r.name.trim() === split.base)) {
+        if (split && this._colorView !== 'flat' && this._colors.some(r => r.name.trim() === split.base)) {
             this._openGroups = new Set([...this._openGroups, split.base]);
         }
         await this.updateComplete;
@@ -1833,25 +1933,33 @@ export class PluginSelectDesignSystem extends StateLitElement {
     private _renderColorsSection() {
         const hits = this._countVisible(this._colors);
         const grouped = this._colorView === 'grouped';
+        // Contrast is a view of its own: Grouped and List stay exactly as they were, with plain swatches.
+        const contrast = this._colorView === 'contrast';
+        if (!contrast) this._samples = new Map();
+        const viewLabel = { grouped: this.msg.viewGrouped, flat: this.msg.viewFlat, contrast: this.msg.viewContrast };
         return this._section(this.msg.colorsTitle, this.msg.colorsTag, true, html`
             <div class="self-start flex rounded-md border border-gray-200 dark:border-gray-700 overflow-hidden text-[11px] font-semibold" title=${this.msg.viewHint}>
-                ${(['grouped', 'flat'] as const).map(v => html`
+                ${(['grouped', 'flat', 'contrast'] as const).map(v => html`
                     <button class="px-2.5 py-1 cursor-pointer transition-colors ${this._colorView === v
                         ? 'bg-indigo-500 dark:bg-indigo-600 text-white'
                         : 'bg-white dark:bg-gray-900 text-gray-500 dark:text-gray-400 hover:text-indigo-500'}"
-                        @click=${() => { this._colorView = v; writeColorView(v); }}>${v === 'grouped' ? this.msg.viewGrouped : this.msg.viewFlat}</button>`)}
+                        @click=${() => { this._colorView = v; writeColorView(v); }}>${viewLabel[v]}</button>`)}
             </div>
+            ${this._renderContrastSummary(contrast)}
             <div class="grid grid-cols-[minmax(0,1fr)_24px_24px_18px] gap-1.5 items-center text-[9px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500 border-l-2 border-transparent pl-1">
                 <span>${this.msg.tokenCol}</span><span>${this.msg.light}</span><span>${this.msg.dark}</span><span></span>
             </div>
             <div class="flex flex-col gap-1.5">
-                ${grouped
+                ${contrast
+                    ? this._renderContrastColors()
+                    : grouped
                     ? groupColorRows(this._colors).map(g => this._renderColorGroup(g))
                     : this._colors.map((r, i) => this._rowVisible(r) ? this._renderColorRow(r, i) : nothing)}
                 ${this._filtering && !hits ? this._renderNoMatch() : nothing}
             </div>
             ${this._renderRemoved('color')}
             <span class="text-[10px] text-gray-400 dark:text-gray-500">${this.msg.darkHint}</span>
+            ${contrast ? this._renderSurfaceMatrix() : nothing}
             <div class="flex items-center gap-2 flex-wrap">
                 <button class="text-xs font-semibold px-3 py-1.5 rounded-md border border-dashed border-gray-300 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:border-indigo-400 hover:text-indigo-500 transition-colors cursor-pointer"
                     @click=${() => { this._colors = [...this._colors, { name: '', light: '#888888', dark: '' }]; this._touch(); }}>${this.msg.addToken}</button>
@@ -1863,6 +1971,237 @@ export class PluginSelectDesignSystem extends StateLitElement {
 
     private _renderNoMatch() {
         return html`<span class="text-[11px] text-gray-400 dark:text-gray-500 italic px-0.5">${this.msg.noMatch}</span>`;
+    }
+
+    // ── contrast of the -bg/-text pairs (WCAG 2.x) ─────────────────────
+    private _colorRow(name: string): IColorRow | undefined {
+        return this._colors.find(r => r.name.trim() === name);
+    }
+
+    /** The pair's ratio in one mode; null when a value is not a hex the editor can measure. */
+    private _pairRatio(pair: ColorPair, mode: ContrastMode): number | null {
+        const bg = this._colorRow(pair.bg);
+        const text = this._colorRow(pair.text);
+        if (!bg || !text) return null;
+        return contrastRatio(modeValue(bg, mode), modeValue(text, mode));
+    }
+
+    /** The modes in which the pair is below AA (only measured ones). */
+    private _pairFailingModes(pair: ColorPair): ContrastMode[] {
+        return (['light', 'dark'] as const).filter(mode => {
+            const r = this._pairRatio(pair, mode);
+            return r !== null && belowAA(contrastLevel(r));
+        });
+    }
+
+    private _colorPairs(): ColorPair[] {
+        return findColorPairs(this._colors.map(r => r.name));
+    }
+
+    private _levelClass(level: ContrastLevel | null): string {
+        if (level === 'aaa' || level === 'aa') return 'text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700/60';
+        if (level === 'large') return 'text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700/60';
+        if (level === 'fail') return 'text-red-700 dark:text-red-300 border-red-300 dark:border-red-700/60';
+        return 'text-gray-400 dark:text-gray-500 border-gray-200 dark:border-gray-700';
+    }
+
+    /** One badge: a sample "Aa" painted with the pair, the ratio and the level. `compact`: the level only. */
+    private _contrastBadge(bg: string, text: string, label: string, compact = false) {
+        const r = contrastRatio(bg, text);
+        if (r === null) return html`<span class="inline-flex items-center gap-1 text-[10px] rounded-full border px-1.5 py-px ${this._levelClass(null)}" title=${this.msg.contrastUnmeasured}>— ${label}</span>`;
+        const level = contrastLevel(r);
+        const name = this.msg[`contrastLevel_${level}` as keyof MessageType];
+        return html`
+            <span class="inline-flex items-center gap-1 text-[10px] whitespace-nowrap rounded-full border pl-0.5 pr-1.5 py-px ${this._levelClass(level)}"
+                title=${`${label}: ${r.toFixed(2)}:1 — ${this.msg.contrastHint}`}>
+                <span class="inline-flex items-center justify-center w-[18px] h-[15px] rounded-full text-[9px] font-bold" style="background:${bg};color:${text}">Aa</span>
+                ${compact ? name : html`${formatRatio(r)} · ${name} <span class="text-gray-400 dark:text-gray-500">${label}</span>`}
+            </span>`;
+    }
+
+    /** What "Adjust" would write, per mode below the target: the moving color before and after. */
+    private _contrastFixPlan(pair: ColorPair): { mode: ContrastMode; before: { bg: string; text: string }; bg: string; text: string; from: string; to: string }[] {
+        const bgRow = this._colorRow(pair.bg);
+        const textRow = this._colorRow(pair.text);
+        if (!bgRow || !textRow) return [];
+        const target = this._contrastFixAAA ? AAA : AA;
+        const moveText = this._contrastFixMove === 'text';
+        return (['light', 'dark'] as const).flatMap(mode => {
+            const bg = modeValue(bgRow, mode);
+            const text = modeValue(textRow, mode);
+            const r = contrastRatio(bg, text);
+            if (r === null || r >= target) return [];
+            const from = moveText ? text : bg;
+            const to = adjustForContrast(from, moveText ? bg : text, target);
+            if (!to) return [];
+            return [{ mode, before: { bg, text }, bg: moveText ? bg : to, text: moveText ? to : text, from, to }];
+        });
+    }
+
+    private _renderContrastFix(pair: ColorPair) {
+        const plan = this._contrastFixPlan(pair);
+        const radio = (value: 'text' | 'bg', label: string) => html`
+            <label class="inline-flex items-center gap-1 cursor-pointer">
+                <input type="radio" name=${`ds-fix-${pair.role}`} .checked=${this._contrastFixMove === value} @change=${() => { this._contrastFixMove = value; }}> ${label}
+            </label>`;
+        return html`
+            <div class="mx-0.5 rounded-md border border-dashed border-amber-400 dark:border-amber-600 px-2 py-1.5 flex flex-col gap-1.5 text-[11px] text-gray-600 dark:text-gray-300">
+                <span>${this.msg.contrastFixTitle}</span>
+                ${plan.length ? plan.map(p => html`
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="text-[10px] text-gray-400 dark:text-gray-500 w-9">${p.mode === 'light' ? this.msg.light : this.msg.dark}</span>
+                        <span class="rounded px-1.5 py-0.5 font-semibold" style="background:${p.before.bg};color:${p.before.text}">${this.msg.contrastBefore} ${formatRatio(contrastRatio(p.before.bg, p.before.text)!)}</span>
+                        →
+                        <span class="rounded px-1.5 py-0.5 font-semibold" style="background:${p.bg};color:${p.text}">${this.msg.contrastAfter} ${formatRatio(contrastRatio(p.bg, p.text)!)}</span>
+                        <code class="text-[10px] font-mono">${p.from} → ${p.to}</code>
+                    </div>`) : html`<span class="text-gray-400 dark:text-gray-500">${this.msg.contrastNothingToFix}</span>`}
+                <div class="flex items-center gap-2.5 flex-wrap">
+                    ${radio('text', this.msg.contrastFixText)}
+                    ${radio('bg', this.msg.contrastFixBg)}
+                    <label class="inline-flex items-center gap-1 cursor-pointer">
+                        <input type="checkbox" .checked=${this._contrastFixAAA} @change=${(e: Event) => { this._contrastFixAAA = (e.target as HTMLInputElement).checked; }}> ${this.msg.contrastFixAAA}
+                    </label>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button class="text-[11px] font-semibold px-2 py-1 rounded-md bg-indigo-500 dark:bg-indigo-600 text-white hover:bg-indigo-600 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        ?disabled=${!plan.length} @click=${() => this._applyContrastFix(pair)}>${this.msg.contrastApply}</button>
+                    <button class="text-[11px] font-semibold px-2 py-1 rounded-md border border-gray-300 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:border-indigo-400 hover:text-indigo-500 cursor-pointer"
+                        @click=${() => { this._contrastFixRole = null; }}>${this.msg.contrastCancel}</button>
+                </div>
+                <span class="text-[10px] text-gray-400 dark:text-gray-500">${this.msg.contrastFixStates}</span>
+            </div>`;
+    }
+
+    /**
+     * Writes the adjusted color in every mode below the target, then rederives that color's states (as
+     * "Recalculate states" does). An empty dark value paints with the light one: changing only the light value
+     * would silently change the dark too, so the dark value is pinned to what it showed before.
+     */
+    private _applyContrastFix(pair: ColorPair): void {
+        const plan = this._contrastFixPlan(pair);
+        const name = this._contrastFixMove === 'text' ? pair.text : pair.bg;
+        const row = this._colorRow(name);
+        if (!plan.length || !row) return;
+        const fixesLight = plan.some(p => p.mode === 'light');
+        const fixesDark = plan.some(p => p.mode === 'dark');
+        if (fixesLight && !fixesDark && !row.dark.trim()) row.dark = row.light;
+        for (const p of plan) {
+            if (p.mode === 'light') row.light = p.to;
+            else row.dark = p.to;
+        }
+        const group = groupColorRows(this._colors).find(g => g.base.row.name.trim() === name);
+        if (group?.states.length) this._recalcStates(group);
+        this._contrastFixRole = null;
+        this._touch();
+        this.requestUpdate();
+    }
+
+    /** Pairs below AA, counted per mode (light + dark). */
+    private _contrastFailures(): number {
+        return this._colorPairs().reduce((n, pair) => n + this._pairFailingModes(pair).length, 0);
+    }
+
+    /** Contrast lives in its own view: Grouped and List show plain colors. */
+    private _renderContrastSummary(contrast: boolean) {
+        if (!contrast) return nothing;
+        if (!this._colorPairs().length) return html`<span class="text-[11px] text-gray-400 dark:text-gray-500 italic px-0.5">${this.msg.contrastNoPairs}</span>`;
+        const bad = this._contrastFailures();
+        const filterButtons = bad || this._contrastOnlyFail ? html`
+            <div class="ml-auto flex rounded-md border border-gray-200 dark:border-gray-700 overflow-hidden text-[10px] font-semibold">
+                ${([false, true] as const).map(only => html`
+                    <button class="px-1.5 py-0.5 cursor-pointer ${this._contrastOnlyFail === only
+                        ? 'bg-indigo-500 dark:bg-indigo-600 text-white'
+                        : 'bg-white dark:bg-gray-900 text-gray-500 dark:text-gray-400 hover:text-indigo-500'}"
+                        @click=${() => { this._contrastOnlyFail = only; }}>${only ? this.msg.contrastOnlyFail : this.msg.contrastAll}</button>`)}
+            </div>` : nothing;
+        return html`
+            <div class="flex items-center gap-2 flex-wrap rounded-md px-2 py-1.5 text-[11px] border ${bad
+                ? 'bg-red-50 dark:bg-red-900/10 border-red-200 dark:border-red-800/50 text-red-700 dark:text-red-300'
+                : 'bg-emerald-50 dark:bg-emerald-900/10 border-emerald-200 dark:border-emerald-800/50 text-emerald-700 dark:text-emerald-300'}"
+                title=${this.msg.contrastHint}>
+                <span>${bad ? `⚠ ${this.msg.contrastFailN.replace('{n}', String(bad))}` : `✓ ${this.msg.contrastAllOk}`}</span>
+                ${filterButtons}
+            </div>`;
+    }
+
+    /**
+     * Contrast view: only the -bg/-text pairs, each pair's two groups in one block. A -text listed BEFORE its -bg still
+     * joins the block (consumed up front). "Only below AA" keeps the failing blocks only.
+     */
+    private _renderContrastColors() {
+        const groups = groupColorRows(this._colors);
+        const byName = new Map(groups.map(g => [g.base.row.name.trim(), g] as const));
+        const pairs = this._colorPairs().filter(p => byName.has(p.bg) && byName.has(p.text));
+        this._samples = new Map();
+        for (const pair of pairs) {
+            this._samples.set(pair.text, { pair, bg: pair.bg, base: true });
+            // Hover and focus too, when both sides have the state; disabled is exempt from contrast rules.
+            for (const state of ['hover', 'focus'] as const) {
+                const bg = `${pair.bg}-${state}`;
+                const text = `${pair.text}-${state}`;
+                if (this._colorRow(bg) && this._colorRow(text)) this._samples.set(text, { pair, bg, base: false });
+            }
+        }
+        const pairByBg = new Map(pairs.map(p => [p.bg, p] as const));
+        const texts = new Set(pairs.map(p => p.text));
+        const out: unknown[] = [];
+        for (const g of groups) {
+            const name = g.base.row.name.trim();
+            if (texts.has(name)) continue;
+            const pair = pairByBg.get(name);
+            if (pair) out.push(this._renderPairBlock(pair, g, byName.get(pair.text)!));
+        }
+        if (this._contrastOnlyFail && !pairs.some(p => this._pairFailingModes(p).length)) {
+            out.push(html`<span class="text-[11px] text-gray-400 dark:text-gray-500 italic px-0.5">${this.msg.contrastNoFail}</span>`);
+        }
+        return out;
+    }
+
+    private _renderPairBlock(pair: ColorPair, bg: ColorGroup<IColorRow>, text: ColorGroup<IColorRow>) {
+        const failing = this._pairFailingModes(pair);
+        if (this._contrastOnlyFail && !failing.length && this._contrastFixRole !== pair.role) return nothing;
+        const bgHtml = this._renderColorGroup(bg);
+        const textHtml = this._renderColorGroup(text);
+        if (bgHtml === nothing && textHtml === nothing) return nothing;
+        const levels = (['light', 'dark'] as const).map(m => this._pairRatio(pair, m)).filter((r): r is number => r !== null).map(contrastLevel);
+        const line = levels.includes('fail') ? 'bg-red-400 dark:bg-red-500'
+            : levels.includes('large') ? 'bg-amber-400 dark:bg-amber-500' : 'bg-gray-200 dark:bg-gray-700';
+        return html`
+            <div class="relative flex flex-col gap-1.5 pl-2" data-ds-pair=${pair.role}>
+                <span class="absolute left-0.5 top-2 bottom-2 w-0.5 rounded-full ${line}" aria-hidden="true"></span>
+                ${bgHtml}
+                ${textHtml}
+                ${this._contrastFixRole === pair.role ? this._renderContrastFix(pair) : nothing}
+            </div>`;
+    }
+
+    /** text-strong/default/muted over page/surface/surface-alt, light over dark in each cell. Informational. */
+    private _renderSurfaceMatrix() {
+        const texts = SURFACE_TEXTS.filter(n => this._colorRow(n));
+        const surfaces = SURFACES.filter(n => this._colorRow(n));
+        if (!texts.length || !surfaces.length) return nothing;
+        return html`
+            <details class="group/mtx flex flex-col gap-1">
+                <summary class="list-none [&::-webkit-details-marker]:hidden cursor-pointer select-none flex items-center gap-1 text-[11px] font-semibold text-gray-500 dark:text-gray-400">
+                    <svg class="w-3 h-3 transition-transform group-open/mtx:rotate-90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    ${this.msg.contrastSurfaceTitle}
+                </summary>
+                <div class="grid gap-1 items-center text-[10px]" style="grid-template-columns: minmax(0,1fr) repeat(${surfaces.length}, auto)">
+                    <span></span>
+                    ${surfaces.map(s => html`<span class="font-mono text-gray-400 dark:text-gray-500">${s.replace(/-bg$/u, '')}</span>`)}
+                    ${texts.map(t => html`
+                        <span class="font-mono text-gray-600 dark:text-gray-300 truncate">${t}</span>
+                        ${surfaces.map(s => {
+                            const tr = this._colorRow(t)!;
+                            const sr = this._colorRow(s)!;
+                            return html`<span class="flex flex-col gap-0.5">
+                                ${this._contrastBadge(modeValue(sr, 'light'), modeValue(tr, 'light'), this.msg.light, true)}
+                                ${this._contrastBadge(modeValue(sr, 'dark'), modeValue(tr, 'dark'), this.msg.dark, true)}
+                            </span>`;
+                        })}`)}
+                </div>
+                <span class="text-[10px] text-gray-400 dark:text-gray-500">${this.msg.contrastSurfaceHint}</span>
+            </details>`;
     }
 
     // ── color roles: base + -hover/-focus/-disabled ───────────────────
@@ -2444,14 +2783,41 @@ export class PluginSelectDesignSystem extends StateLitElement {
     // A color cell accepts ANY css value; the picker is a convenience that syncs on valid hex.
     // Compact for the narrow panel: just the swatch; the value field pops over to its LEFT on hover
     // or focus (Tab / touch reach it too) without moving the layout.
+    /** The pair sample of a -text cell: its background, the painted text, the ratio and the level (null: not measured). */
+    private _cellSample(row: IColorRow, variant: 'light' | 'dark') {
+        const sample = this._samples.get(row.name.trim());
+        const bgRow = sample ? this._colorRow(sample.bg) : undefined;
+        if (!sample || !bgRow) return null;
+        const bg = modeValue(bgRow, variant);
+        const text = modeValue(row, variant);
+        const ratio = contrastRatio(bg, text);
+        return { ...sample, bgValue: bg, text, ratio, level: ratio === null ? null : contrastLevel(ratio) };
+    }
+
+    private _ringClass(level: ContrastLevel | null): string {
+        if (level === 'aaa' || level === 'aa') return 'ring-2 ring-emerald-500/80';
+        if (level === 'large') return 'ring-2 ring-amber-400';
+        if (level === 'fail') return 'ring-2 ring-red-500';
+        return '';
+    }
+
     private _colorCell(row: IColorRow, variant: 'light' | 'dark') {
         const value = row[variant];
         const isHex = /^#[0-9a-fA-F]{6}$/.test(value);
         const empty = !value.trim();
+        const sample = this._cellSample(row, variant);
+        const modeLabel = variant === 'light' ? this.msg.light : this.msg.dark;
+        const levelName = sample?.level ? this.msg[`contrastLevel_${sample.level}` as keyof MessageType] : '';
+        const sampleTitle = sample
+            ? `${modeLabel}: ${value || '—'} · ${this.msg.contrastOver.replace('{bg}', sample.bgValue)} · ${sample.ratio === null ? this.msg.contrastUnmeasured : `${formatRatio(sample.ratio)} ${levelName}`}`
+            : '';
+        const canFix = !!sample?.base && !!sample.level && belowAA(sample.level);
         return html`
             <div class="relative flex items-center justify-center h-7 group/cell">
-                <label class="relative w-5 h-5 rounded overflow-hidden cursor-pointer shrink-0 border ${empty ? 'border-dashed border-gray-300 dark:border-gray-600' : 'border-black/15 dark:border-white/15'}"
-                    style=${empty ? '' : `background:${value}`} title=${empty ? `${variant}: —` : `${variant}: ${value}`}>
+                <label class="relative w-5 h-5 rounded overflow-hidden cursor-pointer shrink-0 border flex items-center justify-center text-[9px] font-bold leading-none ${empty ? 'border-dashed border-gray-300 dark:border-gray-600' : 'border-black/15 dark:border-white/15'} ${sample ? this._ringClass(sample.level) : ''}"
+                    style=${sample ? `background:${sample.bgValue};color:${sample.text}` : empty ? '' : `background:${value}`}
+                    title=${sample ? sampleTitle : empty ? `${variant}: —` : `${variant}: ${value}`}>
+                    ${sample ? 'Aa' : nothing}
                     <input type="color" class="absolute inset-0 opacity-0 cursor-pointer" .value=${isHex ? value : '#888888'}
                         @input=${(e: Event) => { row[variant] = (e.target as HTMLInputElement).value.toUpperCase(); this._touch(); this.requestUpdate(); }} />
                 </label>
@@ -2460,6 +2826,13 @@ export class PluginSelectDesignSystem extends StateLitElement {
                     <input class="w-[92px] text-[10px]! font-mono text-gray-700 dark:text-gray-300 rounded-md px-1.5 py-1 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 shadow-md outline-none focus:border-indigo-400"
                         .value=${value} placeholder=${variant === 'dark' ? '—' : ''}
                         @input=${(e: Event) => { row[variant] = (e.target as HTMLInputElement).value.trim(); this._touch(); this.requestUpdate(); }} />
+                    ${sample ? html`
+                        <div class="mt-1 flex items-center gap-1 rounded-md px-1.5 py-1 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 shadow-md whitespace-nowrap text-[10px] ${this._levelClass(sample.level)}"
+                            title=${this.msg.contrastSampleHint}>
+                            ${sample.ratio === null ? '—' : `${formatRatio(sample.ratio)} · ${levelName}`}
+                            ${canFix ? html`<button class="ml-1 font-semibold text-amber-700 dark:text-amber-300 hover:underline cursor-pointer"
+                                @click=${() => { this._contrastFixRole = sample.pair.role; }}>${this.msg.contrastFix}</button>` : nothing}
+                        </div>` : nothing}
                 </div>
             </div>
         `;
