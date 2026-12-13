@@ -197,7 +197,7 @@ test('the catalog answers in both languages, and the params land', () => {
   assert.match(t('status.onFile', { file: 'page', folder: 'web' }), /page.*web/u);
 
   document.documentElement.lang = 'en';
-  assert.equal(t('prop.bgColor'), 'background colour');
+  assert.equal(t('prop.bgColor'), 'background color');
   assert.match(t('reason.repeatedRender', { count: 12 }), /12/u);
 
   // A language nobody wrote falls back instead of blanking the panel.

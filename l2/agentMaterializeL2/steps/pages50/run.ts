@@ -119,10 +119,15 @@ export function pageAttemptInfo(identity: M4RunIdentity, pageId: string, device:
   return { project: identity.project, level: 2, folder: ownedFolder(identity), shortName: `${unitName(pageId, device, genome)}Attempt${attempt}`, extension: '.txt' };
 }
 
-/** Base color token names of the first theme of l2/designSystem.ts (variants and _dark- keys dropped). */
+/**
+ * Base color token names of the first theme of l2/designSystem.ts (variants and _dark- keys dropped). The key may be
+ * bare (`color: {`, hand-written) or quoted (`"color": {`, what the DS editor writes with JSON.stringify).
+ */
 export function designTokenNames(source: string): string[] {
-  const start = source.indexOf('color: {');
-  if (start < 0) return [];
+  const key = /"?\bcolor"?\s*:\s*\{/u.exec(source);
+  if (!key) return [];
+  // From the brace on: a quoted key would otherwise be read as a token name itself.
+  const start = key.index + key[0].length - 1;
   const block = source.slice(start, source.indexOf('}', start));
   return [...new Set([...block.matchAll(/"([a-z0-9-]+)"\s*:/gu)].map(match => match[1]).filter(name => !/-(?:hover|focus|disabled)$/u.test(name) && !name.startsWith('_dark-')))];
 }

@@ -992,9 +992,10 @@ export class StudioEditor {
       this.lastHoveredEl = null;
       this.clearOverlay();
       this.hideClassPanel();
-    } else if (this.selectedPath) {
+    } else if (this.selectedPath && this.mode !== 'off') {
       // Back from another tab (the Detail tab, a service switch): select again whatever is at the position
       // the selection had — the same restore a remount uses. Gone for real, it lets the selection go.
+      // Disarmed (another level), the re-arm in setMode restores it instead: never select while off.
       this.restoreSelection(this.selectedPath, 0);
     } else {
       this.drawSelection();
@@ -1011,6 +1012,9 @@ export class StudioEditor {
     this.overlayHidden = false;
     this.host = null;
     this.selectedEl = null;
+    // The position belongs to this host's page: kept, a re-arm on another host (another app tab) would select
+    // whatever sits at the same position there.
+    this.selectedPath = null;
     this.lastHoveredEl = null;
     this.target = null;
     this.overlayEl?.remove();
@@ -1102,6 +1106,10 @@ export class StudioEditor {
       this.syncTreeWatch();
       this.unsubAdvanced = onAdvancedPrefsChange((prefs) => this.applyAdvancedPrefs(prefs));
       this.unsubReview = onPageReviewChange(() => { void this.refreshTarget(); });
+      // Back on the edit level: disarming kept the selection's position (only the element went), so the same
+      // element is selected again — by the path a click takes, so the picker and the tree follow. A page swapped
+      // meanwhile already dropped the position (watchHost); an element gone for real lets the selection go.
+      if (this.selectedPath && !this.overlayHidden) this.restoreSelection(this.selectedPath, 0);
     }
     this.applyCursor();
   }

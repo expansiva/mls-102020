@@ -470,7 +470,9 @@ export class ServiceGenome102020 extends ServiceBase {
             this._selectedMoleculeFiles = [];
             this._selectedMoleculeOrigins = [];
             this._moleculeError = '';
-            if (this._selectedKnob === 'molecules') this._selectedKnob = 'layout';
+            // The knob the user is on stays: Molecules with nothing to offer shows its empty state (select a
+            // web component), and selecting a molecule again fills it in place. Jumping to UX took the user
+            // somewhere they did not ask to go.
             // @ts-ignore
             this.requestUpdate();
             void this._checkStaleImports();
