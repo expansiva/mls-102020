@@ -6,7 +6,6 @@ import mdm from '/_102034_/l4/ontology/mdm.defs.js';
 import type { D2Page11Definition, D2Page11Device } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
 import type { D2Page11Needs, D2Page11OrganismNeeds } from '/_102020_/l2/agentDefsL2/helpers/page11Needs.js';
 import { derivedPathStays, isIdentity, isMdmPlatformPath, pageActorsSeePath, type PathGrant } from '/_102020_/l2/helpers/defsInput/grantDisclosure.js';
-import { unseenByRoleFields, UNSEEN_BY_ROLE_NOTE, type UnseenFieldSource } from '/_102020_/l2/helpers/defsInput/unseenByRole.js';
 import { d2ExternalCallAsk, explainD2ExternalCall, type D2ExternalCallGap, type D2ExternalCallSources } from '/_102020_/l2/helpers/defsInput/operationSemantics.js';
 import { externalConnectionId } from '/_102020_/l2/helpers/connections/catalogPath.js';
 import { d2WriteByKey, d2WriteKey } from '/_102020_/l2/helpers/defsInput/writeKey.js';
@@ -1534,51 +1533,10 @@ function accessOf(actors: readonly string[], grants: readonly D2Grant[], need: D
   return { actors: [...actors], grants: [...new Set(chosen.map(item => item.grantId))], scope: chosen[0]?.dataScope?.mode || (need.reads[0]?.scope ?? 'organization') };
 }
 
-/**
- * L4 leaves of the entities this page touches that the page actors cannot see (d2_347).
- * The list and the sentence are `unseenByRoleFields` / `UNSEEN_BY_ROLE_NOTE` (shared with pages50).
- * An object node is not a leaf, including an open group that declares no child (`type: object` or `open`).
- */
-export const D2_BFF_UNSEEN_NOTE = UNSEEN_BY_ROLE_NOTE;
-export interface D2BffUnseenField { path: string; calculation?: string }
-
-export function d2BffUnseenFields(entities: Record<string, Ns5OntologyAnyEntity>, need: D2NeedPage, drafts: readonly D2Page11Needs[], grants: readonly PathGrant[] | undefined): D2BffUnseenField[] {
-  const fields: UnseenFieldSource[] = [];
-  for (const entityId of d2BffTouchedEntities(need, drafts)) {
-    const entity = entities[entityId];
-    const rows = (entity as { record?: { fields?: Record<string, SliceField> } } | undefined)?.record?.fields;
-    if (!entity || !rows) continue;
-    collectUnseenSources(rows, entityId, fields);
-  }
-  return unseenByRoleFields(fields, need.actors, grants);
-}
-
-/** Object nodes stay out of the leaf list. An open organization group has no `fields` and is still an object. */
-function collectUnseenSources(rows: Record<string, SliceField>, prefix: string, out: UnseenFieldSource[]): void {
-  for (const [key, field] of Object.entries(rows)) {
-    const path = `${prefix}.${key}`;
-    const container = field.type === 'object' || field.open === true || !!field.fields;
-    if (container) {
-      if (field.fields) collectUnseenSources(field.fields, path, out);
-      continue;
-    }
-    out.push({
-      path,
-      ...(field.description ? { description: field.description } : {}),
-      ...(field.derived ? { derived: true } : {}),
-    });
-  }
-}
-
-function d2BffTouchedEntities(need: D2NeedPage, drafts: readonly D2Page11Needs[]): string[] {
-  const touched = new Set<string>([...need.reads.map(read => read.entity), ...need.writes.map(write => write.entity)]);
-  for (const draft of drafts) for (const row of Object.values(draft.organisms)) for (const path of [...row.reads, ...row.edits]) touched.add(entityOf(path));
-  return [...touched].sort();
-}
-
 /** The entities a page touches (reads, writes, drafted paths), as the prompt of A reads them, and the rule texts that reach them. */
 export function d2BffL4Slice(entities: Record<string, Ns5OntologyAnyEntity>, rules: Record<string, string>, need: D2NeedPage, drafts: readonly D2Page11Needs[], grants?: readonly PathGrant[]): { entities: Record<string, unknown>; rules: Record<string, string> } {
-  const touched = new Set(d2BffTouchedEntities(need, drafts));
+  const touched = new Set<string>([...need.reads.map(read => read.entity), ...need.writes.map(write => write.entity)]);
+  for (const draft of drafts) for (const row of Object.values(draft.organisms)) for (const path of [...row.reads, ...row.edits]) touched.add(entityOf(path));
   const linkedBy = (entity: Ns5OntologyAnyEntity | undefined): string[] => {
     const view = entity as { rules?: string[]; transitions?: Array<{ ruleRefs?: string[] }> } | undefined;
     return [...(view?.rules ?? []), ...(view?.transitions ?? []).flatMap(item => item.ruleRefs ?? [])];
@@ -1627,7 +1585,7 @@ export function d2BffL4Slice(entities: Record<string, Ns5OntologyAnyEntity>, rul
   return { entities: out, rules: Object.fromEntries([...reached].filter(id => id in rules).sort().map(id => [id, rules[id]])) };
 }
 
-interface SliceField { type?: string; required?: boolean; derived?: boolean; filledBy?: 'system'; title?: string; description?: string; values?: Array<string | { value: string }>; of?: string; collection?: boolean; open?: boolean; fields?: Record<string, SliceField> }
+interface SliceField { type?: string; required?: boolean; derived?: boolean; filledBy?: 'system'; title?: string; description?: string; values?: Array<string | { value: string }>; of?: string; collection?: boolean; fields?: Record<string, SliceField> }
 
 /** Scalar paths the ontology lists under an object node, at any depth. Undefined when `path` is not an object node. */
 function ontologyLeaves(entity: Ns5OntologyAnyEntity | undefined, path: string): string[] | undefined {

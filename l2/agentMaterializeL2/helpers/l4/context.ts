@@ -7,13 +7,12 @@
 // Grammar only: an `export const <name> = { … } as const …` JSON literal per file, as the L4 planners write it.
 
 import type { Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
-import type { PathGrant } from '/_102020_/l2/helpers/defsInput/grantDisclosure.js';
 import type { L2ContractDefinition } from '/_102020_/l2/agentMaterializeL2/helpers/defs/contract.js';
 import type { L2SharedDefinition } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
 
 /** How the screen treats the value of a field after it is saved (the `display` mark of the L4 field). */
 export type L4FieldDisplay = 'onRequest' | 'never';
-export interface L4Field { path: string; type: string; title: string; description: string; derived: boolean; required: boolean; secret: boolean; display?: L4FieldDisplay; filledBy?: 'system'; container?: boolean }
+export interface L4Field { path: string; type: string; title: string; description: string; derived: boolean; required: boolean; secret: boolean; display?: L4FieldDisplay; filledBy?: 'system' }
 export interface L4Entity { entityId: string; title: string; description: string; displayField: string; fields: L4Field[]; rules: string[] }
 export interface L4JourneyStep { stepId: string; kind: string; entity: string; title: string; description: string }
 export interface L4Journey { journeyId: string; actorRef: string; title: string; goal: string; steps: L4JourneyStep[] }
@@ -24,8 +23,6 @@ export interface L4ModuleContext {
   rules: Record<string, string>;
   journeys: L4Journey[];
   actors: L4Actor[];
-  /** Grants of `access.defs.ts`. Absent when the file declares none. Not part of the page slice or its data hash. */
-  grants?: PathGrant[];
 }
 export interface L4PageSlice {
   module: L4ModuleContext['module'];
@@ -110,31 +107,7 @@ export function buildL4Module(
       const actor = record(item);
       return { actorId: str(actor.actorId), title: str(actor.title), description: str(actor.description) };
     }).filter(item => item.actorId),
-    ...(() => {
-      const grants = accessGrants(accessRow);
-      return grants.length ? { grants } : {};
-    })(),
   };
-}
-
-/** Grants as `derivedPathStays` reads them. Extra access prose stays out. */
-function accessGrants(accessRow: Record<string, unknown> | null): PathGrant[] {
-  const out: PathGrant[] = [];
-  for (const item of Array.isArray(accessRow?.grants) ? accessRow.grants : []) {
-    const row = record(item);
-    const disclosure = record(row.disclosure);
-    const actorRef = str(row.actorRef);
-    const mode = str(disclosure.mode);
-    const entityRefs = strings(row.entityRefs);
-    if (!actorRef || !mode || !entityRefs.length) continue;
-    const allowedFields = strings(disclosure.allowedFields);
-    const deniedFields = strings(disclosure.deniedFields);
-    out.push({
-      actorRef, entityRefs,
-      disclosure: { mode, ...(allowedFields.length ? { allowedFields } : {}), ...(deniedFields.length ? { deniedFields } : {}) },
-    });
-  }
-  return out;
 }
 
 /**
@@ -228,9 +201,7 @@ function flattenFields(fields: Record<string, unknown>, prefix = ''): L4Field[] 
   for (const [name, value] of Object.entries(fields)) {
     const row = record(value);
     const path = prefix ? `${prefix}.${name}` : name;
-    const nested = row.fields && typeof row.fields === 'object';
-    const container = row.type === 'object' || row.open === true || !!nested;
-    out.push({ path, type: str(row.type), title: str(row.title), description: str(row.description), derived: row.derived === true, required: row.required === true, secret: row.secret === true, ...(row.display === 'onRequest' || row.display === 'never' ? { display: row.display } : {}), ...(row.filledBy === 'system' ? { filledBy: 'system' as const } : {}), ...(container ? { container: true } : {}) });
+    out.push({ path, type: str(row.type), title: str(row.title), description: str(row.description), derived: row.derived === true, required: row.required === true, secret: row.secret === true, ...(row.display === 'onRequest' || row.display === 'never' ? { display: row.display } : {}), ...(row.filledBy === 'system' ? { filledBy: 'system' as const } : {}) });
     if (row.fields && typeof row.fields === 'object') out.push(...flattenFields(record(row.fields), path));
   }
   return out;
