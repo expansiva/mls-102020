@@ -148,6 +148,11 @@ const message_en = {
     noMatch: 'No tokens match',
     viewGrouped: 'Grouped',
     viewVisual: 'Visual',
+    tabComponents: 'Components',
+    tabUnsaved: 'Unsaved changes in this tab',
+    tabHits: '{n} result(s) in this tab',
+    scopeShortOn: 'Live preview · tokens shared by the whole project',
+    scopeShortOff: 'Not active in the app · tokens shared by the whole project',
     typoViewHint: 'Visual: each token with a sample at its real size. List: every token as name and value.',
     typoFamily: 'Family',
     typoGeneral: 'General size',
@@ -374,6 +379,11 @@ const messages: Record<string, MessageType> = {
         noMatch: 'Nenhum token encontrado',
         viewGrouped: 'Agrupado',
         viewVisual: 'Visual',
+        tabComponents: 'Componentes',
+        tabUnsaved: 'Alterações não salvas nesta aba',
+        tabHits: '{n} resultado(s) nesta aba',
+        scopeShortOn: 'Prévia ao vivo · tokens compartilhados por todo o projeto',
+        scopeShortOff: 'Não está ativo no app · tokens compartilhados por todo o projeto',
         typoViewHint: 'Visual: cada token com uma amostra no tamanho real. Lista: cada token como nome e valor.',
         typoFamily: 'Família',
         typoGeneral: 'Tamanho geral',
@@ -597,6 +607,11 @@ const messages: Record<string, MessageType> = {
         noMatch: 'Ningún token encontrado',
         viewGrouped: 'Agrupado',
         viewVisual: 'Visual',
+        tabComponents: 'Componentes',
+        tabUnsaved: 'Cambios sin guardar en esta pestaña',
+        tabHits: '{n} resultado(s) en esta pestaña',
+        scopeShortOn: 'Vista previa en vivo · tokens compartidos por todo el proyecto',
+        scopeShortOff: 'No está activo en la app · tokens compartidos por todo el proyecto',
         typoViewHint: 'Visual: cada token con una muestra en su tamaño real. Lista: cada token como nombre y valor.',
         typoFamily: 'Familia',
         typoGeneral: 'Tamaño general',
@@ -789,6 +804,22 @@ function writeColorView(view: ColorView): void {
     try { localStorage.setItem(COLOR_VIEW_KEY, view); } catch { /* storage blocked — the choice lasts this session only */ }
 }
 
+const EDITOR_TAB_KEY = 'aura-ds-editor-tab';
+
+type EditorTab = 'colors' | 'typography' | 'global' | 'components';
+const EDITOR_TABS: readonly EditorTab[] = ['colors', 'typography', 'global', 'components'];
+
+function readEditorTab(): EditorTab {
+    try {
+        const v = localStorage.getItem(EDITOR_TAB_KEY) as EditorTab | null;
+        return v && EDITOR_TABS.includes(v) ? v : 'colors';
+    } catch { return 'colors'; }
+}
+
+function writeEditorTab(tab: EditorTab): void {
+    try { localStorage.setItem(EDITOR_TAB_KEY, tab); } catch { /* storage blocked — the choice lasts this session only */ }
+}
+
 const TYPO_VIEW_KEY = 'aura-ds-editor-typo-view';
 
 type TypoView = 'visual' | 'list';
@@ -863,6 +894,10 @@ export class PluginSelectDesignSystem extends StateLitElement {
     // Colors view: one row per role (states inside) or the flat list of every token. Per-viewer preference.
     @state() private _colorView: ColorView = readColorView();
     @state() private _typoView: TypoView = readTypoView();
+    // The editor's tabs: the one picked (remembered) and the query the pick was made under — a search only jumps to the
+    // first tab with results while the user has not picked a tab for that same query.
+    @state() private _editorTab: EditorTab = readEditorTab();
+    private _tabPickedForQuery: string | null = null;
     // The font picker of the visual view: the family token it is open on, the search, the last "loaded" note.
     @state() private _fontPickToken: string | null = null;
     @state() private _fontPickQuery = '';
@@ -1059,10 +1094,23 @@ export class PluginSelectDesignSystem extends StateLitElement {
     }
 
     /** Bring a token row into view: lift the filters hiding it, open its group/section, focus it. */
+    /** The tab a row lives in. */
+    private _tabOf(row: SearchableRow): EditorTab {
+        if ((this._colors as SearchableRow[]).includes(row)) return 'colors';
+        if ((this._typo as SearchableRow[]).includes(row)) return 'typography';
+        if ((this._global as SearchableRow[]).includes(row)) return 'global';
+        return 'components';
+    }
+
     private async _revealToken(name: string): Promise<void> {
         const row = this._allRows.find(r => r.name.trim() === name);
         if (!row) return;
         if (!this._rowVisible(row)) { this._query = ''; this._onlyUsed = false; }
+        const tab = this._tabOf(row);
+        if (tab !== this._shownTab()) this._pickTab(tab);
+        // The Contrast view lists pairs only: a token outside them shows in the grouped view (not remembered).
+        if (tab === 'colors' && this._colorView === 'contrast' && !this._samples.has(name)
+            && !this._colorPairs().some(p => p.bg === name || p.text === name)) this._colorView = 'grouped';
         const split = splitState(name);
         if (split && this._colorView !== 'flat' && this._colors.some(r => r.name.trim() === split.base)) {
             this._openGroups = new Set([...this._openGroups, split.base]);
@@ -2012,20 +2060,100 @@ export class PluginSelectDesignSystem extends StateLitElement {
 
     // ── the editor (colors + typography/fonts + global) ────────────────
     private _renderEditor() {
+        const tab = this._shownTab();
+        const body = tab === 'colors' ? this._renderColorsSection()
+            : tab === 'typography' ? this._renderTypographySection()
+            : tab === 'global' ? this._renderGlobalSection()
+            : this._renderMlSection();
         return html`
             <datalist id="ds-google-fonts">${GOOGLE_FONTS.map(f => html`<option value=${f}></option>`)}</datalist>
             <div class="flex flex-col gap-2.5">
-                ${this._renderColorsSection()}
-                ${this._renderTypographySection()}
-                ${this._renderGlobalSection()}
-                ${this._renderMlSection()}
+                ${this._renderEditorTabs(tab)}
+                ${body}
             </div>
+            ${this._renderEditorFooter()}`;
+    }
+
+    /** Rows each tab searches: the same rows its section counts. */
+    private _tabHits(tab: EditorTab): number {
+        if (tab === 'colors') return this._countVisible(this._colors);
+        if (tab === 'typography') return this._countVisible(this._typo);
+        if (tab === 'global') return this._countVisible(this._global);
+        const comp = this._components.map(r => ({ name: componentKey(r.tag, r.name), value: r.value, dark: r.dark }));
+        return this._countVisible([...this._mlColors, ...this._mlValues]) + this._countVisible(comp);
+    }
+
+    /** Whether a tab holds an unsaved change: the diff's keys, molecule tokens (`color`/`global` maps) counted in Components. */
+    private _tabDirty(tab: EditorTab): boolean {
+        const changes = this._diff?.changes;
+        if (!changes?.length) return false;
+        const ml = new Set([...this._mlColors, ...this._mlValues].map(r => r.name.trim()));
+        return changes.some(c => {
+            const isMl = (c.section === 'color' || c.section === 'global') && ml.has(baseName(c.key));
+            if (tab === 'components') return c.section === 'components' || isMl;
+            if (isMl) return false;
+            return tab === 'colors' ? c.section === 'color' : tab === 'typography' ? c.section === 'typography' : c.section === 'global';
+        });
+    }
+
+    /**
+     * The tab on screen: the picked one; while searching, the first tab with results when the picked one has none — unless
+     * the user picked a tab for this very query.
+     */
+    private _shownTab(): EditorTab {
+        const picked = this._editorTab;
+        if (!this._filtering || this._tabPickedForQuery === this._query || this._tabHits(picked)) return picked;
+        return EDITOR_TABS.find(t => this._tabHits(t)) ?? picked;
+    }
+
+    private _pickTab(tab: EditorTab): void {
+        this._editorTab = tab;
+        writeEditorTab(tab);
+        this._tabPickedForQuery = this._filtering ? this._query : null;
+    }
+
+    private _renderEditorTabs(shown: EditorTab) {
+        const label: Record<EditorTab, string> = {
+            colors: this.msg.colorsTitle, typography: this.msg.typographyTitle, global: this.msg.globalTitle, components: this.msg.tabComponents,
+        };
+        const tag: Record<EditorTab, string> = {
+            colors: this.msg.colorsTag, typography: this.msg.typographyTag, global: this.msg.globalTag, components: this.msg.mlSectionTitle,
+        };
+        return html`
+            <div class="flex border-b border-gray-200 dark:border-gray-800" role="tablist">
+                ${EDITOR_TABS.map(t => {
+                    const on = t === shown;
+                    const hits = this._filtering ? this._tabHits(t) : null;
+                    const dirty = this._tabDirty(t);
+                    return html`
+                    <button role="tab" aria-selected=${on ? 'true' : 'false'} data-tour=${`ds-${t}`} data-ds-tab=${t}
+                        class="relative flex-1 min-w-0 flex items-center justify-center gap-1 px-1 py-2 -mb-px text-[11.5px] font-semibold border-b-2 cursor-pointer transition-colors ${on
+                            ? 'border-indigo-500 text-gray-800 dark:text-gray-100'
+                            : 'border-transparent text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300'}"
+                        title=${[tag[t], hits !== null ? this.msg.tabHits.replace('{n}', String(hits)) : '', dirty ? this.msg.tabUnsaved : ''].filter(Boolean).join(' · ')}
+                        @click=${() => this._pickTab(t)}>
+                        <span class="truncate">${label[t]}</span>
+                        ${hits !== null ? html`<span class="shrink-0 text-[9px] font-bold rounded px-1 ${hits
+                            ? 'bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300' : 'bg-gray-100 dark:bg-gray-800 text-gray-400'}">${hits}</span>` : nothing}
+                        ${dirty ? html`<span class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-amber-400"></span>` : nothing}
+                    </button>`;
+                })}
+            </div>`;
+    }
+
+    private _renderEditorFooter() {
+        return html`
             ${this._saveError ? this._renderSaveError() : nothing}
         `;
     }
 
     private _renderSaveError() {
         return html`<div class="rounded-md border border-red-200 dark:border-red-800/40 bg-red-50 dark:bg-red-900/10 px-2.5 py-1.5"><span class="text-[11px] text-red-600 dark:text-red-400">${this._saveError}</span></div>`;
+    }
+
+    /** A tab's content: the section without its collapsible header (the tab shows the title, the count and the tag). */
+    private _tabBody(body: unknown) {
+        return html`<div class="flex flex-col gap-3">${body}</div>`;
     }
 
     /** `hits` (filtering only): the section opens itself when it has matches and shows how many. */
@@ -2052,7 +2180,7 @@ export class PluginSelectDesignSystem extends StateLitElement {
         const contrast = this._colorView === 'contrast';
         if (!contrast) this._samples = new Map();
         const viewLabel = { grouped: this.msg.viewGrouped, flat: this.msg.viewFlat, contrast: this.msg.viewContrast };
-        return this._section(this.msg.colorsTitle, this.msg.colorsTag, true, html`
+        return this._tabBody(html`
             <div class="self-start flex rounded-md border border-gray-200 dark:border-gray-700 overflow-hidden text-[11px] font-semibold" title=${this.msg.viewHint}>
                 ${(['grouped', 'flat', 'contrast'] as const).map(v => html`
                     <button class="px-2.5 py-1 cursor-pointer transition-colors ${this._colorView === v
@@ -2081,7 +2209,7 @@ export class PluginSelectDesignSystem extends StateLitElement {
                 <button class="text-xs font-semibold px-3 py-1.5 rounded-md border border-gray-300 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:border-indigo-400 hover:text-indigo-500 transition-colors cursor-pointer"
                     title=${this.msg.recalcHint} @click=${() => this._recalcAllStates()}>↻ ${this.msg.recalcAll}</button>
             </div>
-        `, hits, 'ds-colors');
+        `);
     }
 
     private _renderNoMatch() {
@@ -2415,12 +2543,9 @@ export class PluginSelectDesignSystem extends StateLitElement {
     private _renderScopeNote(entry: IDsEntry) {
         const live = canPreview({ editorProjectId: this.projectId, bootProjectId: siteProjectFromBoot(window.collabBoot), entryName: entry.name, doc: document });
         return html`
-            <div data-tour="ds-scope" class="flex flex-col gap-1 rounded-md border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/40 px-2.5 py-2">
-                <span class="text-[11px] text-gray-500 dark:text-gray-400 leading-snug">${this.msg.scopeNote}</span>
-                <span class="flex items-center gap-1.5 text-[11px] leading-snug ${live ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-400 dark:text-gray-500'}">
-                    <span class="w-1.5 h-1.5 rounded-full shrink-0 ${live ? 'bg-indigo-500' : 'bg-gray-300 dark:bg-gray-600'}"></span>
-                    ${live ? this.msg.livePreviewOn : this.msg.livePreviewOff}
-                </span>
+            <div data-tour="ds-scope" title=${`${this.msg.scopeNote}\n${live ? this.msg.livePreviewOn : this.msg.livePreviewOff}`} class="flex items-center gap-1.5 text-[11px] leading-snug px-0.5 cursor-help ${live ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-400 dark:text-gray-500'}">
+                <span class="w-1.5 h-1.5 rounded-full shrink-0 ${live ? 'bg-indigo-500' : 'bg-gray-300 dark:bg-gray-600'}"></span>
+                <span class="min-w-0 truncate">${live ? this.msg.scopeShortOn : this.msg.scopeShortOff}</span>
             </div>
         `;
     }
@@ -2433,9 +2558,9 @@ export class PluginSelectDesignSystem extends StateLitElement {
         const usedCount = this._usedRowCount;
         const all = this._allRows;
         return html`
-            <div data-tour="ds-filter" class="sticky top-0 z-10 flex flex-col gap-2.5 rounded-lg border border-gray-200 dark:border-gray-800 p-3 bg-white/95 dark:bg-gray-950/95 backdrop-blur-sm">
-                ${this._panelTitle(this.msg.filterTitle)}
-                <div class="relative flex items-center">
+            <div data-tour="ds-filter" class="sticky top-0 z-10 flex flex-col gap-2 rounded-lg border border-gray-200 dark:border-gray-800 p-2 bg-white/95 dark:bg-gray-950/95 backdrop-blur-sm">
+                <div class="flex items-center gap-1.5">
+                <div class="relative flex-1 min-w-0 flex items-center">
                     <svg class="absolute left-2 w-3.5 h-3.5 text-gray-400 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                     <input data-ds-search type="search" class="w-full min-w-0 text-[11px]! pl-7 pr-16 py-1.5 rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:outline-none focus:border-indigo-400"
                         .value=${this._query} placeholder=${this.msg.searchPlaceholder} title=${this.msg.searchHint}
@@ -2443,6 +2568,8 @@ export class PluginSelectDesignSystem extends StateLitElement {
                         @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); this._query = ''; } }} />
                     ${this._filtering ? html`
                         <span class="absolute right-2 text-[10px] font-semibold text-gray-400 dark:text-gray-500 pointer-events-none">${this._countVisible(all)} ${this.msg.searchOf} ${all.length}</span>` : nothing}
+                </div>
+                ${this._renderInspectButton()}
                 </div>
                 ${usedCount ? html`
                     <label class="self-start flex items-center gap-1.5 text-[11px] font-semibold text-gray-500 dark:text-gray-400 cursor-pointer select-none">
@@ -2483,19 +2610,22 @@ export class PluginSelectDesignSystem extends StateLitElement {
 
     /** Token ↔ page: the inspect switch, its hint and what the picked element reads. Only with the app on screen. */
     private _renderInspectPanel() {
+        if (!pageRegion(document) || !this._inspecting) return nothing;
+        return this._panel(this.msg.inspectTitle, html`
+            <span class="text-[10px] text-gray-400 dark:text-gray-500 leading-snug">${this.msg.inspectHint}</span>
+            ${this._renderInspected()}`);
+    }
+
+    /** The Inspect switch, beside the search: hover a token to outline it on the page, click the page to read an element. */
+    private _renderInspectButton() {
         if (!pageRegion(document)) return nothing;
-        return html`<div data-tour="ds-inspect">${this._panel(this.msg.inspectTitle, html`
-                    <div class="flex items-center gap-2">
-                        <button class="shrink-0 flex items-center gap-1 text-[11px] font-semibold px-2 py-1 rounded-md border transition-colors cursor-pointer ${this._inspecting
+        return html`
+                        <button data-tour="ds-inspect" class="shrink-0 flex items-center gap-1 text-[11px] font-semibold px-2 py-1.5 rounded-md border transition-colors cursor-pointer ${this._inspecting
                             ? 'border-pink-400 bg-pink-50 dark:bg-pink-900/20 text-pink-600 dark:text-pink-400'
                             : 'border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:border-indigo-400 hover:text-indigo-500'}"
-                            title=${this.msg.inspectHint} @click=${() => this._toggleInspect()}>
+                            title=${this._inspecting ? this.msg.inspectHint : `${this.msg.inspectHint}\n${this.msg.hoverHint}`} @click=${() => this._toggleInspect()}>
                             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><line x1="12" y1="1" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="23"/><line x1="1" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="23" y2="12"/></svg>
-                            ${this.msg.inspect}</button>
-                        <span class="text-[10px] text-gray-400 dark:text-gray-500 leading-snug">${this._inspecting ? this.msg.inspectHint : this.msg.hoverHint}</span>
-                    </div>
-                    ${this._inspecting ? this._renderInspected() : nothing}
-        `)}</div>`;
+                            ${this.msg.inspect}</button>`;
     }
 
     private _renderInspected() {
@@ -2789,7 +2919,7 @@ export class PluginSelectDesignSystem extends StateLitElement {
         const total = rows.length + this._components.length;
         const theme = this._name.trim() || this._selectedEntry?.name || '';
         const heading = (text: string) => html`<div class="text-[9px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500 mt-1">${text}</div>`;
-        return this._section(this.msg.mlSectionTitle, `${this.msg.mlSectionTag} · ${total}`, false, html`
+        return this._tabBody(html`
             <p class="text-[10px] text-gray-400 dark:text-gray-500">${this.msg.mlSectionTheme.replace('{name}', theme)}</p>
             ${!total ? html`<span class="text-[11px] text-gray-400 dark:text-gray-500 italic">${this.msg.mlSectionEmpty}</span>` : nothing}
             ${rows.length && byTag.size ? heading(this.msg.mlForAll) : nothing}
@@ -2803,7 +2933,7 @@ export class PluginSelectDesignSystem extends StateLitElement {
             ${this._renderRemoved('components')}
             ${this._filtering && total && !hits ? this._renderNoMatch() : nothing}
             <p class="text-[10px] text-gray-400 dark:text-gray-500">${this.msg.mlSectionAddHint}</p>
-        `, hits, 'ds-components');
+        `);
     }
 
     /** One molecule's own values (theme `components[tag]`). */
@@ -3242,7 +3372,7 @@ export class PluginSelectDesignSystem extends StateLitElement {
         const hits = this._countVisible(this._typo);
         // A search filters rows: the List view shows the matches, so the visual view steps aside while filtering.
         const visual = this._typoView === 'visual' && !this._filtering;
-        return this._section(this.msg.typographyTitle, this.msg.typographyTag, false, html`
+        return this._tabBody(html`
             ${this._filtering ? nothing : html`
             <div class="self-start flex rounded-md border border-gray-200 dark:border-gray-700 overflow-hidden text-[11px] font-semibold" title=${this.msg.typoViewHint}>
                 ${(['visual', 'list'] as const).map(v => html`
@@ -3265,13 +3395,15 @@ export class PluginSelectDesignSystem extends StateLitElement {
                 <button class="self-start text-xs font-semibold px-3 py-1.5 rounded-md border border-dashed border-gray-300 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:border-indigo-400 hover:text-indigo-500 transition-colors cursor-pointer"
                     @click=${() => { this._fonts = [...this._fonts, { name: '', source: 'google', family: '', weights: [400], fallback: 'sans-serif' }]; this._touch(); }}>${this.msg.addFont}</button>
             </div>`}
-        `, hits, 'ds-typography');
+        `);
     }
 
     // global: plain token | value rows
     private _renderGlobalSection() {
-        return this._section(this.msg.globalTitle, this.msg.globalTag, false,
-            this._renderValueRows(this._global, 'global', rows => { this._global = rows; }), this._countVisible(this._global), 'ds-global');
+        const hits = this._countVisible(this._global);
+        return this._tabBody(html`
+            ${this._renderValueRows(this._global, 'global', rows => { this._global = rows; })}
+            ${this._filtering && !hits ? this._renderNoMatch() : nothing}`);
     }
 
     private _renderValueRows(rows: IValueRow[], section: 'typography' | 'global', commit: (rows: IValueRow[]) => void) {
