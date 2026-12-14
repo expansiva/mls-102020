@@ -75,4 +75,4 @@ The agent's own files are `helpers/*.test.ts` and `steps/*/agentAs*.test.ts`.
 interpret test calls both strict-tool providers. It runs only with `AGENT_LIVE_TESTS=1` and
 `COLLAB_LLM_*` set in `mls-base/.env`.
 
-**Documentação para pessoas:** [`docs/agentAssistant.md`](docs/agentAssistant.md) (o que recebe e escreve, conceitos, passos, o que não faz). Nenhum código lê `docs/`.
+**Documentação para pessoas:** [`skill/README.md`](skill/README.md) (o que recebe e escreve, conceitos, passos, o que não faz). Nenhum código lê `skill/`.
