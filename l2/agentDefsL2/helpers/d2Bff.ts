@@ -181,7 +181,8 @@ export function buildD2BffDesign(value: unknown, collected?: D2BffIssue[]): D2Bf
       const keepOrigin = ref.base === 'ref' && ref.ref in mdmTypeTable();
       const origin = (ref.base === 'ref' && !keepOrigin) || row.origin === undefined || row.origin === null ? undefined : parseOrigin(row.origin, `${path}.${name}.origin`, assert, note);
       if (ref.base !== 'ref' && !origin) assert(`${path}.${name}.origin`, 'a value leaf names its origin');
-      const leaf: D2BffLeaf = { name, type: renderD2BffType(ref), ...(row.optional === true ? { optional: true } : {}), ...(origin && (ref.base !== 'ref' || keepOrigin) ? { origin } : {}), ...(row.paginated === true && ref.list ? { paginated: true } : {}) };
+      // A named type marked paginated is a paged list (d2_79). The list form is applied after an envelope unwraps.
+      const leaf: D2BffLeaf = { name, type: renderD2BffType(ref), ...(row.optional === true ? { optional: true } : {}), ...(origin && (ref.base !== 'ref' || keepOrigin) ? { origin } : {}), ...(row.paginated === true && (ref.list || ref.base === 'ref') ? { paginated: true } : {}) };
       if (written && written !== name) renamed?.set(written, name);
       const same = out.find(item => item.name === name);
       if (same && JSON.stringify(same) !== JSON.stringify(leaf)) fail(`${path}.${name}`, 'declared twice with different types or origins');
@@ -839,8 +840,12 @@ export function paginateD2BffDesign(design: D2BffDesign): D2BffDesign {
     });
     const lists = unwrapped.filter(leaf => parseD2BffType(leaf.type)?.list);
     const siblings = unwrapped.filter(pagingLeaf);
-    if (lists.length !== 1 || !siblings.length) return unwrapped;
-    return unwrapped.filter(leaf => !siblings.includes(leaf)).map(leaf => (leaf === lists[0] ? { ...leaf, paginated: true } : leaf));
+    const folded = lists.length !== 1 || !siblings.length ? unwrapped : unwrapped.filter(leaf => !siblings.includes(leaf)).map(leaf => (leaf === lists[0] ? { ...leaf, paginated: true } : leaf));
+    // A named type that is still marked paginated is the item of the page, written as T[].
+    return folded.map(leaf => {
+      const ref = parseD2BffType(leaf.type);
+      return leaf.paginated && ref?.base === 'ref' && !ref.list ? { ...leaf, type: renderD2BffType({ ...ref, list: true }) } : leaf;
+    });
   };
   const types = design.types.filter(type => !envelopes.has(type.name)).map(type => ({ ...type, fields: fold(type.fields) }));
   const pagedType = (name: string, seen = new Set<string>()): boolean => {
