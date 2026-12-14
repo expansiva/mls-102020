@@ -11,3 +11,5 @@ Conserto de código do `needs30`: rodar `@@agentDefsL2 <módulo>`; o input20 rec
 `/pages` compiles only the page11 pair and leaves shared and contract files untouched. The old `contracts30` remains frozen solely because L1 regeneration tests still import it; this flow does not execute it.
 
 `steps/contracts30/` is frozen solely for the L1 regeneration test. Its remaining compatibility dependencies are `helpers/d2Core.ts`, `helpers/d2Intents.ts`, `helpers/d2Header.ts`, `steps/input20/{gate,io,contracts}.ts` and `steps/finalize60/{compile,io,contracts}.ts`. The input20 gate and IO only re-export shared snapshot code from `l2/helpers/defsInput/`.
+
+**Documentação para pessoas:** [`docs/agentDefsL2.md`](docs/agentDefsL2.md) (o que recebe e escreve, conceitos, passos, o que não faz). Nenhum código lê `docs/`; o que o modelo lê fica em `skills/` e nos `prompt.md`.
