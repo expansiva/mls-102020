@@ -27,6 +27,11 @@ import {
     AA, AAA, SURFACES, SURFACE_TEXTS, adjustForContrast, belowAA, contrastLevel, contrastRatio, findColorPairs, formatRatio, modeValue,
     type ColorPair, type ContrastLevel, type ContrastMode,
 } from '/_102020_/l2/aura/plugins/helpers/dsContrast.js';
+import {
+    UNIT_MAX_PX, UNIT_MIN_PX, UNIT_PRESETS, UNIT_STEP_PX, clampUnitPx, lengthPx, lineHeightCss, lineHeightMultiple, lineHeightValue,
+    loadedWeights, nameMismatch, sizeMultiple, sizePx, sizeValue, stepLineHeight, stepMultiple, trimNumber, unitValue, weightNumber,
+    familyCss, firstFamily, fontFallback, pickerPreviewUrl, weightsToLoad,
+} from '/_102020_/l2/aura/plugins/helpers/dsTypeScale.js';
 import { createHighlighter, elementsUsingTokens, isMoleculeTag, moleculeHost, moleculeTokenUses, tokensForElement } from '/_102020_/l2/aura/plugins/helpers/dsTokenInspect.js';
 import {
     BORDER_STYLES, ML_GROUP_ORDER, classifyMlToken, colorMapToRows, isComponentToken, literalFallback, loadMoleculeTokenCatalog, mlTokenGroup,
@@ -142,6 +147,37 @@ const message_en = {
     searchOf: 'of',
     noMatch: 'No tokens match',
     viewGrouped: 'Grouped',
+    viewVisual: 'Visual',
+    typoViewHint: 'Visual: each token with a sample at its real size. List: every token as name and value.',
+    typoFamily: 'Family',
+    typoGeneral: 'General size',
+    typoGeneralHint: 'Changes every size together. 1 unit = {px}px.',
+    typoGeneralOwn: 'font-base-unit has its own value ({v}): edit it in the List.',
+    typoPreset_compact: 'Compact',
+    typoPreset_default: 'Default',
+    typoPreset_roomy: 'Roomy',
+    typoSizes: 'Sizes',
+    typoSizesHint: 'Above 40px the sample is cut; the px beside it is the real value.',
+    typoNameMismatch: '≠ name',
+    typoNameMismatchHint: 'The real size does not match the number in the token name.',
+    typoOwn: 'own',
+    typoOwnHint: 'Own value ({v}): edit it in the List.',
+    typoLineHeight: 'Line height',
+    typoWeight: 'Weight',
+    typoNotLoaded: 'not loaded',
+    typoNotLoadedHint: 'The font card does not load this weight; the browser fakes it (blurry, or the same as the nearest one).',
+    typoOthers: '{n} other token(s): see the List.',
+    typoSample: 'Order approved',
+    typoParagraph: 'Your order was approved and is already being picked in the warehouse.',
+    typoFamilySample: 'Orders this week: 1,284 items',
+    fontPickSearch: 'Search a font…',
+    fontPickLoaded: 'Loaded in the DS',
+    fontPickGoogle: 'Google Fonts',
+    fontPickSystem: 'System',
+    fontPickOther: 'Use "{f}" from Google Fonts',
+    fontPickLoadedBadge: 'loaded',
+    fontPickHint: 'Click to change the font',
+    fontPickDone: '{f} loaded from Google (weights {w}) and applied to {t}.',
     viewFlat: 'List',
     viewContrast: 'Contrast',
     contrastNoPairs: 'This design system has no -bg/-text pair to measure.',
@@ -337,6 +373,37 @@ const messages: Record<string, MessageType> = {
         searchOf: 'de',
         noMatch: 'Nenhum token encontrado',
         viewGrouped: 'Agrupado',
+        viewVisual: 'Visual',
+        typoViewHint: 'Visual: cada token com uma amostra no tamanho real. Lista: cada token como nome e valor.',
+        typoFamily: 'Família',
+        typoGeneral: 'Tamanho geral',
+        typoGeneralHint: 'Muda todos os tamanhos juntos. 1 unidade = {px}px.',
+        typoGeneralOwn: 'font-base-unit tem valor próprio ({v}): edite na Lista.',
+        typoPreset_compact: 'Compacto',
+        typoPreset_default: 'Padrão',
+        typoPreset_roomy: 'Amplo',
+        typoSizes: 'Tamanhos',
+        typoSizesHint: 'Acima de 40px a amostra é cortada; o px ao lado é o valor real.',
+        typoNameMismatch: '≠ nome',
+        typoNameMismatchHint: 'O tamanho real não bate com o número no nome do token.',
+        typoOwn: 'próprio',
+        typoOwnHint: 'Valor próprio ({v}): edite na Lista.',
+        typoLineHeight: 'Altura de linha',
+        typoWeight: 'Peso',
+        typoNotLoaded: 'não carregado',
+        typoNotLoadedHint: 'O card da fonte não carrega esse peso; o navegador simula (fica borrado ou igual ao vizinho).',
+        typoOthers: '{n} outro(s) token(s): veja na Lista.',
+        typoSample: 'Pedido aprovado',
+        typoParagraph: 'Seu pedido foi aprovado e já está em separação no estoque.',
+        typoFamilySample: 'Pedidos da semana: 1.284 itens',
+        fontPickSearch: 'Buscar fonte…',
+        fontPickLoaded: 'Já carregadas no DS',
+        fontPickGoogle: 'Google Fonts',
+        fontPickSystem: 'Do sistema',
+        fontPickOther: 'Usar "{f}" do Google Fonts',
+        fontPickLoadedBadge: 'carregada',
+        fontPickHint: 'Clique para trocar a fonte',
+        fontPickDone: '{f} carregada do Google (pesos {w}) e aplicada em {t}.',
         viewFlat: 'Lista',
         viewContrast: 'Contraste',
         contrastNoPairs: 'Este design system não tem par -bg/-text para medir.',
@@ -529,6 +596,37 @@ const messages: Record<string, MessageType> = {
         searchOf: 'de',
         noMatch: 'Ningún token encontrado',
         viewGrouped: 'Agrupado',
+        viewVisual: 'Visual',
+        typoViewHint: 'Visual: cada token con una muestra en su tamaño real. Lista: cada token como nombre y valor.',
+        typoFamily: 'Familia',
+        typoGeneral: 'Tamaño general',
+        typoGeneralHint: 'Cambia todos los tamaños juntos. 1 unidad = {px}px.',
+        typoGeneralOwn: 'font-base-unit tiene un valor propio ({v}): edítelo en la Lista.',
+        typoPreset_compact: 'Compacto',
+        typoPreset_default: 'Estándar',
+        typoPreset_roomy: 'Amplio',
+        typoSizes: 'Tamaños',
+        typoSizesHint: 'Por encima de 40px la muestra se corta; el px al lado es el valor real.',
+        typoNameMismatch: '≠ nombre',
+        typoNameMismatchHint: 'El tamaño real no coincide con el número en el nombre del token.',
+        typoOwn: 'propio',
+        typoOwnHint: 'Valor propio ({v}): edítelo en la Lista.',
+        typoLineHeight: 'Altura de línea',
+        typoWeight: 'Peso',
+        typoNotLoaded: 'no cargado',
+        typoNotLoadedHint: 'La tarjeta de la fuente no carga este peso; el navegador lo simula (borroso o igual al más cercano).',
+        typoOthers: '{n} token(s) más: vea la Lista.',
+        typoSample: 'Pedido aprobado',
+        typoParagraph: 'Su pedido fue aprobado y ya se está preparando en el almacén.',
+        typoFamilySample: 'Pedidos de la semana: 1.284 artículos',
+        fontPickSearch: 'Buscar fuente…',
+        fontPickLoaded: 'Ya cargadas en el DS',
+        fontPickGoogle: 'Google Fonts',
+        fontPickSystem: 'Del sistema',
+        fontPickOther: 'Usar "{f}" de Google Fonts',
+        fontPickLoadedBadge: 'cargada',
+        fontPickHint: 'Haga clic para cambiar la fuente',
+        fontPickDone: '{f} cargada de Google (pesos {w}) y aplicada en {t}.',
         viewFlat: 'Lista',
         viewContrast: 'Contraste',
         contrastNoPairs: 'Este design system no tiene un par -bg/-text para medir.',
@@ -691,6 +789,18 @@ function writeColorView(view: ColorView): void {
     try { localStorage.setItem(COLOR_VIEW_KEY, view); } catch { /* storage blocked — the choice lasts this session only */ }
 }
 
+const TYPO_VIEW_KEY = 'aura-ds-editor-typo-view';
+
+type TypoView = 'visual' | 'list';
+
+function readTypoView(): TypoView {
+    try { return localStorage.getItem(TYPO_VIEW_KEY) === 'list' ? 'list' : 'visual'; } catch { return 'visual'; }
+}
+
+function writeTypoView(view: TypoView): void {
+    try { localStorage.setItem(TYPO_VIEW_KEY, view); } catch { /* storage blocked — the choice lasts this session only */ }
+}
+
 let _draftCache: IDsDraftCache | null = null;
 let _draftStamp = 0;
 
@@ -752,6 +862,11 @@ export class PluginSelectDesignSystem extends StateLitElement {
     @state() private _openGroups: Set<string> = new Set();
     // Colors view: one row per role (states inside) or the flat list of every token. Per-viewer preference.
     @state() private _colorView: ColorView = readColorView();
+    @state() private _typoView: TypoView = readTypoView();
+    // The font picker of the visual view: the family token it is open on, the search, the last "loaded" note.
+    @state() private _fontPickToken: string | null = null;
+    @state() private _fontPickQuery = '';
+    @state() private _fontPickNote = '';
     // Contrast of the -bg/-text pairs: only the failing ones, and the "Adjust" box open on one role.
     @state() private _contrastOnlyFail = false;
     @state() private _contrastFixRole: string | null = null;
@@ -2839,10 +2954,304 @@ export class PluginSelectDesignSystem extends StateLitElement {
     }
 
     // typography: value rows + the font-loading cards
+    // ── typography, visual view: samples at the real size, the general size and steps ──────────
+    private _typoRow(name: string): IValueRow | undefined {
+        return this._typo.find(r => r.name.trim() === name);
+    }
+
+    private _setTypo(row: IValueRow, value: string): void {
+        row.value = value;
+        this._touch();
+        this.requestUpdate();
+    }
+
+    /** px per unit of `font-base-unit`; null when it holds a value the editor cannot read. */
+    private _unitPx(): number | null {
+        const row = this._typoRow('font-base-unit');
+        return row ? lengthPx(row.value) : null;
+    }
+
+    /** The CSS family of the samples: the primary family, unless it is a Less expression the browser cannot read. */
+    private _sampleFamily(): string {
+        const v = this._typoRow('font-family-primary')?.value.trim() ?? '';
+        return v && !v.includes('@') ? v : '';
+    }
+
+    private _typoLabel(text: string) {
+        return html`<span class="text-[10px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">${text}</span>`;
+    }
+
+    private _typoName(row: IValueRow, prefix: string, extra: unknown = nothing) {
+        const name = row.name.trim();
+        return html`
+            <span class="min-w-0 flex flex-col leading-tight" title=${`${name}: ${row.value}`}>
+                <span class="text-[11px] font-mono text-gray-600 dark:text-gray-300 truncate">${name.replace(prefix, '')}</span>
+                ${extra}
+            </span>`;
+    }
+
+    private _typoStepper(label: string, onStep: (d: 1 | -1) => void) {
+        const btn = (d: 1 | -1) => html`
+            <button class="w-5 h-full text-gray-400 hover:text-indigo-500 cursor-pointer" @click=${() => onStep(d)}>${d > 0 ? '+' : '−'}</button>`;
+        return html`
+            <span class="flex items-center h-6 rounded-md border border-gray-200 dark:border-gray-700 overflow-hidden">
+                ${btn(-1)}<span class="flex-1 text-center text-[10px] font-mono text-gray-600 dark:text-gray-300 whitespace-nowrap">${label}</span>${btn(1)}
+            </span>`;
+    }
+
+    private _typoOwn(value: string) {
+        return html`<span class="text-center text-[10px] font-mono text-amber-600 dark:text-amber-400 border border-dashed border-amber-400 dark:border-amber-600 rounded-md py-0.5 cursor-help"
+            title=${this.msg.typoOwnHint.replace('{v}', value)}>${this.msg.typoOwn}</span>`;
+    }
+
+    private _typoGrid(row: IValueRow, cells: unknown) {
+        const name = row.name.trim();
+        return html`
+            <div class="grid grid-cols-[88px_minmax(0,1fr)_64px] gap-1.5 items-center border-l-2 pl-1 py-0.5 ${this._changeBar('typography', name)}"
+                @mouseenter=${() => this._hoverTokens([name])} @mouseleave=${() => this._unhoverTokens()}>${cells}</div>`;
+    }
+
+    private _toggleFontPick(token: string): void {
+        this._fontPickToken = this._fontPickToken === token ? null : token;
+        this._fontPickQuery = '';
+        this._fontPickNote = '';
+        if (this._fontPickToken) this._loadPickerPreview();
+    }
+
+    /** Draws the curated names in their own families inside the list (only those glyphs; once per window). */
+    private _loadPickerPreview(): void {
+        const id = 'aura-ds-font-picker-preview';
+        if (document.getElementById(id)) return;
+        const link = document.createElement('link');
+        link.id = id;
+        link.rel = 'stylesheet';
+        link.href = pickerPreviewUrl(GOOGLE_FONTS);
+        document.head.appendChild(link);
+    }
+
+    /** The weights the weight tokens ask for. */
+    private _tokenWeights(): number[] {
+        return this._typo.filter(r => r.name.trim().startsWith('font-weight-'))
+            .map(r => weightNumber(r.value)).filter((w): w is number => w !== null);
+    }
+
+    /** Families the DS already loads (Google or custom cards with a family). */
+    private _loadedFamilies(): DsFont[] {
+        return this._fonts.filter(f => f.family.trim() && f.source && f.source !== 'system');
+    }
+
+    /**
+     * Applies a font to a family token. A Google font the DS does not load yet gets its card, asking only for the
+     * weights the weight tokens use inside the range Google serves. The card that loaded the token's previous family is
+     * reused when no other family token reads it, so switching fonts does not pile up unused downloads.
+     */
+    private _pickFont(token: string, family: string, kind: 'loaded' | 'google' | 'system'): void {
+        const row = this._typoRow(token);
+        if (!row) return;
+        const name = family.trim();
+        if (!name) return;
+        const sameFamily = (f: DsFont) => f.family.trim().toLowerCase() === name.toLowerCase();
+        let note = '';
+        if (kind === 'loaded') {
+            const card = this._fonts.find(sameFamily);
+            row.value = card ? this._fontFamilyValue(card) : familyCss(name);
+        } else if (kind === 'system') {
+            row.value = familyCss(name);
+        } else {
+            const weights = weightsToLoad(name, this._tokenWeights());
+            const previous = firstFamily(row.value).toLowerCase();
+            const othersRead = (fam: string) => this._typo.some(r => r !== row && r.name.trim().startsWith('font-family')
+                && firstFamily(r.value).toLowerCase() === fam);
+            const existing = this._fonts.find(sameFamily);
+            const reusable = this._fonts.find(f => f.source === 'google' && f.family.trim().toLowerCase() === previous && !othersRead(previous));
+            if (existing) {
+                existing.weights = [...new Set([...(existing.weights ?? []), ...weights])].sort((a, b) => a - b);
+            } else if (reusable) {
+                reusable.family = name;
+                reusable.weights = weights;
+                reusable.fallback = fontFallback(name);
+            } else {
+                const role = token.replace(/^font-family-?/u, '') || 'primary';
+                this._fonts = [...this._fonts, { name: role, source: 'google', family: name, weights, fallback: fontFallback(name) }];
+            }
+            row.value = familyCss(name);
+            if (!existing) note = this.msg.fontPickDone.replace('{f}', name).replace('{w}', weights.join(', ')).replace('{t}', token);
+        }
+        this._fontPickToken = null;
+        this._fontPickQuery = '';
+        this._fontPickNote = note;
+        this._touch();
+        this.requestUpdate();
+    }
+
+    private _renderFontPicker(row: IValueRow) {
+        const token = row.name.trim();
+        const current = firstFamily(row.value).toLowerCase();
+        const q = this._fontPickQuery.trim().toLowerCase();
+        const match = (f: string) => !q || f.toLowerCase().includes(q);
+        const loaded = this._loadedFamilies().filter(f => match(f.family));
+        const loadedNames = new Set(this._loadedFamilies().map(f => f.family.trim().toLowerCase()));
+        const google = GOOGLE_FONTS.filter(f => match(f) && !loadedNames.has(f.toLowerCase()));
+        const system = SYSTEM_FONTS.filter(match);
+        const typed = this._fontPickQuery.trim();
+        const offerTyped = typed && ![...GOOGLE_FONTS, ...SYSTEM_FONTS, ...loadedNames].some(f => f.toLowerCase() === typed.toLowerCase());
+        const group = (label: string) => html`<span class="px-1.5 pt-1.5 text-[9px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">${label}</span>`;
+        const item = (family: string, kind: 'loaded' | 'google' | 'system', badge = false) => html`
+            <button class="flex items-center gap-2 px-1.5 py-1 rounded text-left cursor-pointer ${family.toLowerCase() === current
+                ? 'bg-indigo-50 dark:bg-indigo-900/30' : 'hover:bg-gray-100 dark:hover:bg-gray-800'}"
+                @click=${(e: Event) => { e.stopPropagation(); this._pickFont(token, family, kind); }}>
+                <span class="flex-1 min-w-0 truncate text-[14px] text-gray-800 dark:text-gray-100" style=${`font-family:${familyCss(family)}`}>${family}</span>
+                ${badge ? html`<span class="text-[9px] text-emerald-600 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800 rounded px-1">${this.msg.fontPickLoadedBadge}</span>` : nothing}
+                <span class="text-[9px] text-gray-400 dark:text-gray-500">${fontFallback(family)}</span>
+            </button>`;
+        return html`
+            <div class="flex flex-col gap-0.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-md p-1.5 max-h-72 overflow-auto"
+                @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); this._fontPickToken = null; } }}>
+                <input class="text-[11px]! rounded-md px-2 py-1 border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-200 outline-none focus:border-indigo-400"
+                    placeholder=${this.msg.fontPickSearch} .value=${this._fontPickQuery}
+                    @input=${(e: Event) => { this._fontPickQuery = (e.target as HTMLInputElement).value; }}
+                    @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter' && offerTyped) this._pickFont(token, typed, 'google'); }} />
+                ${loaded.length ? html`${group(this.msg.fontPickLoaded)}${loaded.map(f => item(f.family.trim(), 'loaded', true))}` : nothing}
+                ${google.length || offerTyped ? group(this.msg.fontPickGoogle) : nothing}
+                ${google.map(f => item(f, 'google'))}
+                ${offerTyped ? html`
+                    <button class="px-1.5 py-1 rounded text-left text-[12px] text-indigo-600 dark:text-indigo-300 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer"
+                        @click=${(e: Event) => { e.stopPropagation(); this._pickFont(token, typed, 'google'); }}>+ ${this.msg.fontPickOther.replace('{f}', typed)}</button>` : nothing}
+                ${system.length ? html`${group(this.msg.fontPickSystem)}${system.map(f => item(f, 'system'))}` : nothing}
+            </div>`;
+    }
+
+    private _renderTypoVisual() {
+        const family = this._sampleFamily();
+        const unit = this._unitPx();
+        const unitRow = this._typoRow('font-base-unit');
+        const rows = this._typo.filter(r => r.name.trim());
+        const families = rows.filter(r => r.name.trim().startsWith('font-family'));
+        const sizes = rows.filter(r => r.name.trim().startsWith('font-size-'));
+        const lineBase = this._typoRow('line-height-base-unit');
+        const lineBaseValue = lineBase ? lineHeightCss(lineBase.value, 1) : 1;
+        const lines = rows.filter(r => r.name.trim().startsWith('line-height-') && r !== lineBase);
+        const weights = rows.filter(r => r.name.trim().startsWith('font-weight-'));
+        const shown = new Set<IValueRow>([...families, ...sizes, ...lines, ...weights, ...(unitRow ? [unitRow] : []), ...(lineBase ? [lineBase] : [])]);
+        const others = rows.filter(r => !shown.has(r)).length;
+        const loaded = loadedWeights(this._typoRow('font-family-primary')?.value ?? '', this._fonts);
+        const sampleStyle = (extra: string) => `${family ? `font-family:${family};` : ''}${extra}`;
+
+        return html`
+            ${families.length ? html`
+            <div class="flex flex-col gap-1">
+                ${this._typoLabel(this.msg.typoFamily)}
+                ${families.map(r => {
+                    const name = r.name.trim();
+                    const open = this._fontPickToken === name;
+                    return html`
+                    <div class="grid grid-cols-[88px_minmax(0,1fr)_14px] gap-1.5 items-center border-l-2 pl-1 py-1 rounded-md cursor-pointer border ${open
+                        ? 'border-indigo-400' : 'border-gray-200 dark:border-gray-800 hover:border-indigo-300 dark:hover:border-indigo-700'} ${this._changeBar('typography', name)}"
+                        title=${this.msg.fontPickHint} data-ds-font-pick=${name}
+                        @click=${() => this._toggleFontPick(name)}
+                        @mouseenter=${() => this._hoverTokens([name])} @mouseleave=${() => this._unhoverTokens()}>
+                        ${this._typoName(r, 'font-family-', html`<span class="text-[10px] text-gray-400 dark:text-gray-500 truncate">${firstFamily(r.value)}</span>`)}
+                        <span class="text-[15px] text-gray-800 dark:text-gray-100 truncate"
+                            style=${r.value.includes('@') ? '' : `font-family:${r.value}`}>${this.msg.typoFamilySample}</span>
+                        <span class="text-[10px] text-gray-400">${open ? '▴' : '▾'}</span>
+                    </div>
+                    ${open ? this._renderFontPicker(r) : nothing}`;
+                })}
+                ${this._fontPickNote ? html`<span class="text-[10px] rounded-md px-2 py-1 bg-emerald-50 dark:bg-emerald-900/15 text-emerald-700 dark:text-emerald-300">✓ ${this._fontPickNote}</span>` : nothing}
+            </div>` : nothing}
+
+            ${unitRow ? html`
+            <div class="flex flex-col gap-1">
+                ${this._typoLabel(this.msg.typoGeneral)}
+                ${unit === null
+                    ? html`<span class="text-[10px] text-amber-600 dark:text-amber-400">${this.msg.typoGeneralOwn.replace('{v}', unitRow.value)}</span>`
+                    : html`
+                <div class="flex flex-col gap-1.5 rounded-md border border-gray-200 dark:border-gray-800 px-2 py-1.5 border-l-2 ${this._changeBar('typography', 'font-base-unit')}">
+                    <div class="flex items-center gap-2">
+                        <input type="range" class="flex-1 accent-indigo-500 cursor-pointer" min=${UNIT_MIN_PX} max=${UNIT_MAX_PX} step=${UNIT_STEP_PX}
+                            .value=${String(clampUnitPx(unit))}
+                            @input=${(e: Event) => this._setTypo(unitRow, unitValue(clampUnitPx(Number((e.target as HTMLInputElement).value))))} />
+                        <span class="text-[10px] font-mono text-indigo-600 dark:text-indigo-300 whitespace-nowrap">${trimNumber(unit)}px · ${unitRow.value}</span>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        ${UNIT_PRESETS.map(p => html`
+                            <button class="text-[10px] px-1.5 py-0.5 rounded border cursor-pointer ${Math.abs(unit - p.px) < 0.01
+                                ? 'border-indigo-400 text-indigo-600 dark:text-indigo-300'
+                                : 'border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:text-indigo-500'}"
+                                @click=${() => this._setTypo(unitRow, unitValue(p.px))}>${this.msg[`typoPreset_${p.key}` as keyof MessageType]}</button>`)}
+                    </div>
+                    <span class="text-[10px] text-gray-400 dark:text-gray-500">${this.msg.typoGeneralHint.replace('{px}', trimNumber(unit))}</span>
+                </div>`}
+            </div>` : nothing}
+
+            ${sizes.length ? html`
+            <div class="flex flex-col gap-0.5">
+                ${this._typoLabel(this.msg.typoSizes)}
+                ${sizes.map(r => {
+                    const n = sizeMultiple(r.value);
+                    const px = sizePx(r.value, unit);
+                    const off = nameMismatch(r.name, px);
+                    return this._typoGrid(r, html`
+                        ${this._typoName(r, 'font-', html`
+                            <span class="text-[10px] font-mono ${off ? 'text-amber-600 dark:text-amber-400' : 'text-gray-400 dark:text-gray-500'}"
+                                title=${off ? this.msg.typoNameMismatchHint : ''}>${px === null ? '—' : `${trimNumber(px)}px`}${off ? ` ${this.msg.typoNameMismatch}` : ''}</span>`)}
+                        <span class="text-gray-800 dark:text-gray-100 whitespace-nowrap overflow-hidden text-ellipsis leading-tight"
+                            style=${sampleStyle(`font-size:${Math.min(px ?? 14, 40)}px`)}>Aa ${this.msg.typoSample}</span>
+                        ${n === null ? this._typoOwn(r.value) : this._typoStepper(`× ${trimNumber(n)}`, d => this._setTypo(r, sizeValue(stepMultiple(n, d))))}
+                    `);
+                })}
+                <span class="text-[10px] text-gray-400 dark:text-gray-500">${this.msg.typoSizesHint}</span>
+            </div>` : nothing}
+
+            ${lines.length ? html`
+            <div class="flex flex-col gap-1">
+                ${this._typoLabel(this.msg.typoLineHeight)}
+                ${lines.map(r => {
+                    const x = lineHeightMultiple(r.value);
+                    const css = lineHeightCss(r.value, lineBaseValue);
+                    return this._typoGrid(r, html`
+                        ${this._typoName(r, 'line-height-')}
+                        <span class="text-[11px] text-gray-700 dark:text-gray-200 bg-gray-50 dark:bg-gray-800/60 rounded px-1.5 py-0.5"
+                            style=${sampleStyle(css === null ? '' : `line-height:${css}`)}>${this.msg.typoParagraph}</span>
+                        ${x === null ? this._typoOwn(r.value) : this._typoStepper(trimNumber(x), d => this._setTypo(r, lineHeightValue(stepLineHeight(x, d))))}
+                    `);
+                })}
+            </div>` : nothing}
+
+            ${weights.length ? html`
+            <div class="flex flex-col gap-0.5">
+                ${this._typoLabel(this.msg.typoWeight)}
+                ${weights.map(r => {
+                    const w = weightNumber(r.value);
+                    const missing = w !== null && loaded !== null && !loaded.includes(w);
+                    return this._typoGrid(r, html`
+                        ${this._typoName(r, 'font-weight-', missing ? html`
+                            <span class="text-[9px] text-amber-600 dark:text-amber-400" title=${this.msg.typoNotLoadedHint}>${this.msg.typoNotLoaded}</span>` : nothing)}
+                        <span class="text-[15px] text-gray-800 dark:text-gray-100 truncate" style=${sampleStyle(w === null ? '' : `font-weight:${w}`)}>Aa ${this.msg.typoSample}</span>
+                        <input class="min-w-0 text-[11px]! font-mono text-center text-gray-600 dark:text-gray-300 rounded-md px-1 py-1 border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 focus:outline-none focus:border-indigo-400"
+                            .value=${r.value} @input=${(e: Event) => this._setTypo(r, (e.target as HTMLInputElement).value.trim())} />
+                    `);
+                })}
+            </div>` : nothing}
+
+            ${others ? html`<span class="text-[10px] text-gray-400 dark:text-gray-500 italic">${this.msg.typoOthers.replace('{n}', String(others))}</span>` : nothing}
+        `;
+    }
+
     private _renderTypographySection() {
         const hits = this._countVisible(this._typo);
+        // A search filters rows: the List view shows the matches, so the visual view steps aside while filtering.
+        const visual = this._typoView === 'visual' && !this._filtering;
         return this._section(this.msg.typographyTitle, this.msg.typographyTag, false, html`
-            ${this._renderValueRows(this._typo, 'typography', rows => { this._typo = rows; })}
+            ${this._filtering ? nothing : html`
+            <div class="self-start flex rounded-md border border-gray-200 dark:border-gray-700 overflow-hidden text-[11px] font-semibold" title=${this.msg.typoViewHint}>
+                ${(['visual', 'list'] as const).map(v => html`
+                    <button class="px-2.5 py-1 cursor-pointer transition-colors ${this._typoView === v
+                        ? 'bg-indigo-500 dark:bg-indigo-600 text-white'
+                        : 'bg-white dark:bg-gray-900 text-gray-500 dark:text-gray-400 hover:text-indigo-500'}"
+                        @click=${() => { this._typoView = v; writeTypoView(v); }}>${v === 'visual' ? this.msg.viewVisual : this.msg.viewFlat}</button>`)}
+            </div>`}
+            ${visual ? this._renderTypoVisual() : this._renderValueRows(this._typo, 'typography', rows => { this._typo = rows; })}
             ${this._filtering ? nothing : html`
             <div class="border-t border-gray-100 dark:border-gray-800/70 pt-3 flex flex-col gap-2">
                 <div class="flex items-center gap-2">
