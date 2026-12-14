@@ -68,3 +68,5 @@ before 22/10/2026 are adopted on the first run (`fingerprint: 'data-v1'` is writ
 - Browser only (Studio). Proof is Studio compilation.
 - Tailwind in the page `.ts`, no `.less` (V3). Texts in the product languages of the L4 module (V4).
 - Nothing is computed in the browser; a gap in the shared defs is completed minimally and reported (V5).
+
+**Documentação para pessoas:** [`docs/agentMaterializeL2.md`](docs/agentMaterializeL2.md) (o que recebe e escreve, conceitos, passos, o que não faz). Nenhum código lê `docs/`. A tabela "What regenerates" acima é de 22/10; a regra de hoje (existe o `.ts`, não refaz) está na doc.

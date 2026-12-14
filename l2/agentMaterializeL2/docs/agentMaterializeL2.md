@@ -1,0 +1,69 @@
+# agentMaterializeL2 — explicação para quem não leu o código
+
+Documentação para pessoas e para agentes de outras filas. **Nenhum código lê esta pasta**, e ela não entra em
+prompt nem em chave. O que o modelo lê fica nos `prompt.md`/`promptRepair.md` dos passos e no recorte do L4
+(`helpers/l4/context.ts`). Quem muda o agente atualiza este arquivo no mesmo commit.
+
+## 1. O que recebe e o que escreve
+
+**Recebe**, por página aceita:
+- o contrato `l2/<mod>/web/contracts/<page>.defs.ts` (compromisso: rotas, tipos, regras, acesso; o JSDoc é
+  intenção), do agentDefsL2;
+- o shared `l2/<mod>/web/shared/<page>.defs.ts` (compromisso: estados, pedidos, parâmetros), do agentDefsL2;
+- o page11 `l2/<mod>/web/<desktop|mobile>/page11/<page>.defs.ts` (intenção, organismos, moléculas,
+  template), do agentDefsL2;
+- o L4 do módulo como contexto, recortado por página (títulos, textos de regra, passos de jornada, atores);
+- o `menu.json` do planner (para o `l5`) e as jornadas com passo `explain` (para a ajuda).
+
+**Escreve:**
+
+| arquivo | o que é | quem lê depois |
+|---|---|---|
+| `l2/<mod>/web/shared/<page>.ts` e `<page>Dts.txt` | a classe shared da página (estado, chamadas ao BFF) e a declaração dela | as páginas; o Studio compila |
+| `l2/<mod>/web/<device>/page11/<page>.ts` | a tela, por dispositivo (Tailwind, sem `.less`) | o runtime (shell) |
+| `l2/<mod>/web/help.json` | o texto de ajuda por página, nas línguas do módulo | finalize70 |
+| recibos em `l2/<mod>/pipeline/agentMaterializeL2/` | o que cada unidade gerou, achados, custo | este agente |
+| `l5/config.json` (só a parte do frontend do módulo) | navegação, entradas, `frontend.pages` (com `help`), línguas | o runtime (shell e servidor) |
+
+## 2. Conceitos (o que é, o que não é, quem escreve, quem lê)
+
+- **Compromisso × intenção** — contrato e shared são **compromisso**: o código gerado não pode mudar rota,
+  tipo nem estado. O JSDoc, as descrições, o page11 e o L4 são **intenção**: guiam o modelo. Uma falta no shared
+  é completada no mínimo e vira achado no recibo; nada é calculado no navegador.
+- **Recorte do L4** — por página: as regras das rotas, os atores, as jornadas citadas no shared e as entidades
+  que a página grava ou mostra. **Não inclui** capacidades nem grants: o materializador não decide acesso.
+  Passos `explain` ficam fora (servem só à ajuda).
+- **Unidade e reaproveitamento** — as unidades são o shared e cada página por dispositivo (e a variante de
+  UX, `page21`…). **Existe o `.ts`: não refaz.** O arquivo no disco é conferido contra o contrato atual: se
+  compila, fica (`kept`); se não, volta ao modelo como um reparo que parte dele. **Não existe: gera.** Mudança
+  de prompt, template ou molécula não refaz nada; `--force` apaga os gerados do escopo e refaz.
+- **Texto de ajuda (help65)** — cada passo `explain` do L4 é a intenção de uma explicação. O código liga o
+  passo a uma página: numa jornada com outros passos, à primeira página da jornada no menu; numa jornada só
+  de explicação, à página do mesmo ator que tem mais jornadas sobre a mesma entidade. Sem página:
+  `HELP_STEP_NO_PAGE`, sem texto e sem falhar a rodada. Uma chamada do modelo escreve os textos; hoje ela
+  reescreve também a língua já aprovada.
+- **Tradução da navegação (nav67)** — rótulos e títulos nas línguas que faltam; o texto da língua do usuário é
+  copiado por código. Sem língua faltando, não chama o modelo.
+- **Prova** — compilação no Studio. O agente roda no navegador (o collabmsg simula); CLI node não prova.
+
+## 3. Passos
+
+| passo | o que decide | código ou modelo |
+|---|---|---|
+| entry10 | lê o pedido (`--page`, `--device`, `--genome`, `--force`, `--review`) e abre o pipeline | código |
+| input20 | descobre as páginas, confere os quatro defs de cada uma, recorta o L4, grava `input.json` | código |
+| shared40 | o shared de cada página, e encadeia as páginas dela | **modelo** por página, com gate e compilação |
+| pages50 | a tela desktop e mobile de cada página | **modelo** por página e dispositivo, com gate e compilação |
+| review55 | (só com `--review`) revisão de cada tela contra o template; só relatório | modelo |
+| help65 | o texto de ajuda dos passos `explain` | código liga; **modelo** escreve (uma chamada, um reparo) |
+| nav67 | a tradução da navegação | **modelo** só se falta língua |
+| tests60 | casos de teste das páginas (no `flow.json` como `planned`: ainda não existe) | — |
+| finalize70 | registra as páginas no `l5/config.json`; se o help65 falhou, roda assim mesmo e repete o erro na última linha | código |
+
+## 4. O que ele não faz, e de quem é
+
+- **Não muda contrato, shared nem page11** (o agentDefsL2). Defeito neles se corrige lá, não na tela.
+- **Não muda o L4** (o What) nem o plano de telas (o agentPlannerL2).
+- **Não implementa rota nem dado** (o L1).
+- **Não decide acesso**: as telas respeitam o que o contrato diz.
+- **Não publica**: o `l5/config.json` local é a entrada do publish, que é de outra fila.
