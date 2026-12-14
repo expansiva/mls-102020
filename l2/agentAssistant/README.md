@@ -74,3 +74,5 @@ The agent's own files are `helpers/*.test.ts` and `steps/*/agentAs*.test.ts`.
 `helpers/asFixture.test.ts` is data only: a small app in the generators' exact shapes. The live
 interpret test calls both strict-tool providers. It runs only with `AGENT_LIVE_TESTS=1` and
 `COLLAB_LLM_*` set in `mls-base/.env`.
+
+**Documentação para pessoas:** [`docs/agentAssistant.md`](docs/agentAssistant.md) (o que recebe e escreve, conceitos, passos, o que não faz). Nenhum código lê `docs/`.
