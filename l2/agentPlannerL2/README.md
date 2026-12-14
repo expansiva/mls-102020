@@ -56,4 +56,4 @@ Types reused from `/_102035_/l2/solution/{pool,fs,types}.js`. The l2 pipeline ha
 its own `flowId: agentPlannerL2` and carries `sourceMessages` of the grouped
 request.
 
-**Documentação para pessoas:** [`docs/agentPlannerL2.md`](docs/agentPlannerL2.md) (o que recebe e escreve, conceitos, passos, o que não faz). Ela não entra em prompt nem em chave; o que o modelo lê fica em `skills/` e nos `prompt.md`.
+**Documentação para pessoas:** [`skill/README.md`](skill/README.md) (o que recebe e escreve, conceitos, passos, o que não faz). Nenhum código lê `skill/`; o que o modelo lê fica em `skills/` e nos `prompt.md`.

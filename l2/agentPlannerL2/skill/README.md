@@ -1,8 +1,9 @@
 # agentPlannerL2 — explicação para quem não leu o código
 
-Documentação para pessoas e para agentes de outras filas. Ela não entra em prompt nem em chave. O que o
-modelo lê fica em `../skills/menu.md`, `../skills/workspaces.md` e nos `prompt.md` dos passos: não
-confundir. Nesta pasta, `flow.json` é a ordem dos passos e é lido só pelo teste `flowContract.test.ts`.
+Documentação para pessoas e para agentes de outras filas. **Nenhum código lê esta pasta**, e ela não entra
+em prompt nem em chave. O que o modelo lê fica em `../skills/menu.md`, `../skills/workspaces.md` e nos
+`prompt.md` dos passos: não confundir. A ordem dos passos é `../docs/flow.json`, lido só pelo teste
+`flowContract.test.ts`.
 Quem muda o agente atualiza este arquivo no mesmo commit.
 
 ## 1. O que recebe e o que escreve
