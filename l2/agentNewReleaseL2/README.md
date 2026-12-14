@@ -27,3 +27,5 @@ Refusals, and why:
 | `planner conversation not run or marks differ: …` | the pool effort does not mark `toCreate` or `toUpdate` on exactly the pages this plan regenerates; both lists are in the message |
 | `The current project is unavailable.` | the following step must carry the current project |
 | `outside: …` | a product defs file outside the regenerated pages changed; nothing is materialized |
+
+**Documentação para pessoas:** [`docs/agentNewReleaseL2.md`](docs/agentNewReleaseL2.md) (o que recebe e escreve, conceitos, passos, o que não faz). Nenhum código lê `docs/`.
