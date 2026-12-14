@@ -1,0 +1,77 @@
+# agentPlannerL2 — explicação para quem não leu o código
+
+Documentação para pessoas e para agentes de outras filas. Ela não entra em prompt nem em chave. O que o
+modelo lê fica em `../skills/menu.md`, `../skills/workspaces.md` e nos `prompt.md` dos passos: não
+confundir. Nesta pasta, `flow.json` é a ordem dos passos e é lido só pelo teste `flowContract.test.ts`.
+Quem muda o agente atualiza este arquivo no mesmo commit.
+
+## 1. O que recebe e o que escreve
+
+**Recebe:**
+- o L4 do módulo pronto (`l4/<mod>/`, `pipeline.json` com `status: complete`): jornadas, `access` (atores e
+  grants), ontologia, `workflows` (processos), `integration` (sistemas de fora);
+- as mensagens em `l4/<mod>/pool/l2/` (do L4, ou do L1 com o `backend.json`).
+
+**Escreve:**
+
+| arquivo | o que é | quem lê depois |
+|---|---|---|
+| `l4/<mod>/pool/l2/web/menu.json` | o plano das telas: árvore (hubs, páginas, organismos), `authorities` (quem vê o quê) e `meta` | agentDefsL2, agentMaterializeL2 (finalize70, help65), **o L1** (agentDefsL1) |
+| `l4/<mod>/pool/l1/web/needs.json` + mensagem ao L1 | o que cada página lê e grava (entidade + operação) | o L1 (planejamento) |
+| `l4/<mod>/pool/l2/web/effort.json` + mensagem ao L4 | o esforço final: telas + backend | o L4 (aceite do esforço) |
+| `l2/<mod>/pipeline/pipeline.json` | o estado da rodada | este agente |
+
+O `menu.json` e o `needs.json` são lidos pelo L1: mudar a forma deles é contrato, decisão do Wagner.
+O planejamento vive só no pool: nada é escrito em `l2/<mod>/web/`.
+
+## 2. Conceitos (o que é, o que não é, quem escreve, quem lê)
+
+- **Árvore do menu** — `hub` (agrupa, tem `context` = uma entidade do L4), `page` (tem `organisms[]`: lista,
+  formulário, detalhe, resumo, `inbox`, `alerts`…) e `group`. **Não é** o desenho da página: o arranjo é do
+  agentDefsL2. **Quem escreve:** o modelo (menu20). **Quem lê:** DefsL2, MaterializeL2 e DefsL1.
+- **`authorities`** — visibilidade: que ator vê que nó (um hub dá acesso aos filhos). **Não é** permissão de
+  dado: essa vem dos grants do L4.
+- **`meta.journeys`** — em que página(s) cada jornada acontece. Toda jornada do L4 tem de aparecer. Uma
+  página com jornada grava pelo que a jornada diz.
+- **`meta.records`** — cadastros mantidos numa página sem jornada (`{ Entidade: [páginas] }`). Os
+  candidatos saem de `writer: 'crud'` com grant (`recordsKept`); o modelo escolhe a página. O gate não
+  exige que todo candidato apareça.
+- **`meta.processes`** — em que página cada processo do `workflows` aparece.
+- **`action`** — `new | change | keep | remove`, posto por código comparando com o que já é tela.
+- **Candidatos** — hubs, páginas (entidade × ator), `recordsKept` e o que o ator precisa ver além das
+  jornadas, calculados por código e mostrados ao modelo como **sugestão, não resposta**.
+- **Capacidade** — função de acesso aos dados, com id do catálogo da plataforma. O planner **não vê a frase**:
+  o modelo recebe só as marcas da entidade. O código lê só o id nas necessidades: `create`/`register.*` e
+  `update`/`edit.platformFields` decidem a gravação do formulário; `aggregate.byWindow` marca a entidade como
+  ddm.
+- **Necessidade (needs30)** — por página: leituras e gravações, cada uma com a origem e os atores.
+  - **Jornada:** `act` com `effect` → gravação; `locate`/`inspect` → leitura; `decide` → transição;
+    `explain` é ignorado (só serve ao texto de ajuda).
+  - **Formulário:** só numa página **sem jornada**, para as entidades em `meta.records` dela, conforme as
+    capacidades. Numa página com jornada, a gravação só vem dos passos `act`.
+  - **Processo:** leitura das entidades do processo.
+  - Os atores da gravação do formulário são todos os que têm grant de gravação na entidade. Um ator de
+    gravação que não está na página gera `P2_NEEDS_WRITE_ACTOR_OFF_PAGE` só no console, sem falhar.
+  - O agentDefsL2 recalcula as necessidades a cada rodada com este mesmo código: corrigir o needs30 não
+    exige rodar o planner de novo.
+- **Sem reaproveitamento** — o planner não tem chave de cache: o menu20 chama o modelo sempre.
+
+## 3. Passos
+
+| passo | o que decide | código ou modelo |
+|---|---|---|
+| entry10 | pega a mensagem do pool, separa menu × esforço, abre o pipeline (apaga o pipeline e o `web/` da raiz ativa na conversa do menu) | código |
+| menu20 | a árvore, `authorities` e `meta` | **modelo** (uma chamada, até 2 reparos), com gate |
+| needs30 | o que cada página lê e grava; manda a mensagem ao L1 | código |
+| effort40 | junta telas e backend no esforço; manda a mensagem ao L4; fecha o pipeline | código |
+| workspaces20 | (fora do fluxo; o código fica no disco) | modelo |
+
+`/candidate` faz o mesmo numa cópia do L4 em mudança (New Release), sem tocar no canônico.
+
+## 4. O que ele não faz, e de quem é
+
+- **Não muda o L4** (o What). Se o L4 não permite implementar, é pedido ao dono.
+- **Não lê `l1/`**: o L4 é a única fonte de sentido de negócio.
+- **Não desenha a página nem o BFF** (o agentDefsL2) e **não escreve código** (o agentMaterializeL2).
+- **Não decide permissão de dado** (grants do L4) nem de onde vem o dado (o L1).
+- **Não apaga as mensagens do pool.**
