@@ -612,7 +612,7 @@ export function normalizeD2BffDesign(raw: D2BffDesign, entitiesOf: Record<string
     input: withoutUnreplacedRefOrigin(endpoint.input, platform.replaced),
     output: withoutUnreplacedRefOrigin(endpoint.output, platform.replaced),
   }));
-  return addD2FormChoiceLists(addD2RecordVersion({
+  return addD2ListDisplayFields(addD2FormChoiceLists(addD2RecordVersion({
     types: contactInput.on ? withContactChannelInput(typesKept) : typesKept, endpoints: endpointsKept,
     bindings: {
       ...bindings,
@@ -620,7 +620,7 @@ export function normalizeD2BffDesign(raw: D2BffDesign, entitiesOf: Record<string
       selections: bindings.selections.map(row => ('list' in row.via ? { ...row, via: { list: ref(row.via.list) } } : row)),
       updates: bindings.updates.map(row => ({ ...row, state: ref(row.state) })),
     },
-  }, entitiesOf, facts ?? {}), entitiesOf, facts ?? {});
+  }, entitiesOf, facts ?? {}), entitiesOf, facts ?? {}), entitiesOf, facts ?? {});
 }
 
 /** Record fields of `entityId` whose type is `record`, with the role each one points at. */
@@ -717,6 +717,103 @@ function openingReader(design: D2BffDesign, queryId: string): string | undefined
     .filter(row => row.endpoint === queryId)
     .map(row => design.bindings.organisms.find(item => item.reads === row.state)?.organism)
     .find((item): item is string => Boolean(item));
+}
+
+const DISPLAY_NOTE = (name: string): string => `${name}: each item also brings this field, which is how a person recognises the record.`;
+
+/** Named list item types under `rows`, including a list nested in a named type. `…Option` stays out. */
+function namedListItems(rows: readonly D2BffLeaf[], types: readonly D2BffType[], seen: ReadonlySet<string> = new Set()): string[] {
+  const out: string[] = [];
+  for (const leaf of rows) {
+    const ref = parseD2BffType(leaf.type);
+    if (ref?.base !== 'ref' || seen.has(ref.ref)) continue;
+    if (ref.list) {
+      if (!ref.ref.endsWith('Option')) out.push(ref.ref);
+      continue;
+    }
+    const type = types.find(item => item.name === ref.ref);
+    if (type) out.push(...namedListItems(type.fields, types, new Set([...seen, ref.ref])));
+  }
+  return out;
+}
+
+/** Non-list named types under `typeName`, with the field path that mounts each one. */
+function mountedTypes(typeName: string, types: readonly D2BffType[], mount: string, seen: ReadonlySet<string> = new Set()): Array<{ typeName: string; mount: string }> {
+  if (seen.has(typeName)) return [];
+  const type = types.find(item => item.name === typeName);
+  if (!type) return [];
+  const out = [{ typeName, mount }];
+  for (const leaf of type.fields) {
+    const ref = parseD2BffType(leaf.type);
+    if (ref?.base !== 'ref' || ref.list) continue;
+    out.push(...mountedTypes(ref.ref, types, mount ? `${mount}.${leaf.name}` : leaf.name, new Set([...seen, typeName])));
+  }
+  return out;
+}
+
+function itemLeaves(typeName: string, types: readonly D2BffType[]): D2BffLeaf[] {
+  return mountedTypes(typeName, types, '').flatMap(slot => types.find(item => item.name === slot.typeName)?.fields ?? []);
+}
+
+/**
+ * A named list in a query output whose item carries `E.id`, and whose other fields of `E` are identity or derived,
+ * also brings `E`'s display field (the name and type it has in the ontology, origin `field`). An external entity,
+ * a missing, derived or record display field, a field some page actor cannot see, and a `…Option` type stay out.
+ * A path already split across nested types lands in the nested type that owns that prefix. A second pass adds nothing.
+ */
+function addD2ListDisplayFields(design: D2BffDesign, entitiesOf: Record<string, Ns5OntologyAnyEntity>, facts: D2BffNormalizeFacts): D2BffDesign {
+  const actors = facts.actors;
+  const grants = facts.grants;
+  if (!actors || !grants) return design;
+  const types = design.types.map(type => ({ ...type, fields: type.fields.slice() }));
+  let changed = false;
+  const endpoints = design.endpoints.map(endpoint => {
+    if (endpoint.kind !== 'qry') return endpoint;
+    const notes: string[] = [];
+    for (const typeName of namedListItems(endpoint.output, types)) {
+      const leaves = itemLeaves(typeName, types);
+      const entities: string[] = [];
+      for (const leaf of leaves) {
+        if (leaf.origin?.kind !== 'field') continue;
+        for (const path of leaf.origin.paths) {
+          if (path.split('.').length === 2 && path.endsWith('.id') && !entities.includes(entityOf(path))) entities.push(entityOf(path));
+        }
+      }
+      for (const entity of entities) {
+        const own = leaves.flatMap(leaf => {
+          if (leaf.origin?.kind !== 'field') return [];
+          return leaf.origin.paths.filter(path => entityOf(path) === entity).map(path => ({ path, derived: leaf.derived === true }));
+        });
+        if (own.some(row => !isIdentity(row.path) && !row.derived && fieldAt(entitiesOf[entity], row.path)?.derived !== true)) continue;
+        const view = entitiesOf[entity] as { displayField?: string; kind?: string } | undefined;
+        const display = view?.displayField ?? '';
+        if (!view || view.kind === 'external' || !display) continue;
+        const displayPath = `${entity}.${display}`;
+        const field = fieldAt(entitiesOf[entity], displayPath) as (SliceField & { to?: string | string[] }) | undefined;
+        if (!field || field.derived === true || field.type === 'record' || field.to) continue;
+        const typed = d2OntologyLeafType(entitiesOf[entity], displayPath);
+        if (!typed) continue;
+        if (!actors.every(actor => granted(displayPath, [actor], grants))) continue;
+        if (leaves.some(leaf => leaf.origin?.kind === 'field' && leaf.origin.paths.includes(displayPath))) continue;
+        const slots = mountedTypes(typeName, types, '').filter(slot => !slot.mount || display === slot.mount || display.startsWith(`${slot.mount}.`));
+        const slot = slots.sort((a, b) => b.mount.length - a.mount.length)[0];
+        if (!slot) continue;
+        const name = slot.mount ? display.slice(slot.mount.length + 1) : display;
+        if (!name || name === slot.mount) continue;
+        const target = types.find(item => item.name === slot.typeName);
+        if (!target || target.fields.some(leaf => leaf.name === name)) continue;
+        const added: D2BffLeaf = { name, type: renderD2BffType(typed), origin: { kind: 'field', paths: [displayPath] } };
+        if (l4OutputFieldOptional(entitiesOf, [displayPath])) added.optional = true;
+        target.fields.push(added);
+        changed = true;
+        if (!notes.includes(DISPLAY_NOTE(name))) notes.push(DISPLAY_NOTE(name));
+      }
+    }
+    if (!notes.length) return endpoint;
+    return { ...endpoint, jsdoc: { ...endpoint.jsdoc, output: appendInputNotes(endpoint.jsdoc.output, notes) } };
+  });
+  if (!changed) return design;
+  return { ...design, types, endpoints };
 }
 
 /**
