@@ -32,6 +32,7 @@ Types and origins:
 - Every value leaf names its origin: field with the one Entity.path it carries; aggregate with every Entity.path the
   value is computed from; context for a value that comes from the URL or a selection and fills no stored field.
 - A leaf that names another type carries origin: null. A value leaf never carries null.
+- The caller comes in the execBFF context (the signed-in person, their organization and their login): an input never asks for them, in a query, a create or an update. A person that the caller chooses (an assignee, a responsible, someone picked from a list) is still an input.
 - A cmd input leaf that fills a stored field uses field with that field's Entity.path, never context.
 - coverage lists every Entity.path the organisms read, with derived marking a field the server computes. Each one is
   the origin of some output leaf, or is inside an aggregate; a derived field is no exception.
