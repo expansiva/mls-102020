@@ -32,6 +32,12 @@ import {
     loadedWeights, nameMismatch, sizeMultiple, sizePx, sizeValue, stepLineHeight, stepMultiple, trimNumber, unitValue, weightNumber,
     familyCss, firstFamily, fontFallback, pickerPreviewUrl, weightsToLoad,
 } from '/_102020_/l2/aura/plugins/helpers/dsTypeScale.js';
+import {
+    BREAKPOINT_RULER_PX, RADIUS_INTENSITY_MAX, RADIUS_INTENSITY_STEP, RADIUS_KEYS, RADIUS_PRESETS, SHADOW_KEYS, SHADOW_PRESETS,
+    SPACE_PRESETS, SPACE_UNIT_MAX_PX, SPACE_UNIT_MIN_PX, SPACE_UNIT_STEP_PX, breakpointPercent, clampSpaceUnitPx, isBreakpointToken,
+    isSpaceToken, isTransitionToken, radiusAtIntensity, radiusIntensity, radiusPresetOf, radiusValue, shadowCss, shadowPresetOf,
+    spaceMultiple, spaceNameMismatch, spacePx, spaceValue, stepSpace, stepTransition, transitionSeconds, transitionValue,
+} from '/_102020_/l2/aura/plugins/helpers/dsGlobalPresets.js';
 import { createHighlighter, elementsUsingTokens, isMoleculeTag, moleculeHost, moleculeTokenUses, tokensForElement } from '/_102020_/l2/aura/plugins/helpers/dsTokenInspect.js';
 import {
     BORDER_STYLES, ML_GROUP_ORDER, classifyMlToken, colorMapToRows, isComponentToken, literalFallback, loadMoleculeTokenCatalog, mlTokenGroup,
@@ -153,6 +159,31 @@ const message_en = {
     tabHits: '{n} result(s) in this tab',
     scopeShortOn: 'Live preview · tokens shared by the whole project',
     scopeShortOff: 'Not active in the app · tokens shared by the whole project',
+    globalViewHint: 'Visual: spacing, radius, shadow, transition and breakpoints with a preview. List: every token as name and value.',
+    globalSpace: 'Spacing',
+    globalSpaceHint: 'Changes every spacing together. 1 unit = {px}px.',
+    globalSpaceOwn: 'space-base-unit has its own value ({v}): edit it in the List.',
+    spacePreset_compact: 'Compact',
+    spacePreset_comfortable: 'Comfortable',
+    spacePreset_airy: 'Airy',
+    globalRadius: 'Radius',
+    radiusIntensity: 'Intensity',
+    radiusHint: 'Scales small, medium and large keeping their proportion. radius-pill stays fixed.',
+    radiusPreset_square: 'Square',
+    radiusPreset_soft: 'Soft',
+    radiusPreset_rounded: 'Rounded',
+    radiusPreset_round: 'Very round',
+    radiusFixed: 'fixed',
+    globalShadow: 'Shadow',
+    shadowPreset_flat: 'Flat',
+    shadowPreset_subtle: 'Subtle',
+    shadowPreset_strong: 'Strong',
+    shadowLight: 'light',
+    shadowDark: 'dark',
+    globalTransition: 'Transition',
+    transitionPlay: 'Play at this speed',
+    globalBreakpoints: 'Breakpoints',
+    globalBreakpointsHint: 'Screen width where the layout changes.',
     typoViewHint: 'Visual: each token with a sample at its real size. List: every token as name and value.',
     typoFamily: 'Family',
     typoGeneral: 'General size',
@@ -384,6 +415,31 @@ const messages: Record<string, MessageType> = {
         tabHits: '{n} resultado(s) nesta aba',
         scopeShortOn: 'Prévia ao vivo · tokens compartilhados por todo o projeto',
         scopeShortOff: 'Não está ativo no app · tokens compartilhados por todo o projeto',
+        globalViewHint: 'Visual: espaçamento, raio, sombra, transição e breakpoints com prévia. Lista: cada token como nome e valor.',
+        globalSpace: 'Espaçamento',
+        globalSpaceHint: 'Muda todos os espaços juntos. 1 unidade = {px}px.',
+        globalSpaceOwn: 'space-base-unit tem um valor próprio ({v}): edite na Lista.',
+        spacePreset_compact: 'Compacto',
+        spacePreset_comfortable: 'Confortável',
+        spacePreset_airy: 'Arejado',
+        globalRadius: 'Raio',
+        radiusIntensity: 'Intensidade',
+        radiusHint: 'Multiplica small, medium e large mantendo a proporção. radius-pill fica fixo.',
+        radiusPreset_square: 'Reto',
+        radiusPreset_soft: 'Suave',
+        radiusPreset_rounded: 'Arredondado',
+        radiusPreset_round: 'Bem redondo',
+        radiusFixed: 'fixo',
+        globalShadow: 'Sombra',
+        shadowPreset_flat: 'Plano',
+        shadowPreset_subtle: 'Sutil',
+        shadowPreset_strong: 'Marcado',
+        shadowLight: 'claro',
+        shadowDark: 'escuro',
+        globalTransition: 'Transição',
+        transitionPlay: 'Tocar nesta velocidade',
+        globalBreakpoints: 'Breakpoints',
+        globalBreakpointsHint: 'Largura da tela em que o layout muda.',
         typoViewHint: 'Visual: cada token com uma amostra no tamanho real. Lista: cada token como nome e valor.',
         typoFamily: 'Família',
         typoGeneral: 'Tamanho geral',
@@ -612,6 +668,31 @@ const messages: Record<string, MessageType> = {
         tabHits: '{n} resultado(s) en esta pestaña',
         scopeShortOn: 'Vista previa en vivo · tokens compartidos por todo el proyecto',
         scopeShortOff: 'No está activo en la app · tokens compartidos por todo el proyecto',
+        globalViewHint: 'Visual: espaciado, radio, sombra, transición y breakpoints con vista previa. Lista: cada token como nombre y valor.',
+        globalSpace: 'Espaciado',
+        globalSpaceHint: 'Cambia todos los espacios juntos. 1 unidad = {px}px.',
+        globalSpaceOwn: 'space-base-unit tiene un valor propio ({v}): edítelo en la Lista.',
+        spacePreset_compact: 'Compacto',
+        spacePreset_comfortable: 'Cómodo',
+        spacePreset_airy: 'Aireado',
+        globalRadius: 'Radio',
+        radiusIntensity: 'Intensidad',
+        radiusHint: 'Multiplica small, medium y large manteniendo la proporción. radius-pill queda fijo.',
+        radiusPreset_square: 'Recto',
+        radiusPreset_soft: 'Suave',
+        radiusPreset_rounded: 'Redondeado',
+        radiusPreset_round: 'Muy redondo',
+        radiusFixed: 'fijo',
+        globalShadow: 'Sombra',
+        shadowPreset_flat: 'Plano',
+        shadowPreset_subtle: 'Sutil',
+        shadowPreset_strong: 'Marcado',
+        shadowLight: 'claro',
+        shadowDark: 'oscuro',
+        globalTransition: 'Transición',
+        transitionPlay: 'Reproducir a esta velocidad',
+        globalBreakpoints: 'Breakpoints',
+        globalBreakpointsHint: 'Ancho de pantalla en el que cambia el layout.',
         typoViewHint: 'Visual: cada token con una muestra en su tamaño real. Lista: cada token como nombre y valor.',
         typoFamily: 'Familia',
         typoGeneral: 'Tamaño general',
@@ -832,6 +913,16 @@ function writeTypoView(view: TypoView): void {
     try { localStorage.setItem(TYPO_VIEW_KEY, view); } catch { /* storage blocked — the choice lasts this session only */ }
 }
 
+const GLOBAL_VIEW_KEY = 'aura-ds-editor-global-view';
+
+function readGlobalView(): TypoView {
+    try { return localStorage.getItem(GLOBAL_VIEW_KEY) === 'list' ? 'list' : 'visual'; } catch { return 'visual'; }
+}
+
+function writeGlobalView(view: TypoView): void {
+    try { localStorage.setItem(GLOBAL_VIEW_KEY, view); } catch { /* storage blocked — the choice lasts this session only */ }
+}
+
 let _draftCache: IDsDraftCache | null = null;
 let _draftStamp = 0;
 
@@ -894,6 +985,7 @@ export class PluginSelectDesignSystem extends StateLitElement {
     // Colors view: one row per role (states inside) or the flat list of every token. Per-viewer preference.
     @state() private _colorView: ColorView = readColorView();
     @state() private _typoView: TypoView = readTypoView();
+    @state() private _globalView: TypoView = readGlobalView();
     // The editor's tabs: the one picked (remembered) and the query the pick was made under — a search only jumps to the
     // first tab with results while the user has not picked a tab for that same query.
     @state() private _editorTab: EditorTab = readEditorTab();
@@ -3373,14 +3465,7 @@ export class PluginSelectDesignSystem extends StateLitElement {
         // A search filters rows: the List view shows the matches, so the visual view steps aside while filtering.
         const visual = this._typoView === 'visual' && !this._filtering;
         return this._tabBody(html`
-            ${this._filtering ? nothing : html`
-            <div class="self-start flex rounded-md border border-gray-200 dark:border-gray-700 overflow-hidden text-[11px] font-semibold" title=${this.msg.typoViewHint}>
-                ${(['visual', 'list'] as const).map(v => html`
-                    <button class="px-2.5 py-1 cursor-pointer transition-colors ${this._typoView === v
-                        ? 'bg-indigo-500 dark:bg-indigo-600 text-white'
-                        : 'bg-white dark:bg-gray-900 text-gray-500 dark:text-gray-400 hover:text-indigo-500'}"
-                        @click=${() => { this._typoView = v; writeTypoView(v); }}>${v === 'visual' ? this.msg.viewVisual : this.msg.viewFlat}</button>`)}
-            </div>`}
+            ${this._filtering ? nothing : this._viewToggle(this._typoView, this.msg.typoViewHint, v => { this._typoView = v; writeTypoView(v); })}
             ${visual ? this._renderTypoVisual() : this._renderValueRows(this._typo, 'typography', rows => { this._typo = rows; })}
             ${this._filtering ? nothing : html`
             <div class="border-t border-gray-100 dark:border-gray-800/70 pt-3 flex flex-col gap-2">
@@ -3398,12 +3483,238 @@ export class PluginSelectDesignSystem extends StateLitElement {
         `);
     }
 
-    // global: plain token | value rows
+    // global: plain token | value rows, or the visual view (spacing, radius, shadow, transition, breakpoints)
     private _renderGlobalSection() {
         const hits = this._countVisible(this._global);
+        // A search filters rows: the List view shows the matches, so the visual view steps aside while filtering.
+        const visual = this._globalView === 'visual' && !this._filtering;
         return this._tabBody(html`
-            ${this._renderValueRows(this._global, 'global', rows => { this._global = rows; })}
+            ${this._filtering ? nothing : this._viewToggle(this._globalView, this.msg.globalViewHint, v => { this._globalView = v; writeGlobalView(v); })}
+            ${visual ? this._renderGlobalVisual() : this._renderValueRows(this._global, 'global', rows => { this._global = rows; })}
             ${this._filtering && !hits ? this._renderNoMatch() : nothing}`);
+    }
+
+    private _viewToggle(view: TypoView, hint: string, pick: (v: TypoView) => void) {
+        return html`
+            <div class="self-start flex rounded-md border border-gray-200 dark:border-gray-700 overflow-hidden text-[11px] font-semibold" title=${hint}>
+                ${(['visual', 'list'] as const).map(v => html`
+                    <button class="px-2.5 py-1 cursor-pointer transition-colors ${view === v
+                        ? 'bg-indigo-500 dark:bg-indigo-600 text-white'
+                        : 'bg-white dark:bg-gray-900 text-gray-500 dark:text-gray-400 hover:text-indigo-500'}"
+                        @click=${() => pick(v)}>${v === 'visual' ? this.msg.viewVisual : this.msg.viewFlat}</button>`)}
+            </div>`;
+    }
+
+    // ── global, visual view ─────────────────────────────────────────────
+    private _globalRow(name: string): IValueRow | undefined {
+        return this._global.find(r => r.name.trim() === name);
+    }
+
+    private _setGlobal(row: IValueRow, value: string): void {
+        row.value = value;
+        this._touch();
+        this.requestUpdate();
+    }
+
+    /** Writes several Global tokens at once (a preset); missing tokens are skipped. */
+    private _setGlobals(values: Record<string, string>): void {
+        let any = false;
+        for (const [name, value] of Object.entries(values)) {
+            const row = this._globalRow(name);
+            if (row && row.value !== value) { row.value = value; any = true; }
+        }
+        if (!any) return;
+        this._touch();
+        this.requestUpdate();
+    }
+
+    private _globalGrid(row: IValueRow, cells: unknown, cols = 'grid-cols-[88px_minmax(0,1fr)_64px]') {
+        const name = row.name.trim();
+        return html`
+            <div class="grid ${cols} gap-1.5 items-center border-l-2 pl-1 py-0.5 ${this._changeBar('global', name)}"
+                @mouseenter=${() => this._hoverTokens([name])} @mouseleave=${() => this._unhoverTokens()}>${cells}</div>`;
+    }
+
+    private _presetButtons(items: readonly { key: string }[], active: string | null, label: (key: string) => string, apply: (key: string) => void) {
+        return html`
+            <div class="flex flex-wrap items-center gap-1">
+                ${items.map(p => html`
+                    <button class="text-[10px] px-1.5 py-0.5 rounded border cursor-pointer ${active === p.key
+                        ? 'border-indigo-400 text-indigo-600 dark:text-indigo-300'
+                        : 'border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:text-indigo-500'}"
+                        @click=${() => apply(p.key)}>${label(p.key)}</button>`)}
+            </div>`;
+    }
+
+    private _globalInput(row: IValueRow) {
+        return html`
+            <input class="min-w-0 w-full text-[11px]! font-mono text-gray-600 dark:text-gray-300 rounded-md px-1.5 py-1 border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 focus:outline-none focus:border-indigo-400"
+                .value=${row.value} @change=${(e: Event) => this._setGlobal(row, (e.target as HTMLInputElement).value.trim())} />`;
+    }
+
+    /** A color of the DS the preview can paint in a mode; the fallback when it is a Less reference or missing. */
+    private _paintColor(name: string, mode: ContrastMode, fallback: string): string {
+        const row = this._colorRow(name);
+        const v = row ? modeValue(row, mode).trim() : '';
+        return /^(#|rgb|hsl)/iu.test(v) ? v : fallback;
+    }
+
+    private _playTransition(e: Event, seconds: number): void {
+        const dot = (e.currentTarget as HTMLElement).closest('[data-ds-transition]')?.querySelector<HTMLElement>('[data-ds-transition-dot]');
+        if (!dot) return;
+        dot.style.transition = 'none';
+        dot.style.left = '0';
+        void dot.offsetWidth;
+        dot.style.transition = `left ${seconds}s ease`;
+        dot.style.left = 'calc(100% - 12px)';
+    }
+
+    private _renderGlobalVisual() {
+        const rows = this._global.filter(r => r.name.trim());
+        const unitRow = this._globalRow('space-base-unit');
+        const unit = unitRow ? lengthPx(unitRow.value) : null;
+        const spaces = rows.filter(r => isSpaceToken(r.name));
+        const radii = RADIUS_KEYS.map(k => this._globalRow(k)).filter((r): r is IValueRow => !!r);
+        const pill = this._globalRow('radius-pill');
+        const shadows = SHADOW_KEYS.map(k => this._globalRow(k)).filter((r): r is IValueRow => !!r);
+        const transitions = rows.filter(r => isTransitionToken(r.name));
+        const breakpoints = rows.filter(r => isBreakpointToken(r.name));
+        const shown = new Set<IValueRow>([...spaces, ...radii, ...shadows, ...transitions, ...breakpoints,
+            ...(unitRow ? [unitRow] : []), ...(pill ? [pill] : [])]);
+        const others = rows.filter(r => !shown.has(r)).length;
+        const valuesOf = (list: IValueRow[]) => Object.fromEntries(list.map(r => [r.name.trim(), r.value]));
+        const intensity = radiusIntensity(this._globalRow('radius-medium')?.value ?? '');
+
+        return html`
+            ${unitRow || spaces.length ? html`
+            <div class="flex flex-col gap-1">
+                ${this._typoLabel(this.msg.globalSpace)}
+                ${unitRow ? (unit === null
+                    ? html`<span class="text-[10px] text-amber-600 dark:text-amber-400">${this.msg.globalSpaceOwn.replace('{v}', unitRow.value)}</span>`
+                    : html`
+                <div class="flex flex-col gap-1.5 rounded-md border border-gray-200 dark:border-gray-800 px-2 py-1.5 border-l-2 ${this._changeBar('global', 'space-base-unit')}">
+                    <div class="flex items-center gap-2">
+                        <input type="range" class="flex-1 accent-indigo-500 cursor-pointer" min=${SPACE_UNIT_MIN_PX} max=${SPACE_UNIT_MAX_PX} step=${SPACE_UNIT_STEP_PX}
+                            .value=${String(clampSpaceUnitPx(unit))}
+                            @input=${(e: Event) => this._setGlobal(unitRow, unitValue(clampSpaceUnitPx(Number((e.target as HTMLInputElement).value))))} />
+                        <span class="text-[10px] font-mono text-indigo-600 dark:text-indigo-300 whitespace-nowrap">${trimNumber(unit)}px · ${unitRow.value}</span>
+                    </div>
+                    ${this._presetButtons(SPACE_PRESETS, SPACE_PRESETS.find(p => Math.abs(unit - p.px) < 0.01)?.key ?? null,
+                        k => this.msg[`spacePreset_${k}` as keyof MessageType] as string,
+                        k => this._setGlobal(unitRow, unitValue(SPACE_PRESETS.find(p => p.key === k)!.px)))}
+                    <span class="text-[10px] text-gray-400 dark:text-gray-500">${this.msg.globalSpaceHint.replace('{px}', trimNumber(unit))}</span>
+                </div>`) : nothing}
+                ${spaces.map(r => {
+                    const n = spaceMultiple(r.value);
+                    const px = spacePx(r.value, unit);
+                    const off = spaceNameMismatch(r.name, px);
+                    return this._globalGrid(r, html`
+                        ${this._typoName(r, '', html`
+                            <span class="text-[10px] font-mono ${off ? 'text-amber-600 dark:text-amber-400' : 'text-gray-400 dark:text-gray-500'}"
+                                title=${off ? this.msg.typoNameMismatchHint : ''}>${px === null ? '—' : `${trimNumber(px)}px`}${off ? ` ${this.msg.typoNameMismatch}` : ''}</span>`)}
+                        <span class="h-2.5 rounded-sm bg-indigo-400/70 dark:bg-indigo-500/60" style=${`width:${Math.min(px ?? 0, 160)}px;max-width:100%`}></span>
+                        ${n === null ? this._typoOwn(r.value) : this._typoStepper(`× ${trimNumber(n)}`, d => this._setGlobal(r, spaceValue(stepSpace(n, d))))}
+                    `);
+                })}
+            </div>` : nothing}
+
+            ${radii.length ? html`
+            <div class="flex flex-col gap-1">
+                ${this._typoLabel(this.msg.globalRadius)}
+                <div class="flex flex-col gap-1.5 rounded-md border border-gray-200 dark:border-gray-800 px-2 py-1.5">
+                    ${this._presetButtons(RADIUS_PRESETS, radiusPresetOf(valuesOf(radii)),
+                        k => this.msg[`radiusPreset_${k}` as keyof MessageType] as string,
+                        k => this._setGlobals(Object.fromEntries(Object.entries(RADIUS_PRESETS.find(p => p.key === k)!.px).map(([n, px]) => [n, radiusValue(px)]))))}
+                    ${intensity === null ? nothing : html`
+                    <div class="flex items-center gap-2">
+                        <span class="text-[10px] text-gray-400 dark:text-gray-500 w-16 shrink-0">${this.msg.radiusIntensity}</span>
+                        <input type="range" class="flex-1 accent-indigo-500 cursor-pointer" min="0" max=${RADIUS_INTENSITY_MAX} step=${RADIUS_INTENSITY_STEP}
+                            .value=${String(intensity)}
+                            @input=${(e: Event) => this._setGlobals(radiusAtIntensity(Number((e.target as HTMLInputElement).value)))} />
+                        <span class="text-[10px] font-mono text-indigo-600 dark:text-indigo-300 whitespace-nowrap">${trimNumber(intensity)}×</span>
+                    </div>`}
+                    <span class="text-[10px] text-gray-400 dark:text-gray-500">${this.msg.radiusHint}</span>
+                </div>
+                ${radii.map(r => {
+                    const px = lengthPx(r.value);
+                    return this._globalGrid(r, html`
+                        ${this._typoName(r, '', html`<span class="text-[10px] font-mono text-gray-400 dark:text-gray-500">${r.value}</span>`)}
+                        <span class="w-12 h-6 border-2 border-indigo-400 bg-indigo-100/60 dark:bg-indigo-900/40" style=${`border-radius:${shadowCss(r.value)}`}></span>
+                        ${px === null ? this._typoOwn(r.value) : this._typoStepper(trimNumber(px), d => this._setGlobal(r, radiusValue(px + d)))}
+                    `);
+                })}
+                ${pill ? this._globalGrid(pill, html`
+                    ${this._typoName(pill, '', html`<span class="text-[10px] font-mono text-gray-400 dark:text-gray-500">${pill.value}</span>`)}
+                    <span class="w-12 h-6 border-2 border-indigo-400 bg-indigo-100/60 dark:bg-indigo-900/40" style=${`border-radius:${shadowCss(pill.value)}`}></span>
+                    <span class="text-center text-[10px] text-gray-400 dark:text-gray-500">${this.msg.radiusFixed}</span>
+                `) : nothing}
+            </div>` : nothing}
+
+            ${shadows.length ? html`
+            <div class="flex flex-col gap-1">
+                ${this._typoLabel(this.msg.globalShadow)}
+                <div class="rounded-md border border-gray-200 dark:border-gray-800 px-2 py-1.5">
+                    ${this._presetButtons(SHADOW_PRESETS, shadowPresetOf(valuesOf(shadows)),
+                        k => this.msg[`shadowPreset_${k}` as keyof MessageType] as string,
+                        k => this._setGlobals({ ...SHADOW_PRESETS.find(p => p.key === k)!.value }))}
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    ${(['light', 'dark'] as const).map(mode => {
+                        const page = this._paintColor('page-bg', mode, mode === 'light' ? '#eef1f5' : '#0b1120');
+                        const surface = this._paintColor('surface-bg', mode, mode === 'light' ? '#ffffff' : '#111827');
+                        const text = this._paintColor('text-default', mode, mode === 'light' ? '#0f172a' : '#f8fafc');
+                        return html`
+                        <div class="rounded-md p-2.5 flex flex-col gap-2" style=${`background:${page}`}>
+                            <span class="text-[9px]" style=${`color:${text};opacity:.6`}>${mode === 'light' ? this.msg.shadowLight : this.msg.shadowDark}</span>
+                            ${shadows.map(r => html`
+                                <span class="rounded-md px-2 py-1.5 text-[10px] font-mono"
+                                    style=${`background:${surface};color:${text};box-shadow:${shadowCss(r.value)}`}>${r.name.trim().replace('shadow-', '')}</span>`)}
+                        </div>`;
+                    })}
+                </div>
+                ${shadows.map(r => this._globalGrid(r, html`
+                    ${this._typoName(r, '')}
+                    ${this._globalInput(r)}`, 'grid-cols-[88px_minmax(0,1fr)]'))}
+            </div>` : nothing}
+
+            ${transitions.length ? html`
+            <div class="flex flex-col gap-1">
+                ${this._typoLabel(this.msg.globalTransition)}
+                ${transitions.map(r => {
+                    const sec = transitionSeconds(r.value);
+                    return html`<div data-ds-transition>${this._globalGrid(r, html`
+                        ${this._typoName(r, 'transition-', html`<span class="text-[10px] font-mono text-gray-400 dark:text-gray-500">${r.value}</span>`)}
+                        <span class="flex items-center gap-1.5">
+                            <button class="shrink-0 text-[10px] w-5 h-5 rounded border border-gray-200 dark:border-gray-700 text-gray-500 hover:text-indigo-500 cursor-pointer"
+                                title=${this.msg.transitionPlay} ?disabled=${sec === null} @click=${(e: Event) => sec !== null && this._playTransition(e, sec)}>▶</button>
+                            <span class="relative flex-1 h-3 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
+                                <i data-ds-transition-dot class="absolute top-0 bottom-0 w-3 rounded-full bg-indigo-400" style="left:0"></i>
+                            </span>
+                        </span>
+                        ${sec === null ? this._typoOwn(r.value) : this._typoStepper(`${trimNumber(sec)}s`, d => this._setGlobal(r, transitionValue(stepTransition(sec, d))))}
+                    `)}</div>`;
+                })}
+            </div>` : nothing}
+
+            ${breakpoints.length ? html`
+            <div class="flex flex-col gap-1">
+                ${this._typoLabel(this.msg.globalBreakpoints)}
+                <div class="relative h-8 rounded-md bg-gray-100 dark:bg-gray-800/60" title=${`0 – ${BREAKPOINT_RULER_PX}px`}>
+                    ${breakpoints.map(r => {
+                        const at = breakpointPercent(r.value);
+                        return at === null ? nothing : html`
+                        <i class="absolute top-0 bottom-3 border-l-2 border-indigo-400" style=${`left:${at}%`}></i>
+                        <b class="absolute bottom-0 -translate-x-1/2 text-[9px] font-mono font-normal text-gray-500 dark:text-gray-400" style=${`left:${at}%`}>${lengthPx(r.value)}</b>`;
+                    })}
+                </div>
+                ${breakpoints.map(r => this._globalGrid(r, html`
+                    ${this._typoName(r, 'breakpoint-')}
+                    ${this._globalInput(r)}`, 'grid-cols-[88px_minmax(0,1fr)]'))}
+                <span class="text-[10px] text-gray-400 dark:text-gray-500">${this.msg.globalBreakpointsHint}</span>
+            </div>` : nothing}
+
+            ${others ? html`<span class="text-[10px] text-gray-400 dark:text-gray-500 italic">${this.msg.typoOthers.replace('{n}', String(others))}</span>` : nothing}
+        `;
     }
 
     private _renderValueRows(rows: IValueRow[], section: 'typography' | 'global', commit: (rows: IValueRow[]) => void) {
