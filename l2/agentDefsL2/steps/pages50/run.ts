@@ -3,6 +3,7 @@
 import { readJson, readSourceText, writeJson, writeSourceText, type Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 import { grantShowsPath } from '/_102020_/l2/helpers/defsInput/grantDisclosure.js';
+import { formChoicesFor } from '/_102020_/l2/agentDefsL2/helpers/formChoices.js';
 import { opensRecordPagesFor, type D2RecordOpenFacts } from '/_102020_/l2/agentDefsL2/helpers/recordOpens.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
 import { d2NormalizeWriteKey, d2WriteKey, type D2Write } from '/_102020_/l2/helpers/defsInput/writeKey.js';
@@ -103,9 +104,13 @@ export function d2PagesPromptPage(context: D2PagesContext): Record<string, unkno
     ancestors: page.ancestors, organisms: menuOrigins(page), reads: page.reads, writes: writesForPrompt(page.writes), writeKeys: d2PageWriteKeys(page),
     journeys: Object.fromEntries(page.journeyRefs.map(id => [id, artifacts.journeys[id]])),
     userLanguage: text(record(artifacts.menu).userLanguage) || 'en' };
-  if (!context.recordOpenFacts) return body;
-  const opensRecordPages = opensRecordPagesFor(page.pageId, artifacts.menu, artifacts.needs, artifacts.access, context.recordOpenFacts);
-  return opensRecordPages.length ? { ...body, opensRecordPages } : body;
+  let result: Record<string, unknown> = body;
+  if (context.recordOpenFacts) {
+    const opensRecordPages = opensRecordPagesFor(page.pageId, artifacts.menu, artifacts.needs, artifacts.access, context.recordOpenFacts);
+    if (opensRecordPages.length) result = { ...result, opensRecordPages };
+  }
+  const formChoices = formChoicesFor(page, artifacts.entities as Record<string, Ns5OntologyAnyEntity>, (record(artifacts.access).grants as unknown[] | undefined) ?? []);
+  return formChoices.length ? { ...result, formChoices } : result;
 }
 
 function pathGrants(access: unknown): PathGrant[] {
@@ -150,6 +155,7 @@ export async function pageUnitInputHash(context: D2PagesContext): Promise<string
     : storedPage;
   const promptPage = { ...d2PagesPromptPage(context) };
   delete promptPage.opensRecordPages;
+  delete promptPage.formChoices;
   const ontology = d2PagesPromptOntology(context);
   const journeys = Object.fromEntries(page.journeyRefs.map(id => [id, artifacts.journeys[id]]));
   const entityIds = new Set(Object.keys(ontology));
@@ -372,6 +378,11 @@ export function d2RegenerationReason(context: D2PagesContext, approved: D2Approv
   const submitted = new Set(Object.values(approved.needs).flatMap(needs => Object.values(needs.organisms).flatMap(unit => unit.submits.map(submit => submit.write))));
   for (const key of pageKeys) if (!submitted.has(key)) reasons.push(`the page now writes ${key}; add its submit (or navigate) and keep the rest`);
   for (const key of submitted) if (!pageKeys.has(key)) reasons.push(`the page no longer writes ${key}; remove its submit and keep the rest`);
+  const edited = new Set(Object.values(approved.needs).flatMap(needs => Object.values(needs.organisms).flatMap(unit => unit.edits)));
+  for (const choice of formChoicesFor(context.page, context.artifacts.entities as Record<string, Ns5OntologyAnyEntity>, (record(context.artifacts.access).grants as unknown[] | undefined) ?? [])) {
+    if (edited.has(choice.path)) continue;
+    reasons.push(`the form that maintains ${choice.entity} chooses a ${choice.to} by ${choice.path}; include that path in its edits`);
+  }
   for (const issue of d2PageIssues(context, approved.definitions, approved.needs)) {
     if (issue.code === 'D2_PAGE11_WRITE_UNCOVERED' || issue.code === 'D2_PAGE11_SUBMIT_WRITE' || issue.code === 'D2_PAGE11_MOLECULE_UNKNOWN') continue;
     reasons.push(`${issue.code} at ${issue.path}: ${issue.message}`);

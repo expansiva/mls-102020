@@ -1,0 +1,171 @@
+{
+  "prompt": {
+    "pageId": "produtos",
+    "label": "produtos",
+    "actors": [
+      "estoquista"
+    ],
+    "authorityRefs": [],
+    "ancestors": [],
+    "organisms": [
+      {
+        "organismId": "organism1",
+        "sourceIndex": 0,
+        "kind": "summary",
+        "text": "Vejo o saldo atual de cada produto do estoque."
+      },
+      {
+        "organismId": "organism2",
+        "sourceIndex": 1,
+        "kind": "highlights",
+        "text": "Identifico os produtos com saldo abaixo da quantidade mínima."
+      },
+      {
+        "organismId": "organism3",
+        "sourceIndex": 2,
+        "kind": "list",
+        "text": "Localizo os produtos cadastrados no estoque."
+      },
+      {
+        "organismId": "organism4",
+        "sourceIndex": 3,
+        "kind": "detail",
+        "text": "Consulto o produto, o saldo atual e a quantidade mínima."
+      },
+      {
+        "organismId": "organism5",
+        "sourceIndex": 4,
+        "kind": "form",
+        "text": "Informo o produto e a quantidade mínima para acompanhamento do estoque."
+      },
+      {
+        "organismId": "organism6",
+        "sourceIndex": 5,
+        "kind": "actions",
+        "text": "Cadastro o produto."
+      }
+    ],
+    "reads": [
+      {
+        "entity": "MovimentacaoEstoque",
+        "family": "tdm",
+        "scope": "organization",
+        "derived": [],
+        "from": [
+          "grant:gerenciarEstoque",
+          "journey:acompanharSaldos/consultarSaldos",
+          "journey:acompanharSaldos/localizarProdutos",
+          "journey:cadastrarProduto/informarProduto",
+          "journey:registrarMovimentacaoEstoque/consultarSaldo",
+          "journey:registrarMovimentacaoEstoque/localizarProduto",
+          "journey:registrarMovimentacaoEstoque/registrarMovimentacao",
+          "journey:tratarAvisoSaldoBaixo/consultarProdutoAvisado",
+          "relationship:MovimentacaoEstoque/movimentacaoEstoqueProduto",
+          "relationship:Produto/movimentacaoEstoqueProduto"
+        ]
+      },
+      {
+        "entity": "Produto",
+        "family": "mdm",
+        "scope": "organization",
+        "derived": [
+          "details.controleEstoque.saldoAbaixoDoMinimo",
+          "details.controleEstoque.saldoAtual"
+        ],
+        "from": [
+          "grant:gerenciarEstoque",
+          "journey:acompanharSaldos/consultarSaldos",
+          "journey:acompanharSaldos/localizarProdutos",
+          "journey:cadastrarProduto/informarProduto",
+          "journey:registrarMovimentacaoEstoque/consultarSaldo",
+          "journey:registrarMovimentacaoEstoque/localizarProduto",
+          "journey:registrarMovimentacaoEstoque/registrarMovimentacao",
+          "journey:tratarAvisoSaldoBaixo/consultarProdutoAvisado",
+          "relationship:MovimentacaoEstoque/movimentacaoEstoqueProduto",
+          "relationship:Produto/movimentacaoEstoqueProduto"
+        ]
+      }
+    ],
+    "writes": [
+      {
+        "entity": "MovimentacaoEstoque",
+        "operation": "create",
+        "transitionRef": "",
+        "from": [
+          "journey:registrarMovimentacaoEstoque/registrarMovimentacao"
+        ]
+      },
+      {
+        "entity": "Produto",
+        "operation": "create",
+        "transitionRef": "",
+        "from": [
+          "journey:cadastrarProduto/informarProduto"
+        ]
+      }
+    ],
+    "writeKeys": [
+      "MovimentacaoEstoque.create",
+      "Produto.create"
+    ],
+    "journeys": {},
+    "userLanguage": "pt-BR"
+  },
+  "reason": [
+    "molecule groupviewtable--ml-data-table is no longer in the catalog; change it only in listaProdutos, saldoAtual",
+    "molecule groupviewdata--ml-vertical-record-list is no longer in the catalog; change it only in alertasSaldoBaixo, listaProdutos, saldoAtual",
+    "molecule groupviewdata--ml-card-grid is no longer in the catalog; change it only in alertasSaldoBaixo",
+    "molecule groupsearchcontent--ml-search-bar is no longer in the catalog; change it only in listaProdutos",
+    "molecule groupsearchcontent--ml-search-filters is no longer in the catalog; change it only in listaProdutos",
+    "molecule groupviewcard--ml-vertical-card is no longer in the catalog; change it only in detalheProduto",
+    "molecule groupviewcard--ml-view-card-horizontal is no longer in the catalog; change it only in detalheProduto",
+    "molecule groupviewmetric--ml-metric-card is no longer in the catalog; change it only in detalheProduto",
+    "molecule groupviewmetric--ml-metric-big-number is no longer in the catalog; change it only in detalheProduto",
+    "molecule groupentertext--ml-enter-text is no longer in the catalog; change it only in formularioProduto",
+    "molecule groupentertext--ml-floating-text-input is no longer in the catalog; change it only in formularioProduto",
+    "molecule groupenternumber--ml-number-input is no longer in the catalog; change it only in formularioProduto",
+    "molecule groupenternumber--ml-number-stepper is no longer in the catalog; change it only in formularioProduto",
+    "molecule grouptriggeraction--ml-button-standard is no longer in the catalog; change it only in acoesCadastro",
+    "molecule grouptriggeraction--ml-split-button is no longer in the catalog; change it only in acoesCadastro",
+    "molecule groupviewtable--ml-responsive-table is no longer in the catalog; change it only in listaProdutos, saldoAtual",
+    "molecule grouptriggeraction--ml-icon-button is no longer in the catalog; change it only in acoesCadastro",
+    "the page now writes MovimentacaoEstoque.create; add its submit (or navigate) and keep the rest",
+    "D2_PAGE11_TEMPLATE_MISSING at template: Selected template templates/inventoryControl/page21.md is absent.",
+    "D2_MOLECULE_ROLE_UNSELECTED at desktop: D2_MOLECULE_ROLE_UNSELECTED: saldoAtual/groupviewtable--ml-data-table",
+    "D2_MOLECULE_ROLE_UNSELECTED at desktop: D2_MOLECULE_ROLE_UNSELECTED: saldoAtual/groupviewdata--ml-vertical-record-list",
+    "D2_MOLECULE_ROLE_UNSELECTED at desktop: D2_MOLECULE_ROLE_UNSELECTED: alertasSaldoBaixo/groupviewdata--ml-card-grid",
+    "D2_MOLECULE_ROLE_UNSELECTED at desktop: D2_MOLECULE_ROLE_UNSELECTED: alertasSaldoBaixo/groupviewdata--ml-vertical-record-list",
+    "D2_MOLECULE_ROLE_UNSELECTED at desktop: D2_MOLECULE_ROLE_UNSELECTED: listaProdutos/groupsearchcontent--ml-search-bar",
+    "D2_MOLECULE_ROLE_UNSELECTED at desktop: D2_MOLECULE_ROLE_UNSELECTED: listaProdutos/groupsearchcontent--ml-search-filters",
+    "D2_MOLECULE_ROLE_UNSELECTED at desktop: D2_MOLECULE_ROLE_UNSELECTED: listaProdutos/groupviewtable--ml-data-table",
+    "D2_MOLECULE_ROLE_UNSELECTED at desktop: D2_MOLECULE_ROLE_UNSELECTED: listaProdutos/groupviewdata--ml-vertical-record-list",
+    "D2_MOLECULE_ROLE_UNSELECTED at desktop: D2_MOLECULE_ROLE_UNSELECTED: detalheProduto/groupviewcard--ml-vertical-card",
+    "D2_MOLECULE_ROLE_UNSELECTED at desktop: D2_MOLECULE_ROLE_UNSELECTED: detalheProduto/groupviewcard--ml-view-card-horizontal",
+    "D2_MOLECULE_ROLE_UNSELECTED at desktop: D2_MOLECULE_ROLE_UNSELECTED: detalheProduto/groupviewmetric--ml-metric-card",
+    "D2_MOLECULE_ROLE_UNSELECTED at desktop: D2_MOLECULE_ROLE_UNSELECTED: detalheProduto/groupviewmetric--ml-metric-big-number",
+    "D2_MOLECULE_ROLE_UNSELECTED at desktop: D2_MOLECULE_ROLE_UNSELECTED: formularioProduto/groupentertext--ml-enter-text",
+    "D2_MOLECULE_ROLE_UNSELECTED at desktop: D2_MOLECULE_ROLE_UNSELECTED: formularioProduto/groupentertext--ml-floating-text-input",
+    "D2_MOLECULE_ROLE_UNSELECTED at desktop: D2_MOLECULE_ROLE_UNSELECTED: formularioProduto/groupenternumber--ml-number-input",
+    "D2_MOLECULE_ROLE_UNSELECTED at desktop: D2_MOLECULE_ROLE_UNSELECTED: formularioProduto/groupenternumber--ml-number-stepper",
+    "D2_MOLECULE_ROLE_UNSELECTED at desktop: D2_MOLECULE_ROLE_UNSELECTED: acoesCadastro/grouptriggeraction--ml-button-standard",
+    "D2_MOLECULE_ROLE_UNSELECTED at desktop: D2_MOLECULE_ROLE_UNSELECTED: acoesCadastro/grouptriggeraction--ml-split-button",
+    "D2_MOLECULE_ROLE_UNSELECTED at mobile: D2_MOLECULE_ROLE_UNSELECTED: saldoAtual/groupviewdata--ml-vertical-record-list",
+    "D2_MOLECULE_ROLE_UNSELECTED at mobile: D2_MOLECULE_ROLE_UNSELECTED: saldoAtual/groupviewtable--ml-responsive-table",
+    "D2_MOLECULE_ROLE_UNSELECTED at mobile: D2_MOLECULE_ROLE_UNSELECTED: alertasSaldoBaixo/groupviewdata--ml-vertical-record-list",
+    "D2_MOLECULE_ROLE_UNSELECTED at mobile: D2_MOLECULE_ROLE_UNSELECTED: alertasSaldoBaixo/groupviewdata--ml-card-grid",
+    "D2_MOLECULE_ROLE_UNSELECTED at mobile: D2_MOLECULE_ROLE_UNSELECTED: listaProdutos/groupsearchcontent--ml-search-bar",
+    "D2_MOLECULE_ROLE_UNSELECTED at mobile: D2_MOLECULE_ROLE_UNSELECTED: listaProdutos/groupsearchcontent--ml-search-filters",
+    "D2_MOLECULE_ROLE_UNSELECTED at mobile: D2_MOLECULE_ROLE_UNSELECTED: listaProdutos/groupviewdata--ml-vertical-record-list",
+    "D2_MOLECULE_ROLE_UNSELECTED at mobile: D2_MOLECULE_ROLE_UNSELECTED: listaProdutos/groupviewtable--ml-responsive-table",
+    "D2_MOLECULE_ROLE_UNSELECTED at mobile: D2_MOLECULE_ROLE_UNSELECTED: detalheProduto/groupviewcard--ml-view-card-horizontal",
+    "D2_MOLECULE_ROLE_UNSELECTED at mobile: D2_MOLECULE_ROLE_UNSELECTED: detalheProduto/groupviewcard--ml-vertical-card",
+    "D2_MOLECULE_ROLE_UNSELECTED at mobile: D2_MOLECULE_ROLE_UNSELECTED: detalheProduto/groupviewmetric--ml-metric-big-number",
+    "D2_MOLECULE_ROLE_UNSELECTED at mobile: D2_MOLECULE_ROLE_UNSELECTED: detalheProduto/groupviewmetric--ml-metric-card",
+    "D2_MOLECULE_ROLE_UNSELECTED at mobile: D2_MOLECULE_ROLE_UNSELECTED: formularioProduto/groupentertext--ml-enter-text",
+    "D2_MOLECULE_ROLE_UNSELECTED at mobile: D2_MOLECULE_ROLE_UNSELECTED: formularioProduto/groupentertext--ml-floating-text-input",
+    "D2_MOLECULE_ROLE_UNSELECTED at mobile: D2_MOLECULE_ROLE_UNSELECTED: formularioProduto/groupenternumber--ml-number-input",
+    "D2_MOLECULE_ROLE_UNSELECTED at mobile: D2_MOLECULE_ROLE_UNSELECTED: formularioProduto/groupenternumber--ml-number-stepper",
+    "D2_MOLECULE_ROLE_UNSELECTED at mobile: D2_MOLECULE_ROLE_UNSELECTED: acoesCadastro/grouptriggeraction--ml-button-standard",
+    "D2_MOLECULE_ROLE_UNSELECTED at mobile: D2_MOLECULE_ROLE_UNSELECTED: acoesCadastro/grouptriggeraction--ml-icon-button"
+  ]
+}

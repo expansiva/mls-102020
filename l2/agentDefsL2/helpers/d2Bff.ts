@@ -624,14 +624,14 @@ export function normalizeD2BffDesign(raw: D2BffDesign, entitiesOf: Record<string
 }
 
 /** Record fields of `entityId` whose type is `record`, with the role each one points at. */
-function recordFkTargets(entity: Ns5OntologyAnyEntity | undefined, entityId: string): Array<{ path: string; to: string }> {
+export function recordFkTargets(entity: Ns5OntologyAnyEntity | undefined, entityId: string, keep: (field: SliceField) => boolean = () => true): Array<{ path: string; to: string }> {
   const out: Array<{ path: string; to: string }> = [];
   const walk = (fields: Record<string, SliceField & { to?: string | string[] }> | undefined, prefix: string): void => {
     for (const [id, field] of Object.entries(fields ?? {})) {
       if (id === 'id' || id === 'version') continue;
       const path = `${prefix}.${id}`;
       if (field.fields) walk(field.fields, path);
-      if (field.type !== 'record') continue;
+      if (field.type !== 'record' || !keep(field)) continue;
       const targets = Array.isArray(field.to) ? field.to : field.to ? [field.to] : [];
       for (const to of targets) if (to) out.push({ path, to });
     }
