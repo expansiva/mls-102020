@@ -232,9 +232,9 @@ export function collectP2NeedsPages(input: P2BuildNeedsInput): PoolNeedsPage[] {
       }
     }
 
-    // A form page without a journey keeps the records menu20 assigned to it.
+    // A form page keeps the records menu20 assigned to it, with or without a journey.
     // create when the entity capabilities include create or register.*; update when they include update or edit.platformFields.
-    if (hasOrganism(page, 'form') && (journeysOfPage.get(page.id) || []).length === 0) {
+    if (hasOrganism(page, 'form')) {
       for (const entityId of recordsOfPage.get(page.id) || []) {
         const capabilities = entityById.get(entityId)?.capabilities;
         if (!capabilities) continue;
