@@ -35,6 +35,7 @@ function pageOf(writes: unknown[], ancestors: Array<{ kind: string; context: str
 }
 
 const formWrite = { entity: 'Item', operation: 'create', transitionRef: '', from: ['organism:form'] };
+const formUpdate = { entity: 'Item', operation: 'update', transitionRef: '', from: ['organism:form'] };
 const full = { mode: 'fullRecord' };
 
 function contextOf(page: D2PagesContext['page'], entity: Ns5OntologyAnyEntity, grants: unknown[]): D2PagesContext {
@@ -47,9 +48,9 @@ function contextOf(page: D2PagesContext['page'], entity: Ns5OntologyAnyEntity, g
   } as D2PagesContext;
 }
 
-function approved(edits: string[]): D2ApprovedPage11 {
+function approved(edits: string[], reads: string[] = []): D2ApprovedPage11 {
   const organism = { kind: 'form', text: 'Keep the record.', intents: [] };
-  const needs = { organisms: { formItem: { reads: [], edits, selects: '', submits: [{ intentId: 'save', write: 'Item.create' }] } } };
+  const needs = { organisms: { formItem: { reads, edits, selects: '', submits: [{ intentId: 'save', write: 'Item.create' }] } } };
   const definition = { template: { category: 'bespoke', experience: 'none' }, intent: 'Keep the record.', sections: [{ id: 'main', priority: 'main' as const, purpose: 'Keep it.', organisms: ['formItem'] }], organisms: { formItem: organism }, molecules: {} };
   return { definitions: { desktop: definition, mobile: structuredClone(definition) }, needs: { desktop: needs, mobile: structuredClone(needs) } };
 }
@@ -62,6 +63,28 @@ void test('an optional relation of a record the form maintains is listed and nam
   const reason = d2RegenerationReason(data, approved([]));
   assert.ok(reason.includes('the form that maintains Item chooses a Owner by Item.ownerId; include that path in its edits'), reason.join(' | '));
   assert.deepEqual(d2PagesPromptPage(data).formChoices, choices);
+});
+
+void test('a form that also updates the record asks for the relation in the edits and in the reads', () => {
+  const page = pageOf([formWrite, formUpdate]);
+  const data = contextOf(page, itemEntity(), [grant('clerk', full)]);
+  const reason = d2RegenerationReason(data, approved([]));
+  assert.ok(reason.includes('the form that maintains Item chooses a Owner by Item.ownerId; include that path in its edits and in its reads'), reason.join(' | '));
+});
+
+void test('a relation already in the edits of an update asks only for the reads', () => {
+  const page = pageOf([formUpdate]);
+  const data = contextOf(page, itemEntity(), [grant('clerk', full)]);
+  const reason = d2RegenerationReason(data, approved(['Item.ownerId']));
+  assert.ok(reason.includes('the form that maintains Item chooses a Owner by Item.ownerId; include that path in its reads'), reason.join(' | '));
+  assert.equal(reason.some(line => line.includes('its edits and')), false);
+});
+
+void test('a relation in the edits and the reads of an update adds nothing', () => {
+  const page = pageOf([formUpdate]);
+  const data = contextOf(page, itemEntity(), [grant('clerk', full)]);
+  const reason = d2RegenerationReason(data, approved(['Item.ownerId'], ['Item.ownerId']));
+  assert.equal(reason.some(line => line.includes('chooses a')), false);
 });
 
 void test('a relation already in the approved edits adds nothing to the reason', () => {

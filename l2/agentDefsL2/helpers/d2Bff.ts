@@ -974,13 +974,22 @@ function putContacts(rows: D2BffLeaf[], entityId: string, notes: string[], repla
 }
 
 /**
- * Drops a `filledBy: system` leaf from a command input. Create/update of an entity with `link.contact` gains `contacts`,
+ * Drops a `filledBy: system` leaf from a command input. The record's own `id` and `version` stay, except on
+ * create, where the server assigns them. An `id` of another entity stays too: a list sends the chosen record.
+ * Create/update of an entity with `link.contact` gains `contacts`,
  * carrying the origin of that entity's contact group. A leaf that already carries the same origin is replaced.
  * A create that registers a person drops that person's fk and asks for the identification fields (d2_317).
  * Each entry added or replaced here appends one English line to `notes`, for the command's input jsdoc.
  */
 function commandWriteInput(rows: D2BffLeaf[], writes: string, entitiesOf: Record<string, Ns5OntologyAnyEntity>, contactInput: { on: boolean }, registration: D2ModuleRegistration | undefined, notes: string[]): D2BffLeaf[] {
-  const kept = rows.filter(leaf => !(leaf.origin?.kind === 'field' && leaf.origin.paths.some(path => systemFilledPath(entitiesOf, path))));
+  const writtenId = entityOf(writes);
+  const creating = writes.slice(writtenId.length + 1) === 'create';
+  const dropsSystemFilled = (path: string): boolean => {
+    if (!systemFilledPath(entitiesOf, path)) return false;
+    if (!isIdentity(path)) return true;
+    return creating && (path === `${writtenId}.id` || path === `${writtenId}.version`);
+  };
+  const kept = rows.filter(leaf => !(leaf.origin?.kind === 'field' && leaf.origin.paths.some(dropsSystemFilled)));
   let next = kept.length === rows.length ? rows : kept;
   const entityId = entityOf(writes);
   const op = writes.slice(entityId.length + 1);

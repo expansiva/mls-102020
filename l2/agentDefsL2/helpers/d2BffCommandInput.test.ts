@@ -2,6 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import { parseNs4ClassicDefsSource } from '/_102035_/l2/solution/helpers/ns4ClassicDefs.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -51,6 +52,55 @@ function issues(context: D2BffCheckContext, built: D2BffDesign): string[] {
 
 const entities = { Recebimento: {} as Ns5OntologyAnyEntity };
 const base = { menu: { tree: [], authorities: {} }, entities, grants: [], rules: {} };
+
+function inputNames(writes: string, input: string[], entitiesOf: Record<string, Ns5OntologyAnyEntity>): string[] {
+  return normalizeD2BffDesign(design([{ id: 'cmd', when: 'save', writes, input }]), entitiesOf).endpoints.find(item => item.id === 'cmd')!.input.map(item => item.name);
+}
+
+function roleEntity(identity: Record<string, unknown> = { filledBy: 'system' as const }): Record<string, Ns5OntologyAnyEntity> {
+  return {
+    Item: { record: { fields: {
+      id: { type: 'uuid', required: true, ...identity },
+      version: { type: 'integer', required: true, ...identity },
+      stamp: { type: 'string', filledBy: 'system' },
+      label: { type: 'string' },
+    } } } as unknown as Ns5OntologyAnyEntity,
+    Other: { record: { fields: { id: { type: 'uuid', required: true, filledBy: 'system' } } } } as unknown as Ns5OntologyAnyEntity,
+  };
+}
+
+test('an update of a role keeps id and version when the platform fills them', () => {
+  assert.deepEqual(inputNames('Item.update', ['Item.id', 'Item.version', 'Item.label', 'Item.stamp'], roleEntity()), ['id', 'version', 'label']);
+});
+
+test('a transition of a role keeps id and version when the platform fills them', () => {
+  assert.deepEqual(inputNames('Item.archive', ['Item.id', 'Item.version', 'Item.stamp'], roleEntity()), ['id', 'version']);
+});
+
+test('a create still drops the id and the version of the record it creates', () => {
+  assert.deepEqual(inputNames('Item.create', ['Item.id', 'Item.version', 'Item.label', 'Item.stamp'], roleEntity()), ['label']);
+});
+
+test('the id of another entity chosen from a list stays on the command', () => {
+  assert.deepEqual(inputNames('Item.update', ['Item.id', 'Other.id'], roleEntity()), ['id', 'other.id']);
+  assert.deepEqual(inputNames('Item.create', ['Item.id', 'Other.id', 'Item.label'], roleEntity()), ['other.id', 'label']);
+});
+
+test('a system-filled field that is not the record identity still leaves the command', () => {
+  assert.deepEqual(inputNames('Item.update', ['Item.stamp', 'Item.label'], roleEntity({ derived: true })), ['label']);
+});
+
+test('a real product update keeps the same input when its identity becomes filled by the system', () => {
+  const source = readFileSync(new URL('./fixtures/commandInput/Produto.defs.ts', import.meta.url), 'utf8');
+  const produto = parseNs4ClassicDefsSource<Ns5OntologyAnyEntity>(source);
+  const paths = ['Produto.id', 'Produto.version', 'Produto.details.identification.name', 'Produto.details.identification.subtype'];
+  const today = inputNames('Produto.update', paths, { Produto: produto });
+  const fields = (produto as { record: { fields: Record<string, Record<string, unknown>> } }).record.fields;
+  fields.id.filledBy = 'system';
+  fields.version.filledBy = 'system';
+  assert.deepEqual(inputNames('Produto.update', paths, { Produto: produto }), today);
+  assert.deepEqual(today, ['id', 'version', 'details.identification.name']);
+});
 
 test('create asks only for the edits of the organisms that submit it, on both devices', () => {
   const context: D2BffCheckContext = {

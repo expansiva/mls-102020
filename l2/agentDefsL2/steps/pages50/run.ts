@@ -382,9 +382,18 @@ export function d2RegenerationReason(context: D2PagesContext, approved: D2Approv
   for (const key of pageKeys) if (!submitted.has(key)) reasons.push(`the page now writes ${key}; add its submit (or navigate) and keep the rest`);
   for (const key of submitted) if (!pageKeys.has(key)) reasons.push(`the page no longer writes ${key}; remove its submit and keep the rest`);
   const edited = new Set(Object.values(approved.needs).flatMap(needs => Object.values(needs.organisms).flatMap(unit => unit.edits)));
+  const read = new Set(Object.values(approved.needs).flatMap(needs => Object.values(needs.organisms).flatMap(unit => unit.reads)));
+  const formUpdates = (entity: string): boolean => context.page.writes.some(raw => {
+    const row = record(raw);
+    const from = Array.isArray(row.from) ? row.from.map(text) : [];
+    return text(row.entity) === entity && text(row.operation) === 'update' && from.includes('organism:form');
+  });
   for (const choice of formChoicesFor(context.page, context.artifacts.entities as Record<string, Ns5OntologyAnyEntity>, (record(context.artifacts.access).grants as unknown[] | undefined) ?? [])) {
-    if (edited.has(choice.path)) continue;
-    reasons.push(`the form that maintains ${choice.entity} chooses a ${choice.to} by ${choice.path}; include that path in its edits`);
+    const missingEdits = !edited.has(choice.path);
+    const missingReads = formUpdates(choice.entity) && !read.has(choice.path);
+    if (!missingEdits && !missingReads) continue;
+    const where = missingEdits && missingReads ? 'its edits and in its reads' : missingReads ? 'its reads' : 'its edits';
+    reasons.push(`the form that maintains ${choice.entity} chooses a ${choice.to} by ${choice.path}; include that path in ${where}`);
   }
   for (const line of l4AddedFieldLines(context, approved)) reasons.push(line);
   for (const issue of d2PageIssues(context, approved.definitions, approved.needs)) {
