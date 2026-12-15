@@ -46,7 +46,7 @@ export class <ClassName> extends StateLitElement { … }
 - **No user-facing text.** No sentence in any string literal. Errors are codes. The page translates. Comments may describe.
 - **Null is real under strict TypeScript.** `execBff` resolves to `{ ok: boolean; data: TData | null; error: … | null }`. Read `response.data` only after `if (!response.ok || !response.data) { …error…; return; }`. A helper that returns `Output<R> | null` must be followed by `if (!output) return;` before any `output.<field>`. Never use `!` to silence null, and never `any` (except the `value` of `handleIcaStateChange`).
 - **One statement per line**, and a method body never on the line of its signature: compiler errors quote one line, and a whole method on one line cannot be repaired precisely.
-- **An optional input member** (`key?: X`) is omitted when it has no value, never sent as `null`: `...(value !== null && value !== '' ? { key: value } : {})`.
+- **An optional input member** (`key?: X`) is omitted when it has no value, never sent as `null`: `...(value !== null && value !== '' ? { key: value } : {})`. On an update command whose input type accepts `null`, send `null` only when the loaded record had a value there and the person cleared it, compared with that loaded value; a leaf the person did not touch stays omitted or keeps the loaded value, and a draft `null` by itself is never sent as `null`.
 - Type every route call through the contract: `type Input<R extends keyof <Page>Contracts> = <Page>Contracts[R]['input']` and the same for `Output`. Call `execBff<Output<R>>('<exact route string>', input, options)` with the route as a literal from the contract.
 
 ## Members

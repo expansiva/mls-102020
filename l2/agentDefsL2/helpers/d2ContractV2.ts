@@ -28,19 +28,20 @@ export function buildD2ContractFromBff(input: {
   const { design, entities } = input;
   const labels = d2JsdocLabels(input.userLanguage);
   const keys: Array<keyof D2BffJsdoc> = ['purpose', 'input', 'processing', 'output'];
+  const nullTypes = d2ContractUpdateNullTypes(design);
   const projections: D2ContractV2Projection[] = design.types.map(type => ({
     name: type.name,
     entityId: d2BffTypeRoot(type.name, design),
     requestIds: design.endpoints.filter(endpoint => endpoint.output.some(leaf => references(leaf, type.name, design))).map(endpoint => endpoint.id),
-    body: bodyLines(type.fields, entities, 1, design, type.name).join('\n'),
+    body: bodyLines(type.fields, entities, 1, design, type.name, nullTypes.only.includes(type.name)).join('\n'),
     ...(type.description ? { jsdoc: d2JsdocText(type.description) } : {}),
   }));
   const routes: D2ContractV2Route[] = design.endpoints.map(endpoint => ({
     route: `${input.module}.${input.pageId}.${endpoint.id}`,
     kind: endpoint.kind,
     ...(endpoint.writes ? { writes: endpoint.writes } : {}),
-    input: inline(endpoint.input, entities, false),
-    output: inline(endpoint.output, entities, true),
+    input: inline(endpoint.input, entities, false, clearsOptional(endpoint)),
+    output: inline(endpoint.output, entities, true, false),
     meta: { output: {}, lists: {}, params: {} },
     rules: endpoint.rules,
     access: (endpoint.kind === 'cmd' && endpoint.writes ? d2BffMarkedWriteAccess(input.access, design, endpoint.id, input.pageId) : undefined) ?? input.access,
@@ -63,6 +64,48 @@ function jsdocOf(endpoint: D2BffEndpoint, labels: readonly string[], keys: Reado
 function createsEntityOf(endpoint: D2BffEndpoint, entityId: string): boolean {
   if (endpoint.kind !== 'cmd' || !endpoint.writes) return false;
   try { const write = parseD2WriteKey(endpoint.writes); return write.entity === entityId && write.operation === 'create'; } catch { return false; }
+}
+
+/** An update command: an omitted optional stays, and null clears it. Create, transition and query keep absence as it is. */
+function clearsOptional(endpoint: D2BffEndpoint): boolean {
+  if (endpoint.kind !== 'cmd' || !endpoint.writes) return false;
+  try { return parseD2WriteKey(endpoint.writes).operation === 'update'; } catch { return false; }
+}
+
+function refName(leaf: D2BffLeaf): string | undefined {
+  const parsed = parseD2BffType(leaf.type);
+  return parsed?.base === 'ref' ? parsed.ref : undefined;
+}
+
+/**
+ * Named types reached only from update-command inputs take `| null` on optional leaves.
+ * A type also reached from an output or from another input stays as written (`shared`).
+ */
+export function d2ContractUpdateNullTypes(design: D2BffDesign): { only: string[]; shared: string[] } {
+  const update = new Set<string>();
+  const other = new Set<string>();
+  const queue: Array<[string, Set<string>]> = [];
+  const byName = new Map(design.types.map(type => [type.name, type]));
+  const seed = (leaf: D2BffLeaf, into: Set<string>) => {
+    const name = refName(leaf);
+    if (!name || into.has(name)) return;
+    into.add(name);
+    queue.push([name, into]);
+  };
+  for (const endpoint of design.endpoints) {
+    const into = clearsOptional(endpoint) ? update : other;
+    for (const leaf of endpoint.input) seed(leaf, into);
+    for (const leaf of endpoint.output) seed(leaf, other);
+  }
+  while (queue.length) {
+    const [name, into] = queue.pop()!;
+    const type = byName.get(name);
+    if (!type) continue;
+    for (const field of type.fields) seed(field, into);
+  }
+  const only = [...update].filter(name => !other.has(name)).sort();
+  const shared = [...update].filter(name => other.has(name)).sort();
+  return { only, shared };
 }
 
 const LABELS: Record<string, [string, string, string, string]> = {
@@ -118,18 +161,24 @@ function optionalLeaf(leaf: D2BffLeaf, ownerName?: string, design?: D2BffDesign)
   return Boolean(ownerName && design && relatedOptional(leaf, ownerName, design));
 }
 
-function bodyLines(rows: readonly D2BffLeaf[], entities: Record<string, Ns5OntologyAnyEntity>, depth: number, design: D2BffDesign, ownerName: string, tree = leafTree(rows)): string[] {
-  const indent = '  '.repeat(depth);
-  return [...tree].flatMap(([key, node]) => node.children.size
-    ? [`${indent}${key}: {`, ...bodyLines([], entities, depth + 1, design, ownerName, node.children), `${indent}};`]
-    : [`${indent}${readonly(node.leaf!, entities)}${key}${optionalLeaf(node.leaf!, ownerName, design) ? '?' : ''}: ${leafType(node.leaf!)};`]);
+/** `id` and `version` stay required identity. An optional leaf of an update input may be null, which clears it. */
+function leafText(key: string, leaf: D2BffLeaf, optional: boolean, clear: boolean): string {
+  const text = leafType(leaf);
+  return clear && optional && key !== 'id' && key !== 'version' ? `${text} | null` : text;
 }
 
-function inline(rows: readonly D2BffLeaf[], entities: Record<string, Ns5OntologyAnyEntity>, output: boolean, tree = leafTree(rows)): string {
+function bodyLines(rows: readonly D2BffLeaf[], entities: Record<string, Ns5OntologyAnyEntity>, depth: number, design: D2BffDesign, ownerName: string, clear: boolean, tree = leafTree(rows)): string[] {
+  const indent = '  '.repeat(depth);
+  return [...tree].flatMap(([key, node]) => node.children.size
+    ? [`${indent}${key}: {`, ...bodyLines([], entities, depth + 1, design, ownerName, clear, node.children), `${indent}};`]
+    : [`${indent}${readonly(node.leaf!, entities)}${key}${optionalLeaf(node.leaf!, ownerName, design) ? '?' : ''}: ${leafText(key, node.leaf!, optionalLeaf(node.leaf!, ownerName, design), clear)};`]);
+}
+
+function inline(rows: readonly D2BffLeaf[], entities: Record<string, Ns5OntologyAnyEntity>, output: boolean, clear: boolean, tree = leafTree(rows)): string {
   if (!tree.size) return '{}';
   return `{ ${[...tree].map(([key, node]) => node.children.size
-    ? `${key}: ${inline([], entities, output, node.children)}`
-    : `${output ? readonly(node.leaf!, entities) : ''}${key}${node.leaf!.optional ? '?' : ''}: ${leafType(node.leaf!)}`).join('; ')} }`;
+    ? `${key}: ${inline([], entities, output, clear, node.children)}`
+    : `${output ? readonly(node.leaf!, entities) : ''}${key}${node.leaf!.optional ? '?' : ''}: ${leafText(key, node.leaf!, Boolean(node.leaf!.optional), clear)}`).join('; ')} }`;
 }
 
 /** A value the page cannot write: a derived field, a field the system fills or an aggregate. */
