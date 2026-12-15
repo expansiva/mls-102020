@@ -8,6 +8,8 @@ import {
   displayPath,
   integrationFile,
   moduleFile,
+  moduleFolder,
+  normalizeModuleName,
   readDefsJson,
   readJson,
   workflowsFile,
@@ -432,32 +434,54 @@ async function reuseAcceptedMenu(
   menuSources: P2MenuSources,
 ): Promise<mls.msg.AgentIntent[] | null> {
   const inputHash = await p2MenuInputHash(menuSources);
-  const record = await readJson<P2MenuInputRecord>(menuInputInfo(moduleName));
-  if (!record || record.inputHash !== inputHash || !record.attempt) return null;
-  const stored = await readJson<D2LlmResponseRecord>(menuResponseInfo(moduleName, record.attempt));
-  if (!stored || stored.verdict !== 'accepted') return null;
-  const payload = unwrapP2ArtifactPayload(stored.raw);
+  const project = moduleFile(moduleName).project;
+  let pair = await readUsableMenuPair(project, moduleFolder(moduleName), inputHash);
+  let fromCurrentModule = false;
+  if (!pair && isP2CandidateRoot(moduleName)) {
+    const navigation = await readP2ModuleNavigation(moduleName);
+    if (navigation.length === 0) {
+      pair = await readUsableMenuPair(project, normalizeModuleName(moduleName), inputHash);
+      fromCurrentModule = pair != null;
+    }
+  }
+  if (!pair) return null;
+  const payload = unwrapP2ArtifactPayload(pair.stored.raw);
   const applied = await applyMenuAnswer({
     moduleName,
     menuSources,
     payload,
-    attempt: record.attempt,
+    attempt: pair.record.attempt,
     draftPath: displayPath(p2DraftFile(moduleName, 'menu20')),
-    pipelineTouch: 'on-change',
+    pipelineTouch: fromCurrentModule ? 'always' : 'on-change',
   });
   if (applied.kind !== 'accepted') {
     console.warn(`menu20 reused answer refused: ${applied.feedback}`);
     return null;
   }
+  if (fromCurrentModule) {
+    await writeJson(menuResponseInfo(moduleName, pair.record.attempt), pair.stored);
+  }
   const pipeline = await readP2Pipeline(moduleName);
   const mutationParent = findMutableParent(context, parentStep);
-  const trace = applied.unchanged
-    ? 'menu20 reused the accepted answer unchanged'
-    : `menu20 reused the accepted answer: ${applied.menuPath}`;
+  const trace = fromCurrentModule
+    ? 'menu20 reused the accepted answer of the current module'
+    : applied.unchanged
+      ? 'menu20 reused the accepted answer unchanged'
+      : `menu20 reused the accepted answer: ${applied.menuPath}`;
   return [
     doneAnchor(context, mutationParent, moduleName, applied.artifact, applied.menuPath, pipeline?.sourceMessages || []),
     updateStatus(context, mutationParent, step, hookSequential, 'completed', trace),
   ];
+}
+
+/** `{input, menu-<attempt>}` under `l4/<root>/pool/l2/responses/menu20`, or null when the pair cannot be reused. */
+async function readUsableMenuPair(project: number, root: string, inputHash: string): Promise<{ record: P2MenuInputRecord; stored: D2LlmResponseRecord } | null> {
+  const folder = `${root}/pool/l2/responses/menu20`;
+  const record = await readJson<P2MenuInputRecord>({ project, level: 4, folder, shortName: 'input', extension: '.json' });
+  if (!record || record.inputHash !== inputHash || !record.attempt) return null;
+  const stored = await readJson<D2LlmResponseRecord>(d2LlmResponseInfo(project, folder, 'menu', record.attempt, 4));
+  if (!stored || stored.verdict !== 'accepted') return null;
+  return { record, stored };
 }
 
 function menuResponseInfo(moduleName: string, attempt: string) {
