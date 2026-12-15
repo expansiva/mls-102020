@@ -4,6 +4,7 @@ import { readJson, readSourceText, writeJson, writeSourceText, type Ns5FileInfo 
 import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 import { grantShowsPath } from '/_102020_/l2/helpers/defsInput/grantDisclosure.js';
 import { formChoicesFor } from '/_102020_/l2/agentDefsL2/helpers/formChoices.js';
+import { l4AddedFieldLines, type L4AddedField } from '/_102020_/l2/agentDefsL2/helpers/l4AddedFields.js';
 import { opensRecordPagesFor, type D2RecordOpenFacts } from '/_102020_/l2/agentDefsL2/helpers/recordOpens.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
 import { d2NormalizeWriteKey, d2WriteKey, type D2Write } from '/_102020_/l2/helpers/defsInput/writeKey.js';
@@ -67,6 +68,8 @@ export interface D2PagesContext {
   prompt: string;
   /** Shared params used to hint which record page a list opens. Absent: no hint. */
   recordOpenFacts?: D2RecordOpenFacts;
+  /** Fields `l4diff.json` added. Absent or empty: the regeneration reason does not mention them. Outside the page hash. */
+  l4AddedFields?: L4AddedField[];
 }
 
 function record(value: unknown): Record<string, unknown> { return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}; }
@@ -383,6 +386,7 @@ export function d2RegenerationReason(context: D2PagesContext, approved: D2Approv
     if (edited.has(choice.path)) continue;
     reasons.push(`the form that maintains ${choice.entity} chooses a ${choice.to} by ${choice.path}; include that path in its edits`);
   }
+  for (const line of l4AddedFieldLines(context, approved)) reasons.push(line);
   for (const issue of d2PageIssues(context, approved.definitions, approved.needs)) {
     if (issue.code === 'D2_PAGE11_WRITE_UNCOVERED' || issue.code === 'D2_PAGE11_SUBMIT_WRITE' || issue.code === 'D2_PAGE11_MOLECULE_UNKNOWN') continue;
     reasons.push(`${issue.code} at ${issue.path}: ${issue.message}`);

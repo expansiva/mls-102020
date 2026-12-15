@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "2026-09-21-p4-l4diff-v1",
+  "moduleName": "manutencaoFrota",
+  "base": "manutencaoFrota/pipeline/releases/base-5646bccacae58db1/l4",
+  "candidate": "manutencaoFrota/pipeline/changes/change-1797336744406-3e4f352d-0e24-4512-a69d-227e3070eda1/revisions/review-84078761e1a9d3c6f7645226bc22ffcd/l4",
+  "revision": {
+    "changeId": "change-1797336744406-3e4f352d-0e24-4512-a69d-227e3070eda1",
+    "revisionId": "review-84078761e1a9d3c6f7645226bc22ffcd",
+    "baseId": "base-5646bccacae58db1",
+    "manifestHash": "sha256:209861e6d8bcf36a9cf4ff76983f587b135efcd61a2ab79349f1e4f523a5cec0"
+  },
+  "items": [
+    {
+      "changeId": "field:details.kmProximaPreventiva",
+      "kind": "field",
+      "op": "added",
+      "entity": "PlanoManutencao",
+      "source": "ontology/PlanoManutencao.defs.ts",
+      "after": {
+        "fieldId": "details.kmProximaPreventiva",
+        "type": "integer",
+        "derived": false,
+        "title": "Km da próxima preventiva",
+        "description": "Quilometragem prevista para a próxima manutenção preventiva por quilometragem, comparada com a quilometragem atual do veículo."
+      }
+    }
+  ]
+}
