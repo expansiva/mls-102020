@@ -38,6 +38,7 @@ import {
     isSpaceToken, isTransitionToken, radiusAtIntensity, radiusIntensity, radiusPresetOf, radiusValue, shadowCss, shadowPresetOf,
     spaceMultiple, spaceNameMismatch, spacePx, spaceValue, stepSpace, stepTransition, transitionSeconds, transitionValue,
 } from '/_102020_/l2/aura/plugins/helpers/dsGlobalPresets.js';
+import { isNameTaken, nextCopyName } from '/_102020_/l2/aura/plugins/helpers/dsDuplicate.js';
 import { createHighlighter, elementsUsingTokens, isMoleculeTag, moleculeHost, moleculeTokenUses, tokensForElement } from '/_102020_/l2/aura/plugins/helpers/dsTokenInspect.js';
 import {
     BORDER_STYLES, ML_GROUP_ORDER, classifyMlToken, colorMapToRows, isComponentToken, literalFallback, loadMoleculeTokenCatalog, mlTokenGroup,
@@ -159,6 +160,15 @@ const message_en = {
     tabHits: '{n} result(s) in this tab',
     scopeShortOn: 'Live preview · tokens shared by the whole project',
     scopeShortOff: 'Not active in the app · tokens shared by the whole project',
+    duplicate: 'Duplicate',
+    duplicateHint: 'Create a new design system starting from a copy of this one',
+    copyOf: 'Copy of {n}: everything is already filled in. Change what you want and create it.',
+    startFromScratch: 'Start from scratch',
+    dupReplaceDraft: 'There is an unsaved draft in "New Design System" ({d}). Duplicating {n} replaces it.',
+    dupReplace: 'Replace',
+    dupCancel: 'Cancel',
+    nameTaken: 'A design system with this name already exists.',
+    untitledDraft: 'untitled',
     globalViewHint: 'Visual: spacing, radius, shadow, transition and breakpoints with a preview. List: every token as name and value.',
     globalSpace: 'Spacing',
     globalSpaceHint: 'Changes every spacing together. 1 unit = {px}px.',
@@ -415,6 +425,15 @@ const messages: Record<string, MessageType> = {
         tabHits: '{n} resultado(s) nesta aba',
         scopeShortOn: 'Prévia ao vivo · tokens compartilhados por todo o projeto',
         scopeShortOff: 'Não está ativo no app · tokens compartilhados por todo o projeto',
+        duplicate: 'Duplicar',
+        duplicateHint: 'Criar um design system novo a partir de uma cópia deste',
+        copyOf: 'Cópia de {n}: tudo já está preenchido. Mude o que quiser e crie.',
+        startFromScratch: 'Começar do zero',
+        dupReplaceDraft: 'Há um rascunho não salvo em "Novo Design System" ({d}). Duplicar {n} substitui esse rascunho.',
+        dupReplace: 'Substituir',
+        dupCancel: 'Cancelar',
+        nameTaken: 'Já existe um design system com esse nome.',
+        untitledDraft: 'sem nome',
         globalViewHint: 'Visual: espaçamento, raio, sombra, transição e breakpoints com prévia. Lista: cada token como nome e valor.',
         globalSpace: 'Espaçamento',
         globalSpaceHint: 'Muda todos os espaços juntos. 1 unidade = {px}px.',
@@ -668,6 +687,15 @@ const messages: Record<string, MessageType> = {
         tabHits: '{n} resultado(s) en esta pestaña',
         scopeShortOn: 'Vista previa en vivo · tokens compartidos por todo el proyecto',
         scopeShortOff: 'No está activo en la app · tokens compartidos por todo el proyecto',
+        duplicate: 'Duplicar',
+        duplicateHint: 'Crear un design system nuevo a partir de una copia de este',
+        copyOf: 'Copia de {n}: todo ya está completo. Cambie lo que quiera y créelo.',
+        startFromScratch: 'Empezar de cero',
+        dupReplaceDraft: 'Hay un borrador sin guardar en "Nuevo Design System" ({d}). Duplicar {n} lo reemplaza.',
+        dupReplace: 'Reemplazar',
+        dupCancel: 'Cancelar',
+        nameTaken: 'Ya existe un design system con ese nombre.',
+        untitledDraft: 'sin nombre',
         globalViewHint: 'Visual: espaciado, radio, sombra, transición y breakpoints con vista previa. Lista: cada token como nombre y valor.',
         globalSpace: 'Espaciado',
         globalSpaceHint: 'Cambia todos los espacios juntos. 1 unidad = {px}px.',
@@ -857,6 +885,7 @@ interface IDsDraftCache {
     colors: IColorRow[]; typo: IValueRow[]; global: IValueRow[]; fonts: DsFont[];
     mlColors: IColorRow[]; mlValues: IValueRow[]; components: ComponentRow[];
     palette: string[]; brief: string;
+    copyOf?: string;    // the DS this draft was duplicated from (the banner of "New")
 }
 
 /** The molecule token whose editor is open: from the inspected component or from the form section. */
@@ -953,6 +982,12 @@ export class PluginSelectDesignSystem extends StateLitElement {
 
     @state() private _editingKey: number | null = null;   // which DS the form is synced to
     @state() private _nameError = false;
+    // The name is in use by another design system (shown with _nameError).
+    @state() private _nameTaken = false;
+    // "New" holds a copy of this design system (from Duplicate) — kept in the draft cache with the rest.
+    @state() private _copyOf: string | null = null;
+    // Duplicate asked while an unsaved draft sits in "New": the entry waiting for the user's answer.
+    @state() private _dupConfirm: IDsEntry | null = null;
     @state() private _saving = false;
     @state() private _saveError = '';
     // Nothing here is persisted until [save] — track it so the sticky bar can SAY so (the save
@@ -1720,6 +1755,7 @@ export class PluginSelectDesignSystem extends StateLitElement {
             mlValues: this._mlValues.map(r => ({ ...r })),
             components: this._components.map(r => ({ ...r })),
             palette: [...this._palette], brief: this._aiBrief,
+            copyOf: this._copyOf ?? undefined,
         };
         this._appliedStamp = _draftCache.stamp;
     }
@@ -1735,6 +1771,7 @@ export class PluginSelectDesignSystem extends StateLitElement {
         this._components = (cache.components ?? []).map(r => ({ ...r }));
         this._mlEditor = null;
         this._palette = [...cache.palette]; this._aiBrief = cache.brief;
+        this._copyOf = cache.copyOf ?? null;
         this._dirty = true; this._saved = false;
         this._appliedStamp = cache.stamp;
         this._scheduleLivePreview(150);
@@ -1818,9 +1855,10 @@ export class PluginSelectDesignSystem extends StateLitElement {
         this._components = [];
         this._typo = this._valueRowsFrom(template.typography);
         this._fonts = [];
+        this._copyOf = null;
         this._palette = [...STARTER_PALETTE];
         this._aiBrief = ''; this._genError = ''; this._generating = false;
-        this._nameError = false; this._saveError = ''; this._saving = false;
+        this._nameError = false; this._nameTaken = false; this._saveError = ''; this._saving = false;
         this._dirty = false; this._saved = false; this._savedKey = null;
         this._baseline = null; this._formVersion++;
         // An unsaved AI draft for this project wins over the blank template.
@@ -1843,7 +1881,7 @@ export class PluginSelectDesignSystem extends StateLitElement {
         if (this._mlValues.length || this._mlColors.length || this._components.length) this._ensureMlCatalog();
         this._palette = [];
         this._aiBrief = ''; this._genError = ''; this._generating = false;
-        this._nameError = false; this._saveError = ''; this._saving = false;
+        this._nameError = false; this._nameTaken = false; this._saveError = ''; this._saving = false;
         this._dirty = false; this._saved = this._savedKey === entry.key;
         this._snapshotBaseline();
     }
@@ -1854,6 +1892,7 @@ export class PluginSelectDesignSystem extends StateLitElement {
         this._typo = this._valueRowsFrom(tokens.typography ?? {});
         if (name) this._name = name;
         if (desc) this._desc = desc;
+        this._copyOf = null;
         this._touch();     // the draft is NOT persisted — the save bar must say so
         this._cacheDraft(); // …and it must survive leaving the panel
     }
@@ -1891,6 +1930,7 @@ export class PluginSelectDesignSystem extends StateLitElement {
         return html`
             <div class="flex flex-col gap-3">
                 ${this._navHeader(this.msg.allTitle, this.msg.allDesc, 0)}
+                ${this._dupConfirm ? this._renderDupConfirm(this._dupConfirm) : nothing}
                 ${this._entries.length === 0
                     ? html`<span class="text-sm text-gray-400 dark:text-gray-600 italic">${this.msg.noDs}</span>`
                     : html`<div class="grid grid-cols-2 gap-2" data-tour="ds-list">${this._entries.map(e => this._renderDsCard(e))}</div>`}
@@ -1905,7 +1945,7 @@ export class PluginSelectDesignSystem extends StateLitElement {
         const tokenCount = Object.keys(t.color ?? {}).filter(k => !k.startsWith('_dark-')).length
             + Object.keys(t.typography ?? {}).length + Object.keys(t.global ?? {}).length;
         return html`
-            <div class="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 hover:border-indigo-400 dark:hover:border-indigo-500 p-3 flex flex-col gap-2 cursor-pointer transition-colors"
+            <div class="group rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 hover:border-indigo-400 dark:hover:border-indigo-500 p-3 flex flex-col gap-2 cursor-pointer transition-colors"
                 @click=${() => this._dispatchSelect(entry.key)}>
                 <div class="flex items-center gap-1.5 min-w-0">
                     <span class="text-xs font-semibold text-gray-700 dark:text-gray-200 truncate">${entry.name}</span>
@@ -1919,12 +1959,54 @@ export class PluginSelectDesignSystem extends StateLitElement {
                         ? lightColors.map(c => html`<span class="flex-1" style="background:${c}"></span>`)
                         : html`<span class="flex-1 bg-gray-100 dark:bg-gray-800"></span>`}
                 </div>
-                <div class="flex gap-2 flex-wrap text-[10px] text-gray-400 dark:text-gray-500">
+                <div class="flex gap-2 flex-wrap items-center text-[10px] text-gray-400 dark:text-gray-500">
                     <span>${tokenCount} ${this.msg.tokensSuffix}</span>
                     ${t.fonts?.length ? html`<span>${t.fonts.length} fonts</span>` : nothing}
+                    <button data-ds-duplicate=${entry.dsIndex} title=${this.msg.duplicateHint}
+                        class="ml-auto flex items-center gap-0.5 font-semibold px-1.5 py-0.5 rounded border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:text-indigo-500 hover:border-indigo-400 transition-colors cursor-pointer"
+                        @click=${(e: Event) => { e.stopPropagation(); this._duplicate(entry); }}>⧉ ${this.msg.duplicate}</button>
                 </div>
             </div>
         `;
+    }
+
+    /** An unsaved draft in "New" would be replaced by the copy: ask first. */
+    private _renderDupConfirm(entry: IDsEntry) {
+        const draft = _draftCache?.name.trim() || this.msg.untitledDraft;
+        return html`
+            <div class="flex flex-col gap-2 rounded-md border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-900/15 px-2.5 py-2 text-[11px] text-amber-800 dark:text-amber-200">
+                <span>${this.msg.dupReplaceDraft.replace('{d}', draft).replace('{n}', entry.name)}</span>
+                <div class="flex gap-1.5">
+                    <button class="text-[11px] font-semibold px-2.5 py-1 rounded-md bg-amber-500 hover:bg-amber-600 text-white cursor-pointer"
+                        @click=${() => { this._dupConfirm = null; this._startCopy(entry); }}>${this.msg.dupReplace}</button>
+                    <button class="text-[11px] font-semibold px-2.5 py-1 rounded-md border border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-300 cursor-pointer"
+                        @click=${() => { this._dupConfirm = null; }}>${this.msg.dupCancel}</button>
+                </div>
+            </div>`;
+    }
+
+    /** Duplicate: "New" opens holding a copy of the entry; nothing is written until "Create". */
+    private _duplicate(entry: IDsEntry): void {
+        if (_draftCache && _draftCache.projectId === this.projectId) { this._dupConfirm = entry; return; }
+        this._startCopy(entry);
+    }
+
+    /**
+     * The copy goes through the draft of "New" (the one the AI fills): the form loads the entry as the editor
+     * does, takes a free name, and is cached; selecting "+" restores it. The save path is the one of "New".
+     */
+    private _startCopy(entry: IDsEntry): void {
+        this._revertLivePreview();
+        this._loadFromEntry(entry);
+        this._name = nextCopyName(entry.name, this._entries.map(e => e.name));
+        this._desc = entry.description;
+        this._palette = [];
+        this._aiBrief = '';
+        this._copyOf = entry.name;
+        this._cacheDraft();
+        // "+" reloads from the cache even when it was the form on screen before.
+        this._editingKey = null;
+        this._dispatchSelect(this._customKey);
     }
 
     private _renderAddCard() {
@@ -1959,6 +2041,12 @@ export class PluginSelectDesignSystem extends StateLitElement {
         return html`
             <div class="flex flex-col gap-3">
                 ${this._navHeader(this.msg.addTitle, this.msg.addDesc, this._customKey)}
+                ${this._copyOf ? html`
+                <div data-ds-copy-of class="flex items-start gap-2 rounded-md border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50 dark:bg-indigo-900/20 px-2.5 py-1.5 text-[11px] text-indigo-700 dark:text-indigo-200">
+                    <span class="min-w-0">⧉ ${this.msg.copyOf.replace('{n}', this._copyOf)}</span>
+                    <button class="ml-auto shrink-0 text-[11px] font-semibold text-indigo-500 hover:text-indigo-700 dark:hover:text-indigo-300 cursor-pointer whitespace-nowrap"
+                        @click=${() => this._discardDraft()}>${this.msg.startFromScratch}</button>
+                </div>` : nothing}
                 ${this._renderStatusBar()}
                 ${this._renderIdentityPanel()}
                 ${this._renderPaletteSection()}
@@ -3964,8 +4052,8 @@ export class PluginSelectDesignSystem extends StateLitElement {
                         ${this._nameError ? 'border-red-400 dark:border-red-500' : 'border-gray-200 dark:border-gray-700'}"
                     data-ds-name
                     placeholder=${this.msg.namePlaceholder} .value=${this._name}
-                    @input=${(e: Event) => { this._name = (e.target as HTMLInputElement).value; this._nameError = false; this._touch(); }} />
-                ${this._nameError ? html`<span class="text-[11px] text-red-500 dark:text-red-400">${this.msg.nameRequired}</span>` : nothing}
+                    @input=${(e: Event) => { this._name = (e.target as HTMLInputElement).value; this._nameError = false; this._nameTaken = false; this._touch(); }} />
+                ${this._nameError ? html`<span class="text-[11px] text-red-500 dark:text-red-400">${this._nameTaken ? this.msg.nameTaken : this.msg.nameRequired}</span>` : nothing}
             </div>
         `;
     }
@@ -4135,7 +4223,9 @@ export class PluginSelectDesignSystem extends StateLitElement {
 
     private async _onSave(): Promise<void> {
         const name = this._name.trim();
-        if (!name) {
+        const others = this._entries.filter(e => this._isAdd || e.key !== this._selectedEntry?.key).map(e => e.name);
+        this._nameTaken = isNameTaken(name, others);
+        if (!name || this._nameTaken) {
             // Saving from the sticky footer: the field that blocks the save is far above — take
             // the user there instead of failing silently.
             this._nameError = true;
@@ -4189,6 +4279,7 @@ export class PluginSelectDesignSystem extends StateLitElement {
         if (isNew) {
             // The draft is now a real entry — drop the cache and the generation cards.
             _draftCache = null;
+            this._copyOf = null;
             clearScope('ds:generate');
             // Notify the host so it rebuilds the DS knob (new entry + fresh "+" slot) and selects it.
             this._editingKey = key;
