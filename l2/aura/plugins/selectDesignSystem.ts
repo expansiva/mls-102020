@@ -5,7 +5,7 @@ import { customElement, property, state } from 'lit/decorators.js';
 import { StateLitElement } from '/_102029_/l2/stateLitElement.js';
 import { getConfigProject, updateConfigProject } from '/_102027_/l2/libProjectConfig.js';
 import { IDesignSystemTokens, DsFont, DsFontFace, isMandatoryToken, defaultTokensTemplate, tokensCssFromTheme } from '/_102029_/l2/designSystemBase.js';
-import { readThemes, writeTheme, themeDsIndex } from '/_102020_/l2/aura/helpers/dsMatch/buildDesignSystemTs.js';
+import { readThemes, writeTheme, themeDsIndex, isDsWriteRefused } from '/_102020_/l2/aura/helpers/dsMatch/buildDesignSystemTs.js';
 import { expandRoleStates, normalizeHex } from '/_102020_/l2/aura/helpers/dsMatch/generateDsCore.js';
 import { executeBeforePromptStream, loadAgent } from '/_102027_/l2/aiAgentOrchestration.js';
 import { createThread, getUserId } from '/_102025_/l2/collabMessagesHelper.js';
@@ -115,6 +115,7 @@ const message_en = {
     create: 'Create design system',
     saving: 'Saving…',
     saveError: 'Could not save the design system.',
+    saveRefused: 'Not saved, so the other design systems are not lost: the project file is in a format that cannot be read safely. Open it in the code editor or ask for help.',
     dsListError: 'Design system saved, but the list of design systems in l5/config.json was not updated — it will be on the next save.',
     tokensSuffix: 'tokens',
     paletteTitle: 'Palette',
@@ -380,6 +381,7 @@ const messages: Record<string, MessageType> = {
         create: 'Criar design system',
         saving: 'Salvando…',
         saveError: 'Não foi possível salvar o design system.',
+        saveRefused: 'Não salvei para não perder os outros design systems: o arquivo do projeto está num formato que não consigo ler com segurança. Abra-o no editor de código ou peça ajuda.',
         dsListError: 'Design system salvo, mas a lista de design systems do l5/config.json não foi atualizada — será no próximo salvar.',
         tokensSuffix: 'tokens',
         paletteTitle: 'Paleta',
@@ -642,6 +644,7 @@ const messages: Record<string, MessageType> = {
         create: 'Crear design system',
         saving: 'Guardando…',
         saveError: 'No se pudo guardar el design system.',
+        saveRefused: 'No se guardó para no perder los otros design systems: el archivo del proyecto está en un formato que no se puede leer con seguridad. Ábrelo en el editor de código o pide ayuda.',
         dsListError: 'Design system guardado, pero la lista de design systems del l5/config.json no se actualizó — se hará en el próximo guardado.',
         tokensSuffix: 'tokens',
         paletteTitle: 'Paleta',
@@ -4252,7 +4255,8 @@ export class PluginSelectDesignSystem extends StateLitElement {
             await this._persistConfig(this.projectId, dsIndex);
         } catch (err) {
             console.error('[selectDesignSystem] save failed', err);
-            this._saveError = this.msg.saveError;
+            // A refused write left the file untouched: say why, instead of a generic failure.
+            this._saveError = isDsWriteRefused(err) ? this.msg.saveRefused : this.msg.saveError;
             this._saving = false;
             return;
         }
