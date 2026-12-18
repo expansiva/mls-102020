@@ -4,6 +4,7 @@ import type { D2CatalogGap, D2OperationBinding, D2SourceDigest } from '/_102020_
 import { parseContractSource } from '/_102020_/l2/helpers/assistantCatalog/asSource.js';
 import { externalConnectionId } from '/_102020_/l2/helpers/connections/catalogPath.js';
 import { declarationObjectOf } from '/_102020_/l2/helpers/connections/declarationObject.js';
+import { filledOutsideForm } from '/_102020_/l2/helpers/defsInput/filledBy.js';
 
 export interface D2OperationSemanticsSources {
   module: string;
@@ -86,7 +87,7 @@ export function resolveD2OperationBindings(
     if (subtype && subtypePath) serverAssigned.set(subtypePath, subtype);
     const writablePaths = [...fields].filter(path => {
       const field = fieldByPath(entity, path);
-      return !field.derived && field.filledBy !== 'system' && !field.writePrecondition && !serverAssigned.has(path) && !isContainer(field);
+      return !field.derived && !filledOutsideForm(field.filledBy) && !field.writePrecondition && !serverAssigned.has(path) && !isContainer(field);
     });
     const referenced = isTransition ? strings(transition?.payload) : operation === 'create' || operation === 'update' ? writablePaths : [];
     const referencedPaths = unique(referenced);

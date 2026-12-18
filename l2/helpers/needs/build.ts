@@ -32,6 +32,7 @@ import type {
 } from '/_102035_/l2/solution/poolPlan.js';
 import { POOL_NEEDS_FAMILIES, POOL_NEEDS_OPERATIONS, POOL_NEEDS_SCHEMA_VERSION, POOL_NEEDS_SCOPES } from '/_102035_/l2/solution/poolPlan.js';
 import { createRegistersPerson } from '/_102020_/l2/helpers/createRegistersPerson.js';
+import { filledOutsideForm } from '/_102020_/l2/helpers/defsInput/filledBy.js';
 import { derivedPathStays } from '/_102020_/l2/helpers/defsInput/grantDisclosure.js';
 import { d2CallSetsByStep, d2CallSignature, d2CallsForFrom, type D2CallConnection } from '/_102020_/l2/helpers/defsInput/writeCalls.js';
 
@@ -613,7 +614,7 @@ function recordChoices(entityId: string, sources: P2L4Sources): RecordChoice[] {
       const field = record(value);
       const nested = field.fields ?? field.groups;
       if (isRecord(nested)) walk(nested);
-      if (text(field.type) !== 'record' || field.derived === true || text(field.filledBy) === 'system') continue;
+      if (text(field.type) !== 'record' || field.derived === true || filledOutsideForm(field.filledBy)) continue;
       const to = Array.isArray(field.to) ? field.to.map(item => text(item)).filter(Boolean) : text(field.to) ? [text(field.to)] : [];
       if (to.length) out.push({ targets: to, required: field.required === true });
     }

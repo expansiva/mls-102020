@@ -9,10 +9,11 @@
 import type { Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 import type { L2ContractDefinition } from '/_102020_/l2/agentMaterializeL2/helpers/defs/contract.js';
 import type { L2SharedDefinition } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
+import { filledOutsideForm, type FilledBy } from '/_102020_/l2/helpers/defsInput/filledBy.js';
 
 /** How the screen treats the value of a field after it is saved (the `display` mark of the L4 field). */
 export type L4FieldDisplay = 'onRequest' | 'never';
-export interface L4Field { path: string; type: string; title: string; description: string; derived: boolean; required: boolean; secret: boolean; display?: L4FieldDisplay; filledBy?: 'system' }
+export interface L4Field { path: string; type: string; title: string; description: string; derived: boolean; required: boolean; secret: boolean; display?: L4FieldDisplay; filledBy?: FilledBy }
 export interface L4Entity { entityId: string; title: string; description: string; displayField: string; fields: L4Field[]; rules: string[] }
 export interface L4JourneyStep { stepId: string; kind: string; entity: string; title: string; description: string }
 export interface L4Journey { journeyId: string; actorRef: string; title: string; goal: string; steps: L4JourneyStep[] }
@@ -174,7 +175,7 @@ export function renderL4Slice(slice: L4PageSlice): string {
       lines.push(`- **${entity.entityId}** — ${entity.title}: ${entity.description}${entity.displayField ? ` (shown by \`${entity.displayField}\`)` : ''}`);
       if (slice.wide) continue;
       for (const field of entity.fields.filter(item => item.title)) {
-        lines.push(`  - \`${field.path}\` (${field.type}${field.derived ? ', computed by the backend' : ''}${field.filledBy === 'system' ? ', filled by the system, never in a form' : ''}${field.required ? ', required' : ''}${field.secret ? ', secret' : ''}${fieldDisplayNote(field.display)}) — ${field.title}${field.description ? `: ${field.description}` : ''}`);
+        lines.push(`  - \`${field.path}\` (${field.type}${field.derived ? ', computed by the backend' : ''}${filledByNote(field.filledBy)}${field.required ? ', required' : ''}${field.secret ? ', secret' : ''}${fieldDisplayNote(field.display)}) — ${field.title}${field.description ? `: ${field.description}` : ''}`);
       }
     }
   }
@@ -195,13 +196,22 @@ function fieldDisplayNote(display: L4FieldDisplay | undefined): string {
   return display === 'onRequest' ? ', shown on request' : display === 'never' ? ', never shown after saving' : '';
 }
 
+/** The slice-line note of a mark the person does not type. `system` keeps the sentence already in use. */
+function filledByNote(filledBy: FilledBy | undefined): string {
+  if (filledBy === 'system') return ', filled by the system, never in a form';
+  if (filledBy === 'platform') return ', filled by the platform, never in a form';
+  if (filledBy === 'module') return ', filled by the module flow, never in a form';
+  return '';
+}
+
 /** Ontology fields, nested ones by dotted path (`details.disponivel`). */
 function flattenFields(fields: Record<string, unknown>, prefix = ''): L4Field[] {
   const out: L4Field[] = [];
   for (const [name, value] of Object.entries(fields)) {
     const row = record(value);
     const path = prefix ? `${prefix}.${name}` : name;
-    out.push({ path, type: str(row.type), title: str(row.title), description: str(row.description), derived: row.derived === true, required: row.required === true, secret: row.secret === true, ...(row.display === 'onRequest' || row.display === 'never' ? { display: row.display } : {}), ...(row.filledBy === 'system' ? { filledBy: 'system' as const } : {}) });
+    const filledBy: FilledBy | undefined = filledOutsideForm(row.filledBy) ? row.filledBy as FilledBy : undefined;
+    out.push({ path, type: str(row.type), title: str(row.title), description: str(row.description), derived: row.derived === true, required: row.required === true, secret: row.secret === true, ...(row.display === 'onRequest' || row.display === 'never' ? { display: row.display } : {}), ...(filledBy ? { filledBy } : {}) });
     if (row.fields && typeof row.fields === 'object') out.push(...flattenFields(record(row.fields), path));
   }
   return out;
