@@ -1,8 +1,10 @@
 /// <mls fileReference="_102020_/l2/agentDefsL2/helpers/d2SystemFilled.ts" enhancement="_blank"/>
 
+import { filledOutsideForm, type FilledBy } from '/_102020_/l2/helpers/defsInput/filledBy.js';
+
 /** A field the platform fills. The person never types it, so a write input and a page edit do not offer the path. */
 interface SystemFilledField {
-  filledBy?: 'system';
+  filledBy?: FilledBy;
   derived?: boolean;
   owner?: string;
   fields?: Record<string, SystemFilledField>;
@@ -24,7 +26,7 @@ export function systemFilledPath(entities: Readonly<Record<string, unknown>>, pa
     const field = fields?.[key];
     if (!field) return false;
     if (field.owner === 'platform') inPlatform = true;
-    if (field.filledBy === 'system') return true;
+    if (filledOutsideForm(field.filledBy)) return true;
     if (field.derived === true && inPlatform) return true;
     fields = field.fields;
   }

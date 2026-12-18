@@ -3,6 +3,7 @@
 import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 import type { D2Page11Definition, D2Page11Device } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
 import type { D2Page11Needs } from '/_102020_/l2/agentDefsL2/helpers/page11Needs.js';
+import { filledOutsideForm, type FilledBy } from '/_102020_/l2/helpers/defsInput/filledBy.js';
 import { parseD2WriteKey } from '/_102020_/l2/helpers/defsInput/writeKey.js';
 import { createRegistersPerson } from '/_102020_/l2/helpers/createRegistersPerson.js';
 
@@ -20,7 +21,7 @@ type Devices<T> = Record<D2Page11Device, T>;
 const DEVICES: readonly D2Page11Device[] = ['desktop', 'mobile'];
 
 interface Field {
-  type?: string; required?: boolean; owner?: string; derived?: boolean; filledBy?: 'system'; unique?: boolean;
+  type?: string; required?: boolean; owner?: string; derived?: boolean; filledBy?: FilledBy; unique?: boolean;
   to?: string[]; description?: string; collection?: boolean;
   values?: Array<string | { value?: string }>;
   fields?: Record<string, Field>; groups?: Record<string, Field>; items?: { fields?: Record<string, Field> };
@@ -100,7 +101,7 @@ function requiredLeaves(entity: Ns5OntologyAnyEntity | undefined, entityId: stri
         if (field.required) walk(sub, path);
         continue;
       }
-      if (!field.required || field.derived || field.filledBy === 'system') continue;
+      if (!field.required || field.derived || filledOutsideForm(field.filledBy)) continue;
       if (field.type === 'enum' && states.size && [...states].every(state => (field.values ?? []).some(item => valueOf(item) === state))) continue;
       if (sequence && field.unique && field.type === 'integer') continue;
       out.push({ path: `${entityId}.${path}`, field });
