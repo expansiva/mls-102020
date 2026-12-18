@@ -111,10 +111,12 @@ void test('d2_274 derivado: a yes/no taken from a hidden field is refused', () =
   refused(design, context, 'endpoints.listar.output.allowed', 'Item.hiddenFlag');
 });
 
-void test('d2_274 total: an aggregate over an aggregateOnly grant is refused', () => {
+void test('d2_274 total: an aggregate over an aggregateOnly grant is accepted, with no refusal and no warning', () => {
   const context = contextOf([aggregateOnly()]);
   const design = query([leaf('totalRecebido', 'number', { kind: 'aggregate', paths: ['Payment.details.amount'] })]);
-  refused(design, context, 'endpoints.listar.output.totalRecebido', 'Payment.details.amount');
+  const checked = quiet(() => checkD2Bff(design, context));
+  assert.deepEqual([...checked], []);
+  assert.deepEqual(checked.warnings, []);
 });
 
 void test('d2_274 an origin that is not a field of L4 still refuses with D2_BFF_ORIGIN_UNKNOWN', () => {
