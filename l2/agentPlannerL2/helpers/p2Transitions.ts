@@ -35,7 +35,7 @@ export function branchingTransitions(entityId: string, sources: P2L4Sources): P2
   return out;
 }
 
-/** The lifecycle lets this actor fire the transition (no `by` declared means anyone the grant allows). */
+/** The lifecycle lets this actor fire the transition (empty `by`: a process moves it). */
 export function transitionAllowedFor(transition: P2OntologyTransitionView, actorRef: string): boolean {
-  return !transition.by.length || transition.by.includes(actorRef);
+  return transition.by.includes(actorRef);
 }

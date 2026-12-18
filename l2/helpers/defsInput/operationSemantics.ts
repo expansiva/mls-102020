@@ -115,7 +115,11 @@ export function resolveD2OperationBindings(
     });
     const grantResult = actorGrants(sources.access, isTransition ? [actorRef] : actors, entityId);
     const grants = grantResult.map(grant => ({ grant }));
-    if (isTransition && transition && !strings(transition.by).every(actor => actors.includes(actor))) {
+    const transitionBy = strings(transition?.by);
+    if (isTransition && transition && transitionBy.length === 0) {
+      throw new D2OperationSemanticsError('TRANSITION_ACTOR_NOT_SELECTED', entityFile, `transitions.${usecaseId}.by`, 'a process moves this transition; no page fires it');
+    }
+    if (isTransition && transition && !transitionBy.every(actor => actors.includes(actor))) {
       throw new D2OperationSemanticsError('TRANSITION_ACTOR_NOT_SELECTED', entityFile, `transitions.${usecaseId}.by`, 'transition actor is not authorized by the selected page context');
     }
     const sourcePaths = [entityFile, `l4/${sources.module}/access.defs.ts`, `l4/${sources.module}/rules.defs.ts`];

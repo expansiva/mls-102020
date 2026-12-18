@@ -86,8 +86,8 @@ void test('p2_32: empty or ambiguous group and a transition without id are named
   assert.throws(() => build(expense, withTransitions(entity => ({ ...entity, transitions: [] }))), /P2_NEEDS_DECIDE_GROUP_EMPTY: journey analisarDecidirDespesa/u);
   assert.throws(() => build(expense, withTransitions(entity => ({ ...entity, transitions: [
     ...entity.transitions,
-    { transitionId: 'arquivarDespesa', from: ['paid'], to: 'archived', by: [] },
-    { transitionId: 'reabrirDespesa', from: ['paid'], to: 'awaitingApproval', by: [] },
+    { transitionId: 'arquivarDespesa', from: ['paid'], to: 'archived', by: ['gestorEquipe'] },
+    { transitionId: 'reabrirDespesa', from: ['paid'], to: 'awaitingApproval', by: ['gestorEquipe'] },
   ] }))), /P2_NEEDS_DECIDE_GROUP_AMBIGUOUS/u);
   const blank: P2L4Sources = {
     ...expense.sources,

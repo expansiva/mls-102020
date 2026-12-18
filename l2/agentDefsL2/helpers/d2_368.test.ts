@@ -10,6 +10,7 @@ import { buildD2ContractFromBff, type D2BffAccess } from '/_102020_/l2/agentDefs
 import { d2BffL4Slice, d2WriteRequiredInput, normalizeD2BffDesign, type D2BffDesign, type D2BffLeaf } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
 import { systemFilledPath } from '/_102020_/l2/agentDefsL2/helpers/d2SystemFilled.js';
 import { formChoicesFor } from '/_102020_/l2/agentDefsL2/helpers/formChoices.js';
+import { transitionAllowedFor } from '/_102020_/l2/agentPlannerL2/helpers/p2Transitions.js';
 import { resolveD2OperationBindings } from '/_102020_/l2/helpers/defsInput/operationSemantics.js';
 
 const MARKS = ['system', 'platform', 'module'] as const;
@@ -116,4 +117,29 @@ test('a group mark does not hide its children and an object-of leaf still covers
   assert.equal(systemFilledPath(rows, 'Item.details.openChild'), false);
   assert.equal(systemFilledPath(rows, 'Item.details.markedChild'), true);
   assert.equal(systemFilledPath(rows, 'Item.summary.inner'), true);
+});
+
+test('an empty by is a process move: nobody may fire it, and a page that writes it is refused', () => {
+  const empty = { transitionId: 'move', from: ['a'], to: 'b', by: [] as string[] };
+  assert.equal(transitionAllowedFor(empty, 'x'), false);
+  assert.equal(transitionAllowedFor(empty, ''), false);
+  const named = { ...empty, by: ['x'] };
+  assert.equal(transitionAllowedFor(named, 'x'), true);
+  assert.equal(transitionAllowedFor(named, 'y'), false);
+
+  const moved = {
+    Item: {
+      entityId: 'Item', title: 'Item', description: 'a record',
+      record: { fields: {} },
+      transitions: [{ transitionId: 'move', from: ['a'], to: 'b', by: [] }],
+    },
+  };
+  const digests = ['ontology/Item.defs.ts', 'access.defs.ts', 'rules.defs.ts'].map(rel => ({ path: `l4/alpha/${rel}`, sha256: 'x', bytes: 1, schemaVersion: '' }));
+  assert.throws(() => resolveD2OperationBindings(
+    { module: 'alpha', entities: moved, access: { grants: [] }, rules: { rules: {} }, digests },
+    'edit',
+    [{ route: '/m', usecaseRef: 'move' }],
+    [{ usecaseId: 'move', entity: 'Item', operation: 'transition' }],
+    ['clerk'],
+  ), /a process moves this transition; no page fires it/);
 });
