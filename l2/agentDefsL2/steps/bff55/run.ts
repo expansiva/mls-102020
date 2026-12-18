@@ -238,7 +238,7 @@ export function bffSchemaFor(context: D2BffContext): Record<string, unknown> {
       kind: say('qry for a read, cmd for a write.', { type: 'string', enum: ['qry', 'cmd'] }),
       when: say('onLoad, interaction, or the id of the submit this command serves (one command per submit).', enumOf(['onLoad', 'interaction', ...submits])),
       writes: say('Write key of a command, or empty for a query.', optionalEnum(pageWrites(context.need).map(item => item.key))),
-      input: say('What this command sends. Its write asks for a minimum: on create the required fields of the entity; on update and transition the id and the version, plus the transition payload. Every field a form edits is sent by one of the commands of that form: a form with two buttons splits its fields, and each button sends what its action changes.', { type: 'array', items: leaf }),
+      input: say('What this command sends. Its write asks for a minimum: on create the required fields of the entity that the form of this submit edits (submitAsks lists them per submit); on update and transition the id and the version, plus the transition payload. Every field a form edits is sent by one of the commands of that form: a form with two buttons splits its fields, and each button sends what its action changes.', { type: 'array', items: leaf }),
       output: say('Leaves the endpoint returns.', { type: 'array', items: leaf }),
       rules: say('Ids of rules from the slice that this endpoint applies.', { type: 'array', items: enumOf(Object.keys(slice.rules)) }),
       jsdoc: say('Contract text the parser keeps for this endpoint.', row(['purpose', 'input', 'processing', 'output'], {
