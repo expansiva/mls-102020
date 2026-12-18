@@ -3,6 +3,7 @@
 import { resolvableFieldPaths } from '/_102035_/l2/solution/ontologyPaths.js';
 import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 import type { D2OperationBinding } from '/_102020_/l2/agentDefsL2/steps/input20/contracts.js';
+import { filledOutsideForm } from '/_102020_/l2/helpers/defsInput/filledBy.js';
 
 export type D2ContractScalar = 'string' | 'number' | 'boolean' | 'object';
 export type D2ContractOperation = 'list' | 'get' | 'create' | 'update' | 'transition';
@@ -250,7 +251,7 @@ export function collectD2EntityFields(entity: Ns5OntologyAnyEntity): D2ContractF
       ...(text(field.description) ? { description: text(field.description) } : {}),
       ...mapped,
       required: field.required === true,
-      derived: field.derived === true || field.filledBy === 'system',
+      derived: field.derived === true || filledOutsideForm(field.filledBy),
       writePrecondition: field.writePrecondition === true,
       indexed: field.indexed === true,
       collection: field.collection === true || text(field.type) === 'array',

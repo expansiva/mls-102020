@@ -6,7 +6,7 @@ import { filledOutsideForm, type FilledBy } from '/_102020_/l2/helpers/defsInput
 /**
  * What a write asks the person to type, read from the L4 ontology (d2_72):
  * - transition: the transition `payload`;
- * - create: required fields that are not `derived` nor `filledBy: 'system'`, not the lifecycle state (an enum whose values are the
+ * - create: required fields that are not `derived` nor `filledBy` system, platform or module, not the lifecycle state (an enum whose values are the
  *   `lifecycleStates`), not a sequence (`sequence.next` capability on a unique integer) and not a required foreign key
  *   (`relationships[].via`, filled from context or selection);
  * - update: whatever the page edits of the entity (decided by the page, not here).

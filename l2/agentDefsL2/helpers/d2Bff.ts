@@ -1015,7 +1015,7 @@ function personsRegisteredOnCreate(
   return out;
 }
 
-/** Identification fields a person types. `filledBy: system` stays out. Types come from the platform ontology. */
+/** Identification fields a person types. `filledBy` system, platform or module stays out. Types come from the platform ontology. */
 function personIdentificationInput(): D2BffLeaf[] {
   const fields = (mdm as { groups?: { identification?: { fields?: Record<string, MdmTypeField> } } }).groups?.identification?.fields ?? {};
   return Object.entries(fields).filter(([, field]) => !filledOutsideForm(field.filledBy)).map(([name, field]) => ({
@@ -1072,7 +1072,7 @@ function putContacts(rows: D2BffLeaf[], entityId: string, notes: string[], repla
 }
 
 /**
- * Drops a `filledBy: system` leaf from a command input. The record's own `id` and `version` stay, except on
+ * Drops a `filledBy` system, platform or module leaf from a command input. The record's own `id` and `version` stay, except on
  * create, where the server assigns them. An `id` of another entity stays too: a list sends the chosen record.
  * Create/update of an entity with `link.contact` gains `contacts`,
  * carrying the origin of that entity's contact group. A leaf that already carries the same origin is replaced.

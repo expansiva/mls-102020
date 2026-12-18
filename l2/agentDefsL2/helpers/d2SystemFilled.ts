@@ -11,7 +11,7 @@ interface SystemFilledField {
 }
 
 /**
- * True when `path` (`Entity.a.b`) is filled by the platform: `filledBy: system`, or `derived: true`
+ * True when `path` (`Entity.a.b`) is filled by the platform: `filledBy` system, platform or module, or `derived: true`
  * inside a group whose `owner` is `platform` (that group, or an ancestor, on the way down).
  * A `derived` field outside a platform group stays an edit (a page filter). An unknown path is false.
  * Walks `record.fields` the same way the create input does.
