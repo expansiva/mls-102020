@@ -6,22 +6,27 @@
   "required": ["organisms"],
   "properties": {
     "organisms": {
+      "description": "Field and write bindings per organism id.",
       "type": "object",
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,
         "required": ["reads", "edits", "selects", "submits"],
         "properties": {
-          "reads": { "type": "array", "items": { "type": "string" } },
-          "edits": { "type": "array", "items": { "type": "string" } },
-          "selects": { "type": "string" },
+          "reads": { "description": "Entity paths this organism shows.", "type": "array", "items": { "type": "string" } },
+          "edits": { "description": "Entity paths the person edits in this organism.", "type": "array", "items": { "type": "string" } },
+          "selects": { "description": "Organism id whose row this organism selects, or empty when it selects nothing.", "type": "string" },
           "submits": {
+            "description": "Submit intents of this organism and the write each one fires.",
             "type": "array",
             "items": {
               "type": "object",
               "additionalProperties": false,
               "required": ["intentId", "write"],
-              "properties": { "intentId": { "type": "string" }, "write": { "type": "string" } }
+              "properties": {
+                "intentId": { "description": "Id of a submit intent on the same organism.", "type": "string" },
+                "write": { "description": "Write key of the page that this submit fires.", "type": "string" }
+              }
             }
           }
         }

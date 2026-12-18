@@ -67,14 +67,14 @@ export async function partitionD2FieldOrigins(fields: readonly D2UncoveredCreate
 
 /** Tool schema of the question: every choice is an enum of a list the code knows. `''` stands for "no group" and "no tag". */
 export function d2FieldOriginsSchema(fields: readonly D2UncoveredCreateField[], groups: readonly D2FieldOriginGroup[]): Record<string, unknown> {
-  return { type: 'object', additionalProperties: false, required: ['answers'], properties: { answers: { type: 'array', items: {
+  return { type: 'object', additionalProperties: false, required: ['answers'], properties: { answers: { description: 'One row per question, each field once.', type: 'array', items: {
     type: 'object', additionalProperties: false, required: ['field', 'origin', 'reason', 'groupId', 'tag'],
     properties: {
-      field: { type: 'string', enum: d2FieldOriginQuestions(fields).map(field => field.path) },
-      origin: { type: 'string', enum: [...D2_FIELD_ORIGIN_VALUES] },
-      reason: { type: 'string' },
-      groupId: { type: 'string', enum: ['', ...groups.map(group => group.groupId)] },
-      tag: { type: 'string', enum: ['', ...new Set(groups.flatMap(group => group.tags))] },
+      field: { description: 'Path of the required create field the question names.', type: 'string', enum: d2FieldOriginQuestions(fields).map(field => field.path) },
+      origin: { description: 'Where the value comes from: form, context, session or system.', type: 'string', enum: [...D2_FIELD_ORIGIN_VALUES] },
+      reason: { description: 'One short sentence that states why this origin fits.', type: 'string' },
+      groupId: { description: 'Catalog group for a form origin, or empty for any other origin.', type: 'string', enum: ['', ...groups.map(group => group.groupId)] },
+      tag: { description: 'Tag of the chosen group for a form origin, or empty otherwise.', type: 'string', enum: ['', ...new Set(groups.flatMap(group => group.tags))] },
     },
   } } } };
 }

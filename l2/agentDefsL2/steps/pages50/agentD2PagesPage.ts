@@ -349,7 +349,7 @@ function next(context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep
     prompt: JSON.stringify(args), rags: [], planning: { planId: `pages50-${args.pageId}-${args.stage}-${args.attempt}`, dependsOn: [], executionMode: 'parallel_dynamic', executionHost: 'client' } } as mls.msg.AIAgentStep);
 }
 
-const groupSchema = { type: 'object', additionalProperties: false, required: ['organisms'], properties: { organisms: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['organismId', 'groups'], properties: { organismId: { type: 'string' }, groups: { type: 'array', items: { type: 'string' } } } } } } };
+export const groupSchema = { type: 'object', additionalProperties: false, required: ['organisms'], properties: { organisms: { description: 'One row per organism the question lists.', type: 'array', items: { type: 'object', additionalProperties: false, required: ['organismId', 'groups'], properties: { organismId: { description: 'Id of the organism, as the question names it.', type: 'string' }, groups: { description: 'Catalog group ids that fit this organism; each id once.', type: 'array', items: { type: 'string' } } } } } } };
 /** The page schema with `write` limited to the page's exact write keys (a page without writes keeps the plain field; its gate refuses any submit). */
 export async function readPageSchema(enums: D2PageChoiceEnums = { writeKeys: [], categories: [], kinds: [], targets: [], tags: [] }): Promise<Record<string, unknown>> {
   const [page, needs] = await Promise.all([
@@ -363,8 +363,10 @@ export async function readPageSchema(enums: D2PageChoiceEnums = { writeKeys: [],
   toDecisionList(pageShape, 'organisms', 'object');
   toDecisionList(pageShape, 'molecules', 'list');
   toDecisionList(needsShape, 'organisms', 'object');
-  const unit = { type: 'object', additionalProperties: false, required: ['definition', 'needs'], properties: { definition: pageShape, needs: needsShape } };
-  return { type: 'object', additionalProperties: false, required: ['desktop', 'mobile', 'categoryReason'], properties: { desktop: unit, mobile: unit, categoryReason: { type: 'string' } } };
+  pageShape.description = 'Page definition for this device: template, intent, sections, organisms and molecules.';
+  needsShape.description = 'Internal needs of this device: reads, edits, selects and submits per organism.';
+  const unit = { type: 'object', additionalProperties: false, description: 'Definition and needs of one device.', required: ['definition', 'needs'], properties: { definition: pageShape, needs: needsShape } };
+  return { type: 'object', additionalProperties: false, required: ['desktop', 'mobile', 'categoryReason'], properties: { desktop: unit, mobile: unit, categoryReason: { type: 'string', description: 'Why desktop and mobile share this template category.' } } };
 }
 
 export function withWriteEnum(schema: Record<string, unknown>, writeKeys: readonly string[]): Record<string, unknown> {
@@ -447,14 +449,16 @@ function toDecisionList(schema: Record<string, unknown>, key: 'organisms' | 'mol
   copy.type = 'array';
   if (kind === 'object') {
     const item = structuredClone(extra) as Record<string, unknown>;
-    const itemProperties = { ...(asRecord(item.properties) ?? {}), id: { type: 'string' } };
+    const itemProperties = { ...(asRecord(item.properties) ?? {}), id: { type: 'string', description: 'Id of this row, as the answer names it.' } };
     const required = Array.isArray(item.required) ? item.required.map(String) : [];
     if (!required.includes('id')) required.push('id');
     item.properties = itemProperties;
     item.required = required;
     copy.items = item;
   } else {
-    copy.items = { type: 'object', additionalProperties: false, required: ['id', 'recommendations'], properties: { id: { type: 'string' }, recommendations: structuredClone(extra) } };
+    const recommendations = structuredClone(extra) as Record<string, unknown>;
+    recommendations.description = 'Molecule choices for this organism.';
+    copy.items = { type: 'object', additionalProperties: false, required: ['id', 'recommendations'], properties: { id: { type: 'string', description: 'Id of this row, as the answer names it.' }, recommendations } };
   }
   properties[key] = copy;
 }

@@ -148,35 +148,74 @@ export function bffSchemaFor(context: D2BffContext): Record<string, unknown> {
   for (const path of paths) { const parts = path.split('.'); for (let i = 2; i < parts.length; i += 1) branches.add(parts.slice(0, i).join('.')); }
   const enumOf = (values: readonly string[]) => (values.length ? { type: 'string', enum: [...new Set(values)] } : { type: 'string' });
   const optionalEnum = (values: readonly string[]) => ({ type: 'string', enum: ['', ...new Set(values)] });
-  const origin = row(['kind', 'paths'], { kind: { type: 'string', enum: ['field', 'aggregate', 'context'] }, paths: { type: 'array', items: enumOf([...paths, ...branches]) } });
-  // Strict hosts keep origin required and accept null on a leaf that names a type (anyOf with { type: 'null' }).
-  const originOrNull = { anyOf: [origin, { type: 'null' }] };
-  const leaf = row(['name', 'type', 'origin'], { name: { type: 'string' }, type: { type: 'string', pattern: D2_BFF_TYPE_PATTERN }, optional: { type: 'boolean' }, paginated: { type: 'boolean' }, origin: originOrNull });
+  const say = (description: string, schema: Record<string, unknown>) => ({ description, ...schema });
+  const endpointId = say('Id of an endpoint of this design.', { type: 'string' });
   const submits = [...d2PageSubmits(context).keys()];
   const organisms = [...new Set([...Object.keys(context.page11.desktop.organisms), ...Object.keys(context.page11.mobile.organisms)])];
+  const organismId = say('Id of an organism of this page.', enumOf(organisms));
+  const origin = row(['kind', 'paths'], {
+    kind: say('field for one path, aggregate for several paths, or context for the signed-in actor.', { type: 'string', enum: ['field', 'aggregate', 'context'] }),
+    paths: say('Entity paths this origin uses; empty for context, exactly one for field.', { type: 'array', items: enumOf([...paths, ...branches]) }),
+  });
+  // Strict hosts keep origin required and accept null on a leaf that names a type (anyOf with { type: 'null' }).
+  const originOrNull = say('Where a value leaf comes from; null when the leaf names a type whose fields carry the origins.', { anyOf: [origin, { type: 'null' }] });
+  const leaf = row(['name', 'type', 'origin'], {
+    name: say('Field name; the parser lower-camel-cases it.', { type: 'string' }),
+    type: say('string, number, boolean, a named type, a union of literals, or a list of those.', { type: 'string', pattern: D2_BFF_TYPE_PATTERN }),
+    optional: say('True when the caller may omit the value.', { type: 'boolean' }),
+    paginated: say('True when a named type or a list is a paged list.', { type: 'boolean' }),
+    origin: originOrNull,
+  });
   const bindings = row(['organisms', 'commands', 'selections', 'journeys', 'updates'], {
-    updates: { type: 'array', items: row(['endpoint', 'state', 'mode'], { endpoint: { type: 'string' }, state: { type: 'string', pattern: '^[a-z][A-Za-z0-9]*\\.[a-z][A-Za-z0-9]*$' }, mode: { type: 'string', enum: [...D2_BFF_UPDATE_MODES] } }) },
-    organisms: { type: 'array', items: row(['organism', 'reads'], { organism: enumOf(organisms), reads: { type: 'string', pattern: '^[a-z][A-Za-z0-9]*\\.[a-z][A-Za-z0-9]*$' } }) },
-    commands: { type: 'array', items: row(['endpoint', 'refreshes'], { endpoint: { type: 'string' }, refreshes: { type: 'array', items: { type: 'string' } } }) },
-    selections: { type: 'array', items: row(['organism', 'via'], { organism: enumOf(organisms), via: row(['kind', 'ref'], { kind: { type: 'string', enum: ['query', 'list'] }, ref: { type: 'string' } }) }) },
-    journeys: { type: 'array', items: row(['step', 'organisms', 'endpoints'], {
-      step: enumOf(d2PageJourneySteps(context.need, context.menu)), organisms: { type: 'array', items: enumOf(organisms) },
-      endpoints: { type: 'array', items: { type: 'string' } }, continuesIn: optionalEnum(d2ContinuesInPages(context)),
-    }) },
+    updates: say('How a command changes a state the page already holds.', { type: 'array', items: row(['endpoint', 'state', 'mode'], {
+      endpoint: endpointId,
+      state: say('Output key the update changes, as endpoint.field.', { type: 'string', pattern: '^[a-z][A-Za-z0-9]*\\.[a-z][A-Za-z0-9]*$' }),
+      mode: say('replace, append, upsert or remove.', { type: 'string', enum: [...D2_BFF_UPDATE_MODES] }),
+    }) }),
+    organisms: say('Organism fed by one output key.', { type: 'array', items: row(['organism', 'reads'], {
+      organism: organismId,
+      reads: say('Output key the organism shows, as endpoint.field.', { type: 'string', pattern: '^[a-z][A-Za-z0-9]*\\.[a-z][A-Za-z0-9]*$' }),
+    }) }),
+    commands: say('Command and the endpoints it refreshes.', { type: 'array', items: row(['endpoint', 'refreshes'], {
+      endpoint: endpointId,
+      refreshes: say('Endpoint ids the command reloads.', { type: 'array', items: { type: 'string' } }),
+    }) }),
+    selections: say('Organism whose choice feeds another read.', { type: 'array', items: row(['organism', 'via'], {
+      organism: organismId,
+      via: say('How the selection is read.', row(['kind', 'ref'], {
+        kind: say('query for an endpoint, list for an output key.', { type: 'string', enum: ['query', 'list'] }),
+        ref: say('Endpoint id when kind is query, or endpoint.field when kind is list.', { type: 'string' }),
+      })),
+    }) }),
+    journeys: say('Journey step served by this page.', { type: 'array', items: row(['step', 'organisms', 'endpoints'], {
+      step: say('Journey step id from the page need.', enumOf(d2PageJourneySteps(context.need, context.menu))),
+      organisms: say('Organism ids that serve this step.', { type: 'array', items: enumOf(organisms) }),
+      endpoints: say('Endpoint ids that serve this step.', { type: 'array', items: { type: 'string' } }),
+      continuesIn: say('Page id where the journey continues, or empty when the step ends here.', optionalEnum(d2ContinuesInPages(context))),
+    }) }),
   });
   return row(['types', 'endpoints', 'bindings'], {
-    types: { type: 'array', items: row(['name', 'fields'], { name: { type: 'string' }, description: { type: 'string' }, fields: { type: 'array', items: leaf } }) },
-    endpoints: { type: 'array', items: row(['id', 'kind', 'when', 'input', 'output', 'rules', 'jsdoc'], {
-      id: { type: 'string' },
-      kind: { type: 'string', enum: ['qry', 'cmd'] },
-      when: enumOf(['onLoad', 'interaction', ...submits]),
-      writes: optionalEnum(pageWrites(context.need).map(item => item.key)),
-      input: { type: 'array', items: leaf },
-      output: { type: 'array', items: leaf },
-      rules: { type: 'array', items: enumOf(Object.keys(slice.rules)) },
-      jsdoc: row(['purpose', 'input', 'processing', 'output'], { purpose: { type: 'string' }, input: { type: 'string' }, processing: { type: 'string' }, output: { type: 'string' } }),
-    }) },
-    bindings,
+    types: say('Named types the endpoints cite.', { type: 'array', items: row(['name', 'fields'], {
+      name: say('Type name; the parser Pascal-cases it.', { type: 'string' }),
+      description: say('Sentence stored on the named type.', { type: 'string' }),
+      fields: say('Leaves of the named type.', { type: 'array', items: leaf }),
+    }) }),
+    endpoints: say('Queries and commands of the page.', { type: 'array', items: row(['id', 'kind', 'when', 'input', 'output', 'rules', 'jsdoc'], {
+      id: say('Endpoint id; the parser lower-camel-cases it.', { type: 'string' }),
+      kind: say('qry for a read, cmd for a write.', { type: 'string', enum: ['qry', 'cmd'] }),
+      when: say('onLoad, interaction, or the id of a submit of this page.', enumOf(['onLoad', 'interaction', ...submits])),
+      writes: say('Write key of a command, or empty for a query.', optionalEnum(pageWrites(context.need).map(item => item.key))),
+      input: say('Leaves the endpoint receives.', { type: 'array', items: leaf }),
+      output: say('Leaves the endpoint returns.', { type: 'array', items: leaf }),
+      rules: say('Ids of rules from the slice that this endpoint applies.', { type: 'array', items: enumOf(Object.keys(slice.rules)) }),
+      jsdoc: say('Contract text the parser keeps for this endpoint.', row(['purpose', 'input', 'processing', 'output'], {
+        purpose: say('What the endpoint is for.', { type: 'string' }),
+        input: say('What the caller sends.', { type: 'string' }),
+        processing: say('What the endpoint does with the input.', { type: 'string' }),
+        output: say('What the endpoint returns.', { type: 'string' }),
+      })),
+    }) }),
+    bindings: say('How organisms, commands, selections, journeys and updates use the endpoints.', bindings),
   });
 }
 

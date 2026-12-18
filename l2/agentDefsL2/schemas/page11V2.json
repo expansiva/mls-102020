@@ -6,45 +6,51 @@
   "required": ["template", "intent", "sections", "organisms", "molecules"],
   "properties": {
     "template": {
+      "description": "Category the gate turns into the template reference.",
       "type": "object",
       "additionalProperties": false,
       "required": ["category"],
-      "properties": { "category": { "type": "string" } }
+      "properties": {
+        "category": { "description": "Published category id of this page.", "type": "string" }
+      }
     },
-    "intent": { "type": "string" },
+    "intent": { "description": "What the page is for, kept as the page intent.", "type": "string" },
     "sections": {
+      "description": "Regions of the page; each organism appears in exactly one.",
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
         "required": ["id", "priority", "purpose", "organisms"],
         "properties": {
-          "id": { "type": "string" },
-          "priority": { "type": "string", "enum": ["primary", "main", "secondary"] },
-          "purpose": { "type": "string" },
-          "organisms": { "type": "array", "items": { "type": "string" } }
+          "id": { "description": "Section id, unique on the page.", "type": "string" },
+          "priority": { "description": "primary, main or secondary.", "type": "string", "enum": ["primary", "main", "secondary"] },
+          "purpose": { "description": "What this section is for.", "type": "string" },
+          "organisms": { "description": "Organism ids placed in this section.", "type": "array", "items": { "type": "string" } }
         }
       }
     },
     "organisms": {
+      "description": "Organisms of the page, keyed by organism id.",
       "type": "object",
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,
         "required": ["kind", "text", "intents"],
         "properties": {
-          "kind": { "type": "string" },
-          "text": { "type": "string" },
+          "kind": { "description": "Organism kind from the menu of this page.", "type": "string" },
+          "text": { "description": "Text the organism shows.", "type": "string" },
           "intents": {
+            "description": "Submits and navigations of this organism.",
             "type": "array",
             "items": {
               "type": "object",
               "additionalProperties": false,
               "required": ["id", "kind", "to"],
               "properties": {
-                "id": { "type": "string" },
-                "kind": { "type": "string", "enum": ["submit", "navigate"] },
-                "to": { "type": "string" }
+                "id": { "description": "Intent id, unique on the organism.", "type": "string" },
+                "kind": { "description": "submit or navigate.", "type": "string", "enum": ["submit", "navigate"] },
+                "to": { "description": "Target page id for navigate, or empty for submit.", "type": "string" }
               }
             }
           }
@@ -52,6 +58,7 @@
       }
     },
     "molecules": {
+      "description": "Molecule choices per organism id.",
       "type": "object",
       "additionalProperties": {
         "type": "array",
@@ -60,9 +67,9 @@
           "additionalProperties": false,
           "required": ["role", "preferred", "alternative"],
           "properties": {
-            "role": { "type": "string" },
-            "preferred": { "type": "string" },
-            "alternative": { "type": "string" }
+            "role": { "description": "Role this molecule plays in the organism.", "type": "string" },
+            "preferred": { "description": "Molecule tag the page prefers.", "type": "string" },
+            "alternative": { "description": "Other molecule tag, or empty when there is none.", "type": "string" }
           }
         }
       }
