@@ -1414,6 +1414,14 @@ export function d2WriteRequiredInput(write: D2NeedWrite, entities: Record<string
   return edits;
 }
 
+/** An aggregate origin is visible to an actor whose grants on that entity are all `aggregateOnly` (d2_367). A field origin is not. */
+function aggregateOnlySees(kind: D2BffOriginKind | undefined, path: string, actor: string, grants: readonly D2Grant[]): boolean {
+  if (pageActorsSeePath(path, [actor], grants)) return true;
+  if (kind !== 'aggregate') return false;
+  const onEntity = grants.filter(grant => grant.actorRef === actor && grant.entityRefs.includes(entityOf(path)));
+  return onEntity.length > 0 && onEntity.every(grant => grant.disclosure.mode === 'aggregateOnly');
+}
+
 export function checkD2Bff(design: D2BffDesign, context: D2BffCheckContext): D2BffChecked {
   const issues: D2BffIssue[] = [];
   const add = (code: string, path: string, message: string): void => { issues.push({ code, path, message: `${path}: ${message}` }); };
@@ -1553,7 +1561,7 @@ export function checkD2Bff(design: D2BffDesign, context: D2BffCheckContext): D2B
         const entity = context.entities[entityOf(path)];
         if (!entity || !resolvableFieldPaths(entity).includes(path)) add('D2_BFF_ORIGIN_UNKNOWN', at, `origin ${path} is not a field of the L4 ontology.`);
         else if (!isIdentity(path)) {
-          const blind = actors.filter(actor => !pageActorsSeePath(path, [actor], context.grants));
+          const blind = actors.filter(actor => !aggregateOnlySees(leaf.origin?.kind, path, actor, context.grants));
           if (blind.length) add('D2_BFF_ORIGIN_GRANT', at, `origin ${path} is not visible to ${blind.join(', ')} by its grants.`);
         }
       }
