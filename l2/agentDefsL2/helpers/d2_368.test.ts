@@ -49,7 +49,7 @@ test('the three marks stay out of what the person types and the unmarked field s
   for (const mark of MARKS) assert.equal(systemFilledPath(entities, `Item.${NAMES[mark]}`), true, mark);
   assert.equal(systemFilledPath(entities, `Item.${OPEN}`), false);
 
-  const asked = d2WriteRequiredInput({ entity: 'Item', operation: 'create' }, entities, paths);
+  const asked = d2WriteRequiredInput({ entity: 'Item', operation: 'create' }, entities, undefined, paths);
   assert.deepEqual(asked, [`Item.${OPEN}`]);
 
   const cut = normalizeD2BffDesign(design(paths.map(path => leaf(path.split('.')[1])), []), entities);

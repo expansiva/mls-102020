@@ -2,7 +2,8 @@
 
 /**
  * d2_286 s1c (bff55): the origins the pages50 receipt recorded reach the model only through the unit input, and only
- * when there are some. The gate stays the one it was: a field the form edits is asked of the command, any other is not.
+ * when there are some. A field the form edits is carried by some command of that form; one it does not edit is not.
+ * An empty entity has no required create field, so the command minimum does not ask for either path.
  * Synthetic entities and fields; no module of the pool.
  */
 
@@ -62,14 +63,20 @@ const checkContext = (edits: string[]): D2BffCheckContext => ({
   page11: { desktop: pageOf(), mobile: pageOf() }, drafts: { desktop: needsOf(edits), mobile: needsOf(edits) },
   need: { pageId: 'p', actors: [], reads: [], writes: [{ entity: 'Item', operation: 'create' }] },
 });
-const inputIssues = (edits: string[], input: string[]): string[] => checkD2Bff(design(input), checkContext(edits)).filter(item => item.code === 'D2_BFF_COMMAND_INPUT').map(item => item.message);
+const gateIssues = (edits: string[], input: string[], code: string): string[] => checkD2Bff(design(input), checkContext(edits)).filter(item => item.code === code).map(item => item.message);
 
-void test('d2_286 s1c: a field the form took in (origin form) is asked of the command; one it did not (session, context, system) is not', () => {
-  const found = inputIssues(['Item.name', 'Item.parentId'], ['Item.name']);
-  assert.equal(found.length, 1);
-  assert.match(found[0], /Item\.parentId/u);
-  assert.doesNotMatch(found[0], /Item\.name/u);
-  assert.deepEqual(inputIssues(['Item.name', 'Item.parentId'], ['Item.name', 'Item.parentId']), []);
+void test('d2_286 s1c: a field the form took in (origin form) is asked of the form; one it did not (session, context, system) is not', () => {
+  const command = gateIssues(['Item.name', 'Item.parentId'], ['Item.name'], 'D2_BFF_COMMAND_INPUT');
+  const form = gateIssues(['Item.name', 'Item.parentId'], ['Item.name'], 'D2_BFF_FORM_FIELD_UNSENT');
+  assert.deepEqual(command, []);
+  assert.ok(form.length >= 1);
+  for (const line of form) {
+    assert.match(line, /Item\.parentId/u);
+    assert.doesNotMatch(line, /Item\.name/u);
+  }
+  assert.deepEqual(gateIssues(['Item.name', 'Item.parentId'], ['Item.name', 'Item.parentId'], 'D2_BFF_COMMAND_INPUT'), []);
+  assert.deepEqual(gateIssues(['Item.name', 'Item.parentId'], ['Item.name', 'Item.parentId'], 'D2_BFF_FORM_FIELD_UNSENT'), []);
   // The form of an origin that is not `form` does not carry the field: the gate has nothing new to ask.
-  assert.deepEqual(inputIssues(['Item.name'], ['Item.name']), []);
+  assert.deepEqual(gateIssues(['Item.name'], ['Item.name'], 'D2_BFF_COMMAND_INPUT'), []);
+  assert.deepEqual(gateIssues(['Item.name'], ['Item.name'], 'D2_BFF_FORM_FIELD_UNSENT'), []);
 });

@@ -31,13 +31,11 @@ test('d2_296: the recorded task answers are accepted when the return reason is t
   for (const name of ['task-1.json', 'task-2.json']) d2BffApproved(taskContext(), answer(name));
 });
 
-test('d2_296: the same edit stays required when it is not the transition payload', () => {
+test('d2_296: an edit that is not the transition payload is not asked of the update', () => {
   const context = taskContext();
   assert.deepEqual(clearPayload(context.entities.Tarefa, 'devolver'), ['details.motivoDevolucao']);
-  assert.throws(
-    () => d2BffApproved(context, answer('task-1.json')),
-    /D2_BFF_COMMAND_INPUT: endpoints\.reassignResponsible\.input:.*Tarefa\.details\.motivoDevolucao/u,
-  );
+  // The update asks only for id and version. The return command still carries the edit, so the form rule passes.
+  d2BffApproved(context, answer('task-1.json'));
 });
 
 const jsdoc = { purpose: 'p', input: 'i', processing: 'c', output: 'o' };
@@ -63,8 +61,7 @@ function groupDesign(pauseCarriesReason: boolean): D2BffDesign {
   };
 }
 
-test('d2_296: an update group still requires every edit, including a transition payload', (t) => {
-  const warn = t.mock.method(console, 'warn', () => {});
+test('d2_296: an edit no command of the organism carries is a form refusal, including a transition payload', () => {
   const pause: D2Write = { entity: 'Item', operation: 'transition', transitionRef: 'pause' };
   const submits = [
     { intentId: 'touchTitle', write: 'Item.update' },
@@ -80,10 +77,11 @@ test('d2_296: an update group still requires every edit, including a transition 
     drafts: { desktop: needs({ itemActions: { reads: [], edits: ['Item.title', 'Item.details.reason'], selects: '', submits } }), mobile: needs({}) },
     need: { pageId: 'items', actors: [], reads: [], writes: [{ entity: 'Item', operation: 'update' }, pause] },
   };
-  const issues = (design: D2BffDesign) => checkD2Bff(design, context).filter(item => item.code === 'D2_BFF_COMMAND_INPUT').map(item => item.message);
-  assert.deepEqual(issues(groupDesign(true)), []);
-  assert.deepEqual(issues(groupDesign(false)), []);
-  const warned = warn.mock.calls.map(call => String(call.arguments[0]));
-  assert.equal(warned.length, 1);
-  assert.match(warned[0], /D2_BFF_COMMAND_INPUT \(warning\).*Item\.details\.reason/u);
+  const of = (design: D2BffDesign, code: string) => checkD2Bff(design, context).filter(item => item.code === code).map(item => item.message);
+  assert.deepEqual(of(groupDesign(true), 'D2_BFF_COMMAND_INPUT'), []);
+  assert.deepEqual(of(groupDesign(true), 'D2_BFF_FORM_FIELD_UNSENT'), []);
+  assert.deepEqual(of(groupDesign(false), 'D2_BFF_COMMAND_INPUT'), []);
+  const unsent = of(groupDesign(false), 'D2_BFF_FORM_FIELD_UNSENT');
+  assert.equal(unsent.length, 1);
+  assert.match(unsent[0], /Item\.details\.reason/u);
 });

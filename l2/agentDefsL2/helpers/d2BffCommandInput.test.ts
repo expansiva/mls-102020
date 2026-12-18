@@ -50,6 +50,12 @@ function issues(context: D2BffCheckContext, built: D2BffDesign): string[] {
   return checkD2Bff(built, context).filter(item => item.code === 'D2_BFF_COMMAND_INPUT').map(item => item.message);
 }
 
+function commandAndForm(context: D2BffCheckContext, built: D2BffDesign): string[] {
+  return checkD2Bff(built, context)
+    .filter(item => item.code === 'D2_BFF_COMMAND_INPUT' || item.code === 'D2_BFF_FORM_FIELD_UNSENT')
+    .map(item => `${item.code}: ${item.message}`);
+}
+
 const entities = { Recebimento: {} as Ns5OntologyAnyEntity };
 const base = { menu: { tree: [], authorities: {} }, entities, grants: [], rules: {} };
 
@@ -127,7 +133,7 @@ test('create asks only for the edits of the organisms that submit it, on both de
   assert.deepEqual(found, []);
 });
 
-test('a submit whose organisms edit nothing of the write entity still asks for the page edits', () => {
+test('a submit whose organisms edit nothing of the write entity does not ask for another organism edits', () => {
   const context: D2BffCheckContext = {
     ...base,
     page11: {
@@ -143,11 +149,15 @@ test('a submit whose organisms edit nothing of the write entity still asks for t
     },
     need: { pageId: 'caixa', actors: [], reads: [], writes: [{ entity: 'Recebimento', operation: 'create' }] },
   };
-  const found = issues(context, design([
+  const empty = commandAndForm(context, design([
     { id: 'criar', when: 'confirmar', writes: 'Recebimento.create', input: [] },
   ]));
-  assert.equal(found.length, 1);
-  assert.match(found[0], /Recebimento\.details\.valor/);
+  assert.equal(empty.length, 1);
+  assert.match(empty[0], /D2_BFF_FORM_FIELD_UNSENT: .*organism confirmar edits Outra\.campo/);
+  assert.doesNotMatch(empty[0], /Recebimento\.details\.valor/);
+  assert.deepEqual(commandAndForm(context, design([
+    { id: 'criar', when: 'confirmar', writes: 'Recebimento.create', input: ['Outra.campo'] },
+  ])), []);
 });
 
 const relatedEntities = {
@@ -472,7 +482,7 @@ test('d2_228: with several updates in one organism each asks for id and version,
   assert.deepEqual(issues(context, right), []);
 });
 
-test('d2_262 (d): an edit that no command of the organism carries is a warning, not an issue', (t) => {
+test('d2_262 (d): an edit that no command of the organism carries is a form refusal', (t) => {
   const warn = t.mock.method(console, 'warn', () => {});
   const orphan = design([
     { id: 'checkBot', when: 'checkBot', writes: 'TelegramBot.update', input: ['TelegramBot.id', 'TelegramBot.version'] },
@@ -480,13 +490,13 @@ test('d2_262 (d): an edit that no command of the organism carries is a warning, 
     { id: 'changeAccessKey', when: 'changeAccessKey', writes: 'TelegramBot.update', input: ['TelegramBot.id', 'TelegramBot.version'] },
     botPause,
   ]);
-  assert.deepEqual(issues(botsContext(['checkBot', 'changeAgent', 'changeAccessKey']), orphan), []);
-  const warned = warn.mock.calls.map(call => String(call.arguments[0]));
-  assert.equal(warned.length, 1);
-  assert.match(warned[0], /D2_BFF_COMMAND_INPUT .*carry no input leaf for TelegramBot\.details\.accessKey/u);
+  const found = commandAndForm(botsContext(['checkBot', 'changeAgent', 'changeAccessKey']), orphan);
+  assert.equal(found.length, 1);
+  assert.match(found[0], /D2_BFF_FORM_FIELD_UNSENT: .*organism botActions edits TelegramBot\.details\.accessKey/);
+  assert.equal(warn.mock.calls.length, 0);
 });
 
-test('d2_262 (c): a field that is no edit of the organism is a warning, not an issue', (t) => {
+test('d2_262 (c): a field that is no edit of the organism is not a warning', (t) => {
   const warn = t.mock.method(console, 'warn', () => {});
   const alien = design([
     { id: 'checkBot', when: 'checkBot', writes: 'TelegramBot.update', input: ['TelegramBot.id', 'TelegramBot.version', 'TelegramBot.details.lastCheck.result'] },
@@ -494,20 +504,18 @@ test('d2_262 (c): a field that is no edit of the organism is a warning, not an i
     { id: 'changeAccessKey', when: 'changeAccessKey', writes: 'TelegramBot.update', input: ['TelegramBot.id', 'TelegramBot.version', 'TelegramBot.details.accessKey'] },
     botPause,
   ]);
-  assert.deepEqual(issues(botsContext(['checkBot', 'changeAgent', 'changeAccessKey']), alien), []);
-  const warned = warn.mock.calls.map(call => String(call.arguments[0]));
-  assert.equal(warned.length, 1);
-  assert.match(warned[0], /D2_BFF_COMMAND_INPUT .*command checkBot .* carries TelegramBot\.details\.lastCheck\.result, which is not an edit of its organism/u);
+  assert.deepEqual(commandAndForm(botsContext(['checkBot', 'changeAgent', 'changeAccessKey']), alien), []);
+  assert.equal(warn.mock.calls.length, 0);
 });
 
-test('d2_228: a single update in the organism keeps asking for every edit of the organism', () => {
+test('d2_228: a single update asks for id and version; an edit no command carries is a form refusal', () => {
   const context = botsContext(['changeAgent'], ['TelegramBot.agentId', 'TelegramBot.details.accessKey']);
-  const found = issues(context, design([
+  const found = commandAndForm(context, design([
     { id: 'changeAgent', when: 'changeAgent', writes: 'TelegramBot.update', input: ['TelegramBot.id', 'TelegramBot.version', 'TelegramBot.agentId'] },
     { id: 'pausar', when: 'pauseBot', writes: 'TelegramBot.transition:pause', input: ['TelegramBot.id', 'TelegramBot.version', 'TelegramBot.details.pause.reason'] },
   ]));
   assert.equal(found.length, 1);
-  assert.match(found[0], /command changeAgent .* asks for TelegramBot\.details\.accessKey/u);
+  assert.match(found[0], /D2_BFF_FORM_FIELD_UNSENT: .*organism botActions edits TelegramBot\.details\.accessKey/);
 });
 
 test('the two saved external answers pass the gate once expectVersion is added', async () => {
@@ -833,9 +841,10 @@ test('d2_239: a create that shares its organism with a pause does not ask for th
   assert.doesNotMatch(missing[0], /pause\.reason/);
 });
 
-test('d2_239: a create alone in its organism asks for the edits as before', () => {
-  const found = issues(sharedOrganism(false), design([registerCommand(['Bot.details.name'])]));
+test('d2_239: a create alone asks the required field its edits cover; an optional edit no command carries is a form refusal', () => {
+  const found = commandAndForm(sharedOrganism(false), design([registerCommand(['Bot.details.name'])]));
   assert.equal(found.length, 1);
-  assert.match(found[0], /Bot\.details\.pause\.reason/);
-  assert.deepEqual(issues(sharedOrganism(false), design([registerCommand(['Bot.details.name', 'Bot.details.pause.reason'])])), []);
+  assert.match(found[0], /D2_BFF_FORM_FIELD_UNSENT: .*Bot\.details\.pause\.reason/);
+  assert.doesNotMatch(found[0], /D2_BFF_COMMAND_INPUT/);
+  assert.deepEqual(commandAndForm(sharedOrganism(false), design([registerCommand(['Bot.details.name', 'Bot.details.pause.reason'])])), []);
 });

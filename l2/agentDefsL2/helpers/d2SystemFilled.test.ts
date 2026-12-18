@@ -50,7 +50,15 @@ test('a system-filled edit is dropped and the read stays', () => {
 });
 
 test('a create write does not ask for a system-filled edit', () => {
-  const asked = d2WriteRequiredInput({ entity: 'E', operation: 'create' }, entities(supplier), ['E.details.base.contacts', 'E.details.base.name']);
+  const row = {
+    capabilities: { 'link.contact': 'adds a channel' },
+    record: { fields: { details: { owner: 'platform', fields: { base: { required: true, fields: {
+      contacts: { filledBy: 'system' as const, type: 'object', required: true },
+      name: { type: 'string', required: true },
+    } } } } } },
+  };
+  const edits = ['E.details.base.contacts', 'E.details.base.name'];
+  const asked = d2WriteRequiredInput({ entity: 'E', operation: 'create' }, entities(row), undefined, edits);
   assert.deepEqual(asked, ['E.details.base.name']);
 });
 

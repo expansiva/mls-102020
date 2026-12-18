@@ -251,13 +251,19 @@ void test('the create gate does not ask the foreign key once the input asks for 
           need: { pageId: 'page', actors: [], reads: [], writes: [{ entity: entityId, operation: 'create' }] },
           ...(registration ? { registration } : {}),
         });
-        const marked = (row: D2BffDesign, registration?: D2ModuleRegistration) => checkD2Bff(row, context(registration))
-          .filter(item => item.code === 'D2_BFF_COMMAND_INPUT' || item.code === 'D2_BFF_ORIGIN_UNKNOWN');
+        const marked = (row: D2BffDesign, registration?: D2ModuleRegistration) => checkD2Bff(row, context(registration));
         const asksFk = (issues: ReturnType<typeof marked>) => issues.some(item => item.code === 'D2_BFF_COMMAND_INPUT' && item.message.includes(`${entityId}.${fk}`));
-        assert.deepEqual(marked(withPerson, module.registration), []);
+        const formAsksFk = (issues: ReturnType<typeof marked>) => issues.some(item => item.code === 'D2_BFF_FORM_FIELD_UNSENT' && item.message.includes(`${entityId}.${fk}`));
+        const withRegistration = marked(withPerson, module.registration);
+        assert.deepEqual(withRegistration.filter(item => item.code === 'D2_BFF_COMMAND_INPUT' || item.code === 'D2_BFF_ORIGIN_UNKNOWN'), []);
+        assert.equal(formAsksFk(withRegistration), false);
         const withoutPerson = design(entityId, []);
-        assert.ok(asksFk(marked(withoutPerson, module.registration)));
-        assert.ok(asksFk(marked(withPerson)));
+        const bare = marked(withoutPerson, module.registration);
+        assert.equal(asksFk(bare), false);
+        assert.equal(formAsksFk(bare), true);
+        const shapedOnly = marked(withPerson);
+        assert.equal(asksFk(shapedOnly), false);
+        assert.equal(formAsksFk(shapedOnly), true);
       }
     }
   }
