@@ -1301,7 +1301,7 @@ export function withP2MenuEnums(schema: Record<string, unknown>, sources: P2L4So
   limit('recordPages', 'entityId', values.recordEntityId);
   const page = copy.$defs.pageNode;
   if (!page?.properties) throw new Error('menu.schema.json has no $defs.pageNode.properties.');
-  page.properties.actsOnChosen = { type: 'boolean' };
+  page.properties.actsOnChosen = { type: 'boolean', description: 'True when this page acts on one record of its hub that the person already chose.' };
   return copy;
 }
 

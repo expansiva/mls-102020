@@ -1008,6 +1008,7 @@ export const m4PageToolSchema = {
   properties: {
     design: {
       type: 'object',
+      description: 'The design the page source follows: concept, views and decisions.',
       additionalProperties: false,
       required: ['concept', 'views', 'decisions'],
       properties: {
@@ -1015,7 +1016,7 @@ export const m4PageToolSchema = {
         views: {
           type: 'array',
           description: 'Each view or scene with its purpose; empty when the page is one view.',
-          items: { type: 'object', additionalProperties: false, required: ['id', 'purpose'], properties: { id: { type: 'string' }, purpose: { type: 'string' } } },
+          items: { type: 'object', additionalProperties: false, required: ['id', 'purpose'], properties: { id: { type: 'string', description: 'Id of this view.' }, purpose: { type: 'string', description: 'What this view is for.' } } },
         },
         decisions: { type: 'string', description: 'The design choices that matter and why: where you followed the template, departed from the section order, chose an alternative molecule.' },
       },

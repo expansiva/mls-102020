@@ -11,13 +11,18 @@
   "properties": {
     "tree": {
       "type": "array",
+      "description": "Root nodes of the module menu.",
       "items": { "$ref": "#/$defs/node" }
     },
     "authorities": {
       "type": "array",
+      "description": "Node ids each actor may open.",
       "items": { "$ref": "#/$defs/authority" }
     },
-    "meta": { "$ref": "#/$defs/meta" }
+    "meta": {
+      "description": "Journeys, processes, records and placements that point at pages.",
+      "$ref": "#/$defs/meta"
+    }
   },
   "$defs": {
     "node": {
@@ -39,14 +44,15 @@
         "children"
       ],
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$" },
-        "kind": { "type": "string", "enum": ["hub"] },
-        "label": { "type": "string", "minLength": 1 },
-        "context": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" },
-        "text": { "type": "string", "minLength": 1 },
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$", "description": "Snake_case id of this menu node." },
+        "kind": { "type": "string", "enum": ["hub"], "description": "Which menu node shape this object is." },
+        "label": { "type": "string", "minLength": 1, "description": "Short title shown for this menu node." },
+        "context": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$", "description": "Entity id this hub is about." },
+        "text": { "type": "string", "minLength": 1, "description": "Sentence shown with this menu node." },
         "children": {
           "type": "array",
           "minItems": 1,
+          "description": "Menu nodes nested under this node.",
           "items": { "$ref": "#/$defs/node" }
         }
       }
@@ -62,12 +68,13 @@
         "icon"
       ],
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$" },
-        "kind": { "type": "string", "enum": ["page"] },
-        "label": { "type": "string", "minLength": 1 },
-        "icon": { "type": "string" },
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$", "description": "Snake_case id of this menu node." },
+        "kind": { "type": "string", "enum": ["page"], "description": "Which menu node shape this object is." },
+        "label": { "type": "string", "minLength": 1, "description": "Short title shown for this menu node." },
+        "icon": { "type": "string", "description": "Icon name for this page; an empty string is allowed." },
         "organisms": {
           "type": "array",
+          "description": "Organisms this page shows.",
           "items": { "$ref": "#/$defs/organism" }
         }
       }
@@ -83,12 +90,13 @@
         "children"
       ],
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$" },
-        "kind": { "type": "string", "enum": ["group"] },
-        "label": { "type": "string", "minLength": 1 },
-        "text": { "type": "string", "minLength": 1 },
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$", "description": "Snake_case id of this menu node." },
+        "kind": { "type": "string", "enum": ["group"], "description": "Which menu node shape this object is." },
+        "label": { "type": "string", "minLength": 1, "description": "Short title shown for this menu node." },
+        "text": { "type": "string", "minLength": 1, "description": "Sentence shown with this menu node." },
         "children": {
           "type": "array",
+          "description": "Menu nodes nested under this node.",
           "items": { "$ref": "#/$defs/node" }
         }
       }
@@ -103,9 +111,10 @@
       "properties": {
         "kind": {
           "type": "string",
-          "enum": ["list", "detail", "form", "summary", "highlights", "timeline", "actions", "inbox", "alerts"]
+          "enum": ["list", "detail", "form", "summary", "highlights", "timeline", "actions", "inbox", "alerts"],
+          "description": "Which organism this block is."
         },
-        "text": { "type": "string", "minLength": 1 }
+        "text": { "type": "string", "minLength": 1, "description": "What this organism shows." }
       }
     },
     "authority": {
@@ -116,9 +125,10 @@
         "nodes"
       ],
       "properties": {
-        "actorRef": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" },
+        "actorRef": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$", "description": "Actor id this row is for." },
         "nodes": {
           "type": "array",
+          "description": "Node ids this actor may open.",
           "items": { "type": "string", "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$" }
         }
       }
@@ -135,18 +145,22 @@
       "properties": {
         "journeys": {
           "type": "array",
+          "description": "Pages each journey opens.",
           "items": { "$ref": "#/$defs/journeyPages" }
         },
         "processes": {
           "type": "array",
+          "description": "Pages each process opens.",
           "items": { "$ref": "#/$defs/processPages" }
         },
         "records": {
           "type": "array",
+          "description": "Pages that keep each entity.",
           "items": { "$ref": "#/$defs/recordPages" }
         },
         "placements": {
           "type": "array",
+          "description": "Where a journey places a page for an actor.",
           "items": { "$ref": "#/$defs/placement" }
         }
       }
@@ -162,11 +176,11 @@
         "reason"
       ],
       "properties": {
-        "journeyId": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" },
-        "actorRef": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" },
-        "placement": { "type": "string", "enum": ["screenAction", "menuItem", "listWithAdd"] },
-        "pageId": { "type": "string", "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$" },
-        "reason": { "type": "string", "minLength": 1 }
+        "journeyId": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$", "description": "Journey id this row is for." },
+        "actorRef": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$", "description": "Actor id this row is for." },
+        "placement": { "type": "string", "enum": ["screenAction", "menuItem", "listWithAdd"], "description": "How the page is placed for the actor." },
+        "pageId": { "type": "string", "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$", "description": "Page id this row points at." },
+        "reason": { "type": "string", "minLength": 1, "description": "Why the page is placed there." }
       }
     },
     "journeyPages": {
@@ -177,9 +191,10 @@
         "pages"
       ],
       "properties": {
-        "journeyId": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" },
+        "journeyId": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$", "description": "Journey id this row is for." },
         "pages": {
           "type": "array",
+          "description": "Page ids this row lists.",
           "items": { "type": "string", "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$" }
         }
       }
@@ -192,9 +207,10 @@
         "pages"
       ],
       "properties": {
-        "processId": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" },
+        "processId": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$", "description": "Process id this row is for." },
         "pages": {
           "type": "array",
+          "description": "Page ids this row lists.",
           "items": { "type": "string", "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$" }
         }
       }
@@ -207,9 +223,10 @@
         "pages"
       ],
       "properties": {
-        "entityId": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" },
+        "entityId": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$", "description": "Entity id this row is for." },
         "pages": {
           "type": "array",
+          "description": "Page ids this row lists.",
           "items": { "type": "string", "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$" }
         }
       }

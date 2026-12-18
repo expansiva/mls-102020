@@ -239,25 +239,26 @@ export function helpFileFromAnswer(
  */
 export function helpToolSchema(languages: readonly string[], linked: ReadonlyArray<{ pageId: string; steps: ReadonlyArray<{ stepId: string }> }>) {
   const keys = [...new Set(languages)];
-  const perLanguage = (description: string) => ({
+  const perLanguage = (description: string, valueDescription: string) => ({
     type: 'object',
     additionalProperties: false,
     required: keys,
-    properties: Object.fromEntries(keys.map(key => [key, { type: 'string' }])),
+    properties: Object.fromEntries(keys.map(key => [key, { type: 'string', description: valueDescription }])),
     description,
   });
   const step = () => ({
     type: 'object',
+    description: 'Title and text of this step in every product language.',
     additionalProperties: false,
     required: ['title', 'text'],
     properties: {
-      title: perLanguage('One short line per product language.'),
-      text: perLanguage('Plain paragraphs separated by a blank line, per product language. Why, what the person sees, and what to do when it goes wrong, with no labels.'),
+      title: perLanguage('One short line per product language.', 'Title in this product language.'),
+      text: perLanguage('Plain paragraphs separated by a blank line, per product language. Why, what the person sees, and what to do when it goes wrong, with no labels.', 'Help text in this product language.'),
     },
   });
   const page = (steps: ReadonlyArray<{ stepId: string }>) => {
     const ids = steps.map(item => item.stepId);
-    return { type: 'object', additionalProperties: false, required: ids, properties: Object.fromEntries(ids.map(id => [id, step()])) };
+    return { type: 'object', description: 'Help text for every linked step of this page.', additionalProperties: false, required: ids, properties: Object.fromEntries(ids.map(id => [id, step()])) };
   };
   const pageIds = linked.map(item => item.pageId);
   return {
@@ -267,6 +268,7 @@ export function helpToolSchema(languages: readonly string[], linked: ReadonlyArr
     properties: {
       pages: {
         type: 'object',
+        description: 'Help text for every linked page.',
         additionalProperties: false,
         required: pageIds,
         properties: Object.fromEntries(linked.map(item => [item.pageId, page(item.steps)])),

@@ -194,14 +194,15 @@ export const m4ReviewToolSchema = {
     summary: { type: 'string', description: 'Two or three sentences: does the page serve its intent and follow its template on this device?' },
     findings: {
       type: 'array',
+      description: 'Issues found on this device; an empty list means none.',
       items: {
         type: 'object',
         additionalProperties: false,
         required: ['severity', 'area', 'message', 'basis', 'where', 'fix'],
         properties: {
-          severity: { type: 'string', enum: [...M4_REVIEW_SEVERITIES] },
+          severity: { type: 'string', enum: [...M4_REVIEW_SEVERITIES], description: 'How serious the finding is; must be one of the allowed severities.' },
           area: { type: 'string', description: 'template, intent, journey, hierarchy, titles, states, mobile, accessibility, text, data…' },
-          message: { type: 'string' },
+          message: { type: 'string', description: 'What is wrong on the page.' },
           basis: { type: 'string', description: 'The quoted line of the template, the page intent, a section purpose or the L4 the finding rests on.' },
           where: { type: 'string', description: 'A render method, an organism id or a short quote of the page.' },
           fix: { type: 'string', description: 'One sentence.' },

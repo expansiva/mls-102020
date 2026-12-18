@@ -521,7 +521,7 @@ export const m4SharedToolSchema = {
     findings: {
       type: 'array',
       description: 'Every gap of the defs you completed (a form draft, a selection setter…); empty when nothing was missing.',
-      items: { type: 'object', additionalProperties: false, required: ['code', 'message'], properties: { code: { type: 'string' }, message: { type: 'string' } } },
+      items: { type: 'object', additionalProperties: false, required: ['code', 'message'], properties: { code: { type: 'string', description: 'Short code of a gap the shared class filled.' }, message: { type: 'string', description: 'What was missing and how the shared class filled it.' } } },
     },
   },
 } as const;
