@@ -3,6 +3,7 @@
 import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 import type { D2ContractV2Definition, D2ContractV2Projection, D2ContractV2Route } from '/_102020_/l2/helpers/contractV2/types.js';
 import { parseD2WriteKey } from '/_102020_/l2/helpers/defsInput/writeKey.js';
+import { filledOutsideForm, type FilledBy } from '/_102020_/l2/helpers/defsInput/filledBy.js';
 import type { D2FieldOrigin } from '/_102020_/l2/agentDefsL2/helpers/d2FieldOrigins.js';
 import { d2BffMarkedWriteAccess, d2BffTypeRoot, parseD2BffType, type D2BffAccess, type D2BffDesign, type D2BffEndpoint, type D2BffJsdoc, type D2BffLeaf } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
 
@@ -189,12 +190,12 @@ function readonly(leaf: D2BffLeaf, entities: Record<string, Ns5OntologyAnyEntity
   if (leaf.origin?.kind !== 'field') return '';
   const path = leaf.origin.paths[0];
   const parts = path.split('.');
-  let fields = (entities[parts[0]] as { record?: { fields?: Record<string, { derived?: boolean; filledBy?: 'system'; fields?: Record<string, unknown> }> } } | undefined)?.record?.fields;
+  let fields = (entities[parts[0]] as { record?: { fields?: Record<string, { derived?: boolean; filledBy?: FilledBy; fields?: Record<string, unknown> }> } } | undefined)?.record?.fields;
   let derived = false;
   for (const part of parts.slice(1)) {
     const field = fields?.[part];
     if (!field) return '';
-    derived = Boolean(field.derived) || field.filledBy === 'system';
+    derived = Boolean(field.derived) || filledOutsideForm(field.filledBy);
     fields = field.fields as typeof fields;
   }
   const identity = parts.length === 2 && (parts[1] === 'id' || parts[1] === 'version');

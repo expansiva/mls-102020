@@ -2,6 +2,7 @@
 
 import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 import { recordFkTargets } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
+import { filledOutsideForm } from '/_102020_/l2/helpers/defsInput/filledBy.js';
 import { pageActorsSeePath, type PathGrant } from '/_102020_/l2/helpers/defsInput/grantDisclosure.js';
 
 /** A relation the form that maintains `entity` can choose: the record field `path` points at `to`. */
@@ -60,7 +61,7 @@ export function formChoicesFor(page: PageFacts, entities: Record<string, Ns5Onto
   const out: D2FormChoice[] = [];
   const seen = new Set<string>();
   for (const entity of [...maintained].sort()) {
-    for (const fk of recordFkTargets(entities[entity], entity, field => !field.derived && field.filledBy !== 'system')) {
+    for (const fk of recordFkTargets(entities[entity], entity, field => !field.derived && !filledOutsideForm(field.filledBy))) {
       if (hubs.has(fk.to) || anchors.has(fk.to)) continue;
       if (!actors.some(actor => pageActorsSeePath(fk.path, [actor], visible))) continue;
       const key = `${entity}\u0000${fk.path}\u0000${fk.to}`;

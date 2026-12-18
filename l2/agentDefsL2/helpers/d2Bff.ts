@@ -10,6 +10,7 @@ import { d2ExternalCallAsk, explainD2ExternalCall, type D2ExternalCallGap, type 
 import { externalConnectionId } from '/_102020_/l2/helpers/connections/catalogPath.js';
 import { d2WriteByKey, d2WriteKey } from '/_102020_/l2/helpers/defsInput/writeKey.js';
 import { systemFilledPath } from '/_102020_/l2/agentDefsL2/helpers/d2SystemFilled.js';
+import { filledOutsideForm, type FilledBy } from '/_102020_/l2/helpers/defsInput/filledBy.js';
 import { d2CreateRequiredInput, d2RequiredRelationTargets, d2TransitionPayload } from '/_102020_/l2/agentDefsL2/helpers/d2WriteInput.js';
 import { createRegistersPerson, requiredRecordFieldsTo } from '/_102020_/l2/helpers/createRegistersPerson.js';
 
@@ -960,7 +961,7 @@ export function paginateD2BffDesign(design: D2BffDesign): D2BffDesign {
   return { ...design, types, endpoints };
 }
 
-interface MdmTypeField { type?: string; required?: boolean; derived?: boolean; filledBy?: 'system'; values?: ReadonlyArray<string | { value: string }>; of?: string; collection?: boolean }
+interface MdmTypeField { type?: string; required?: boolean; derived?: boolean; filledBy?: FilledBy; values?: ReadonlyArray<string | { value: string }>; of?: string; collection?: boolean }
 
 function mdmTypeTable(): Record<string, Record<string, MdmTypeField>> {
   return mdm.types as unknown as Record<string, Record<string, MdmTypeField>>;
@@ -1017,7 +1018,7 @@ function personsRegisteredOnCreate(
 /** Identification fields a person types. `filledBy: system` stays out. Types come from the platform ontology. */
 function personIdentificationInput(): D2BffLeaf[] {
   const fields = (mdm as { groups?: { identification?: { fields?: Record<string, MdmTypeField> } } }).groups?.identification?.fields ?? {};
-  return Object.entries(fields).filter(([, field]) => field.filledBy !== 'system').map(([name, field]) => ({
+  return Object.entries(fields).filter(([, field]) => !filledOutsideForm(field.filledBy)).map(([name, field]) => ({
     name,
     type: mdmFieldType(field),
     ...(!field.required ? { optional: true } : {}),
@@ -1166,7 +1167,7 @@ function mdmTypeLeaves(name: string): D2BffLeaf[] {
     name: key,
     type: mdmFieldType(field),
     ...(!field.required ? { optional: true } : {}),
-    ...(field.derived === true || field.filledBy === 'system' ? { derived: true } : {}),
+    ...(field.derived === true || filledOutsideForm(field.filledBy) ? { derived: true } : {}),
   }));
 }
 
@@ -1683,7 +1684,7 @@ export function d2BffL4Slice(entities: Record<string, Ns5OntologyAnyEntity>, rul
         if (grants && field.derived === true && !derivedPathStays(path, need.actors, grants)) continue;
         fields.push({
           path, type: field.type ?? '', ...(field.required ? { required: true } : {}), ...(field.derived ? { derived: true } : {}),
-          ...(field.filledBy === 'system' ? { filledBy: 'system' } : {}),
+          ...(filledOutsideForm(field.filledBy) ? { filledBy: field.filledBy } : {}),
           ...(field.values?.length ? { values: field.values.map(d2EnumValue) } : {}),
           ...(field.title ? { title: field.title } : {}), ...(field.description ? { description: field.description } : {}),
         });
@@ -1704,7 +1705,7 @@ export function d2BffL4Slice(entities: Record<string, Ns5OntologyAnyEntity>, rul
   return { entities: out, rules: Object.fromEntries([...reached].filter(id => id in rules).sort().map(id => [id, rules[id]])) };
 }
 
-interface SliceField { type?: string; required?: boolean; derived?: boolean; filledBy?: 'system'; title?: string; description?: string; values?: Array<string | { value: string }>; of?: string; collection?: boolean; fields?: Record<string, SliceField> }
+interface SliceField { type?: string; required?: boolean; derived?: boolean; filledBy?: FilledBy; title?: string; description?: string; values?: Array<string | { value: string }>; of?: string; collection?: boolean; fields?: Record<string, SliceField> }
 
 /** Scalar paths the ontology lists under an object node, at any depth. Undefined when `path` is not an object node. */
 function ontologyLeaves(entity: Ns5OntologyAnyEntity | undefined, path: string): string[] | undefined {
