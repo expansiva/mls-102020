@@ -154,8 +154,8 @@ export function bffSchemaFor(context: D2BffContext): Record<string, unknown> {
   const organisms = [...new Set([...Object.keys(context.page11.desktop.organisms), ...Object.keys(context.page11.mobile.organisms)])];
   const organismId = say('Id of an organism of this page.', enumOf(organisms));
   const origin = row(['kind', 'paths'], {
-    kind: say('field for one path, aggregate for several paths, or context for the signed-in actor.', { type: 'string', enum: ['field', 'aggregate', 'context'] }),
-    paths: say('Entity paths this origin uses; empty for context, exactly one for field.', { type: 'array', items: enumOf([...paths, ...branches]) }),
+    kind: say('field: the value of exactly one path; aggregate: a value computed from one or more paths (a count, sum or total); context: the signed-in actor.', { type: 'string', enum: ['field', 'aggregate', 'context'] }),
+    paths: say('Entity paths this origin uses: exactly one for field, one or more for aggregate, none for context.', { type: 'array', items: enumOf([...paths, ...branches]) }),
   });
   // Strict hosts keep origin required and accept null on a leaf that names a type (anyOf with { type: 'null' }).
   const originOrNull = say('Where a value leaf comes from; null when the leaf names a type whose fields carry the origins.', { anyOf: [origin, { type: 'null' }] });
