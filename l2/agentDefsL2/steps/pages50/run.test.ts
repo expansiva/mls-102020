@@ -680,7 +680,7 @@ void test('d2_97: the decision tool lists organisms and molecules by id and the 
   for (const node of [organisms, molecules, needsOrganisms]) {
     assert.equal(node.type, 'array');
     assert.equal(node.additionalProperties, undefined);
-    assert.deepEqual(at(node, ['items', 'properties', 'id']), { type: 'string' });
+    assert.deepEqual(at(node, ['items', 'properties', 'id']), { type: 'string', description: 'Id of this row, as the answer names it.' });
     assert.ok(node.items?.required?.includes('id'));
   }
   assert.deepEqual(at(organisms, ['items', 'properties', 'kind', 'enum']), ['summary']);
