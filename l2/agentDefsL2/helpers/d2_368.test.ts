@@ -94,3 +94,26 @@ test('the three marks stay out of what the person types and the unmarked field s
   for (const mark of MARKS) assert.equal(frozen.find(field => field.name === NAMES[mark])?.derived, true, mark);
   assert.equal(frozen.find(field => field.name === OPEN)?.derived, false);
 });
+
+test('a group mark does not hide its children and an object-of leaf still covers the path under it', () => {
+  const rows = {
+    Item: {
+      entityId: 'Item', title: 'Item', description: 'a record',
+      record: {
+        fields: {
+          details: {
+            filledBy: 'module',
+            fields: {
+              openChild: { type: 'string' },
+              markedChild: { filledBy: 'module', type: 'string' },
+            },
+          },
+          summary: { filledBy: 'system', type: 'object' },
+        },
+      },
+    },
+  };
+  assert.equal(systemFilledPath(rows, 'Item.details.openChild'), false);
+  assert.equal(systemFilledPath(rows, 'Item.details.markedChild'), true);
+  assert.equal(systemFilledPath(rows, 'Item.summary.inner'), true);
+});
