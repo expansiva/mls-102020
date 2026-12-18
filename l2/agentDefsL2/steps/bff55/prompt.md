@@ -66,4 +66,5 @@ bindings link the page to its endpoints; the shared and the contract are written
   it continues in (menuPages).
 
 When approved is present, the page is being redone: keep what still fits the inputs and change only what they changed.
+A rule text that changed is an input that changed: the routes that cite it follow the new text, in their output too.
 When repair is present, fix exactly the findings named in repair.diagnostic and keep the rest.
