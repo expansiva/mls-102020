@@ -5,11 +5,11 @@ import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
 import type { D2CatalogGap, D2RunIdentity } from '/_102020_/l2/helpers/defsInput/contracts.js';
 import { readD2Input, readD2InputBundle, assertD2InputSourcesStable } from '/_102020_/l2/helpers/defsInput/io.js';
-import { d2WriteKey } from '/_102020_/l2/helpers/defsInput/writeKey.js';
+import { d2WriteByKey, d2WriteKey } from '/_102020_/l2/helpers/defsInput/writeKey.js';
 import { d2Page11Base, parseD2Page11Definition, type D2Page11Definition, type D2Page11Device } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
 import { buildD2Page11Needs, type D2Page11Needs } from '/_102020_/l2/agentDefsL2/helpers/page11Needs.js';
 import {
-  addD2RecordVersion, buildD2BffDesign, checkD2Bff, d2BffAccess, d2BffWarningsOf, d2ContractsTypeName, d2CoverageObligation, d2BffL4Slice, d2MenuPages, d2PageJourneySteps, d2PageSubmits, normalizeD2BffDesign, rememberD2BffWarnings, D2_BFF_TYPE_PATTERN, D2_BFF_UPDATE_MODES,
+  addD2RecordVersion, buildD2BffDesign, checkD2Bff, d2BffAccess, d2BffWarningsOf, d2ContractsTypeName, d2CoverageObligation, d2BffL4Slice, d2MenuPages, d2PageJourneySteps, d2PageSubmits, d2WriteRequiredInput, normalizeD2BffDesign, rememberD2BffWarnings, D2_BFF_TYPE_PATTERN, D2_BFF_UPDATE_MODES,
   type D2BffDesign, type D2BffIssue, type D2BffNormalizeFacts, type D2Grant, type D2Menu, type D2NeedPage,
 } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
 import type { D2ExternalCallSources } from '/_102020_/l2/helpers/defsInput/operationSemantics.js';
@@ -129,9 +129,42 @@ export async function bffUnitInputHash(context: D2BffContext): Promise<string> {
   return sha256Text(JSON.stringify(unitInput(context)));
 }
 
+/** One row per organism that binds the submit. Outside `unitInput`: the reuse hash is that object, and this must not reopen approved pages. */
+function submitAsksOf(context: D2BffContext): Array<{ intentId: string; organism: string; writes: string; asks: string[]; formEdits: string[] }> {
+  const rows: Array<{ intentId: string; organism: string; writes: string; asks: string[]; formEdits: string[] }> = [];
+  for (const device of ['desktop', 'mobile'] as const) {
+    for (const [organism, draft] of Object.entries(context.drafts[device].organisms)) {
+      for (const submit of draft.submits) {
+        const row = rows.find(item => item.intentId === submit.intentId && item.organism === organism);
+        if (row) {
+          if (!row.writes) row.writes = submit.write;
+          for (const edit of draft.edits) if (!row.formEdits.includes(edit)) row.formEdits.push(edit);
+        } else {
+          rows.push({ intentId: submit.intentId, organism, writes: submit.write, asks: [], formEdits: [...draft.edits] });
+        }
+      }
+    }
+  }
+  for (const [intentId, write] of d2PageSubmits(context)) {
+    if (!rows.some(row => row.intentId === intentId)) rows.push({ intentId, organism: '', writes: write, asks: [], formEdits: [] });
+  }
+  for (const row of rows) {
+    const editsOfSubmit = (['desktop', 'mobile'] as const).flatMap(device => Object.values(context.drafts[device].organisms)
+      .filter(draft => draft.submits.some(submit => submit.intentId === row.intentId))
+      .flatMap(draft => draft.edits));
+    const pageWrite = d2WriteByKey(context.need.writes, row.writes);
+    row.asks = pageWrite
+      ? pageWrite.operation === 'create'
+        ? d2WriteRequiredInput(pageWrite, context.entities, context.external, editsOfSubmit)
+        : d2WriteRequiredInput(pageWrite, context.entities, context.external)
+      : [];
+  }
+  return rows;
+}
+
 export function buildD2BffPrompt(context: D2BffContext, repair?: { diagnostic: string; previous: unknown }): { systemPrompt: string; humanPrompt: string; chars: number } {
   const systemPrompt = `${D2_BFF_SYSTEM_PREFIX}\n\n${context.prompt}`;
-  const humanPrompt = JSON.stringify({ ...unitInput(context), approved: context.approved, repair: repair ?? null });
+  const humanPrompt = JSON.stringify({ ...unitInput(context), submitAsks: submitAsksOf(context), approved: context.approved, repair: repair ?? null });
   const chars = systemPrompt.length + humanPrompt.length;
   if (chars > D2_BFF_PROMPT_LIMIT_CHARS) throw new Error(`D2_BFF_PROMPT_LIMIT: ${chars}`);
   return { systemPrompt, humanPrompt, chars };
@@ -203,9 +236,9 @@ export function bffSchemaFor(context: D2BffContext): Record<string, unknown> {
     endpoints: say('Queries and commands of the page.', { type: 'array', items: row(['id', 'kind', 'when', 'input', 'output', 'rules', 'jsdoc'], {
       id: say('Endpoint id; the parser lower-camel-cases it.', { type: 'string' }),
       kind: say('qry for a read, cmd for a write.', { type: 'string', enum: ['qry', 'cmd'] }),
-      when: say('onLoad, interaction, or the id of a submit of this page.', enumOf(['onLoad', 'interaction', ...submits])),
+      when: say('onLoad, interaction, or the id of the submit this command serves (one command per submit).', enumOf(['onLoad', 'interaction', ...submits])),
       writes: say('Write key of a command, or empty for a query.', optionalEnum(pageWrites(context.need).map(item => item.key))),
-      input: say('Leaves the endpoint receives.', { type: 'array', items: leaf }),
+      input: say('What this command sends. Its write asks for a minimum: on create the required fields of the entity; on update and transition the id and the version, plus the transition payload. Every field a form edits is sent by one of the commands of that form: a form with two buttons splits its fields, and each button sends what its action changes.', { type: 'array', items: leaf }),
       output: say('Leaves the endpoint returns.', { type: 'array', items: leaf }),
       rules: say('Ids of rules from the slice that this endpoint applies.', { type: 'array', items: enumOf(Object.keys(slice.rules)) }),
       jsdoc: say('Contract text the parser keeps for this endpoint.', row(['purpose', 'input', 'processing', 'output'], {
