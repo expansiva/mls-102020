@@ -50,7 +50,10 @@ test('the Design System and Assets tours: every anchor is marked in its panel, o
   const dsAnchors = anchorsOf('DESIGN_SYSTEM_TOUR');
   assert.equal(dsAnchors.length, 13);
   for (const anchor of dsAnchors) {
-    assert.ok(ds.includes(`data-tour="${anchor}"`) || ds.includes(`'${anchor}'`), anchor);
+    // The editor's tabs carry `ds-<tab>`, built from the tab list.
+    const tab = anchor.startsWith('ds-') && ds.includes('data-tour=${`ds-${t}`}') && ds.includes(`const EDITOR_TABS: readonly EditorTab[] = `)
+      && new RegExp(`EDITOR_TABS: readonly EditorTab\\[\\] = \\[[^\\]]*'${anchor.slice(3)}'`, 'u').test(ds);
+    assert.ok(ds.includes(`data-tour="${anchor}"`) || ds.includes(`'${anchor}'`) || tab, anchor);
   }
   assert.ok(ds.includes('<details data-tour=${tour ?? nothing}'), 'the sections carry their mark');
   assert.ok(ds.includes("offerTour(DESIGN_SYSTEM_TOUR, { busy: this._generating || hasRunning('ds:generate') })"));

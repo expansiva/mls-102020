@@ -13,6 +13,7 @@ import {
     suggestCopyName,
     copyNameProblem,
     parseCopiedFrom,
+    unrepointableImports,
 } from '/_102020_/l2/aura/helpers/moleculeLocalize.js';
 
 const BASE = '/_102040_/l2/molecules/groupviewtable/ml-data-table.js';
@@ -148,4 +149,45 @@ test('parseCopiedFrom + repointImport: the way back is the same rewrite, reverse
     const origin = parseCopiedFrom('// copiedFrom: _102040_/l2/molecules/groupviewtable/ml-data-table @ 2026-12-02')!;
     const page = `import '${COPY}';\nimport '/_102040_/l2/molecules/groupviewtable/ml-other.js';\n`;
     assert.equal(repointImport(page, COPY, moleculeImportSpecifier(origin)), `import '${BASE}';\nimport '/_102040_/l2/molecules/groupviewtable/ml-other.js';\n`);
+});
+
+const MOLECULE = { project: 102040, folder: 'molecules/groupviewtable', shortName: 'ml-data-table' };
+const PAGE_DIR = { project: 102052, folder: 'agendaClinica/web/desktop/page11' };
+
+test('unrepointableImports: the exact import moves, so it is not listed', () => {
+    assert.deepEqual(unrepointableImports(`import '${BASE}';\nimport { MlDataTable } from "${BASE}";\n`, MOLECULE, PAGE_DIR), []);
+});
+
+test('unrepointableImports: forms the repoint would skip are listed, once each', () => {
+    const source = [
+        `import '/_102040_/l2/molecules/groupviewtable/ml-data-table';`,
+        `import { MlDataTable } from "/_102040_/l2/molecules/groupviewtable/ml-data-table";`,
+        `import type {\n    IRow,\n} from '/_102040_/l2/molecules/groupviewtable/ml-data-table.ts';`,
+        `import '/_102040_/l3/molecules/groupviewtable/ml-data-table.js';`,
+        `import '../../../../../../_102040_/l2/molecules/groupviewtable/ml-data-table.js';`,
+        `import '/_102040_/l2/molecules/groupviewtable/ml-data-table';`,
+    ].join('\n');
+    assert.deepEqual(unrepointableImports(source, MOLECULE, PAGE_DIR), [
+        '/_102040_/l2/molecules/groupviewtable/ml-data-table',
+        '/_102040_/l2/molecules/groupviewtable/ml-data-table.ts',
+        '/_102040_/l3/molecules/groupviewtable/ml-data-table.js',
+        '../../../../../../_102040_/l2/molecules/groupviewtable/ml-data-table.js',
+    ]);
+});
+
+test('unrepointableImports: a relative import resolves from the folder of the file', () => {
+    const from = { project: 102040, folder: 'molecules/other' };
+    assert.deepEqual(unrepointableImports(`import '../groupviewtable/ml-data-table.js';\n`, MOLECULE, from), ['../groupviewtable/ml-data-table.js']);
+    assert.deepEqual(unrepointableImports(`import './ml-data-table.js';\n`, MOLECULE, from), []);
+});
+
+test('unrepointableImports: other molecules, folders and projects are not the molecule', () => {
+    const source = [
+        `import '/_102040_/l2/molecules/groupviewtable/ml-data-table-2';`,
+        `import '/_102040_/l2/molecules/groupviewtable/ml-data';`,
+        `import '/_102041_/l2/molecules/groupviewtable/ml-data-table';`,
+        `import '/_102040_/l2/molecules/other/ml-data-table';`,
+        `import x from './ml-data-table-2.js';`,
+    ].join('\n');
+    assert.deepEqual(unrepointableImports(source, MOLECULE, PAGE_DIR), []);
 });

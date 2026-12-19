@@ -61,6 +61,49 @@ export function repointImport(source: string, from: string, to: string): string 
     return next;
 }
 
+/**
+ * The imports in `source` that load the molecule module `base` in a form `repointImport` would NOT
+ * rewrite: without `.js` (or with `.ts`), relative (`./`, `../`) or through another level
+ * (`/_<id>_/l<n>/...`). The exact `moleculeImportSpecifier(base)` is not listed: that one moves.
+ * `fromFile` is where `source` lives (its l2 folder; its project defaults to the molecule's), so a
+ * relative specifier resolves the way the browser would. Each form is listed once, as written.
+ */
+export function unrepointableImports(
+    source: string,
+    base: { project: number; folder: string; shortName: string },
+    fromFile: { folder: string; project?: number },
+): string[] {
+    const exact = moleculeImportSpecifier(base);
+    const folder = base.folder.replace(/^\/+|\/+$/g, '');
+    const modulePath = `${folder ? `${folder}/` : ''}${base.shortName}`;
+    const fromProject = fromFile.project ?? base.project;
+    const fromFolder = fromFile.folder.replace(/^\/+|\/+$/g, '');
+    const found: string[] = [];
+    // `import x from '...'`, `import { a } from "..."` (over several lines too) and `import '...'`.
+    const pattern = /\bimport\s+(?:[^'";]*?\s*from\s*)?(['"])([^'"\r\n]+)\1/g;
+    for (const match of source.matchAll(pattern)) {
+        const spec = match[2];
+        if (spec === exact || found.includes(spec)) continue;
+        const absolute = spec.startsWith('./') || spec.startsWith('../')
+            ? resolveRelative(`/_${fromProject}_/l2/${fromFolder ? `${fromFolder}/` : ''}`, spec)
+            : spec;
+        const m = /^\/_(\d+)_\/l\d+\/(.+?)(?:\.(?:js|ts))?$/.exec(absolute);
+        if (m && Number(m[1]) === base.project && m[2] === modulePath) found.push(spec);
+    }
+    return found;
+}
+
+/** `dir` (ending in `/`) joined with a `./` or `../` specifier, dot segments removed. */
+function resolveRelative(dir: string, spec: string): string {
+    const parts = dir.split('/').slice(0, -1);
+    for (const segment of spec.split('/')) {
+        if (segment === '.' || segment === '') continue;
+        if (segment === '..') { if (parts.length > 1) parts.pop(); continue; }
+        parts.push(segment);
+    }
+    return parts.join('/');
+}
+
 /** Keeps the first `import '<spec>';` line and removes the repeats a repoint can create. */
 function dropDuplicateSideEffectImport(source: string, specifier: string): string {
     const escaped = specifier.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');

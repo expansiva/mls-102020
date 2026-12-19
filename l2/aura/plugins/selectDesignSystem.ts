@@ -5,7 +5,7 @@ import { customElement, property, state } from 'lit/decorators.js';
 import { StateLitElement } from '/_102029_/l2/stateLitElement.js';
 import { getConfigProject, updateConfigProject } from '/_102027_/l2/libProjectConfig.js';
 import { IDesignSystemTokens, DsFont, DsFontFace, isMandatoryToken, defaultTokensTemplate, tokensCssFromTheme } from '/_102029_/l2/designSystemBase.js';
-import { readThemes, writeTheme, themeDsIndex } from '/_102020_/l2/aura/helpers/dsMatch/buildDesignSystemTs.js';
+import { readThemes, writeTheme, themeDsIndex, isDsWriteRefused } from '/_102020_/l2/aura/helpers/dsMatch/buildDesignSystemTs.js';
 import { expandRoleStates, normalizeHex } from '/_102020_/l2/aura/helpers/dsMatch/generateDsCore.js';
 import { executeBeforePromptStream, loadAgent } from '/_102027_/l2/aiAgentOrchestration.js';
 import { createThread, getUserId } from '/_102025_/l2/collabMessagesHelper.js';
@@ -27,6 +27,18 @@ import {
     AA, AAA, SURFACES, SURFACE_TEXTS, adjustForContrast, belowAA, contrastLevel, contrastRatio, findColorPairs, formatRatio, modeValue,
     type ColorPair, type ContrastLevel, type ContrastMode,
 } from '/_102020_/l2/aura/plugins/helpers/dsContrast.js';
+import {
+    UNIT_MAX_PX, UNIT_MIN_PX, UNIT_PRESETS, UNIT_STEP_PX, clampUnitPx, lengthPx, lineHeightCss, lineHeightMultiple, lineHeightValue,
+    loadedWeights, nameMismatch, sizeMultiple, sizePx, sizeValue, stepLineHeight, stepMultiple, trimNumber, unitValue, weightNumber,
+    familyCss, firstFamily, fontFallback, pickerPreviewUrl, weightsToLoad,
+} from '/_102020_/l2/aura/plugins/helpers/dsTypeScale.js';
+import {
+    BREAKPOINT_RULER_PX, RADIUS_INTENSITY_MAX, RADIUS_INTENSITY_STEP, RADIUS_KEYS, RADIUS_PRESETS, SHADOW_KEYS, SHADOW_PRESETS,
+    SPACE_PRESETS, SPACE_UNIT_MAX_PX, SPACE_UNIT_MIN_PX, SPACE_UNIT_STEP_PX, breakpointPercent, clampSpaceUnitPx, isBreakpointToken,
+    isSpaceToken, isTransitionToken, radiusAtIntensity, radiusIntensity, radiusPresetOf, radiusValue, shadowCss, shadowPresetOf,
+    spaceMultiple, spaceNameMismatch, spacePx, spaceValue, stepSpace, stepTransition, transitionSeconds, transitionValue,
+} from '/_102020_/l2/aura/plugins/helpers/dsGlobalPresets.js';
+import { isNameTaken, nextCopyName } from '/_102020_/l2/aura/plugins/helpers/dsDuplicate.js';
 import { createHighlighter, elementsUsingTokens, isMoleculeTag, moleculeHost, moleculeTokenUses, tokensForElement } from '/_102020_/l2/aura/plugins/helpers/dsTokenInspect.js';
 import {
     BORDER_STYLES, ML_GROUP_ORDER, classifyMlToken, colorMapToRows, isComponentToken, literalFallback, loadMoleculeTokenCatalog, mlTokenGroup,
@@ -103,6 +115,7 @@ const message_en = {
     create: 'Create design system',
     saving: 'Saving…',
     saveError: 'Could not save the design system.',
+    saveRefused: 'Not saved, so the other design systems are not lost: the project file is in a format that cannot be read safely. Open it in the code editor or ask for help.',
     dsListError: 'Design system saved, but the list of design systems in l5/config.json was not updated — it will be on the next save.',
     tokensSuffix: 'tokens',
     paletteTitle: 'Palette',
@@ -142,6 +155,76 @@ const message_en = {
     searchOf: 'of',
     noMatch: 'No tokens match',
     viewGrouped: 'Grouped',
+    viewVisual: 'Visual',
+    tabComponents: 'Components',
+    tabUnsaved: 'Unsaved changes in this tab',
+    tabHits: '{n} result(s) in this tab',
+    scopeShortOn: 'Live preview · tokens shared by the whole project',
+    scopeShortOff: 'Not active in the app · tokens shared by the whole project',
+    duplicate: 'Duplicate',
+    duplicateHint: 'Create a new design system starting from a copy of this one',
+    copyOf: 'Copy of {n}: everything is already filled in. Change what you want and create it.',
+    startFromScratch: 'Start from scratch',
+    dupReplaceDraft: 'There is an unsaved draft in "New Design System" ({d}). Duplicating {n} replaces it.',
+    dupReplace: 'Replace',
+    dupCancel: 'Cancel',
+    nameTaken: 'A design system with this name already exists.',
+    untitledDraft: 'untitled',
+    globalViewHint: 'Visual: spacing, radius, shadow, transition and breakpoints with a preview. List: every token as name and value.',
+    globalSpace: 'Spacing',
+    globalSpaceHint: 'Changes every spacing together. 1 unit = {px}px.',
+    globalSpaceOwn: 'space-base-unit has its own value ({v}): edit it in the List.',
+    spacePreset_compact: 'Compact',
+    spacePreset_comfortable: 'Comfortable',
+    spacePreset_airy: 'Airy',
+    globalRadius: 'Radius',
+    radiusIntensity: 'Intensity',
+    radiusHint: 'Scales small, medium and large keeping their proportion. radius-pill stays fixed.',
+    radiusPreset_square: 'Square',
+    radiusPreset_soft: 'Soft',
+    radiusPreset_rounded: 'Rounded',
+    radiusPreset_round: 'Very round',
+    radiusFixed: 'fixed',
+    globalShadow: 'Shadow',
+    shadowPreset_flat: 'Flat',
+    shadowPreset_subtle: 'Subtle',
+    shadowPreset_strong: 'Strong',
+    shadowLight: 'light',
+    shadowDark: 'dark',
+    globalTransition: 'Transition',
+    transitionPlay: 'Play at this speed',
+    globalBreakpoints: 'Breakpoints',
+    globalBreakpointsHint: 'Screen width where the layout changes.',
+    typoViewHint: 'Visual: each token with a sample at its real size. List: every token as name and value.',
+    typoFamily: 'Family',
+    typoGeneral: 'General size',
+    typoGeneralHint: 'Changes every size together. 1 unit = {px}px.',
+    typoGeneralOwn: 'font-base-unit has its own value ({v}): edit it in the List.',
+    typoPreset_compact: 'Compact',
+    typoPreset_default: 'Default',
+    typoPreset_roomy: 'Roomy',
+    typoSizes: 'Sizes',
+    typoSizesHint: 'Above 40px the sample is cut; the px beside it is the real value.',
+    typoNameMismatch: '≠ name',
+    typoNameMismatchHint: 'The real size does not match the number in the token name.',
+    typoOwn: 'own',
+    typoOwnHint: 'Own value ({v}): edit it in the List.',
+    typoLineHeight: 'Line height',
+    typoWeight: 'Weight',
+    typoNotLoaded: 'not loaded',
+    typoNotLoadedHint: 'The font card does not load this weight; the browser fakes it (blurry, or the same as the nearest one).',
+    typoOthers: '{n} other token(s): see the List.',
+    typoSample: 'Order approved',
+    typoParagraph: 'Your order was approved and is already being picked in the warehouse.',
+    typoFamilySample: 'Orders this week: 1,284 items',
+    fontPickSearch: 'Search a font…',
+    fontPickLoaded: 'Loaded in the DS',
+    fontPickGoogle: 'Google Fonts',
+    fontPickSystem: 'System',
+    fontPickOther: 'Use "{f}" from Google Fonts',
+    fontPickLoadedBadge: 'loaded',
+    fontPickHint: 'Click to change the font',
+    fontPickDone: '{f} loaded from Google (weights {w}) and applied to {t}.',
     viewFlat: 'List',
     viewContrast: 'Contrast',
     contrastNoPairs: 'This design system has no -bg/-text pair to measure.',
@@ -298,6 +381,7 @@ const messages: Record<string, MessageType> = {
         create: 'Criar design system',
         saving: 'Salvando…',
         saveError: 'Não foi possível salvar o design system.',
+        saveRefused: 'Não salvei para não perder os outros design systems: o arquivo do projeto está num formato que não consigo ler com segurança. Abra-o no editor de código ou peça ajuda.',
         dsListError: 'Design system salvo, mas a lista de design systems do l5/config.json não foi atualizada — será no próximo salvar.',
         tokensSuffix: 'tokens',
         paletteTitle: 'Paleta',
@@ -337,6 +421,76 @@ const messages: Record<string, MessageType> = {
         searchOf: 'de',
         noMatch: 'Nenhum token encontrado',
         viewGrouped: 'Agrupado',
+        viewVisual: 'Visual',
+        tabComponents: 'Componentes',
+        tabUnsaved: 'Alterações não salvas nesta aba',
+        tabHits: '{n} resultado(s) nesta aba',
+        scopeShortOn: 'Prévia ao vivo · tokens compartilhados por todo o projeto',
+        scopeShortOff: 'Não está ativo no app · tokens compartilhados por todo o projeto',
+        duplicate: 'Duplicar',
+        duplicateHint: 'Criar um design system novo a partir de uma cópia deste',
+        copyOf: 'Cópia de {n}: tudo já está preenchido. Mude o que quiser e crie.',
+        startFromScratch: 'Começar do zero',
+        dupReplaceDraft: 'Há um rascunho não salvo em "Novo Design System" ({d}). Duplicar {n} substitui esse rascunho.',
+        dupReplace: 'Substituir',
+        dupCancel: 'Cancelar',
+        nameTaken: 'Já existe um design system com esse nome.',
+        untitledDraft: 'sem nome',
+        globalViewHint: 'Visual: espaçamento, raio, sombra, transição e breakpoints com prévia. Lista: cada token como nome e valor.',
+        globalSpace: 'Espaçamento',
+        globalSpaceHint: 'Muda todos os espaços juntos. 1 unidade = {px}px.',
+        globalSpaceOwn: 'space-base-unit tem um valor próprio ({v}): edite na Lista.',
+        spacePreset_compact: 'Compacto',
+        spacePreset_comfortable: 'Confortável',
+        spacePreset_airy: 'Arejado',
+        globalRadius: 'Raio',
+        radiusIntensity: 'Intensidade',
+        radiusHint: 'Multiplica small, medium e large mantendo a proporção. radius-pill fica fixo.',
+        radiusPreset_square: 'Reto',
+        radiusPreset_soft: 'Suave',
+        radiusPreset_rounded: 'Arredondado',
+        radiusPreset_round: 'Bem redondo',
+        radiusFixed: 'fixo',
+        globalShadow: 'Sombra',
+        shadowPreset_flat: 'Plano',
+        shadowPreset_subtle: 'Sutil',
+        shadowPreset_strong: 'Marcado',
+        shadowLight: 'claro',
+        shadowDark: 'escuro',
+        globalTransition: 'Transição',
+        transitionPlay: 'Tocar nesta velocidade',
+        globalBreakpoints: 'Breakpoints',
+        globalBreakpointsHint: 'Largura da tela em que o layout muda.',
+        typoViewHint: 'Visual: cada token com uma amostra no tamanho real. Lista: cada token como nome e valor.',
+        typoFamily: 'Família',
+        typoGeneral: 'Tamanho geral',
+        typoGeneralHint: 'Muda todos os tamanhos juntos. 1 unidade = {px}px.',
+        typoGeneralOwn: 'font-base-unit tem valor próprio ({v}): edite na Lista.',
+        typoPreset_compact: 'Compacto',
+        typoPreset_default: 'Padrão',
+        typoPreset_roomy: 'Amplo',
+        typoSizes: 'Tamanhos',
+        typoSizesHint: 'Acima de 40px a amostra é cortada; o px ao lado é o valor real.',
+        typoNameMismatch: '≠ nome',
+        typoNameMismatchHint: 'O tamanho real não bate com o número no nome do token.',
+        typoOwn: 'próprio',
+        typoOwnHint: 'Valor próprio ({v}): edite na Lista.',
+        typoLineHeight: 'Altura de linha',
+        typoWeight: 'Peso',
+        typoNotLoaded: 'não carregado',
+        typoNotLoadedHint: 'O card da fonte não carrega esse peso; o navegador simula (fica borrado ou igual ao vizinho).',
+        typoOthers: '{n} outro(s) token(s): veja na Lista.',
+        typoSample: 'Pedido aprovado',
+        typoParagraph: 'Seu pedido foi aprovado e já está em separação no estoque.',
+        typoFamilySample: 'Pedidos da semana: 1.284 itens',
+        fontPickSearch: 'Buscar fonte…',
+        fontPickLoaded: 'Já carregadas no DS',
+        fontPickGoogle: 'Google Fonts',
+        fontPickSystem: 'Do sistema',
+        fontPickOther: 'Usar "{f}" do Google Fonts',
+        fontPickLoadedBadge: 'carregada',
+        fontPickHint: 'Clique para trocar a fonte',
+        fontPickDone: '{f} carregada do Google (pesos {w}) e aplicada em {t}.',
         viewFlat: 'Lista',
         viewContrast: 'Contraste',
         contrastNoPairs: 'Este design system não tem par -bg/-text para medir.',
@@ -490,6 +644,7 @@ const messages: Record<string, MessageType> = {
         create: 'Crear design system',
         saving: 'Guardando…',
         saveError: 'No se pudo guardar el design system.',
+        saveRefused: 'No se guardó para no perder los otros design systems: el archivo del proyecto está en un formato que no se puede leer con seguridad. Ábrelo en el editor de código o pide ayuda.',
         dsListError: 'Design system guardado, pero la lista de design systems del l5/config.json no se actualizó — se hará en el próximo guardado.',
         tokensSuffix: 'tokens',
         paletteTitle: 'Paleta',
@@ -529,6 +684,76 @@ const messages: Record<string, MessageType> = {
         searchOf: 'de',
         noMatch: 'Ningún token encontrado',
         viewGrouped: 'Agrupado',
+        viewVisual: 'Visual',
+        tabComponents: 'Componentes',
+        tabUnsaved: 'Cambios sin guardar en esta pestaña',
+        tabHits: '{n} resultado(s) en esta pestaña',
+        scopeShortOn: 'Vista previa en vivo · tokens compartidos por todo el proyecto',
+        scopeShortOff: 'No está activo en la app · tokens compartidos por todo el proyecto',
+        duplicate: 'Duplicar',
+        duplicateHint: 'Crear un design system nuevo a partir de una copia de este',
+        copyOf: 'Copia de {n}: todo ya está completo. Cambie lo que quiera y créelo.',
+        startFromScratch: 'Empezar de cero',
+        dupReplaceDraft: 'Hay un borrador sin guardar en "Nuevo Design System" ({d}). Duplicar {n} lo reemplaza.',
+        dupReplace: 'Reemplazar',
+        dupCancel: 'Cancelar',
+        nameTaken: 'Ya existe un design system con ese nombre.',
+        untitledDraft: 'sin nombre',
+        globalViewHint: 'Visual: espaciado, radio, sombra, transición y breakpoints con vista previa. Lista: cada token como nombre y valor.',
+        globalSpace: 'Espaciado',
+        globalSpaceHint: 'Cambia todos los espacios juntos. 1 unidad = {px}px.',
+        globalSpaceOwn: 'space-base-unit tiene un valor propio ({v}): edítelo en la Lista.',
+        spacePreset_compact: 'Compacto',
+        spacePreset_comfortable: 'Cómodo',
+        spacePreset_airy: 'Aireado',
+        globalRadius: 'Radio',
+        radiusIntensity: 'Intensidad',
+        radiusHint: 'Multiplica small, medium y large manteniendo la proporción. radius-pill queda fijo.',
+        radiusPreset_square: 'Recto',
+        radiusPreset_soft: 'Suave',
+        radiusPreset_rounded: 'Redondeado',
+        radiusPreset_round: 'Muy redondo',
+        radiusFixed: 'fijo',
+        globalShadow: 'Sombra',
+        shadowPreset_flat: 'Plano',
+        shadowPreset_subtle: 'Sutil',
+        shadowPreset_strong: 'Marcado',
+        shadowLight: 'claro',
+        shadowDark: 'oscuro',
+        globalTransition: 'Transición',
+        transitionPlay: 'Reproducir a esta velocidad',
+        globalBreakpoints: 'Breakpoints',
+        globalBreakpointsHint: 'Ancho de pantalla en el que cambia el layout.',
+        typoViewHint: 'Visual: cada token con una muestra en su tamaño real. Lista: cada token como nombre y valor.',
+        typoFamily: 'Familia',
+        typoGeneral: 'Tamaño general',
+        typoGeneralHint: 'Cambia todos los tamaños juntos. 1 unidad = {px}px.',
+        typoGeneralOwn: 'font-base-unit tiene un valor propio ({v}): edítelo en la Lista.',
+        typoPreset_compact: 'Compacto',
+        typoPreset_default: 'Estándar',
+        typoPreset_roomy: 'Amplio',
+        typoSizes: 'Tamaños',
+        typoSizesHint: 'Por encima de 40px la muestra se corta; el px al lado es el valor real.',
+        typoNameMismatch: '≠ nombre',
+        typoNameMismatchHint: 'El tamaño real no coincide con el número en el nombre del token.',
+        typoOwn: 'propio',
+        typoOwnHint: 'Valor propio ({v}): edítelo en la Lista.',
+        typoLineHeight: 'Altura de línea',
+        typoWeight: 'Peso',
+        typoNotLoaded: 'no cargado',
+        typoNotLoadedHint: 'La tarjeta de la fuente no carga este peso; el navegador lo simula (borroso o igual al más cercano).',
+        typoOthers: '{n} token(s) más: vea la Lista.',
+        typoSample: 'Pedido aprobado',
+        typoParagraph: 'Su pedido fue aprobado y ya se está preparando en el almacén.',
+        typoFamilySample: 'Pedidos de la semana: 1.284 artículos',
+        fontPickSearch: 'Buscar fuente…',
+        fontPickLoaded: 'Ya cargadas en el DS',
+        fontPickGoogle: 'Google Fonts',
+        fontPickSystem: 'Del sistema',
+        fontPickOther: 'Usar "{f}" de Google Fonts',
+        fontPickLoadedBadge: 'cargada',
+        fontPickHint: 'Haga clic para cambiar la fuente',
+        fontPickDone: '{f} cargada de Google (pesos {w}) y aplicada en {t}.',
         viewFlat: 'Lista',
         viewContrast: 'Contraste',
         contrastNoPairs: 'Este design system no tiene un par -bg/-text para medir.',
@@ -663,6 +888,7 @@ interface IDsDraftCache {
     colors: IColorRow[]; typo: IValueRow[]; global: IValueRow[]; fonts: DsFont[];
     mlColors: IColorRow[]; mlValues: IValueRow[]; components: ComponentRow[];
     palette: string[]; brief: string;
+    copyOf?: string;    // the DS this draft was duplicated from (the banner of "New")
 }
 
 /** The molecule token whose editor is open: from the inspected component or from the form section. */
@@ -689,6 +915,44 @@ function readColorView(): ColorView {
 
 function writeColorView(view: ColorView): void {
     try { localStorage.setItem(COLOR_VIEW_KEY, view); } catch { /* storage blocked — the choice lasts this session only */ }
+}
+
+const EDITOR_TAB_KEY = 'aura-ds-editor-tab';
+
+type EditorTab = 'colors' | 'typography' | 'global' | 'components';
+const EDITOR_TABS: readonly EditorTab[] = ['colors', 'typography', 'global', 'components'];
+
+function readEditorTab(): EditorTab {
+    try {
+        const v = localStorage.getItem(EDITOR_TAB_KEY) as EditorTab | null;
+        return v && EDITOR_TABS.includes(v) ? v : 'colors';
+    } catch { return 'colors'; }
+}
+
+function writeEditorTab(tab: EditorTab): void {
+    try { localStorage.setItem(EDITOR_TAB_KEY, tab); } catch { /* storage blocked — the choice lasts this session only */ }
+}
+
+const TYPO_VIEW_KEY = 'aura-ds-editor-typo-view';
+
+type TypoView = 'visual' | 'list';
+
+function readTypoView(): TypoView {
+    try { return localStorage.getItem(TYPO_VIEW_KEY) === 'list' ? 'list' : 'visual'; } catch { return 'visual'; }
+}
+
+function writeTypoView(view: TypoView): void {
+    try { localStorage.setItem(TYPO_VIEW_KEY, view); } catch { /* storage blocked — the choice lasts this session only */ }
+}
+
+const GLOBAL_VIEW_KEY = 'aura-ds-editor-global-view';
+
+function readGlobalView(): TypoView {
+    try { return localStorage.getItem(GLOBAL_VIEW_KEY) === 'list' ? 'list' : 'visual'; } catch { return 'visual'; }
+}
+
+function writeGlobalView(view: TypoView): void {
+    try { localStorage.setItem(GLOBAL_VIEW_KEY, view); } catch { /* storage blocked — the choice lasts this session only */ }
 }
 
 let _draftCache: IDsDraftCache | null = null;
@@ -721,6 +985,12 @@ export class PluginSelectDesignSystem extends StateLitElement {
 
     @state() private _editingKey: number | null = null;   // which DS the form is synced to
     @state() private _nameError = false;
+    // The name is in use by another design system (shown with _nameError).
+    @state() private _nameTaken = false;
+    // "New" holds a copy of this design system (from Duplicate) — kept in the draft cache with the rest.
+    @state() private _copyOf: string | null = null;
+    // Duplicate asked while an unsaved draft sits in "New": the entry waiting for the user's answer.
+    @state() private _dupConfirm: IDsEntry | null = null;
     @state() private _saving = false;
     @state() private _saveError = '';
     // Nothing here is persisted until [save] — track it so the sticky bar can SAY so (the save
@@ -752,6 +1022,16 @@ export class PluginSelectDesignSystem extends StateLitElement {
     @state() private _openGroups: Set<string> = new Set();
     // Colors view: one row per role (states inside) or the flat list of every token. Per-viewer preference.
     @state() private _colorView: ColorView = readColorView();
+    @state() private _typoView: TypoView = readTypoView();
+    @state() private _globalView: TypoView = readGlobalView();
+    // The editor's tabs: the one picked (remembered) and the query the pick was made under — a search only jumps to the
+    // first tab with results while the user has not picked a tab for that same query.
+    @state() private _editorTab: EditorTab = readEditorTab();
+    private _tabPickedForQuery: string | null = null;
+    // The font picker of the visual view: the family token it is open on, the search, the last "loaded" note.
+    @state() private _fontPickToken: string | null = null;
+    @state() private _fontPickQuery = '';
+    @state() private _fontPickNote = '';
     // Contrast of the -bg/-text pairs: only the failing ones, and the "Adjust" box open on one role.
     @state() private _contrastOnlyFail = false;
     @state() private _contrastFixRole: string | null = null;
@@ -944,10 +1224,23 @@ export class PluginSelectDesignSystem extends StateLitElement {
     }
 
     /** Bring a token row into view: lift the filters hiding it, open its group/section, focus it. */
+    /** The tab a row lives in. */
+    private _tabOf(row: SearchableRow): EditorTab {
+        if ((this._colors as SearchableRow[]).includes(row)) return 'colors';
+        if ((this._typo as SearchableRow[]).includes(row)) return 'typography';
+        if ((this._global as SearchableRow[]).includes(row)) return 'global';
+        return 'components';
+    }
+
     private async _revealToken(name: string): Promise<void> {
         const row = this._allRows.find(r => r.name.trim() === name);
         if (!row) return;
         if (!this._rowVisible(row)) { this._query = ''; this._onlyUsed = false; }
+        const tab = this._tabOf(row);
+        if (tab !== this._shownTab()) this._pickTab(tab);
+        // The Contrast view lists pairs only: a token outside them shows in the grouped view (not remembered).
+        if (tab === 'colors' && this._colorView === 'contrast' && !this._samples.has(name)
+            && !this._colorPairs().some(p => p.bg === name || p.text === name)) this._colorView = 'grouped';
         const split = splitState(name);
         if (split && this._colorView !== 'flat' && this._colors.some(r => r.name.trim() === split.base)) {
             this._openGroups = new Set([...this._openGroups, split.base]);
@@ -1465,6 +1758,7 @@ export class PluginSelectDesignSystem extends StateLitElement {
             mlValues: this._mlValues.map(r => ({ ...r })),
             components: this._components.map(r => ({ ...r })),
             palette: [...this._palette], brief: this._aiBrief,
+            copyOf: this._copyOf ?? undefined,
         };
         this._appliedStamp = _draftCache.stamp;
     }
@@ -1480,6 +1774,7 @@ export class PluginSelectDesignSystem extends StateLitElement {
         this._components = (cache.components ?? []).map(r => ({ ...r }));
         this._mlEditor = null;
         this._palette = [...cache.palette]; this._aiBrief = cache.brief;
+        this._copyOf = cache.copyOf ?? null;
         this._dirty = true; this._saved = false;
         this._appliedStamp = cache.stamp;
         this._scheduleLivePreview(150);
@@ -1563,9 +1858,10 @@ export class PluginSelectDesignSystem extends StateLitElement {
         this._components = [];
         this._typo = this._valueRowsFrom(template.typography);
         this._fonts = [];
+        this._copyOf = null;
         this._palette = [...STARTER_PALETTE];
         this._aiBrief = ''; this._genError = ''; this._generating = false;
-        this._nameError = false; this._saveError = ''; this._saving = false;
+        this._nameError = false; this._nameTaken = false; this._saveError = ''; this._saving = false;
         this._dirty = false; this._saved = false; this._savedKey = null;
         this._baseline = null; this._formVersion++;
         // An unsaved AI draft for this project wins over the blank template.
@@ -1588,7 +1884,7 @@ export class PluginSelectDesignSystem extends StateLitElement {
         if (this._mlValues.length || this._mlColors.length || this._components.length) this._ensureMlCatalog();
         this._palette = [];
         this._aiBrief = ''; this._genError = ''; this._generating = false;
-        this._nameError = false; this._saveError = ''; this._saving = false;
+        this._nameError = false; this._nameTaken = false; this._saveError = ''; this._saving = false;
         this._dirty = false; this._saved = this._savedKey === entry.key;
         this._snapshotBaseline();
     }
@@ -1599,6 +1895,7 @@ export class PluginSelectDesignSystem extends StateLitElement {
         this._typo = this._valueRowsFrom(tokens.typography ?? {});
         if (name) this._name = name;
         if (desc) this._desc = desc;
+        this._copyOf = null;
         this._touch();     // the draft is NOT persisted — the save bar must say so
         this._cacheDraft(); // …and it must survive leaving the panel
     }
@@ -1636,6 +1933,7 @@ export class PluginSelectDesignSystem extends StateLitElement {
         return html`
             <div class="flex flex-col gap-3">
                 ${this._navHeader(this.msg.allTitle, this.msg.allDesc, 0)}
+                ${this._dupConfirm ? this._renderDupConfirm(this._dupConfirm) : nothing}
                 ${this._entries.length === 0
                     ? html`<span class="text-sm text-gray-400 dark:text-gray-600 italic">${this.msg.noDs}</span>`
                     : html`<div class="grid grid-cols-2 gap-2" data-tour="ds-list">${this._entries.map(e => this._renderDsCard(e))}</div>`}
@@ -1650,7 +1948,7 @@ export class PluginSelectDesignSystem extends StateLitElement {
         const tokenCount = Object.keys(t.color ?? {}).filter(k => !k.startsWith('_dark-')).length
             + Object.keys(t.typography ?? {}).length + Object.keys(t.global ?? {}).length;
         return html`
-            <div class="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 hover:border-indigo-400 dark:hover:border-indigo-500 p-3 flex flex-col gap-2 cursor-pointer transition-colors"
+            <div class="group rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 hover:border-indigo-400 dark:hover:border-indigo-500 p-3 flex flex-col gap-2 cursor-pointer transition-colors"
                 @click=${() => this._dispatchSelect(entry.key)}>
                 <div class="flex items-center gap-1.5 min-w-0">
                     <span class="text-xs font-semibold text-gray-700 dark:text-gray-200 truncate">${entry.name}</span>
@@ -1664,12 +1962,54 @@ export class PluginSelectDesignSystem extends StateLitElement {
                         ? lightColors.map(c => html`<span class="flex-1" style="background:${c}"></span>`)
                         : html`<span class="flex-1 bg-gray-100 dark:bg-gray-800"></span>`}
                 </div>
-                <div class="flex gap-2 flex-wrap text-[10px] text-gray-400 dark:text-gray-500">
+                <div class="flex gap-2 flex-wrap items-center text-[10px] text-gray-400 dark:text-gray-500">
                     <span>${tokenCount} ${this.msg.tokensSuffix}</span>
                     ${t.fonts?.length ? html`<span>${t.fonts.length} fonts</span>` : nothing}
+                    <button data-ds-duplicate=${entry.dsIndex} title=${this.msg.duplicateHint}
+                        class="ml-auto flex items-center gap-0.5 font-semibold px-1.5 py-0.5 rounded border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:text-indigo-500 hover:border-indigo-400 transition-colors cursor-pointer"
+                        @click=${(e: Event) => { e.stopPropagation(); this._duplicate(entry); }}>⧉ ${this.msg.duplicate}</button>
                 </div>
             </div>
         `;
+    }
+
+    /** An unsaved draft in "New" would be replaced by the copy: ask first. */
+    private _renderDupConfirm(entry: IDsEntry) {
+        const draft = _draftCache?.name.trim() || this.msg.untitledDraft;
+        return html`
+            <div class="flex flex-col gap-2 rounded-md border border-amber-300 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-900/15 px-2.5 py-2 text-[11px] text-amber-800 dark:text-amber-200">
+                <span>${this.msg.dupReplaceDraft.replace('{d}', draft).replace('{n}', entry.name)}</span>
+                <div class="flex gap-1.5">
+                    <button class="text-[11px] font-semibold px-2.5 py-1 rounded-md bg-amber-500 hover:bg-amber-600 text-white cursor-pointer"
+                        @click=${() => { this._dupConfirm = null; this._startCopy(entry); }}>${this.msg.dupReplace}</button>
+                    <button class="text-[11px] font-semibold px-2.5 py-1 rounded-md border border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-300 cursor-pointer"
+                        @click=${() => { this._dupConfirm = null; }}>${this.msg.dupCancel}</button>
+                </div>
+            </div>`;
+    }
+
+    /** Duplicate: "New" opens holding a copy of the entry; nothing is written until "Create". */
+    private _duplicate(entry: IDsEntry): void {
+        if (_draftCache && _draftCache.projectId === this.projectId) { this._dupConfirm = entry; return; }
+        this._startCopy(entry);
+    }
+
+    /**
+     * The copy goes through the draft of "New" (the one the AI fills): the form loads the entry as the editor
+     * does, takes a free name, and is cached; selecting "+" restores it. The save path is the one of "New".
+     */
+    private _startCopy(entry: IDsEntry): void {
+        this._revertLivePreview();
+        this._loadFromEntry(entry);
+        this._name = nextCopyName(entry.name, this._entries.map(e => e.name));
+        this._desc = entry.description;
+        this._palette = [];
+        this._aiBrief = '';
+        this._copyOf = entry.name;
+        this._cacheDraft();
+        // "+" reloads from the cache even when it was the form on screen before.
+        this._editingKey = null;
+        this._dispatchSelect(this._customKey);
     }
 
     private _renderAddCard() {
@@ -1704,6 +2044,12 @@ export class PluginSelectDesignSystem extends StateLitElement {
         return html`
             <div class="flex flex-col gap-3">
                 ${this._navHeader(this.msg.addTitle, this.msg.addDesc, this._customKey)}
+                ${this._copyOf ? html`
+                <div data-ds-copy-of class="flex items-start gap-2 rounded-md border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50 dark:bg-indigo-900/20 px-2.5 py-1.5 text-[11px] text-indigo-700 dark:text-indigo-200">
+                    <span class="min-w-0">⧉ ${this.msg.copyOf.replace('{n}', this._copyOf)}</span>
+                    <button class="ml-auto shrink-0 text-[11px] font-semibold text-indigo-500 hover:text-indigo-700 dark:hover:text-indigo-300 cursor-pointer whitespace-nowrap"
+                        @click=${() => this._discardDraft()}>${this.msg.startFromScratch}</button>
+                </div>` : nothing}
                 ${this._renderStatusBar()}
                 ${this._renderIdentityPanel()}
                 ${this._renderPaletteSection()}
@@ -1897,20 +2243,100 @@ export class PluginSelectDesignSystem extends StateLitElement {
 
     // ── the editor (colors + typography/fonts + global) ────────────────
     private _renderEditor() {
+        const tab = this._shownTab();
+        const body = tab === 'colors' ? this._renderColorsSection()
+            : tab === 'typography' ? this._renderTypographySection()
+            : tab === 'global' ? this._renderGlobalSection()
+            : this._renderMlSection();
         return html`
             <datalist id="ds-google-fonts">${GOOGLE_FONTS.map(f => html`<option value=${f}></option>`)}</datalist>
             <div class="flex flex-col gap-2.5">
-                ${this._renderColorsSection()}
-                ${this._renderTypographySection()}
-                ${this._renderGlobalSection()}
-                ${this._renderMlSection()}
+                ${this._renderEditorTabs(tab)}
+                ${body}
             </div>
+            ${this._renderEditorFooter()}`;
+    }
+
+    /** Rows each tab searches: the same rows its section counts. */
+    private _tabHits(tab: EditorTab): number {
+        if (tab === 'colors') return this._countVisible(this._colors);
+        if (tab === 'typography') return this._countVisible(this._typo);
+        if (tab === 'global') return this._countVisible(this._global);
+        const comp = this._components.map(r => ({ name: componentKey(r.tag, r.name), value: r.value, dark: r.dark }));
+        return this._countVisible([...this._mlColors, ...this._mlValues]) + this._countVisible(comp);
+    }
+
+    /** Whether a tab holds an unsaved change: the diff's keys, molecule tokens (`color`/`global` maps) counted in Components. */
+    private _tabDirty(tab: EditorTab): boolean {
+        const changes = this._diff?.changes;
+        if (!changes?.length) return false;
+        const ml = new Set([...this._mlColors, ...this._mlValues].map(r => r.name.trim()));
+        return changes.some(c => {
+            const isMl = (c.section === 'color' || c.section === 'global') && ml.has(baseName(c.key));
+            if (tab === 'components') return c.section === 'components' || isMl;
+            if (isMl) return false;
+            return tab === 'colors' ? c.section === 'color' : tab === 'typography' ? c.section === 'typography' : c.section === 'global';
+        });
+    }
+
+    /**
+     * The tab on screen: the picked one; while searching, the first tab with results when the picked one has none — unless
+     * the user picked a tab for this very query.
+     */
+    private _shownTab(): EditorTab {
+        const picked = this._editorTab;
+        if (!this._filtering || this._tabPickedForQuery === this._query || this._tabHits(picked)) return picked;
+        return EDITOR_TABS.find(t => this._tabHits(t)) ?? picked;
+    }
+
+    private _pickTab(tab: EditorTab): void {
+        this._editorTab = tab;
+        writeEditorTab(tab);
+        this._tabPickedForQuery = this._filtering ? this._query : null;
+    }
+
+    private _renderEditorTabs(shown: EditorTab) {
+        const label: Record<EditorTab, string> = {
+            colors: this.msg.colorsTitle, typography: this.msg.typographyTitle, global: this.msg.globalTitle, components: this.msg.tabComponents,
+        };
+        const tag: Record<EditorTab, string> = {
+            colors: this.msg.colorsTag, typography: this.msg.typographyTag, global: this.msg.globalTag, components: this.msg.mlSectionTitle,
+        };
+        return html`
+            <div class="flex border-b border-gray-200 dark:border-gray-800" role="tablist">
+                ${EDITOR_TABS.map(t => {
+                    const on = t === shown;
+                    const hits = this._filtering ? this._tabHits(t) : null;
+                    const dirty = this._tabDirty(t);
+                    return html`
+                    <button role="tab" aria-selected=${on ? 'true' : 'false'} data-tour=${`ds-${t}`} data-ds-tab=${t}
+                        class="relative flex-1 min-w-0 flex items-center justify-center gap-1 px-1 py-2 -mb-px text-[11.5px] font-semibold border-b-2 cursor-pointer transition-colors ${on
+                            ? 'border-indigo-500 text-gray-800 dark:text-gray-100'
+                            : 'border-transparent text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300'}"
+                        title=${[tag[t], hits !== null ? this.msg.tabHits.replace('{n}', String(hits)) : '', dirty ? this.msg.tabUnsaved : ''].filter(Boolean).join(' · ')}
+                        @click=${() => this._pickTab(t)}>
+                        <span class="truncate">${label[t]}</span>
+                        ${hits !== null ? html`<span class="shrink-0 text-[9px] font-bold rounded px-1 ${hits
+                            ? 'bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300' : 'bg-gray-100 dark:bg-gray-800 text-gray-400'}">${hits}</span>` : nothing}
+                        ${dirty ? html`<span class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-amber-400"></span>` : nothing}
+                    </button>`;
+                })}
+            </div>`;
+    }
+
+    private _renderEditorFooter() {
+        return html`
             ${this._saveError ? this._renderSaveError() : nothing}
         `;
     }
 
     private _renderSaveError() {
         return html`<div class="rounded-md border border-red-200 dark:border-red-800/40 bg-red-50 dark:bg-red-900/10 px-2.5 py-1.5"><span class="text-[11px] text-red-600 dark:text-red-400">${this._saveError}</span></div>`;
+    }
+
+    /** A tab's content: the section without its collapsible header (the tab shows the title, the count and the tag). */
+    private _tabBody(body: unknown) {
+        return html`<div class="flex flex-col gap-3">${body}</div>`;
     }
 
     /** `hits` (filtering only): the section opens itself when it has matches and shows how many. */
@@ -1937,7 +2363,7 @@ export class PluginSelectDesignSystem extends StateLitElement {
         const contrast = this._colorView === 'contrast';
         if (!contrast) this._samples = new Map();
         const viewLabel = { grouped: this.msg.viewGrouped, flat: this.msg.viewFlat, contrast: this.msg.viewContrast };
-        return this._section(this.msg.colorsTitle, this.msg.colorsTag, true, html`
+        return this._tabBody(html`
             <div class="self-start flex rounded-md border border-gray-200 dark:border-gray-700 overflow-hidden text-[11px] font-semibold" title=${this.msg.viewHint}>
                 ${(['grouped', 'flat', 'contrast'] as const).map(v => html`
                     <button class="px-2.5 py-1 cursor-pointer transition-colors ${this._colorView === v
@@ -1966,7 +2392,7 @@ export class PluginSelectDesignSystem extends StateLitElement {
                 <button class="text-xs font-semibold px-3 py-1.5 rounded-md border border-gray-300 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:border-indigo-400 hover:text-indigo-500 transition-colors cursor-pointer"
                     title=${this.msg.recalcHint} @click=${() => this._recalcAllStates()}>↻ ${this.msg.recalcAll}</button>
             </div>
-        `, hits, 'ds-colors');
+        `);
     }
 
     private _renderNoMatch() {
@@ -2300,12 +2726,9 @@ export class PluginSelectDesignSystem extends StateLitElement {
     private _renderScopeNote(entry: IDsEntry) {
         const live = canPreview({ editorProjectId: this.projectId, bootProjectId: siteProjectFromBoot(window.collabBoot), entryName: entry.name, doc: document });
         return html`
-            <div data-tour="ds-scope" class="flex flex-col gap-1 rounded-md border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/40 px-2.5 py-2">
-                <span class="text-[11px] text-gray-500 dark:text-gray-400 leading-snug">${this.msg.scopeNote}</span>
-                <span class="flex items-center gap-1.5 text-[11px] leading-snug ${live ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-400 dark:text-gray-500'}">
-                    <span class="w-1.5 h-1.5 rounded-full shrink-0 ${live ? 'bg-indigo-500' : 'bg-gray-300 dark:bg-gray-600'}"></span>
-                    ${live ? this.msg.livePreviewOn : this.msg.livePreviewOff}
-                </span>
+            <div data-tour="ds-scope" title=${`${this.msg.scopeNote}\n${live ? this.msg.livePreviewOn : this.msg.livePreviewOff}`} class="flex items-center gap-1.5 text-[11px] leading-snug px-0.5 cursor-help ${live ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-400 dark:text-gray-500'}">
+                <span class="w-1.5 h-1.5 rounded-full shrink-0 ${live ? 'bg-indigo-500' : 'bg-gray-300 dark:bg-gray-600'}"></span>
+                <span class="min-w-0 truncate">${live ? this.msg.scopeShortOn : this.msg.scopeShortOff}</span>
             </div>
         `;
     }
@@ -2318,9 +2741,9 @@ export class PluginSelectDesignSystem extends StateLitElement {
         const usedCount = this._usedRowCount;
         const all = this._allRows;
         return html`
-            <div data-tour="ds-filter" class="sticky top-0 z-10 flex flex-col gap-2.5 rounded-lg border border-gray-200 dark:border-gray-800 p-3 bg-white/95 dark:bg-gray-950/95 backdrop-blur-sm">
-                ${this._panelTitle(this.msg.filterTitle)}
-                <div class="relative flex items-center">
+            <div data-tour="ds-filter" class="sticky top-0 z-10 flex flex-col gap-2 rounded-lg border border-gray-200 dark:border-gray-800 p-2 bg-white/95 dark:bg-gray-950/95 backdrop-blur-sm">
+                <div class="flex items-center gap-1.5">
+                <div class="relative flex-1 min-w-0 flex items-center">
                     <svg class="absolute left-2 w-3.5 h-3.5 text-gray-400 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                     <input data-ds-search type="search" class="w-full min-w-0 text-[11px]! pl-7 pr-16 py-1.5 rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:outline-none focus:border-indigo-400"
                         .value=${this._query} placeholder=${this.msg.searchPlaceholder} title=${this.msg.searchHint}
@@ -2328,6 +2751,8 @@ export class PluginSelectDesignSystem extends StateLitElement {
                         @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); this._query = ''; } }} />
                     ${this._filtering ? html`
                         <span class="absolute right-2 text-[10px] font-semibold text-gray-400 dark:text-gray-500 pointer-events-none">${this._countVisible(all)} ${this.msg.searchOf} ${all.length}</span>` : nothing}
+                </div>
+                ${this._renderInspectButton()}
                 </div>
                 ${usedCount ? html`
                     <label class="self-start flex items-center gap-1.5 text-[11px] font-semibold text-gray-500 dark:text-gray-400 cursor-pointer select-none">
@@ -2368,19 +2793,22 @@ export class PluginSelectDesignSystem extends StateLitElement {
 
     /** Token ↔ page: the inspect switch, its hint and what the picked element reads. Only with the app on screen. */
     private _renderInspectPanel() {
+        if (!pageRegion(document) || !this._inspecting) return nothing;
+        return this._panel(this.msg.inspectTitle, html`
+            <span class="text-[10px] text-gray-400 dark:text-gray-500 leading-snug">${this.msg.inspectHint}</span>
+            ${this._renderInspected()}`);
+    }
+
+    /** The Inspect switch, beside the search: hover a token to outline it on the page, click the page to read an element. */
+    private _renderInspectButton() {
         if (!pageRegion(document)) return nothing;
-        return html`<div data-tour="ds-inspect">${this._panel(this.msg.inspectTitle, html`
-                    <div class="flex items-center gap-2">
-                        <button class="shrink-0 flex items-center gap-1 text-[11px] font-semibold px-2 py-1 rounded-md border transition-colors cursor-pointer ${this._inspecting
+        return html`
+                        <button data-tour="ds-inspect" class="shrink-0 flex items-center gap-1 text-[11px] font-semibold px-2 py-1.5 rounded-md border transition-colors cursor-pointer ${this._inspecting
                             ? 'border-pink-400 bg-pink-50 dark:bg-pink-900/20 text-pink-600 dark:text-pink-400'
                             : 'border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:border-indigo-400 hover:text-indigo-500'}"
-                            title=${this.msg.inspectHint} @click=${() => this._toggleInspect()}>
+                            title=${this._inspecting ? this.msg.inspectHint : `${this.msg.inspectHint}\n${this.msg.hoverHint}`} @click=${() => this._toggleInspect()}>
                             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><line x1="12" y1="1" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="23"/><line x1="1" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="23" y2="12"/></svg>
-                            ${this.msg.inspect}</button>
-                        <span class="text-[10px] text-gray-400 dark:text-gray-500 leading-snug">${this._inspecting ? this.msg.inspectHint : this.msg.hoverHint}</span>
-                    </div>
-                    ${this._inspecting ? this._renderInspected() : nothing}
-        `)}</div>`;
+                            ${this.msg.inspect}</button>`;
     }
 
     private _renderInspected() {
@@ -2674,7 +3102,7 @@ export class PluginSelectDesignSystem extends StateLitElement {
         const total = rows.length + this._components.length;
         const theme = this._name.trim() || this._selectedEntry?.name || '';
         const heading = (text: string) => html`<div class="text-[9px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500 mt-1">${text}</div>`;
-        return this._section(this.msg.mlSectionTitle, `${this.msg.mlSectionTag} · ${total}`, false, html`
+        return this._tabBody(html`
             <p class="text-[10px] text-gray-400 dark:text-gray-500">${this.msg.mlSectionTheme.replace('{name}', theme)}</p>
             ${!total ? html`<span class="text-[11px] text-gray-400 dark:text-gray-500 italic">${this.msg.mlSectionEmpty}</span>` : nothing}
             ${rows.length && byTag.size ? heading(this.msg.mlForAll) : nothing}
@@ -2688,7 +3116,7 @@ export class PluginSelectDesignSystem extends StateLitElement {
             ${this._renderRemoved('components')}
             ${this._filtering && total && !hits ? this._renderNoMatch() : nothing}
             <p class="text-[10px] text-gray-400 dark:text-gray-500">${this.msg.mlSectionAddHint}</p>
-        `, hits, 'ds-components');
+        `);
     }
 
     /** One molecule's own values (theme `components[tag]`). */
@@ -2839,10 +3267,297 @@ export class PluginSelectDesignSystem extends StateLitElement {
     }
 
     // typography: value rows + the font-loading cards
+    // ── typography, visual view: samples at the real size, the general size and steps ──────────
+    private _typoRow(name: string): IValueRow | undefined {
+        return this._typo.find(r => r.name.trim() === name);
+    }
+
+    private _setTypo(row: IValueRow, value: string): void {
+        row.value = value;
+        this._touch();
+        this.requestUpdate();
+    }
+
+    /** px per unit of `font-base-unit`; null when it holds a value the editor cannot read. */
+    private _unitPx(): number | null {
+        const row = this._typoRow('font-base-unit');
+        return row ? lengthPx(row.value) : null;
+    }
+
+    /** The CSS family of the samples: the primary family, unless it is a Less expression the browser cannot read. */
+    private _sampleFamily(): string {
+        const v = this._typoRow('font-family-primary')?.value.trim() ?? '';
+        return v && !v.includes('@') ? v : '';
+    }
+
+    private _typoLabel(text: string) {
+        return html`<span class="text-[10px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">${text}</span>`;
+    }
+
+    private _typoName(row: IValueRow, prefix: string, extra: unknown = nothing) {
+        const name = row.name.trim();
+        return html`
+            <span class="min-w-0 flex flex-col leading-tight" title=${`${name}: ${row.value}`}>
+                <span class="text-[11px] font-mono text-gray-600 dark:text-gray-300 truncate">${name.replace(prefix, '')}</span>
+                ${extra}
+            </span>`;
+    }
+
+    private _typoStepper(label: string, onStep: (d: 1 | -1) => void) {
+        const btn = (d: 1 | -1) => html`
+            <button class="w-5 h-full text-gray-400 hover:text-indigo-500 cursor-pointer" @click=${() => onStep(d)}>${d > 0 ? '+' : '−'}</button>`;
+        return html`
+            <span class="flex items-center h-6 rounded-md border border-gray-200 dark:border-gray-700 overflow-hidden">
+                ${btn(-1)}<span class="flex-1 text-center text-[10px] font-mono text-gray-600 dark:text-gray-300 whitespace-nowrap">${label}</span>${btn(1)}
+            </span>`;
+    }
+
+    private _typoOwn(value: string) {
+        return html`<span class="text-center text-[10px] font-mono text-amber-600 dark:text-amber-400 border border-dashed border-amber-400 dark:border-amber-600 rounded-md py-0.5 cursor-help"
+            title=${this.msg.typoOwnHint.replace('{v}', value)}>${this.msg.typoOwn}</span>`;
+    }
+
+    private _typoGrid(row: IValueRow, cells: unknown) {
+        const name = row.name.trim();
+        return html`
+            <div class="grid grid-cols-[88px_minmax(0,1fr)_64px] gap-1.5 items-center border-l-2 pl-1 py-0.5 ${this._changeBar('typography', name)}"
+                @mouseenter=${() => this._hoverTokens([name])} @mouseleave=${() => this._unhoverTokens()}>${cells}</div>`;
+    }
+
+    private _toggleFontPick(token: string): void {
+        this._fontPickToken = this._fontPickToken === token ? null : token;
+        this._fontPickQuery = '';
+        this._fontPickNote = '';
+        if (this._fontPickToken) this._loadPickerPreview();
+    }
+
+    /** Draws the curated names in their own families inside the list (only those glyphs; once per window). */
+    private _loadPickerPreview(): void {
+        const id = 'aura-ds-font-picker-preview';
+        if (document.getElementById(id)) return;
+        const link = document.createElement('link');
+        link.id = id;
+        link.rel = 'stylesheet';
+        link.href = pickerPreviewUrl(GOOGLE_FONTS);
+        document.head.appendChild(link);
+    }
+
+    /** The weights the weight tokens ask for. */
+    private _tokenWeights(): number[] {
+        return this._typo.filter(r => r.name.trim().startsWith('font-weight-'))
+            .map(r => weightNumber(r.value)).filter((w): w is number => w !== null);
+    }
+
+    /** Families the DS already loads (Google or custom cards with a family). */
+    private _loadedFamilies(): DsFont[] {
+        return this._fonts.filter(f => f.family.trim() && f.source && f.source !== 'system');
+    }
+
+    /**
+     * Applies a font to a family token. A Google font the DS does not load yet gets its card, asking only for the
+     * weights the weight tokens use inside the range Google serves. The card that loaded the token's previous family is
+     * reused when no other family token reads it, so switching fonts does not pile up unused downloads.
+     */
+    private _pickFont(token: string, family: string, kind: 'loaded' | 'google' | 'system'): void {
+        const row = this._typoRow(token);
+        if (!row) return;
+        const name = family.trim();
+        if (!name) return;
+        const sameFamily = (f: DsFont) => f.family.trim().toLowerCase() === name.toLowerCase();
+        let note = '';
+        if (kind === 'loaded') {
+            const card = this._fonts.find(sameFamily);
+            row.value = card ? this._fontFamilyValue(card) : familyCss(name);
+        } else if (kind === 'system') {
+            row.value = familyCss(name);
+        } else {
+            const weights = weightsToLoad(name, this._tokenWeights());
+            const previous = firstFamily(row.value).toLowerCase();
+            const othersRead = (fam: string) => this._typo.some(r => r !== row && r.name.trim().startsWith('font-family')
+                && firstFamily(r.value).toLowerCase() === fam);
+            const existing = this._fonts.find(sameFamily);
+            const reusable = this._fonts.find(f => f.source === 'google' && f.family.trim().toLowerCase() === previous && !othersRead(previous));
+            if (existing) {
+                existing.weights = [...new Set([...(existing.weights ?? []), ...weights])].sort((a, b) => a - b);
+            } else if (reusable) {
+                reusable.family = name;
+                reusable.weights = weights;
+                reusable.fallback = fontFallback(name);
+            } else {
+                const role = token.replace(/^font-family-?/u, '') || 'primary';
+                this._fonts = [...this._fonts, { name: role, source: 'google', family: name, weights, fallback: fontFallback(name) }];
+            }
+            row.value = familyCss(name);
+            if (!existing) note = this.msg.fontPickDone.replace('{f}', name).replace('{w}', weights.join(', ')).replace('{t}', token);
+        }
+        this._fontPickToken = null;
+        this._fontPickQuery = '';
+        this._fontPickNote = note;
+        this._touch();
+        this.requestUpdate();
+    }
+
+    private _renderFontPicker(row: IValueRow) {
+        const token = row.name.trim();
+        const current = firstFamily(row.value).toLowerCase();
+        const q = this._fontPickQuery.trim().toLowerCase();
+        const match = (f: string) => !q || f.toLowerCase().includes(q);
+        const loaded = this._loadedFamilies().filter(f => match(f.family));
+        const loadedNames = new Set(this._loadedFamilies().map(f => f.family.trim().toLowerCase()));
+        const google = GOOGLE_FONTS.filter(f => match(f) && !loadedNames.has(f.toLowerCase()));
+        const system = SYSTEM_FONTS.filter(match);
+        const typed = this._fontPickQuery.trim();
+        const offerTyped = typed && ![...GOOGLE_FONTS, ...SYSTEM_FONTS, ...loadedNames].some(f => f.toLowerCase() === typed.toLowerCase());
+        const group = (label: string) => html`<span class="px-1.5 pt-1.5 text-[9px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">${label}</span>`;
+        const item = (family: string, kind: 'loaded' | 'google' | 'system', badge = false) => html`
+            <button class="flex items-center gap-2 px-1.5 py-1 rounded text-left cursor-pointer ${family.toLowerCase() === current
+                ? 'bg-indigo-50 dark:bg-indigo-900/30' : 'hover:bg-gray-100 dark:hover:bg-gray-800'}"
+                @click=${(e: Event) => { e.stopPropagation(); this._pickFont(token, family, kind); }}>
+                <span class="flex-1 min-w-0 truncate text-[14px] text-gray-800 dark:text-gray-100" style=${`font-family:${familyCss(family)}`}>${family}</span>
+                ${badge ? html`<span class="text-[9px] text-emerald-600 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800 rounded px-1">${this.msg.fontPickLoadedBadge}</span>` : nothing}
+                <span class="text-[9px] text-gray-400 dark:text-gray-500">${fontFallback(family)}</span>
+            </button>`;
+        return html`
+            <div class="flex flex-col gap-0.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-md p-1.5 max-h-72 overflow-auto"
+                @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); this._fontPickToken = null; } }}>
+                <input class="text-[11px]! rounded-md px-2 py-1 border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-200 outline-none focus:border-indigo-400"
+                    placeholder=${this.msg.fontPickSearch} .value=${this._fontPickQuery}
+                    @input=${(e: Event) => { this._fontPickQuery = (e.target as HTMLInputElement).value; }}
+                    @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter' && offerTyped) this._pickFont(token, typed, 'google'); }} />
+                ${loaded.length ? html`${group(this.msg.fontPickLoaded)}${loaded.map(f => item(f.family.trim(), 'loaded', true))}` : nothing}
+                ${google.length || offerTyped ? group(this.msg.fontPickGoogle) : nothing}
+                ${google.map(f => item(f, 'google'))}
+                ${offerTyped ? html`
+                    <button class="px-1.5 py-1 rounded text-left text-[12px] text-indigo-600 dark:text-indigo-300 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer"
+                        @click=${(e: Event) => { e.stopPropagation(); this._pickFont(token, typed, 'google'); }}>+ ${this.msg.fontPickOther.replace('{f}', typed)}</button>` : nothing}
+                ${system.length ? html`${group(this.msg.fontPickSystem)}${system.map(f => item(f, 'system'))}` : nothing}
+            </div>`;
+    }
+
+    private _renderTypoVisual() {
+        const family = this._sampleFamily();
+        const unit = this._unitPx();
+        const unitRow = this._typoRow('font-base-unit');
+        const rows = this._typo.filter(r => r.name.trim());
+        const families = rows.filter(r => r.name.trim().startsWith('font-family'));
+        const sizes = rows.filter(r => r.name.trim().startsWith('font-size-'));
+        const lineBase = this._typoRow('line-height-base-unit');
+        const lineBaseValue = lineBase ? lineHeightCss(lineBase.value, 1) : 1;
+        const lines = rows.filter(r => r.name.trim().startsWith('line-height-') && r !== lineBase);
+        const weights = rows.filter(r => r.name.trim().startsWith('font-weight-'));
+        const shown = new Set<IValueRow>([...families, ...sizes, ...lines, ...weights, ...(unitRow ? [unitRow] : []), ...(lineBase ? [lineBase] : [])]);
+        const others = rows.filter(r => !shown.has(r)).length;
+        const loaded = loadedWeights(this._typoRow('font-family-primary')?.value ?? '', this._fonts);
+        const sampleStyle = (extra: string) => `${family ? `font-family:${family};` : ''}${extra}`;
+
+        return html`
+            ${families.length ? html`
+            <div class="flex flex-col gap-1">
+                ${this._typoLabel(this.msg.typoFamily)}
+                ${families.map(r => {
+                    const name = r.name.trim();
+                    const open = this._fontPickToken === name;
+                    return html`
+                    <div class="grid grid-cols-[88px_minmax(0,1fr)_14px] gap-1.5 items-center border-l-2 pl-1 py-1 rounded-md cursor-pointer border ${open
+                        ? 'border-indigo-400' : 'border-gray-200 dark:border-gray-800 hover:border-indigo-300 dark:hover:border-indigo-700'} ${this._changeBar('typography', name)}"
+                        title=${this.msg.fontPickHint} data-ds-font-pick=${name}
+                        @click=${() => this._toggleFontPick(name)}
+                        @mouseenter=${() => this._hoverTokens([name])} @mouseleave=${() => this._unhoverTokens()}>
+                        ${this._typoName(r, 'font-family-', html`<span class="text-[10px] text-gray-400 dark:text-gray-500 truncate">${firstFamily(r.value)}</span>`)}
+                        <span class="text-[15px] text-gray-800 dark:text-gray-100 truncate"
+                            style=${r.value.includes('@') ? '' : `font-family:${r.value}`}>${this.msg.typoFamilySample}</span>
+                        <span class="text-[10px] text-gray-400">${open ? '▴' : '▾'}</span>
+                    </div>
+                    ${open ? this._renderFontPicker(r) : nothing}`;
+                })}
+                ${this._fontPickNote ? html`<span class="text-[10px] rounded-md px-2 py-1 bg-emerald-50 dark:bg-emerald-900/15 text-emerald-700 dark:text-emerald-300">✓ ${this._fontPickNote}</span>` : nothing}
+            </div>` : nothing}
+
+            ${unitRow ? html`
+            <div class="flex flex-col gap-1">
+                ${this._typoLabel(this.msg.typoGeneral)}
+                ${unit === null
+                    ? html`<span class="text-[10px] text-amber-600 dark:text-amber-400">${this.msg.typoGeneralOwn.replace('{v}', unitRow.value)}</span>`
+                    : html`
+                <div class="flex flex-col gap-1.5 rounded-md border border-gray-200 dark:border-gray-800 px-2 py-1.5 border-l-2 ${this._changeBar('typography', 'font-base-unit')}">
+                    <div class="flex items-center gap-2">
+                        <input type="range" class="flex-1 accent-indigo-500 cursor-pointer" min=${UNIT_MIN_PX} max=${UNIT_MAX_PX} step=${UNIT_STEP_PX}
+                            .value=${String(clampUnitPx(unit))}
+                            @input=${(e: Event) => this._setTypo(unitRow, unitValue(clampUnitPx(Number((e.target as HTMLInputElement).value))))} />
+                        <span class="text-[10px] font-mono text-indigo-600 dark:text-indigo-300 whitespace-nowrap">${trimNumber(unit)}px · ${unitRow.value}</span>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        ${UNIT_PRESETS.map(p => html`
+                            <button class="text-[10px] px-1.5 py-0.5 rounded border cursor-pointer ${Math.abs(unit - p.px) < 0.01
+                                ? 'border-indigo-400 text-indigo-600 dark:text-indigo-300'
+                                : 'border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:text-indigo-500'}"
+                                @click=${() => this._setTypo(unitRow, unitValue(p.px))}>${this.msg[`typoPreset_${p.key}` as keyof MessageType]}</button>`)}
+                    </div>
+                    <span class="text-[10px] text-gray-400 dark:text-gray-500">${this.msg.typoGeneralHint.replace('{px}', trimNumber(unit))}</span>
+                </div>`}
+            </div>` : nothing}
+
+            ${sizes.length ? html`
+            <div class="flex flex-col gap-0.5">
+                ${this._typoLabel(this.msg.typoSizes)}
+                ${sizes.map(r => {
+                    const n = sizeMultiple(r.value);
+                    const px = sizePx(r.value, unit);
+                    const off = nameMismatch(r.name, px);
+                    return this._typoGrid(r, html`
+                        ${this._typoName(r, 'font-', html`
+                            <span class="text-[10px] font-mono ${off ? 'text-amber-600 dark:text-amber-400' : 'text-gray-400 dark:text-gray-500'}"
+                                title=${off ? this.msg.typoNameMismatchHint : ''}>${px === null ? '—' : `${trimNumber(px)}px`}${off ? ` ${this.msg.typoNameMismatch}` : ''}</span>`)}
+                        <span class="text-gray-800 dark:text-gray-100 whitespace-nowrap overflow-hidden text-ellipsis leading-tight"
+                            style=${sampleStyle(`font-size:${Math.min(px ?? 14, 40)}px`)}>Aa ${this.msg.typoSample}</span>
+                        ${n === null ? this._typoOwn(r.value) : this._typoStepper(`× ${trimNumber(n)}`, d => this._setTypo(r, sizeValue(stepMultiple(n, d))))}
+                    `);
+                })}
+                <span class="text-[10px] text-gray-400 dark:text-gray-500">${this.msg.typoSizesHint}</span>
+            </div>` : nothing}
+
+            ${lines.length ? html`
+            <div class="flex flex-col gap-1">
+                ${this._typoLabel(this.msg.typoLineHeight)}
+                ${lines.map(r => {
+                    const x = lineHeightMultiple(r.value);
+                    const css = lineHeightCss(r.value, lineBaseValue);
+                    return this._typoGrid(r, html`
+                        ${this._typoName(r, 'line-height-')}
+                        <span class="text-[11px] text-gray-700 dark:text-gray-200 bg-gray-50 dark:bg-gray-800/60 rounded px-1.5 py-0.5"
+                            style=${sampleStyle(css === null ? '' : `line-height:${css}`)}>${this.msg.typoParagraph}</span>
+                        ${x === null ? this._typoOwn(r.value) : this._typoStepper(trimNumber(x), d => this._setTypo(r, lineHeightValue(stepLineHeight(x, d))))}
+                    `);
+                })}
+            </div>` : nothing}
+
+            ${weights.length ? html`
+            <div class="flex flex-col gap-0.5">
+                ${this._typoLabel(this.msg.typoWeight)}
+                ${weights.map(r => {
+                    const w = weightNumber(r.value);
+                    const missing = w !== null && loaded !== null && !loaded.includes(w);
+                    return this._typoGrid(r, html`
+                        ${this._typoName(r, 'font-weight-', missing ? html`
+                            <span class="text-[9px] text-amber-600 dark:text-amber-400" title=${this.msg.typoNotLoadedHint}>${this.msg.typoNotLoaded}</span>` : nothing)}
+                        <span class="text-[15px] text-gray-800 dark:text-gray-100 truncate" style=${sampleStyle(w === null ? '' : `font-weight:${w}`)}>Aa ${this.msg.typoSample}</span>
+                        <input class="min-w-0 text-[11px]! font-mono text-center text-gray-600 dark:text-gray-300 rounded-md px-1 py-1 border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 focus:outline-none focus:border-indigo-400"
+                            .value=${r.value} @input=${(e: Event) => this._setTypo(r, (e.target as HTMLInputElement).value.trim())} />
+                    `);
+                })}
+            </div>` : nothing}
+
+            ${others ? html`<span class="text-[10px] text-gray-400 dark:text-gray-500 italic">${this.msg.typoOthers.replace('{n}', String(others))}</span>` : nothing}
+        `;
+    }
+
     private _renderTypographySection() {
         const hits = this._countVisible(this._typo);
-        return this._section(this.msg.typographyTitle, this.msg.typographyTag, false, html`
-            ${this._renderValueRows(this._typo, 'typography', rows => { this._typo = rows; })}
+        // A search filters rows: the List view shows the matches, so the visual view steps aside while filtering.
+        const visual = this._typoView === 'visual' && !this._filtering;
+        return this._tabBody(html`
+            ${this._filtering ? nothing : this._viewToggle(this._typoView, this.msg.typoViewHint, v => { this._typoView = v; writeTypoView(v); })}
+            ${visual ? this._renderTypoVisual() : this._renderValueRows(this._typo, 'typography', rows => { this._typo = rows; })}
             ${this._filtering ? nothing : html`
             <div class="border-t border-gray-100 dark:border-gray-800/70 pt-3 flex flex-col gap-2">
                 <div class="flex items-center gap-2">
@@ -2856,13 +3571,241 @@ export class PluginSelectDesignSystem extends StateLitElement {
                 <button class="self-start text-xs font-semibold px-3 py-1.5 rounded-md border border-dashed border-gray-300 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:border-indigo-400 hover:text-indigo-500 transition-colors cursor-pointer"
                     @click=${() => { this._fonts = [...this._fonts, { name: '', source: 'google', family: '', weights: [400], fallback: 'sans-serif' }]; this._touch(); }}>${this.msg.addFont}</button>
             </div>`}
-        `, hits, 'ds-typography');
+        `);
     }
 
-    // global: plain token | value rows
+    // global: plain token | value rows, or the visual view (spacing, radius, shadow, transition, breakpoints)
     private _renderGlobalSection() {
-        return this._section(this.msg.globalTitle, this.msg.globalTag, false,
-            this._renderValueRows(this._global, 'global', rows => { this._global = rows; }), this._countVisible(this._global), 'ds-global');
+        const hits = this._countVisible(this._global);
+        // A search filters rows: the List view shows the matches, so the visual view steps aside while filtering.
+        const visual = this._globalView === 'visual' && !this._filtering;
+        return this._tabBody(html`
+            ${this._filtering ? nothing : this._viewToggle(this._globalView, this.msg.globalViewHint, v => { this._globalView = v; writeGlobalView(v); })}
+            ${visual ? this._renderGlobalVisual() : this._renderValueRows(this._global, 'global', rows => { this._global = rows; })}
+            ${this._filtering && !hits ? this._renderNoMatch() : nothing}`);
+    }
+
+    private _viewToggle(view: TypoView, hint: string, pick: (v: TypoView) => void) {
+        return html`
+            <div class="self-start flex rounded-md border border-gray-200 dark:border-gray-700 overflow-hidden text-[11px] font-semibold" title=${hint}>
+                ${(['visual', 'list'] as const).map(v => html`
+                    <button class="px-2.5 py-1 cursor-pointer transition-colors ${view === v
+                        ? 'bg-indigo-500 dark:bg-indigo-600 text-white'
+                        : 'bg-white dark:bg-gray-900 text-gray-500 dark:text-gray-400 hover:text-indigo-500'}"
+                        @click=${() => pick(v)}>${v === 'visual' ? this.msg.viewVisual : this.msg.viewFlat}</button>`)}
+            </div>`;
+    }
+
+    // ── global, visual view ─────────────────────────────────────────────
+    private _globalRow(name: string): IValueRow | undefined {
+        return this._global.find(r => r.name.trim() === name);
+    }
+
+    private _setGlobal(row: IValueRow, value: string): void {
+        row.value = value;
+        this._touch();
+        this.requestUpdate();
+    }
+
+    /** Writes several Global tokens at once (a preset); missing tokens are skipped. */
+    private _setGlobals(values: Record<string, string>): void {
+        let any = false;
+        for (const [name, value] of Object.entries(values)) {
+            const row = this._globalRow(name);
+            if (row && row.value !== value) { row.value = value; any = true; }
+        }
+        if (!any) return;
+        this._touch();
+        this.requestUpdate();
+    }
+
+    private _globalGrid(row: IValueRow, cells: unknown, cols = 'grid-cols-[88px_minmax(0,1fr)_64px]') {
+        const name = row.name.trim();
+        return html`
+            <div class="grid ${cols} gap-1.5 items-center border-l-2 pl-1 py-0.5 ${this._changeBar('global', name)}"
+                @mouseenter=${() => this._hoverTokens([name])} @mouseleave=${() => this._unhoverTokens()}>${cells}</div>`;
+    }
+
+    private _presetButtons(items: readonly { key: string }[], active: string | null, label: (key: string) => string, apply: (key: string) => void) {
+        return html`
+            <div class="flex flex-wrap items-center gap-1">
+                ${items.map(p => html`
+                    <button class="text-[10px] px-1.5 py-0.5 rounded border cursor-pointer ${active === p.key
+                        ? 'border-indigo-400 text-indigo-600 dark:text-indigo-300'
+                        : 'border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:text-indigo-500'}"
+                        @click=${() => apply(p.key)}>${label(p.key)}</button>`)}
+            </div>`;
+    }
+
+    private _globalInput(row: IValueRow) {
+        return html`
+            <input class="min-w-0 w-full text-[11px]! font-mono text-gray-600 dark:text-gray-300 rounded-md px-1.5 py-1 border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 focus:outline-none focus:border-indigo-400"
+                .value=${row.value} @change=${(e: Event) => this._setGlobal(row, (e.target as HTMLInputElement).value.trim())} />`;
+    }
+
+    /** A color of the DS the preview can paint in a mode; the fallback when it is a Less reference or missing. */
+    private _paintColor(name: string, mode: ContrastMode, fallback: string): string {
+        const row = this._colorRow(name);
+        const v = row ? modeValue(row, mode).trim() : '';
+        return /^(#|rgb|hsl)/iu.test(v) ? v : fallback;
+    }
+
+    private _playTransition(e: Event, seconds: number): void {
+        const dot = (e.currentTarget as HTMLElement).closest('[data-ds-transition]')?.querySelector<HTMLElement>('[data-ds-transition-dot]');
+        if (!dot) return;
+        dot.style.transition = 'none';
+        dot.style.left = '0';
+        void dot.offsetWidth;
+        dot.style.transition = `left ${seconds}s ease`;
+        dot.style.left = 'calc(100% - 12px)';
+    }
+
+    private _renderGlobalVisual() {
+        const rows = this._global.filter(r => r.name.trim());
+        const unitRow = this._globalRow('space-base-unit');
+        const unit = unitRow ? lengthPx(unitRow.value) : null;
+        const spaces = rows.filter(r => isSpaceToken(r.name));
+        const radii = RADIUS_KEYS.map(k => this._globalRow(k)).filter((r): r is IValueRow => !!r);
+        const pill = this._globalRow('radius-pill');
+        const shadows = SHADOW_KEYS.map(k => this._globalRow(k)).filter((r): r is IValueRow => !!r);
+        const transitions = rows.filter(r => isTransitionToken(r.name));
+        const breakpoints = rows.filter(r => isBreakpointToken(r.name));
+        const shown = new Set<IValueRow>([...spaces, ...radii, ...shadows, ...transitions, ...breakpoints,
+            ...(unitRow ? [unitRow] : []), ...(pill ? [pill] : [])]);
+        const others = rows.filter(r => !shown.has(r)).length;
+        const valuesOf = (list: IValueRow[]) => Object.fromEntries(list.map(r => [r.name.trim(), r.value]));
+        const intensity = radiusIntensity(this._globalRow('radius-medium')?.value ?? '');
+
+        return html`
+            ${unitRow || spaces.length ? html`
+            <div class="flex flex-col gap-1">
+                ${this._typoLabel(this.msg.globalSpace)}
+                ${unitRow ? (unit === null
+                    ? html`<span class="text-[10px] text-amber-600 dark:text-amber-400">${this.msg.globalSpaceOwn.replace('{v}', unitRow.value)}</span>`
+                    : html`
+                <div class="flex flex-col gap-1.5 rounded-md border border-gray-200 dark:border-gray-800 px-2 py-1.5 border-l-2 ${this._changeBar('global', 'space-base-unit')}">
+                    <div class="flex items-center gap-2">
+                        <input type="range" class="flex-1 accent-indigo-500 cursor-pointer" min=${SPACE_UNIT_MIN_PX} max=${SPACE_UNIT_MAX_PX} step=${SPACE_UNIT_STEP_PX}
+                            .value=${String(clampSpaceUnitPx(unit))}
+                            @input=${(e: Event) => this._setGlobal(unitRow, unitValue(clampSpaceUnitPx(Number((e.target as HTMLInputElement).value))))} />
+                        <span class="text-[10px] font-mono text-indigo-600 dark:text-indigo-300 whitespace-nowrap">${trimNumber(unit)}px · ${unitRow.value}</span>
+                    </div>
+                    ${this._presetButtons(SPACE_PRESETS, SPACE_PRESETS.find(p => Math.abs(unit - p.px) < 0.01)?.key ?? null,
+                        k => this.msg[`spacePreset_${k}` as keyof MessageType] as string,
+                        k => this._setGlobal(unitRow, unitValue(SPACE_PRESETS.find(p => p.key === k)!.px)))}
+                    <span class="text-[10px] text-gray-400 dark:text-gray-500">${this.msg.globalSpaceHint.replace('{px}', trimNumber(unit))}</span>
+                </div>`) : nothing}
+                ${spaces.map(r => {
+                    const n = spaceMultiple(r.value);
+                    const px = spacePx(r.value, unit);
+                    const off = spaceNameMismatch(r.name, px);
+                    return this._globalGrid(r, html`
+                        ${this._typoName(r, '', html`
+                            <span class="text-[10px] font-mono ${off ? 'text-amber-600 dark:text-amber-400' : 'text-gray-400 dark:text-gray-500'}"
+                                title=${off ? this.msg.typoNameMismatchHint : ''}>${px === null ? '—' : `${trimNumber(px)}px`}${off ? ` ${this.msg.typoNameMismatch}` : ''}</span>`)}
+                        <span class="h-2.5 rounded-sm bg-indigo-400/70 dark:bg-indigo-500/60" style=${`width:${Math.min(px ?? 0, 160)}px;max-width:100%`}></span>
+                        ${n === null ? this._typoOwn(r.value) : this._typoStepper(`× ${trimNumber(n)}`, d => this._setGlobal(r, spaceValue(stepSpace(n, d))))}
+                    `);
+                })}
+            </div>` : nothing}
+
+            ${radii.length ? html`
+            <div class="flex flex-col gap-1">
+                ${this._typoLabel(this.msg.globalRadius)}
+                <div class="flex flex-col gap-1.5 rounded-md border border-gray-200 dark:border-gray-800 px-2 py-1.5">
+                    ${this._presetButtons(RADIUS_PRESETS, radiusPresetOf(valuesOf(radii)),
+                        k => this.msg[`radiusPreset_${k}` as keyof MessageType] as string,
+                        k => this._setGlobals(Object.fromEntries(Object.entries(RADIUS_PRESETS.find(p => p.key === k)!.px).map(([n, px]) => [n, radiusValue(px)]))))}
+                    ${intensity === null ? nothing : html`
+                    <div class="flex items-center gap-2">
+                        <span class="text-[10px] text-gray-400 dark:text-gray-500 w-16 shrink-0">${this.msg.radiusIntensity}</span>
+                        <input type="range" class="flex-1 accent-indigo-500 cursor-pointer" min="0" max=${RADIUS_INTENSITY_MAX} step=${RADIUS_INTENSITY_STEP}
+                            .value=${String(intensity)}
+                            @input=${(e: Event) => this._setGlobals(radiusAtIntensity(Number((e.target as HTMLInputElement).value)))} />
+                        <span class="text-[10px] font-mono text-indigo-600 dark:text-indigo-300 whitespace-nowrap">${trimNumber(intensity)}×</span>
+                    </div>`}
+                    <span class="text-[10px] text-gray-400 dark:text-gray-500">${this.msg.radiusHint}</span>
+                </div>
+                ${radii.map(r => {
+                    const px = lengthPx(r.value);
+                    return this._globalGrid(r, html`
+                        ${this._typoName(r, '', html`<span class="text-[10px] font-mono text-gray-400 dark:text-gray-500">${r.value}</span>`)}
+                        <span class="w-12 h-6 border-2 border-indigo-400 bg-indigo-100/60 dark:bg-indigo-900/40" style=${`border-radius:${shadowCss(r.value)}`}></span>
+                        ${px === null ? this._typoOwn(r.value) : this._typoStepper(trimNumber(px), d => this._setGlobal(r, radiusValue(px + d)))}
+                    `);
+                })}
+                ${pill ? this._globalGrid(pill, html`
+                    ${this._typoName(pill, '', html`<span class="text-[10px] font-mono text-gray-400 dark:text-gray-500">${pill.value}</span>`)}
+                    <span class="w-12 h-6 border-2 border-indigo-400 bg-indigo-100/60 dark:bg-indigo-900/40" style=${`border-radius:${shadowCss(pill.value)}`}></span>
+                    <span class="text-center text-[10px] text-gray-400 dark:text-gray-500">${this.msg.radiusFixed}</span>
+                `) : nothing}
+            </div>` : nothing}
+
+            ${shadows.length ? html`
+            <div class="flex flex-col gap-1">
+                ${this._typoLabel(this.msg.globalShadow)}
+                <div class="rounded-md border border-gray-200 dark:border-gray-800 px-2 py-1.5">
+                    ${this._presetButtons(SHADOW_PRESETS, shadowPresetOf(valuesOf(shadows)),
+                        k => this.msg[`shadowPreset_${k}` as keyof MessageType] as string,
+                        k => this._setGlobals({ ...SHADOW_PRESETS.find(p => p.key === k)!.value }))}
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    ${(['light', 'dark'] as const).map(mode => {
+                        const page = this._paintColor('page-bg', mode, mode === 'light' ? '#eef1f5' : '#0b1120');
+                        const surface = this._paintColor('surface-bg', mode, mode === 'light' ? '#ffffff' : '#111827');
+                        const text = this._paintColor('text-default', mode, mode === 'light' ? '#0f172a' : '#f8fafc');
+                        return html`
+                        <div class="rounded-md p-2.5 flex flex-col gap-2" style=${`background:${page}`}>
+                            <span class="text-[9px]" style=${`color:${text};opacity:.6`}>${mode === 'light' ? this.msg.shadowLight : this.msg.shadowDark}</span>
+                            ${shadows.map(r => html`
+                                <span class="rounded-md px-2 py-1.5 text-[10px] font-mono"
+                                    style=${`background:${surface};color:${text};box-shadow:${shadowCss(r.value)}`}>${r.name.trim().replace('shadow-', '')}</span>`)}
+                        </div>`;
+                    })}
+                </div>
+                ${shadows.map(r => this._globalGrid(r, html`
+                    ${this._typoName(r, '')}
+                    ${this._globalInput(r)}`, 'grid-cols-[88px_minmax(0,1fr)]'))}
+            </div>` : nothing}
+
+            ${transitions.length ? html`
+            <div class="flex flex-col gap-1">
+                ${this._typoLabel(this.msg.globalTransition)}
+                ${transitions.map(r => {
+                    const sec = transitionSeconds(r.value);
+                    return html`<div data-ds-transition>${this._globalGrid(r, html`
+                        ${this._typoName(r, 'transition-', html`<span class="text-[10px] font-mono text-gray-400 dark:text-gray-500">${r.value}</span>`)}
+                        <span class="flex items-center gap-1.5">
+                            <button class="shrink-0 text-[10px] w-5 h-5 rounded border border-gray-200 dark:border-gray-700 text-gray-500 hover:text-indigo-500 cursor-pointer"
+                                title=${this.msg.transitionPlay} ?disabled=${sec === null} @click=${(e: Event) => sec !== null && this._playTransition(e, sec)}>▶</button>
+                            <span class="relative flex-1 h-3 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
+                                <i data-ds-transition-dot class="absolute top-0 bottom-0 w-3 rounded-full bg-indigo-400" style="left:0"></i>
+                            </span>
+                        </span>
+                        ${sec === null ? this._typoOwn(r.value) : this._typoStepper(`${trimNumber(sec)}s`, d => this._setGlobal(r, transitionValue(stepTransition(sec, d))))}
+                    `)}</div>`;
+                })}
+            </div>` : nothing}
+
+            ${breakpoints.length ? html`
+            <div class="flex flex-col gap-1">
+                ${this._typoLabel(this.msg.globalBreakpoints)}
+                <div class="relative h-8 rounded-md bg-gray-100 dark:bg-gray-800/60" title=${`0 – ${BREAKPOINT_RULER_PX}px`}>
+                    ${breakpoints.map(r => {
+                        const at = breakpointPercent(r.value);
+                        return at === null ? nothing : html`
+                        <i class="absolute top-0 bottom-3 border-l-2 border-indigo-400" style=${`left:${at}%`}></i>
+                        <b class="absolute bottom-0 -translate-x-1/2 text-[9px] font-mono font-normal text-gray-500 dark:text-gray-400" style=${`left:${at}%`}>${lengthPx(r.value)}</b>`;
+                    })}
+                </div>
+                ${breakpoints.map(r => this._globalGrid(r, html`
+                    ${this._typoName(r, 'breakpoint-')}
+                    ${this._globalInput(r)}`, 'grid-cols-[88px_minmax(0,1fr)]'))}
+                <span class="text-[10px] text-gray-400 dark:text-gray-500">${this.msg.globalBreakpointsHint}</span>
+            </div>` : nothing}
+
+            ${others ? html`<span class="text-[10px] text-gray-400 dark:text-gray-500 italic">${this.msg.typoOthers.replace('{n}', String(others))}</span>` : nothing}
+        `;
     }
 
     private _renderValueRows(rows: IValueRow[], section: 'typography' | 'global', commit: (rows: IValueRow[]) => void) {
@@ -3112,8 +4055,8 @@ export class PluginSelectDesignSystem extends StateLitElement {
                         ${this._nameError ? 'border-red-400 dark:border-red-500' : 'border-gray-200 dark:border-gray-700'}"
                     data-ds-name
                     placeholder=${this.msg.namePlaceholder} .value=${this._name}
-                    @input=${(e: Event) => { this._name = (e.target as HTMLInputElement).value; this._nameError = false; this._touch(); }} />
-                ${this._nameError ? html`<span class="text-[11px] text-red-500 dark:text-red-400">${this.msg.nameRequired}</span>` : nothing}
+                    @input=${(e: Event) => { this._name = (e.target as HTMLInputElement).value; this._nameError = false; this._nameTaken = false; this._touch(); }} />
+                ${this._nameError ? html`<span class="text-[11px] text-red-500 dark:text-red-400">${this._nameTaken ? this.msg.nameTaken : this.msg.nameRequired}</span>` : nothing}
             </div>
         `;
     }
@@ -3283,7 +4226,9 @@ export class PluginSelectDesignSystem extends StateLitElement {
 
     private async _onSave(): Promise<void> {
         const name = this._name.trim();
-        if (!name) {
+        const others = this._entries.filter(e => this._isAdd || e.key !== this._selectedEntry?.key).map(e => e.name);
+        this._nameTaken = isNameTaken(name, others);
+        if (!name || this._nameTaken) {
             // Saving from the sticky footer: the field that blocks the save is far above — take
             // the user there instead of failing silently.
             this._nameError = true;
@@ -3310,7 +4255,8 @@ export class PluginSelectDesignSystem extends StateLitElement {
             await this._persistConfig(this.projectId, dsIndex);
         } catch (err) {
             console.error('[selectDesignSystem] save failed', err);
-            this._saveError = this.msg.saveError;
+            // A refused write left the file untouched: say why, instead of a generic failure.
+            this._saveError = isDsWriteRefused(err) ? this.msg.saveRefused : this.msg.saveError;
             this._saving = false;
             return;
         }
@@ -3337,6 +4283,7 @@ export class PluginSelectDesignSystem extends StateLitElement {
         if (isNew) {
             // The draft is now a real entry — drop the cache and the generation cards.
             _draftCache = null;
+            this._copyOf = null;
             clearScope('ds:generate');
             // Notify the host so it rebuilds the DS knob (new entry + fresh "+" slot) and selects it.
             this._editingKey = key;

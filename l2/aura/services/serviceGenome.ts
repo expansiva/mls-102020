@@ -36,7 +36,8 @@ import '/_102020_/l2/aura/plugins/selectUx.js';
 import '/_102020_/l2/aura/plugins/selectMolecule.js';
 import type { ICreate, ICustomize, IImprove, IModuleSwap, IRevert, IRevertFrom, IStaleImport } from '/_102020_/l2/aura/plugins/selectMolecule.js';
 import { improvePrompt, routeOfRun, routeWrites } from '/_102020_/l2/aura/helpers/moleculeImprove.js';
-import { copyNameProblem, groupByModule, importsSpecifier, isProjectPageFile, moleculeImportSpecifier, parseCopiedFrom, repointImport, staleMoleculeImports, suggestCopyName, type IStaleMoleculeImport } from '/_102020_/l2/aura/helpers/moleculeLocalize.js';
+import { copyNameProblem, groupByModule, importsSpecifier, isProjectPageFile, moleculeImportSpecifier, parseCopiedFrom, repointImport, staleMoleculeImports, suggestCopyName, unrepointableImports, type IStaleMoleculeImport } from '/_102020_/l2/aura/helpers/moleculeLocalize.js';
+import { customizeAllOrNothing, repointAllOrNothing, type IRepointDeps, type IRepointFailure } from '/_102020_/l2/aura/helpers/moleculeCustomizeCore.js';
 import { executeBeforePromptStream, loadAgent } from '/_102027_/l2/aiAgentOrchestration.js';
 import { createThread, getUserId } from '/_102025_/l2/collabMessagesHelper.js';
 import { addMessages, addOrUpdateTask, getMessage as getStoredMessage, getTask as getStoredTask, getThreadByName } from '/_102025_/l2/collabMessagesIndexedDB.js';
@@ -789,13 +790,7 @@ export class ServiceGenome102020 extends ServiceBase {
         this._customize = { name: file.shortName, step: 'choose', mode: 'project', pages: [], total: 0, loadingPages: true };
 
         // Every project file that imports the library module moves to the copy.
-        const specifier = moleculeImportSpecifier(base);
-        const candidates = (Object.values(mls.stor.files) as mls.stor.IFileInfo[]).filter((f) => isProjectPageFile(f, project));
-        const files: Array<{ project: number; folder: string; shortName: string }> = [];
-        for (const f of candidates) {
-            const source = await this._readProjectSource(f);
-            if (source !== null && importsSpecifier(source, specifier)) files.push({ project: f.project, folder: f.folder, shortName: f.shortName });
-        }
+        const files = await this._projectFilesImporting(moleculeImportSpecifier(base));
         // The user may have closed it, or selected something else, while the scan ran.
         if (!this._customize || this._customize.name !== file.shortName || this._customizeRun?.base.shortName !== file.shortName) return;
         this._customizeRun = { ...this._customizeRun, files };
@@ -813,38 +808,59 @@ export class ServiceGenome102020 extends ServiceBase {
         const project = mls.actualProject;
         if (!run || !view || view.step !== 'confirm' || !project) return;
         const copy = { project, folder: run.base.folder, shortName: run.base.shortName };
-
-        // 1. The copy, by the agent that owns copying (no LLM generation; only its summary).
-        this._customize = { ...view, step: 'running', phase: 'copy' };
-        const ref = `_${run.base.project}_/l2/${run.base.folder}/${run.base.shortName}`;
-        const result = await this._runAgent('agentCopyMolecule', `copie o componente ${ref}`, 'customize');
-        const copied = mls.stor.files[mls.stor.getKeyToFiles(copy.project, 2, copy.shortName, copy.folder, '.ts')];
-        if (!copied || copied.status === 'deleted') {
-            this._customize = { ...view, step: 'failed', errorCode: result.failure ? 'agent' : 'noCopy', error: result.failure };
-            return;
-        }
-
-        // 2. Every file that imported the library module imports the copy.
         const copySpecifier = moleculeImportSpecifier(copy);
         const fromSpecifier = moleculeImportSpecifier(run.base);
-        const failed: Array<{ name: string; reason: string }> = [];
-        let rewritten = 0;
-        for (let i = 0; i < run.files.length; i++) {
-            const f = run.files[i];
-            this._customize = { ...view, step: 'running', phase: 'pages', index: i + 1 };
-            const outcome = await this._repointFile(f, fromSpecifier, copySpecifier, run.base.shortName);
-            if (outcome === true) rewritten++;
-            else if (outcome) failed.push({ name: f.shortName, reason: outcome });
-        }
+        const ref = `_${run.base.project}_/l2/${run.base.folder}/${run.base.shortName}`;
 
-        // 3. The live update, with the copy as the edited file: the page on screen is rebuilt with it.
+        // One transaction: every file that imported the library module imports the copy, or the
+        // project stays exactly as it was (see moleculeCustomizeCore for why).
+        this._customize = { ...view, step: 'running', phase: 'copy' };
+        const outcome = await customizeAllOrNothing({
+            files: run.files,
+            candidates: this._projectPageFiles(),
+            from: fromSpecifier,
+            to: copySpecifier,
+        }, {
+            ...this._repointDeps(tStudio('versions.moleculeProject', { name: run.base.shortName }), (index, total) => {
+                this._customize = { ...view, step: 'running', phase: 'pages', index, total };
+            }),
+            unrepointable: (source, f) => unrepointableImports(source, run.base, f),
+            // The copy, by the agent that owns copying (no LLM generation; only its summary).
+            copy: async () => {
+                const result = await this._runAgent('agentCopyMolecule', `copie o componente ${ref}`, 'customize');
+                const copied = mls.stor.files[mls.stor.getKeyToFiles(copy.project, 2, copy.shortName, copy.folder, '.ts')];
+                return !copied || copied.status === 'deleted' ? { ok: false, error: result.failure } : { ok: true };
+            },
+            deleteCopy: async () => (await this._deleteMoleculeFiles(copy)).notDeleted,
+        });
+
+        if (!outcome.ok) {
+            if (outcome.stage === 'copy') {
+                this._customize = { ...view, step: 'failed', errorCode: outcome.error ? 'agent' : 'noCopy', error: outcome.error };
+                return;
+            }
+            const error = outcome.stage === 'check'
+                ? tStudio('customize.refusedCheck', { list: this._repointFailureList(outcome.problems, 'reason.stillImportsLibrary') })
+                : this._customizeRolledBackText(outcome);
+            // The list may have shown the copy for a moment; it shows what is there now.
+            if (outcome.stage === 'pages') {
+                this._customize = null;
+                await this._onPreviewSelectedElementChanged(this._oldSelectedTag);
+            }
+            this._customize = { ...view, step: 'failed', error };
+            void this._checkStaleImports();
+            return;
+        }
+        const rewritten = outcome.rewritten;
+
+        // The live update, with the copy as the edited file: the page on screen is rebuilt with it.
         this._customize = { ...view, step: 'running', phase: 'activate' };
         const live = await this._liveUpdateMolecule(copy);
 
         // The list now shows the copy, with the project badge.
         this._customize = null;
         await this._onPreviewSelectedElementChanged(this._oldSelectedTag);
-        this._customize = { ...view, step: 'done', done: { pages: rewritten, failed, reload: !live.ok, liveMessage: live.ok ? undefined : live.message } };
+        this._customize = { ...view, step: 'done', done: { pages: rewritten, failed: [], reload: !live.ok, liveMessage: live.ok ? undefined : live.message } };
         void this._checkStaleImports();
     }
 
@@ -892,23 +908,47 @@ export class ServiceGenome102020 extends ServiceBase {
             return;
         }
 
-        // 2. Its module is served before the page imports it.
-        this._customize = { ...view, step: 'running', phase: 'activate' };
-        const model = await this._syncModelWithFile(copy, '.ts');
-        await this._syncModelWithFile(copy, '.less');
-        if (model) await compileAfterEdit(targetForFile(copied, model));
+        // 2 and 3. The new molecule is served and the element is swapped to it. A copy no element uses
+        // is not left behind: when the swap does not happen, the copy goes.
+        const fromTag = this._oldSelectedTag;
+        const newTag = convertFileToTag(copied);
+        let swapProblem = '';
+        try {
+            // Its module is served before the page imports it.
+            this._customize = { ...view, step: 'running', phase: 'activate' };
+            const model = await this._syncModelWithFile(copy, '.ts');
+            await this._syncModelWithFile(copy, '.less');
+            if (model) await compileAfterEdit(targetForFile(copied, model));
 
-        // 3. The list now has the new molecule; the element is swapped to it.
-        this._customize = { ...view, step: 'running', phase: 'apply' };
-        await this._onPreviewSelectedElementChanged(this._oldSelectedTag);
-        const index = this._selectedMoleculeFiles.findIndex((f) => f.project === project && f.shortName === name);
-        if (index === -1) {
-            this._customize = { ...view, step: 'failed', errorCode: 'noCopy' };
+            // The list now has the new molecule; the element is swapped to it.
+            this._customize = { ...view, step: 'running', phase: 'apply' };
+            await this._onPreviewSelectedElementChanged(fromTag);
+            const index = this._selectedMoleculeFiles.findIndex((f) => f.project === project && f.shortName === name);
+            if (index === -1) {
+                swapProblem = tStudio('customize.copyNotListed');
+            } else {
+                this._customizeKeepTag = convertFileToTag(this._selectedMoleculeFiles[index]);
+                this._moleculesValue = index + 1;
+                await this._onMoleculesChanged(index + 1);
+                // The swap sets the selected tag to the new one only when it wrote the page.
+                if (this._oldSelectedTag !== newTag) swapProblem = this._moleculeError || tStudio('customize.swapNotDone');
+            }
+        } catch (error) {
+            // After the page was written the copy is in use and stays; the live update then failed.
+            const message = error instanceof Error ? error.message : String(error);
+            if (this._oldSelectedTag !== newTag) swapProblem = message;
+            else this._moleculeError = this._moleculeError || message;
+        }
+        if (swapProblem) {
+            const { notDeleted } = await this._deleteMoleculeFiles(copy);
+            this._customizeKeepTag = '';
+            this._customize = null;
+            await this._onPreviewSelectedElementChanged(this._oldSelectedTag);
+            const parts = [tStudio('customize.pageNotSwapped', { reason: swapProblem })];
+            if (notDeleted.length) parts.push(tStudio('customize.copyNotDeleted', { list: notDeleted.join(', ') }));
+            this._customize = { ...view, step: 'failed', error: parts.join('\n') };
             return;
         }
-        this._customizeKeepTag = convertFileToTag(this._selectedMoleculeFiles[index]);
-        this._moleculesValue = index + 1;
-        await this._onMoleculesChanged(index + 1);
 
         this._customize = { ...view, name, step: 'done', done: { pages: 1, failed: [], reload: !!this._moleculeError, liveMessage: this._moleculeError || undefined } };
     }
@@ -983,6 +1023,80 @@ export class ServiceGenome102020 extends ServiceBase {
         } catch (error) {
             return error instanceof Error ? error.message : String(error);
         }
+    }
+
+    /** The project files that can import a molecule (pages and shared web files), not deleted. */
+    private _projectPageFiles(): IMoleculeRef[] {
+        const project = mls.actualProject;
+        if (!project) return [];
+        return (Object.values(mls.stor.files) as mls.stor.IFileInfo[])
+            .filter((f) => isProjectPageFile(f, project))
+            .map((f) => ({ project: f.project, folder: f.folder, shortName: f.shortName }));
+    }
+
+    /**
+     * The real reads and writes behind `repointAllOrNothing`: the same write `_repointFile` does (model +
+     * local copy + compile, a version before and a note after), plus a note when a file goes back.
+     */
+    private _repointDeps(note: string, onProgress: (index: number, total: number) => void): IRepointDeps {
+        return {
+            read: (f) => this._readProjectSource(f),
+            commit: (f, text) => commitPageSource(f.project, f.folder, f.shortName, text),
+            inReview: (f) => isPageInReview(f),
+            listImporters: (specifier) => this._projectFilesImporting(specifier),
+            version: async (f, source) => { await ensurePageVersion(versionedPage(f), source); },
+            noteEdit: (f) => notePageEdit(versionedPage(f), 'me', note),
+            noteRollback: (f) => notePageEdit(versionedPage(f), 'me', tStudio('versions.moleculeUndone')),
+            onProgress,
+        };
+    }
+
+    /** `page (why); other (why)` for the failure screens. */
+    private _repointFailureList(failures: IRepointFailure[], stillImportsId: string): string {
+        return failures.map((f) => {
+            const why = f.code === 'inReview' ? tStudio('reason.pageInReview')
+                : f.code === 'unreadable' ? tStudio('reason.pageUnreadable')
+                : f.code === 'unrepointable' ? tStudio('reason.importNotRepointable', { forms: f.detail ?? '' })
+                : f.code === 'compile' ? tStudio('reason.pageNoCompile', { error: f.detail ?? '' })
+                : f.code === 'stillImports' ? tStudio(stillImportsId)
+                : f.detail ?? '';
+            return f.file ? `${f.file.shortName} (${why})` : why;
+        }).join('; ');
+    }
+
+    /** What the failure screen says after a run that moved some pages and had to undo them. */
+    private _customizeRolledBackText(outcome: { failed: IRepointFailure[]; rollbackFailed: IMoleculeRef[]; copyKept: boolean; notDeleted: string[] }): string {
+        const parts = [tStudio('customize.rolledBack', { list: this._repointFailureList(outcome.failed, 'reason.stillImportsLibrary') })];
+        if (outcome.rollbackFailed.length) {
+            parts.push(tStudio('customize.rollbackFailed', { list: outcome.rollbackFailed.map((f) => f.shortName).join(', ') }));
+        }
+        if (outcome.notDeleted.length) parts.push(tStudio('customize.copyNotDeleted', { list: outcome.notDeleted.join(', ') }));
+        return parts.join('\n');
+    }
+
+    /**
+     * Deletes a project molecule's files, the `.ts` last (it is what makes the molecule a variant in the
+     * list). `published` = some file had been saved beyond this browser; `notDeleted` = what stayed.
+     */
+    private async _deleteMoleculeFiles(molecule: IMoleculeRef): Promise<{ published: boolean; notDeleted: string[] }> {
+        let published = false;
+        const notDeleted: string[] = [];
+        try {
+            const { deleteFile } = await import('/_102027_/l2/libStor.js');
+            for (const extension of ['.defs.ts', '.less', '.html', '.ts']) {
+                const storFile = mls.stor.files[mls.stor.getKeyToFiles(molecule.project, 2, molecule.shortName, molecule.folder, extension)];
+                if (!storFile || storFile.status === 'deleted') continue;
+                if (storFile.status !== 'new') published = true;
+                try {
+                    await deleteFile(storFile);
+                } catch (error) {
+                    notDeleted.push(`${molecule.shortName}${extension} (${error instanceof Error ? error.message : String(error)})`);
+                }
+            }
+        } catch (error) {
+            notDeleted.push(error instanceof Error ? error.message : String(error));
+        }
+        return { published, notDeleted };
     }
 
     /**
@@ -1125,11 +1239,8 @@ export class ServiceGenome102020 extends ServiceBase {
 
     /** The project files whose source imports `specifier` (local copy first). */
     private async _projectFilesImporting(specifier: string): Promise<IMoleculeRef[]> {
-        const project = mls.actualProject;
-        if (!project) return [];
-        const candidates = (Object.values(mls.stor.files) as mls.stor.IFileInfo[]).filter((f) => isProjectPageFile(f, project));
         const files: IMoleculeRef[] = [];
-        for (const f of candidates) {
+        for (const f of this._projectPageFiles()) {
             const source = await this._readProjectSource(f);
             if (source !== null && importsSpecifier(source, specifier)) files.push({ project: f.project, folder: f.folder, shortName: f.shortName });
         }
@@ -1166,31 +1277,22 @@ export class ServiceGenome102020 extends ServiceBase {
         const originSpecifier = moleculeImportSpecifier(run.origin);
         const note = tStudio('versions.moleculeLibrary', { name: run.copy.shortName });
 
-        // 1. Every file that imports the copy imports the origin again.
-        const failed: Array<{ name: string; reason: string }> = [];
-        const failedKeys = new Set<string>();
-        const fail = (f: IMoleculeRef, reason: string) => { failed.push({ name: f.shortName, reason }); failedKeys.add(`${f.folder}/${f.shortName}`); };
-        let rewritten = 0;
-        for (let i = 0; i < run.files.length; i++) {
-            const f = run.files[i];
-            this._revert = { ...view, step: 'running', phase: 'pages', index: i + 1 };
-            const outcome = await this._repointFile(f, copySpecifier, originSpecifier, run.copy.shortName, note);
-            if (outcome === true) rewritten++;
-            else if (outcome) fail(f, outcome);
-        }
-        // A file that started importing the copy after the list was made (a page generated meanwhile)
-        // counts too: nothing may still import the copy when it is deleted.
-        for (const f of await this._projectFilesImporting(copySpecifier)) {
-            if (failedKeys.has(`${f.folder}/${f.shortName}`)) continue;
-            const outcome = await this._repointFile(f, copySpecifier, originSpecifier, run.copy.shortName, note);
-            if (outcome === true) rewritten++;
-            else fail(f, outcome ?? tStudio('reason.stillImportsCopy'));
-        }
-        if (failed.length) {
-            this._revert = { ...view, step: 'failed', failed, done: { pages: rewritten, reload: false, published: false } };
+        // 1. Every file that imports the copy imports the origin again — including one that started
+        // importing it after the list was made (a page generated meanwhile): nothing may still import
+        // the copy when it is deleted. All or nothing: a file that cannot move puts the others back.
+        const moved = await repointAllOrNothing(run.files, copySpecifier, originSpecifier, this._repointDeps(note, (index, total) => {
+            this._revert = { ...view, step: 'running', phase: 'pages', index, total };
+        }));
+        if (!moved.ok) {
+            const failed = [{ name: moved.failed[0]?.file?.shortName ?? run.copy.shortName, reason: this._repointFailureList(moved.failed.map((f) => ({ ...f, file: null })), 'reason.stillImportsCopy') }];
+            if (moved.rollbackFailed.length) {
+                failed.push({ name: moved.rollbackFailed.map((f) => f.shortName).join(', '), reason: tStudio('reason.revertRollbackFailed') });
+            }
+            this._revert = { ...view, step: 'failed', failed, done: { pages: 0, reload: false, published: false } };
             void this._checkStaleImports();
             return;
         }
+        const rewritten = moved.rewritten;
 
         // 2. The live update with the origin as the edited file: the page on screen gets its class back.
         this._revert = { ...view, step: 'running', phase: 'activate' };
@@ -1198,24 +1300,7 @@ export class ServiceGenome102020 extends ServiceBase {
 
         // 3. The copy's files.
         this._revert = { ...view, step: 'running', phase: 'delete' };
-        let published = false;
-        const notDeleted: string[] = [];
-        try {
-            const { deleteFile } = await import('/_102027_/l2/libStor.js');
-            // The `.ts` last: it is what makes the copy a variant in the list.
-            for (const extension of ['.defs.ts', '.less', '.html', '.ts']) {
-                const storFile = mls.stor.files[mls.stor.getKeyToFiles(run.copy.project, 2, run.copy.shortName, run.copy.folder, extension)];
-                if (!storFile || storFile.status === 'deleted') continue;
-                if (storFile.status !== 'new') published = true;
-                try {
-                    await deleteFile(storFile);
-                } catch (error) {
-                    notDeleted.push(`${run.copy.shortName}${extension} (${error instanceof Error ? error.message : String(error)})`);
-                }
-            }
-        } catch (error) {
-            notDeleted.push(error instanceof Error ? error.message : String(error));
-        }
+        const { published, notDeleted } = await this._deleteMoleculeFiles(run.copy);
 
         // The list now shows the origin again, without the project badge.
         this._revert = null;
