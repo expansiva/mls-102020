@@ -272,9 +272,9 @@ void test('d2_121: a platform object of a known MDM type becomes that type', () 
   assert.deepEqual(kept.endpoints[0].input.map(item => item.type), ['string', 'string']);
 });
 
-void test('d2_275: a platform field filledBy system and without derived comes out derived; one with neither stays editable', () => {
+void test('d2_275: a platform field filledBy platform and without derived comes out derived; one with neither stays editable', () => {
   const addressType = mdm.types.Address;
-  assert.equal(addressType.formatted.filledBy, 'system');
+  assert.equal(addressType.formatted.filledBy, 'platform');
   assert.equal(addressType.formatted.derived, undefined);
   assert.equal(addressType.line1.filledBy, undefined);
   assert.equal(addressType.line1.derived, undefined);
