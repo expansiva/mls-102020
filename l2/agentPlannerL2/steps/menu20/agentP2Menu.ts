@@ -22,6 +22,8 @@ import {
   isP2CandidateRoot,
   markP2Step,
   p2AgentFile,
+  p2ClientConfigFile,
+  p2NavigationOfModule,
   readP2ModuleNavigation,
   p2DraftFile,
   p2MenuFile,
@@ -136,10 +138,10 @@ export function buildP2MenuHumanPrompt(input: {
   return [
     `## userLanguage`,
     sources.userLanguage,
-    input.currentNavigation != null ? [
+    screensForPrompt(input.currentNavigation) ? [
       '',
       '## the module\'s current screens — keep their ids, labels and wording; change only what the l4 diff changes',
-      JSON.stringify(input.currentNavigation, null, 2),
+      JSON.stringify(screensForPrompt(input.currentNavigation), null, 2),
     ].join('\n') : '',
     '',
     '## Candidates (deterministic; candidates, not the answer)',
@@ -187,13 +189,39 @@ export interface P2MenuInputRecord {
   attempt: string;
 }
 
+/** The block the human prompt shows. An empty list is the same as no navigation: the block stays out. */
+function screensForPrompt(
+  navigation: readonly P2ConfigNavigationItem[] | null | undefined,
+): readonly P2ConfigNavigationItem[] | null {
+  return navigation && navigation.length > 0 ? navigation : null;
+}
+
 /**
- * Hash of what the menu model reads from data: the human prompt without repair, draft or current
- * navigation, plus the enum lists of the tool schema. System prompt and the base schema stay out.
+ * Live pages from `l5/config.json`. Missing config on a canonical module is a first generation
+ * (nothing to anchor). A candidate still requires the file.
+ */
+async function readLiveScreens(moduleName: string): Promise<readonly P2ConfigNavigationItem[] | null> {
+  if (!moduleName) return null;
+  if (isP2CandidateRoot(moduleName)) return screensForPrompt(await readP2ModuleNavigation(moduleName));
+  const config = await readJson<unknown>(p2ClientConfigFile(moduleName));
+  if (config === null) return null;
+  return screensForPrompt(p2NavigationOfModule(config, moduleName));
+}
+
+/**
+ * Hash of what the menu model reads from data: the human prompt without repair or draft, plus the
+ * enum lists of the tool schema. The current-screens block is included when it is non-empty, the
+ * same JSON the prompt carries. System prompt and the base schema stay out.
  * Canonical JSON, sorted keys, no date.
  */
-export async function p2MenuInputHash(menuSources: P2MenuSources): Promise<string> {
-  const humanPrompt = buildP2MenuHumanPrompt({ menuSources });
+export async function p2MenuInputHash(
+  menuSources: P2MenuSources,
+  currentNavigation?: readonly P2ConfigNavigationItem[] | null,
+): Promise<string> {
+  const humanPrompt = buildP2MenuHumanPrompt({
+    menuSources,
+    currentNavigation: screensForPrompt(currentNavigation),
+  });
   const enums = p2MenuEnumValues(menuSources.sources, menuSources.grants, menuSources.processes);
   return sha256Text(canonicalJson({ enums, humanPrompt }));
 }
@@ -251,9 +279,7 @@ export async function beforeP2MenuPromptStep(
       readP2AgentText('steps/menu20', 'prompt', '.md'),
       readJson<Record<string, unknown>>(p2AgentFile('schemas', 'menu.schema', '.json')),
       moduleName ? readJson(p2DraftFile(moduleName, 'menu20')) : Promise.resolve(null),
-      moduleName && isP2CandidateRoot(moduleName)
-        ? readP2ModuleNavigation(moduleName)
-        : Promise.resolve(null),
+      moduleName ? readLiveScreens(moduleName) : Promise.resolve(null),
     ]);
     if (!schema) throw new Error('menu.schema.json is missing.');
     const tool = buildP2MenuTool(withP2MenuEnums(schema, menuSources.sources, menuSources.grants, menuSources.processes));
@@ -417,7 +443,7 @@ async function applyMenuAnswer(input: {
   }
   if (writeFiles) {
     await writeJson(menuInputInfo(input.moduleName), {
-      inputHash: await p2MenuInputHash(input.menuSources),
+      inputHash: await p2MenuInputHash(input.menuSources, await readLiveScreens(input.moduleName)),
       attempt: input.attempt,
     } satisfies P2MenuInputRecord);
   }
@@ -433,7 +459,7 @@ async function reuseAcceptedMenu(
   moduleName: string,
   menuSources: P2MenuSources,
 ): Promise<mls.msg.AgentIntent[] | null> {
-  const inputHash = await p2MenuInputHash(menuSources);
+  const inputHash = await p2MenuInputHash(menuSources, await readLiveScreens(moduleName));
   const project = moduleFile(moduleName).project;
   let pair = await readUsableMenuPair(project, moduleFolder(moduleName), inputHash);
   let fromCurrentModule = false;
