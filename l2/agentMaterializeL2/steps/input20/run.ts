@@ -15,13 +15,48 @@ import { m4LocaleKey } from '/_102020_/l2/agentMaterializeL2/helpers/locale.js';
 import { l4RefsOf, readL4Module, sliceL4ForPage, type L4ModuleContext, type L4PageRefs } from '/_102020_/l2/agentMaterializeL2/helpers/l4/context.js';
 import { splitDefsHistory } from '/_102020_/l2/helpers/defsHistory/defsHistory.js';
 
+/** Own-defs fingerprint of one unit. The same sha256 values `inputs` stores (page11 without its Studio history). History joins the page unit only when the page11 has one. */
+export async function m4UnitDefsHash(page: M4InputPage, kind: 'shared' | 'desktop' | 'mobile', historyHash: string, genome = 'page11'): Promise<string> {
+  const contract = page.inputs.contract?.sha256 ?? '';
+  const shared = page.inputs.shared?.sha256 ?? '';
+  if (kind === 'shared') return sha256Text([contract, shared].join('\n'));
+  const inputs = genome === 'page11' ? page.inputs : page.variants?.find(item => item.genome === genome)?.inputs;
+  const page11 = inputs?.[kind]?.sha256 ?? '';
+  const parts = [contract, shared, page11];
+  if (historyHash) parts.push(historyHash);
+  return sha256Text(parts.join('\n'));
+}
+
+/**
+ * Whether the defs of this unit in `today` are the same sha256 values as in the input.json read before this input20.
+ * Contract and shared defs live on the page; a variant compares its own page11.
+ */
+export function m4PriorDefsMatch(today: M4InputPage, priorPages: M4InputPage[] | null, kind: 'shared' | 'desktop' | 'mobile', genome = 'page11'): boolean {
+  if (!priorPages) return false;
+  const before = priorPages.find(item => item.pageId === today.pageId);
+  if (!before) return false;
+  const sha = (page: M4InputPage, name: 'contract' | 'shared' | 'desktop' | 'mobile'): string | null => {
+    if (name === 'contract' || name === 'shared') return page.inputs[name]?.sha256 ?? null;
+    const inputs = genome === 'page11' ? page.inputs : page.variants?.find(item => item.genome === genome)?.inputs;
+    return inputs?.[name]?.sha256 ?? null;
+  };
+  const names: Array<'contract' | 'shared' | 'desktop' | 'mobile'> = kind === 'shared' ? ['contract', 'shared'] : ['contract', 'shared', kind];
+  return names.every(name => sha(today, name) === sha(before, name));
+}
+
+/** What input20 read before it rewrote input.json, plus the materialize pipeline status from before entry10 reset it. */
+export interface M4PriorInput {
+  pipelineStatus: string | null;
+  pages: M4InputPage[] | null;
+}
+
 /**
  * A page11 text as two hashes (28/10/2026). `definition` is the file without the Studio edit history: what `inputs`
  * records and the Studio's variation status compares, so an edit in the Studio does not read as a new defs. `history`
  * is the hash of that history ('' when there is none): it enters only the page's own unit, because only the page
  * generation reads it. A file whose history does not parse hashes whole; the gate has already refused it.
  */
-async function page11Hashes(source: string): Promise<{ definition: string; history: string }> {
+export async function m4Page11Hashes(source: string): Promise<{ definition: string; history: string }> {
   try {
     const { base, history } = splitDefsHistory(source);
     return { definition: await sha256Text(base), history: history.length ? await sha256Text(stableJson(history)) : '' };
@@ -128,7 +163,7 @@ export async function runM4Input(identity: M4RunIdentity, port: M4InputRunPort =
       const histories = {} as Record<'desktop' | 'mobile', string>;
       for (const device of ['desktop', 'mobile'] as const) {
         const source = variant.sources[device];
-        const split = source === null ? { definition: '', history: '' } : await page11Hashes(source);
+        const split = source === null ? { definition: '', history: '' } : await m4Page11Hashes(source);
         hashes[device] = split.definition;
         histories[device] = split.history;
         inputs[device] = source === null ? null : { path: displayPath(m4DefsInfo(identity, device, pageId, variant.genome)), sha256: hashes[device] };
@@ -155,7 +190,7 @@ export async function runM4Input(identity: M4RunIdentity, port: M4InputRunPort =
     for (const kind of M4_INPUT_KINDS) {
       const source = page.sources[kind];
       if (source !== null && (kind === 'desktop' || kind === 'mobile')) {
-        const split = await page11Hashes(source);
+        const split = await m4Page11Hashes(source);
         hashes[kind] = split.definition;
         histories[kind] = split.history;
       } else hashes[kind] = source === null ? '' : await sha256Text(source);
@@ -176,7 +211,7 @@ export async function runM4Input(identity: M4RunIdentity, port: M4InputRunPort =
       pageDataHashes.set(page.pageId, await sha256Text([hashes.contract, hashes.shared, l4Hash].join('\n')));
       // D1 (30/09/2026): the contract .defs.ts is used as is (types for execBff); it is an input, not a unit.
       units.push(await unit('shared', [hashes.contract, hashes.shared, sharedL4Hash]));
-      // The Studio edit history is page generation input only, and joins only when there is one (page11Hashes).
+      // The Studio edit history is page generation input only, and joins only when there is one (m4Page11Hashes).
       units.push(await unit('desktop', [hashes.contract, hashes.shared, hashes.desktop, l4Hash, ...(histories.desktop ? [histories.desktop] : [])]));
       units.push(await unit('mobile', [hashes.contract, hashes.shared, hashes.mobile, l4Hash, ...(histories.mobile ? [histories.mobile] : [])]));
       units.push(await unit('tests', [hashes.shared, hashes.desktop, hashes.mobile, l4Hash]));
@@ -203,8 +238,19 @@ export async function runM4Input(identity: M4RunIdentity, port: M4InputRunPort =
 
   const info = m4OwnedFile(identity, 'input');
   const previous = await port.readJson<M4InputSnapshot>(info);
+  // Read before the write below. entry10 may already have stored the pipeline status it is about to replace;
+  // a direct run (no entry10) falls back to the pipeline file, which has not been reset.
+  const priorInfo = m4OwnedFile(identity, 'prior');
+  const prior = await port.readJson<M4PriorInput>(priorInfo);
+  const pipeline = prior ? null : await port.readJson<{ status?: string }>(m4OwnedFile(identity, 'pipeline'));
+  const nextPrior: M4PriorInput = {
+    pipelineStatus: prior ? prior.pipelineStatus : (pipeline?.status ?? null),
+    pages: previous?.pages ?? null,
+  };
+  const write = port.write ?? writeJson;
+  await write(priorInfo, nextPrior);
   const written = JSON.stringify(previous) !== JSON.stringify(snapshot);
-  if (written) await (port.write ?? writeJson)(info, snapshot);
+  if (written) await write(info, snapshot);
   return { snapshot, written, path: displayPath(info) };
 }
 

@@ -208,7 +208,8 @@ test('without --force a page that still compiles is kept; one that does not comp
   const failing = await pageStudio(["line 4:1 - TS2339 - Property 'x' does not exist."]);
   const broken = `${pageRef.source}\n// on disk\n`;
   failing.files.set(pageKey, broken);
-  await failing.writeJson(pageReceiptInfo(identity, 'produtos', 'desktop'), { fingerprint: 'data-v1', dataHash: 'sha256:old', attempt: 3, design: { concept: 'from the receipt', views: [], decisions: '' } });
+  const failingContext = await buildM4PageContext(identity, 'produtos', 'desktop', failing);
+  await failing.writeJson(pageReceiptInfo(identity, 'produtos', 'desktop'), { fingerprint: 'data-v1', dataHash: 'sha256:old', defsHash: failingContext.defsHash, attempt: 3, design: { concept: 'from the receipt', views: [], decisions: '' } });
   const repaired = await m4ChainStart(identity, scope, failing);
   assert.deepEqual(titles(repaired.steps), ['Page desktop (repair 1)']);
   const body = JSON.parse(repaired.steps[0].prompt ?? '{}') as { attempt: number; previous?: string; diagnostic?: string; design?: { concept?: string } };

@@ -16,9 +16,9 @@ import { L2_PRIMARY_GENOME, moleculeGroupFolder, parseL2Page11, type L2Page11Def
 import { parseL2Shared, type L2SharedDefinition } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
 import { parseL2Contract, typeMembers, type L2ContractDefinition, type L2ContractRoute } from '/_102020_/l2/agentMaterializeL2/helpers/defs/contract.js';
 import { m4OwnedFile, type M4RunIdentity } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
-import type { M4InputSnapshot } from '/_102020_/l2/agentMaterializeL2/steps/input20/run.js';
+import { m4Page11Hashes, m4PriorDefsMatch, m4UnitDefsHash, type M4InputSnapshot, type M4PriorInput } from '/_102020_/l2/agentMaterializeL2/steps/input20/run.js';
 import { loadMoleculeCatalog, m4DefsInfo, moleculeIndexInfo, templateInfo, type M4InputPort } from '/_102020_/l2/agentMaterializeL2/steps/input20/io.js';
-import { M4_REUSE_FINGERPRINT, deleteGeneratedFile, m4SharedReuseBlocker, readM4Snapshot, sharedDeclarationInfo, sharedSourceInfo, storedHash, studioSharedPort, undoGeneratedWrite, type M4SharedPort } from '/_102020_/l2/agentMaterializeL2/steps/shared40/run.js';
+import { M4_DEFS_CHANGED, M4_REUSE_FINGERPRINT, deleteGeneratedFile, m4DefsAllowKeep, m4SharedReuseBlocker, readM4Prior, readM4Snapshot, sharedDeclarationInfo, sharedSourceInfo, storedHash, studioSharedPort, undoGeneratedWrite, type M4SharedPort } from '/_102020_/l2/agentMaterializeL2/steps/shared40/run.js';
 import { m4SharedClassName } from '/_102020_/l2/agentMaterializeL2/steps/shared40/gate.js';
 import {
   M4_MOLECULE_LIBRARY, M4_SCENARY_IMPORT, M4_SCENARY_TAG, gateM4PageSource, m4MoleculeEvents, m4MoleculeImport, m4MoleculeProject, m4MoleculeProjects, m4MoleculeSurfaceLine, m4ResolveMoleculeProject, m4TargetMoleculeImport, m4PageHistory, m4PageOnlyRequests, m4PageClassName, m4PageMoleculeTags, m4PagePath, m4PageTag, m4SharedImport, type M4PageTarget,
@@ -50,6 +50,8 @@ export interface M4PageContext {
   contextHash: string;
   /** The DATA of the page: its page11 unit (defs, contract, L4) and the shared declaration it codes against. Compared for reuse. */
   dataHash: string;
+  /** Own defs of this page (contract, shared, this device's page11, and its history when there is one). The L4 slice is not part of it. */
+  defsHash: string;
   /** The shared declaration the page codes against; the repair prompt sends it again. */
   declaration: string;
   /**
@@ -81,6 +83,8 @@ export interface M4PageReceipt {
   contextHash: string;
   /** The data fingerprint compared for reuse; absent in receipts before 22/10/2026, which are adopted. */
   dataHash?: string;
+  /** Own defs of this page, without the L4 slice. Absent on receipts written before d2_371. */
+  defsHash?: string;
   fingerprint?: typeof M4_REUSE_FINGERPRINT;
   sourcePath: string;
   sourceHash: string;
@@ -475,8 +479,9 @@ export async function buildM4PageContext(identity: M4RunIdentity, pageId: string
   const humanPrompt = parts.join('\n');
   const unitHash = (variant ? variant.units : page.units).find(item => item.kind === device)?.inputHash ?? '';
   const dataHash = await sha256Text([unitHash, await storedHash(declaration)].join('\n'));
+  const defsHash = await m4UnitDefsHash(page, device, (await m4Page11Hashes(fileSource)).history, genome);
   return {
-    identity, pageId, device, genome, prompt, target, humanPrompt, contextHash: await sha256Text(`${prompt}\n---\n${humanPrompt}`), dataHash, declaration, rowTypes, routeOutputs, platformTypes,
+    identity, pageId, device, genome, prompt, target, humanPrompt, contextHash: await sha256Text(`${prompt}\n---\n${humanPrompt}`), dataHash, defsHash, declaration, rowTypes, routeOutputs, platformTypes,
     ...(fileHistory.length ? { history: { given: history.kept.length, dropped: history.dropped } } : {}),
   };
 }
@@ -895,7 +900,7 @@ export async function approveM4Page(context: M4PageContext, source: unknown, att
   const receipt: M4PageReceipt = {
     schemaVersion: M4_PAGE_VERSION, ...context.identity, pageId: context.pageId, device: context.device,
     ...(context.genome === L2_PRIMARY_GENOME ? {} : { genome: context.genome }),
-    contextHash: context.contextHash, dataHash: context.dataHash, fingerprint: M4_REUSE_FINGERPRINT, sourcePath: displayPath(info), sourceHash: await storedHash(await port.read(info)), attempt,
+    contextHash: context.contextHash, dataHash: context.dataHash, defsHash: context.defsHash, fingerprint: M4_REUSE_FINGERPRINT, sourcePath: displayPath(info), sourceHash: await storedHash(await port.read(info)), attempt,
     design: m4PageDesign(design),
     advisories: [
       ...normalized.lines.map(message => ({ code: 'M4_PAGE_MOLECULE_SUFFIX', message })),
@@ -944,17 +949,29 @@ export interface M4ExistingPageCheck {
  * `approveM4Page` the gate already uses: it compiles, and on success rewrites the receipt (`kept`).
  * A refusal restores the disk file and comes back as `repair`. An environment failure is rethrown.
  */
-export async function m4CheckExistingPage(identity: M4RunIdentity, pageId: string, device: L2Page11Device, genome: string, port: M4PagePort, snapshot: M4InputSnapshot): Promise<M4ExistingPageCheck> {
+export async function m4CheckExistingPage(identity: M4RunIdentity, pageId: string, device: L2Page11Device, genome: string, port: M4PagePort, snapshot: M4InputSnapshot, prior?: M4PriorInput | null): Promise<M4ExistingPageCheck> {
   const info = pageSourceInfo(identity, pageId, device, genome);
   if (!port.exists(info)) throw new Error(`M4_PAGE_MISSING: ${displayPath(info)} does not exist`);
-  if (await m4PageCurrent(identity, pageId, device, genome, port, snapshot)) return { verdict: 'reused' };
+  const page = snapshot.pages.find(item => item.pageId === pageId);
+  const fileSource = page && port.exists(m4DefsInfo(identity, device, pageId, genome)) ? await port.read(m4DefsInfo(identity, device, pageId, genome)) : '';
+  const defsHash = page ? await m4UnitDefsHash(page, device, fileSource ? (await m4Page11Hashes(fileSource)).history : '', genome) : '';
+  const resolvedPrior = prior === undefined ? await readM4Prior(identity, port) : prior;
+  const receiptInfo = pageReceiptInfo(identity, pageId, device, genome);
+  if (await m4PageCurrent(identity, pageId, device, genome, port, snapshot)) {
+    const receipt = await port.readJson<M4PageReceipt>(receiptInfo);
+    if (receipt && receipt.defsHash !== defsHash) await port.writeJson(receiptInfo, { ...receipt, defsHash });
+    return { verdict: 'reused' };
+  }
   const previous = await port.read(info);
-  const receipt = await port.readJson<M4PageReceipt>(pageReceiptInfo(identity, pageId, device, genome));
+  const receipt = await port.readJson<M4PageReceipt>(receiptInfo);
   const context = await buildM4PageContext(identity, pageId, device, port, snapshot, genome);
   const design = receipt?.design ?? null;
   // A receipt that already recorded form fields is never `kept` once that list differs. The reuse key stays `dataHash`.
   const drift = m4FormFieldsDrift(receipt?.formFields, pageFormSignatures(context.target));
   if (drift) return { verdict: 'repair', diagnostic: drift, previous, design };
+  if (receipt && page && !m4DefsAllowKeep(receipt.defsHash, context.defsHash, resolvedPrior, m4PriorDefsMatch(page, resolvedPrior?.pages ?? null, device, genome))) {
+    return { verdict: 'repair', diagnostic: M4_DEFS_CHANGED, previous, design };
+  }
   try {
     await approveM4Page(context, previous, receipt?.attempt ?? 1, port, design);
     return { verdict: 'kept' };

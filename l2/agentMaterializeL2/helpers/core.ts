@@ -104,6 +104,11 @@ export interface M4PipelineState {
   steps: Partial<Record<M4StepId, M4PipelineStepState>>;
   /** The scope of this run; absent = the whole module, both devices, reuse on. */
   scope?: M4RunScope;
+  /**
+   * Status of the pipeline file this run replaced (d2_371). entry10 resets `status` to inProgress, so the
+   * migration check reads this instead. Absent on a pipeline written before that field existed.
+   */
+  previousStatus?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -278,7 +283,8 @@ export function createM4Pipeline(identity: M4RunIdentity, now: Date, scope: M4Ru
 
 /** A new run always starts a fresh pipeline; an older format is replaced, not migrated. */
 export async function initializeM4Pipeline(identity: M4RunIdentity, scope: M4RunScope = {}, now = new Date()): Promise<M4PipelineState> {
-  const pipeline = createM4Pipeline(identity, now, scope);
+  const previous = await readM4Pipeline(identity);
+  const pipeline = { ...createM4Pipeline(identity, now, scope), previousStatus: previous?.status ?? null };
   await writeJson(m4OwnedFile(identity, 'pipeline'), pipeline);
   return pipeline;
 }

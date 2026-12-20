@@ -15,7 +15,7 @@ import { parseL2Shared } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shar
 import { parseL2Page11 } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
 import { defsWithoutHistory } from '/_102020_/l2/helpers/defsHistory/defsHistory.js';
 import { m4OwnedFile, type M4RunIdentity } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
-import type { M4InputSnapshot } from '/_102020_/l2/agentMaterializeL2/steps/input20/run.js';
+import { m4PriorDefsMatch, m4UnitDefsHash, type M4InputSnapshot, type M4PriorInput } from '/_102020_/l2/agentMaterializeL2/steps/input20/run.js';
 import { m4DefsInfo } from '/_102020_/l2/agentMaterializeL2/steps/input20/io.js';
 import { readL4Module, renderL4Slice, resolveL4Refs } from '/_102020_/l2/agentMaterializeL2/helpers/l4/context.js';
 import { m4RequestMethod } from '/_102020_/l2/agentMaterializeL2/helpers/requestMethod.js';
@@ -46,6 +46,8 @@ export interface M4SharedContext {
   sources: { contract: string; shared: string; desktop: string };
   /** The L4 slice of the page, rendered for the prompt ('' when the module has no L4). */
   l4: string;
+  /** Hash of this unit's own defs (contract + shared). The L4 slice is not part of it (d2_371). */
+  defsHash: string;
 }
 /** A gap of the defs the LLM completed (V5): a named finding for the L2 planner. */
 export interface M4Finding { code: string; message: string }
@@ -56,6 +58,8 @@ export interface M4SharedReceipt {
   pageId: string;
   /** The DATA of the page (contract, shared defs, L4 slice): the only thing compared for reuse. */
   unitInputHash: string;
+  /** Own defs (contract + shared), without the L4 slice. Absent on receipts written before d2_371. */
+  defsHash?: string;
   /** 'data-v1': unitInputHash is the data-only fingerprint (22/10/2026); absent in older receipts, which are adopted. */
   fingerprint?: typeof M4_REUSE_FINGERPRINT;
   /** Recorded, never compared: a prompt change regenerates nothing until --force. */
@@ -164,7 +168,8 @@ export async function buildM4SharedContext(identity: M4RunIdentity, pageId: stri
   };
   const l4Context = page.l4 ? await readL4Module(identity.project, identity.module, { listDefs: (project, folder) => port.listDefs(project, folder, 4), exists: port.exists, read: port.read }) : null;
   const l4 = l4Context && page.l4 ? renderL4Slice(resolveL4Refs(l4Context, page.l4)) : '';
-  return { identity, pageId, unitInputHash: unit.inputHash, prompt, target, sources: { contract, shared, desktop }, l4 };
+  const defsHash = await m4UnitDefsHash(page, 'shared', '');
+  return { identity, pageId, unitInputHash: unit.inputHash, prompt, target, sources: { contract, shared, desktop }, l4, defsHash };
 }
 
 export async function buildM4SharedPrompt(context: M4SharedContext, port: Pick<M4SharedPort, 'declarations'> = studioSharedPort): Promise<{ systemPrompt: string; humanPrompt: string }> {
@@ -323,6 +328,7 @@ export async function approveM4Shared(context: M4SharedContext, source: unknown,
   const receipt: M4SharedReceipt = {
     schemaVersion: M4_SHARED_VERSION, ...context.identity, pageId: context.pageId,
     unitInputHash: context.unitInputHash,
+    defsHash: context.defsHash,
     fingerprint: M4_REUSE_FINGERPRINT,
     promptHash: await sha256Text(context.prompt),
     rulesHash: await rulesHashOf(context.target.rules),
@@ -377,16 +383,56 @@ export async function m4SharedCurrent(identity: M4RunIdentity, pageId: string, p
  * Otherwise the disk file is attempt 1 of approval against the current contract. It compiles: `kept`.
  * A code or gate failure: `repair`, with the disk text untouched. An environment failure is rethrown.
  */
-export async function m4CheckExistingShared(identity: M4RunIdentity, pageId: string, port: M4SharedPort, snapshot: M4InputSnapshot): Promise<M4ExistingShared> {
+/** The file on disk was written for other defs. Repair, no compile: a new optional member still typechecks. */
+export const M4_DEFS_CHANGED = 'M4_DEFS_CHANGED: the contract, the shared defs or the page11 changed since this file was written. The file must cover what those defs say today.';
+
+/**
+ * `kept` is allowed when the receipt's own-defs hash is still today's. A receipt without one (migration) is
+ * allowed only when the previous materialize pipeline was complete and those defs match the input.json from
+ * before this input20. No receipt at all is not this case.
+ */
+export function m4DefsAllowKeep(receiptDefsHash: string | undefined, today: string, prior: M4PriorInput | null, defsMatch: boolean): boolean {
+  if (receiptDefsHash !== undefined) return receiptDefsHash === today;
+  return prior?.pipelineStatus === 'complete' && defsMatch;
+}
+
+/** The prior input20 saved, with the pipeline status entry10 recorded before it reset the run. */
+export async function readM4Prior(identity: M4RunIdentity, port: Pick<M4SharedPort, 'readJson'>): Promise<M4PriorInput> {
+  const [prior, pipeline] = await Promise.all([
+    port.readJson<M4PriorInput>(m4OwnedFile(identity, 'prior')),
+    port.readJson<{ previousStatus?: string | null }>(m4OwnedFile(identity, 'pipeline')),
+  ]);
+  return {
+    pipelineStatus: pipeline?.previousStatus !== undefined ? pipeline.previousStatus : (prior?.pipelineStatus ?? null),
+    pages: prior?.pages ?? null,
+  };
+}
+
+async function stampDefsHash(port: M4SharedPort, info: Ns5FileInfo, defsHash: string): Promise<void> {
+  const receipt = await port.readJson<Record<string, unknown>>(info);
+  if (!receipt || receipt.defsHash === defsHash) return;
+  await port.writeJson(info, { ...receipt, defsHash });
+}
+
+export async function m4CheckExistingShared(identity: M4RunIdentity, pageId: string, port: M4SharedPort, snapshot: M4InputSnapshot, prior?: M4PriorInput | null): Promise<M4ExistingShared> {
   const sourceInfo = sharedSourceInfo(identity, pageId);
   const declarationInfo = sharedDeclarationInfo(identity, pageId);
   if (!port.exists(sourceInfo) || !port.exists(declarationInfo)) {
     throw new Error(`M4_SHARED_CHECK_MISSING: ${displayPath(sourceInfo)} and ${displayPath(declarationInfo)} must both exist.`);
   }
-  if (await m4SharedCurrent(identity, pageId, port, snapshot)) return { verdict: 'reused' };
+  const page = snapshot.pages.find(item => item.pageId === pageId);
+  const defsHash = page ? await m4UnitDefsHash(page, 'shared', '') : '';
+  const resolvedPrior = prior === undefined ? await readM4Prior(identity, port) : prior;
+  if (await m4SharedCurrent(identity, pageId, port, snapshot)) {
+    await stampDefsHash(port, sharedReceiptInfo(identity, pageId), defsHash);
+    return { verdict: 'reused' };
+  }
   const previous = await port.read(sourceInfo);
   const receipt = await port.readJson<M4SharedReceipt>(sharedReceiptInfo(identity, pageId));
   const context = await buildM4SharedContext(identity, pageId, port, snapshot);
+  if (receipt && page && !m4DefsAllowKeep(receipt.defsHash, context.defsHash, resolvedPrior, m4PriorDefsMatch(page, resolvedPrior?.pages ?? null, 'shared'))) {
+    return { verdict: 'repair', diagnostic: M4_DEFS_CHANGED, previous };
+  }
   try {
     await approveM4Shared(context, previous, receipt?.attempt ?? 1, port, receipt?.findings ?? []);
     return { verdict: 'kept' };

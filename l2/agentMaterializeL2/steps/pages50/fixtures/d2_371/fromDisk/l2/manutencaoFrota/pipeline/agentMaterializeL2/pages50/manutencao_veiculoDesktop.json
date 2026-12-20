@@ -1,0 +1,42 @@
+{
+  "schemaVersion": "2026-10-05-materialize-l2-v4-page-v1",
+  "project": 102047,
+  "module": "manutencaoFrota",
+  "pageId": "manutencao_veiculo",
+  "device": "desktop",
+  "contextHash": "sha256:95f833fa753ac3afba1af9d3ab9281733d2d5fd37f4e199d4d4190978ebc137b",
+  "dataHash": "sha256:f231dde815f762898ddf5d74b615bff5d0a7c720afa71722134c5c8973b8fd62",
+  "fingerprint": "data-v1",
+  "sourcePath": "l2/manutencaoFrota/web/desktop/page11/manutencao_veiculo.ts",
+  "sourceHash": "sha256:23b2d02253d035be9988d68ed3d780d87428d666f84fd580d7cdc023296ecd42",
+  "attempt": 1,
+  "design": {
+    "concept": "A lista de veículos permanece à esquerda como ponto de partida, enquanto a ficha à direita reúne a identificação e o histórico do veículo selecionado. As ações abrem formulários no próprio painel, preservando a lista e o contexto da manutenção.",
+    "views": [
+      {
+        "id": "ficha",
+        "purpose": "Conferir o veículo selecionado, sua quilometragem, planos e ordens ao lado da lista da frota."
+      },
+      {
+        "id": "plano",
+        "purpose": "Cadastrar a periodicidade preventiva sem sair do contexto do veículo."
+      },
+      {
+        "id": "ordem",
+        "purpose": "Abrir uma ordem de manutenção para o veículo selecionado."
+      }
+    ],
+    "decisions": "A lista usa apenas o nome disponível na consulta, sem busca ou filtros inventados. O aviso é apresentado como fato fornecido pelo servidor, acompanhado da quilometragem atual e dos valores previstos em cada plano, sem calcular qual plano venceu. Os formulários são cenas no painel, com seleção do plano por suas características em vez de digitação de identificador; o resultado de cada comando aparece junto ao formulário."
+  },
+  "advisories": [
+    {
+      "code": "M4_PAGE_SECTION",
+      "message": "Section situacaoVeiculo needs an element with data-section-id=\"situacaoVeiculo\"."
+    },
+    {
+      "code": "M4_PAGE_SECTION",
+      "message": "Section manutencao needs an element with data-section-id=\"manutencao\"."
+    }
+  ],
+  "formFields": []
+}

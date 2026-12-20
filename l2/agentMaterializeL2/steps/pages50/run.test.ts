@@ -210,7 +210,8 @@ test('an existing page is reused when its receipt matches, kept when it still co
   failing.files.set(pageKey, broken);
   const failingSnapshot = await failing.readJson<M4InputSnapshot>({ project: identity.project, level: 2, folder: `${identity.module}/pipeline/agentMaterializeL2`, shortName: 'input', extension: '.json' });
   if (!failingSnapshot) throw new Error('input snapshot missing');
-  await failing.writeJson(receiptInfo, { fingerprint: M4_REUSE_FINGERPRINT, dataHash: 'sha256:old', attempt: 3, design: { concept: 'from the receipt', views: [], decisions: '' } });
+  const failingContext = await buildM4PageContext(identity, 'produtos', 'desktop', failing, failingSnapshot);
+  await failing.writeJson(receiptInfo, { fingerprint: M4_REUSE_FINGERPRINT, dataHash: 'sha256:old', defsHash: failingContext.defsHash, attempt: 3, design: { concept: 'from the receipt', views: [], decisions: '' } });
   const repair = await m4CheckExistingPage(identity, 'produtos', 'desktop', 'page11', failing, failingSnapshot);
   assert.equal(repair.verdict, 'repair');
   assert.equal(repair.previous, broken);

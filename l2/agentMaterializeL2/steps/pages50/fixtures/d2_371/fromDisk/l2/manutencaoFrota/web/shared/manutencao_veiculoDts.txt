@@ -1,0 +1,112 @@
+import { StateLitElement } from '/_102029_/l2/stateLitElement.js';
+import type { Manutencao_veiculoContracts, PlanoManutencaoItem, OrdemManutencaoItem, VeiculoOption } from '/_102047_/l2/manutencaoFrota/web/contracts/manutencao_veiculo.defs.js';
+export type { Manutencao_veiculoContracts, Money, PlanoManutencaoItem, OrdemManutencaoItem, VeiculoOption } from '/_102047_/l2/manutencaoFrota/web/contracts/manutencao_veiculo.defs.js';
+type Output<R extends keyof Manutencao_veiculoContracts> = Manutencao_veiculoContracts[R]['output'];
+type Vehicle = Output<'manutencaoFrota.manutencao_veiculo.getManutencaoVeiculo'>;
+type RequestStatus = 'idle' | 'loading' | 'success' | 'error';
+export type ErrorState = {
+    code: string;
+    message: string;
+    details?: unknown;
+} | null;
+export type CadastrarPlanoDraft = {
+    veiculoId: string | null;
+    details: {
+        periodicidade: {
+            tipo: 'km' | 'months' | null;
+            intervalo: number | null;
+        };
+        kmProximaPreventiva: number | null;
+    };
+};
+export type AbrirOrdemDraft = {
+    veiculoId: string | null;
+    planoManutencaoId: string | null;
+    motivo: 'preventivaVencida' | 'defeito' | null;
+    dataEntrada: string | null;
+    dataSaida: string | null;
+    details: {
+        oficina: string | null;
+        descricao: string | null;
+        custo: string | null;
+    };
+};
+export declare class ManutencaoFrotaManutencao_veiculoShared extends StateLitElement {
+    /** state plate — the plate returned for the vehicle; source getManutencaoVeiculo.plate; organism detalheVeiculo */
+    plate: string | null;
+    /** state model — the model returned for the vehicle; source getManutencaoVeiculo.model; organism detalheVeiculo */
+    model: string | null;
+    /** state year — the year returned for the vehicle; source getManutencaoVeiculo.year; organism detalheVeiculo */
+    year: number | null;
+    /** state quilometragemAtual — the current mileage returned for the vehicle; source getManutencaoVeiculo.quilometragemAtual; organism detalheVeiculo */
+    quilometragemAtual: number | null;
+    /** state planos — the vehicle's preventive maintenance plans; source getManutencaoVeiculo.planos; organism detalheVeiculo */
+    planos: PlanoManutencaoItem[];
+    /** state ordens — the vehicle's maintenance orders; source getManutencaoVeiculo.ordens; organism detalheVeiculo */
+    ordens: OrdemManutencaoItem[];
+    /** state avisoPreventiva — the returned preventive maintenance warning; source getManutencaoVeiculo.avisoPreventiva; organism detalheVeiculo */
+    avisoPreventiva: boolean | null;
+    /** state id — the vehicle id returned for the maintenance form; source getManutencaoVeiculo.id; organism formularioManutencao */
+    id: string;
+    /** state options — the visible vehicle options; source listVeiculo.options; organism detalheVeiculo */
+    options: VeiculoOption[];
+    /** state veiculoId — the id of the selected vehicle; source entry.params.veiculoId; organism detalheVeiculo; persisted */
+    veiculoId: string | null;
+    /** state detalheVeiculo — the fetched selected vehicle record; source getManutencaoVeiculo; organism detalheVeiculo */
+    detalheVeiculo: Vehicle | null;
+    /** draft — the preventive plan fields; the vehicle is supplied by the selection */
+    cadastrarPlanoDraft: CadastrarPlanoDraft;
+    /** draft — the maintenance order fields; the vehicle is supplied by the selection */
+    abrirOrdemDraft: AbrirOrdemDraft;
+    /** state pageStatus — the status of the opening load */
+    pageStatus: 'idle' | 'loading' | 'empty' | 'success' | 'error';
+    /** state getManutencaoVeiculoStatus — the vehicle query status */
+    getManutencaoVeiculoStatus: RequestStatus;
+    /** state getManutencaoVeiculoError — the vehicle query error */
+    getManutencaoVeiculoError: ErrorState;
+    /** state cadastrarPlanoStatus — the plan creation status */
+    cadastrarPlanoStatus: RequestStatus;
+    /** state cadastrarPlanoError — the plan creation error */
+    cadastrarPlanoError: ErrorState;
+    /** state abrirOrdemStatus — the order creation status */
+    abrirOrdemStatus: RequestStatus;
+    /** state abrirOrdemError — the order creation error */
+    abrirOrdemError: ErrorState;
+    /** state listVeiculoStatus — the vehicle options query status */
+    listVeiculoStatus: RequestStatus;
+    /** state listVeiculoError — the vehicle options query error */
+    listVeiculoError: ErrorState;
+    /** state scenary — the visible scene of the page; '' until the page shows its first scene */
+    scenary: string;
+    private generation;
+    private vehicleFlight;
+    private optionsFlight;
+    private readonly onPopState;
+    private publish;
+    private assignState;
+    private resetCommandResults;
+    private resetVisit;
+    private applyEntry;
+    private clearVehicle;
+    private writeVehicle;
+    private loadOpening;
+    connectedCallback(): void;
+    disconnectedCallback(): void;
+    handleIcaStateChange(key: string, value: any): void;
+    /** select — choose a vehicle by id, or clear the selection; fetches its maintenance record and persists the id */
+    selectVeiculo(value: string | null): Promise<void>;
+    /** draft — replace the plan fields; the selected vehicle is used on submission */
+    setCadastrarPlanoDraft(value: CadastrarPlanoDraft): void;
+    /** draft — replace the order fields; the selected vehicle is used on submission */
+    setAbrirOrdemDraft(value: AbrirOrdemDraft): void;
+    /** Set the visible scene and clear previous command results. */
+    setScenario(value: string): void;
+    /** request getManutencaoVeiculo — load the selected vehicle's maintenance record and computed warning; redraws the selected record and its fields by replacement; uses the current vehicle selection */
+    getManutencaoVeiculo(): Promise<void>;
+    /** request listVeiculo — list visible vehicles for selection; redraws options by replacement; takes no arguments */
+    listVeiculo(): Promise<void>;
+    /** request cadastrarPlano — create a preventive maintenance plan; upserts planos and refreshes the selected vehicle record; uses the current selection and plan draft */
+    cadastrarPlano(): Promise<void>;
+    /** request abrirOrdem — create a maintenance order for the selected vehicle; upserts ordens and the selected record; uses the current selection and order draft */
+    abrirOrdem(): Promise<void>;
+}

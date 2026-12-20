@@ -15,7 +15,7 @@ import { m4DoneId, m4ScopeDevices, m4ScopeLabel, m4ScopePages, markM4Step, type 
 import { addAgentStep, agentResult } from '/_102020_/l2/agentMaterializeL2/helpers/intents.js';
 import { L2_PRIMARY_GENOME, type L2Page11Device } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
 import type { M4InputSnapshot } from '/_102020_/l2/agentMaterializeL2/steps/input20/run.js';
-import { deleteGeneratedFile, m4CheckExistingShared, m4SharedCurrent, readM4Snapshot, reusableM4Shared, sharedDeclarationInfo, sharedReceiptInfo, sharedSourceInfo } from '/_102020_/l2/agentMaterializeL2/steps/shared40/run.js';
+import { deleteGeneratedFile, m4CheckExistingShared, m4SharedCurrent, readM4Prior, readM4Snapshot, reusableM4Shared, sharedDeclarationInfo, sharedReceiptInfo, sharedSourceInfo } from '/_102020_/l2/agentMaterializeL2/steps/shared40/run.js';
 import { sharedWorkerStep } from '/_102020_/l2/agentMaterializeL2/steps/shared40/agentM4Shared.js';
 import { m4CheckExistingPage, m4PageCurrent, pageSourceInfo, reusableM4Page, studioPagePort, type M4PagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
 import { m4PageSlots, pageWorkerStep } from '/_102020_/l2/agentMaterializeL2/steps/pages50/agentM4Pages.js';
@@ -59,10 +59,11 @@ async function reviewStep(identity: M4RunIdentity, pageId: string, device: L2Pag
 }
 
 /** Page units of one page after its shared is settled: missing files are generated; a file on disk is checked. */
-async function m4ChainPages(identity: M4RunIdentity, pageId: string, scope: M4RunScope, snapshot: M4InputSnapshot | undefined, port: M4PagePort): Promise<{ steps: mls.msg.AIAgentStep[]; devices: M4ChainDeviceVerdict[] }> {
+async function m4ChainPages(identity: M4RunIdentity, pageId: string, scope: M4RunScope, snapshot: M4InputSnapshot | undefined, port: M4PagePort, prior?: Awaited<ReturnType<typeof readM4Prior>>): Promise<{ steps: mls.msg.AIAgentStep[]; devices: M4ChainDeviceVerdict[] }> {
   const steps: mls.msg.AIAgentStep[] = [];
   const devices: M4ChainDeviceVerdict[] = [];
   const snap = snapshot ?? await readM4Snapshot(identity, port);
+  const basis = prior ?? await readM4Prior(identity, port);
   for (const slot of m4PageSlots(snap, [pageId], m4ScopeDevices(scope), scope)) {
     const variant = slot.genome === L2_PRIMARY_GENOME ? {} : { genome: slot.genome };
     const base = { ...identity, pageId, device: slot.device, ...variant, scope, chain: true as const };
@@ -71,7 +72,7 @@ async function m4ChainPages(identity: M4RunIdentity, pageId: string, scope: M4Ru
       steps.push(pageWorkerStep({ ...base, attempt: 1 }));
       continue;
     }
-    const check = await m4CheckExistingPage(identity, pageId, slot.device, slot.genome, port, snap);
+    const check = await m4CheckExistingPage(identity, pageId, slot.device, slot.genome, port, snap, basis);
     if (check.verdict === 'repair') {
       devices.push({ device: slot.device, genome: slot.genome, verdict: 'repaired' });
       steps.push(pageWorkerStep({ ...base, attempt: 2, diagnostic: check.diagnostic, previous: check.previous, design: check.design }));
@@ -106,6 +107,7 @@ export async function m4ChainAfterPage(identity: M4RunIdentity, pageId: string, 
  */
 export async function m4ChainStart(identity: M4RunIdentity, scope: M4RunScope, port: M4PagePort = studioPagePort): Promise<{ steps: mls.msg.AIAgentStep[]; pages: string[]; lines: string[]; chains: Array<{ pageId: string; steps: mls.msg.AIAgentStep[]; line: string }> }> {
   const snapshot = await readM4Snapshot(identity, port);
+  const prior = await readM4Prior(identity, port);
   const pages = m4ScopePages(snapshot.accepted, scope);
   await m4ChainForce(identity, scope, pages, port);
   const reports: Array<{ pageId: string; steps: mls.msg.AIAgentStep[]; line: string }> = [];
@@ -117,13 +119,13 @@ export async function m4ChainStart(identity: M4RunIdentity, scope: M4RunScope, p
       shared = 'generated';
       steps = [sharedWorkerStep({ ...identity, pageId, attempt: 1, scope })];
     } else {
-      const check = await m4CheckExistingShared(identity, pageId, port, snapshot);
+      const check = await m4CheckExistingShared(identity, pageId, port, snapshot, prior);
       if (check.verdict === 'repair') {
         shared = 'repaired';
         steps = [sharedWorkerStep({ ...identity, pageId, attempt: 2, diagnostic: check.diagnostic, previous: check.previous, scope })];
       } else {
         shared = check.verdict;
-        const pagesOfChain = await m4ChainPages(identity, pageId, scope, snapshot, port);
+        const pagesOfChain = await m4ChainPages(identity, pageId, scope, snapshot, port, prior);
         steps = pagesOfChain.steps;
         devices = pagesOfChain.devices;
       }
