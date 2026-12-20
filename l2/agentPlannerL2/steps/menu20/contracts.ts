@@ -919,7 +919,8 @@ export function menuActionCounts(file: PoolMenuFile): Record<MenuAction, number>
 
 /**
  * A hub whose context is E gets a selection page when it has an "a escolher"
- * actor, at least one child with `actsOnChosen`, and no child that creates E.
+ * actor, at least one child with `actsOnChosen`, and no child that creates E
+ * or that already is E's selection (`childIsHubSelection`).
  * "Creates E" is a journey step `act`/`create` on E whose journey already
  * points at that child. It is skipped when every "a escolher" actor already
  * reaches a page outside the hub that a journey with `locate` on E points at.
@@ -948,9 +949,13 @@ function ensureHubSelection(
     const entity = node.context;
     const childPages = pageIdsOf(children);
     const creates = [...childPages].some(pageId => pageCreatesEntity(pageId, entity, journeysOut, journeyById));
+    const recognized = [...childPages].some(pageId => {
+      const page = pageNodeById(children, pageId);
+      return page !== undefined && childIsHubSelection(page, entity, journeysOut, journeyById);
+    });
     const marked = markedPageIds(children);
     const choosers = chooserActors(node, children, draft, grants);
-    if (creates || !marked.length || !choosers.length) return { ...node, children };
+    if (creates || recognized || !marked.length || !choosers.length) return { ...node, children };
     const reachable = actorReachableIds(draft);
     if (choosers.every(actor => actorHasOutsideLocate(actor, entity, childPages, reachable, journeysOut, journeyById))) {
       return { ...node, children };
@@ -1003,7 +1008,12 @@ export function hubSelectionIssues(
         if (marked.length && choosers.length) {
           const selection = new Set<string>();
           for (const pageId of pageIdsOf(node.children)) {
-            if (pageCreatesEntity(pageId, node.context, next.meta.journeys, journeyById) || isHubSelectionPageId(node.id, pageId)) {
+            const page = pageNodeById(node.children, pageId);
+            if (
+              pageCreatesEntity(pageId, node.context, next.meta.journeys, journeyById)
+              || isHubSelectionPageId(node.id, pageId)
+              || (page !== undefined && childIsHubSelection(page, node.context, next.meta.journeys, journeyById))
+            ) {
               selection.add(pageId);
             }
           }
@@ -1083,6 +1093,44 @@ function chooserActors(
     if (!own) actors.push(actor);
   }
   return actors;
+}
+
+/**
+ * A hub child is that hub's selection when it is a page that lists (an organism
+ * of kind `list`), it does not act on a record the person already chose, and a
+ * journey with a `locate` step on the hub context points at it. A form the
+ * journey only locates is not that page. The child that creates the entity and
+ * the page named `<hub>_selecao` stay selections by their own tests.
+ */
+function childIsHubSelection(
+  page: MenuPageNode & { actsOnChosen?: boolean },
+  entity: string,
+  journeys: Record<string, string[]>,
+  journeyById: ReadonlyMap<string, P2JourneyView>,
+): boolean {
+  if (page.actsOnChosen === true) return false;
+  if (!page.organisms.some(organism => organism.kind === 'list')) return false;
+  for (const [journeyId, pages] of Object.entries(journeys)) {
+    if (!pages.includes(page.id)) continue;
+    const journey = journeyById.get(journeyId);
+    if (journey?.steps.some(step => step.kind === 'locate' && step.entity === entity)) return true;
+  }
+  return false;
+}
+
+function pageNodeById(
+  nodes: readonly MenuNode[],
+  pageId: string,
+): (MenuPageNode & { actsOnChosen?: boolean }) | undefined {
+  for (const node of nodes) {
+    if (node.kind === 'page') {
+      if (node.id === pageId) return node as MenuPageNode & { actsOnChosen?: boolean };
+    } else {
+      const found = pageNodeById(node.children, pageId);
+      if (found) return found;
+    }
+  }
+  return undefined;
 }
 
 function pageCreatesEntity(
