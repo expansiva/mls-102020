@@ -638,7 +638,9 @@ void test('d2_67: menu ids the code knows are enums of the tool schema, still pr
   const limited = withP2MenuEnums(loadSchema(), loaded.sources, loaded.grants, loaded.processes) as { $defs: Record<string, { properties: Record<string, { enum?: string[] }> }> };
   assert.deepEqual(limited.$defs.authority.properties.actorRef.enum, loaded.sources.actors.map(actor => actor.actorId));
   assert.deepEqual(limited.$defs.journeyPages.properties.journeyId.enum, loaded.sources.journeys.map(journey => journey.journeyId));
-  assert.deepEqual(limited.$defs.hubNode.properties.context.enum, loaded.sources.entities.map(entity => entity.entityId));
+  const entityIds = loaded.sources.entities.map(entity => entity.entityId);
+  assert.deepEqual(limited.$defs.hubNode1.properties.context.enum, entityIds);
+  assert.deepEqual(limited.$defs.hubNode2.properties.context.enum, entityIds);
   assert.deepEqual(limited.$defs.recordPages.properties.entityId.enum, collectRecordsKept(loaded.sources, loaded.grants).map(row => row.entityRef));
   assert.equal(lintToolSchema(JSON.stringify(buildP2MenuTool(limited).function.parameters)), null);
   assert.equal('enum' in (loadSchema() as typeof limited).$defs.authority.properties.actorRef, false);
@@ -653,9 +655,11 @@ void test('menu20 tool schema is provider-clean and has no optional single-value
   assert.deepEqual(requiredIncludesAllProperties(tool.function.parameters), []);
   const defs = schema.$defs as Record<string, { properties?: Record<string, unknown> }>;
   const hasProp = (value: unknown, key: string): boolean => isRecord(value) && key in value;
-  assert.equal(hasProp(defs.hubNode.properties, 'action'), false);
+  assert.equal(hasProp(defs.hubNode1.properties, 'action'), false);
+  assert.equal(hasProp(defs.hubNode2.properties, 'action'), false);
   assert.equal(hasProp(defs.pageNode.properties, 'action'), false);
-  assert.equal(hasProp(defs.groupNode.properties, 'action'), false);
+  assert.equal(hasProp(defs.groupNode1.properties, 'action'), false);
+  assert.equal(hasProp(defs.groupNode2.properties, 'action'), false);
   assert.equal(hasProp(schema.properties, 'device'), false);
   assert.equal(hasProp(defs.meta.properties, 'removed'), false);
   assert.equal(hasProp(defs.meta.properties, 'entities'), false);
@@ -1369,5 +1373,72 @@ void test('d2_237: the tool schema has no oneOf, allOf or not at any level (the 
   };
   walk(parameters, '$');
   assert.deepEqual(found, []);
-  assert.equal(((parameters as { $defs: Record<string, { anyOf?: unknown[] }> }).$defs.node.anyOf ?? []).length, 3, 'hub, page and group stay the three branches');
+  const defs = (parameters as { $defs: Record<string, { anyOf?: unknown[] }> }).$defs;
+  assert.equal((defs.node1.anyOf ?? []).length, 3, 'hub, page and group stay the three branches at level 1');
+  assert.equal((defs.node2.anyOf ?? []).length, 3, 'hub, page and group stay the three branches at level 2');
+});
+
+void test('d2_373: menu schema $refs do not cycle, and hub and group levels match outside children', () => {
+  const loaded = loadSources();
+  const base = loadSchema();
+  const parameters = buildP2MenuTool(withP2MenuEnums(base, loaded.sources, loaded.grants, loaded.processes)).function.parameters;
+  assert.equal(lintToolSchema(JSON.stringify(parameters)), null);
+
+  const refCycles = (schema: unknown): string[] => {
+    const root = schema as { $defs?: Record<string, unknown> };
+    const defs = root.$defs ?? {};
+    const refsIn = (value: unknown, out: string[]): void => {
+      if (Array.isArray(value)) {
+        for (const item of value) refsIn(item, out);
+        return;
+      }
+      if (!isRecord(value)) return;
+      for (const [key, child] of Object.entries(value)) {
+        if (key === '$ref' && typeof child === 'string') out.push(child);
+        else refsIn(child, out);
+      }
+    };
+    const cycles: string[] = [];
+    const visiting: string[] = [];
+    const walk = (name: string): void => {
+      if (visiting.includes(name)) {
+        cycles.push([...visiting.slice(visiting.indexOf(name)), name].join(' -> '));
+        return;
+      }
+      visiting.push(name);
+      const found: string[] = [];
+      refsIn(defs[name], found);
+      for (const ref of found) {
+        const target = ref.startsWith('#/$defs/') ? ref.slice('#/$defs/'.length) : '';
+        if (target) walk(target);
+      }
+      visiting.pop();
+    };
+    const roots: string[] = [];
+    refsIn(schema, roots);
+    const seen = new Set<string>();
+    for (const ref of roots) {
+      const target = ref.startsWith('#/$defs/') ? ref.slice('#/$defs/'.length) : '';
+      if (!target || seen.has(target)) continue;
+      seen.add(target);
+      walk(target);
+    }
+    return cycles;
+  };
+  assert.deepEqual(refCycles(base), []);
+  assert.deepEqual(refCycles(parameters), []);
+
+  type Shape = { required?: string[]; properties?: Record<string, unknown> };
+  const defs = (base as { $defs: Record<string, Shape> }).$defs;
+  const outsideChildren = (name: string): { required: string[]; properties: Record<string, unknown> } => {
+    const shape = defs[name];
+    const properties = { ...(shape.properties ?? {}) };
+    delete properties.children;
+    return { required: [...(shape.required ?? [])], properties };
+  };
+  assert.deepEqual(outsideChildren('hubNode1'), outsideChildren('hubNode2'));
+  assert.deepEqual(outsideChildren('groupNode1'), outsideChildren('groupNode2'));
+  assert.ok(defs.hubNode1.properties && 'children' in defs.hubNode1.properties);
+  assert.ok(defs.pageNode.properties && !('children' in defs.pageNode.properties));
+  assert.equal('actsOnChosen' in ((parameters as { $defs: Record<string, Shape> }).$defs.pageNode.properties ?? {}), true);
 });

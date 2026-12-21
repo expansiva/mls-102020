@@ -1342,7 +1342,15 @@ export function withP2MenuEnums(schema: Record<string, unknown>, sources: P2L4So
     if (!target) throw new Error(`menu.schema.json has no $defs.${def}.properties.${field}.`);
     if (values.length) target.enum = [...values];
   };
-  limit('hubNode', 'context', values.hubContext);
+  let hubDefs = 0;
+  for (const [name, def] of Object.entries(copy.$defs)) {
+    const kindEnum = def?.properties?.kind?.enum;
+    if (Array.isArray(kindEnum) && kindEnum.length === 1 && kindEnum[0] === 'hub') {
+      hubDefs += 1;
+      limit(name, 'context', values.hubContext);
+    }
+  }
+  if (hubDefs === 0) throw new Error('menu.schema.json has no $defs hub node.');
   limit('authority', 'actorRef', values.actorRef);
   limit('journeyPages', 'journeyId', values.journeyId);
   limit('processPages', 'processId', values.processId);
