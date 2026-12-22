@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { help65DataHash, help65FactsHash, help65SkipsCall, HELP_STEP_NO_PAGE, linkExplainSteps, type HelpJourney, type HelpModelInput } from '/_102020_/l2/agentMaterializeL2/steps/help65/plan.js';
+import { readJourneys } from '/_102020_/l2/agentMaterializeL2/steps/help65/input.js';
+import { studioInputPort } from '/_102020_/l2/agentMaterializeL2/steps/input20/io.js';
 
 const step = (stepId: string, kind: string, entity: string) => ({ stepId, kind, entity, title: stepId, description: `intent ${stepId}` });
 
@@ -129,4 +131,93 @@ test('a language-only change reuses help when the file already has the languages
   assert.equal(help65SkipsCall(await help65DataHash(input), await help65DataHash(withEs)), false);
   assert.equal(help65SkipsCall(await help65DataHash(input), await help65DataHash(withEs), { ...reuse, helpHasLanguages: false }), false);
   assert.equal(help65SkipsCall(await help65DataHash(input), await help65DataHash(input), { receiptFactsHash: 'other', factsHash: 'nope', helpHasLanguages: false }), true);
+});
+
+const create = (stepId: string, entity: string) => ({ ...step(stepId, 'act', entity), effect: 'create' });
+
+/** `gettingStartedOrder` of actor A: two explanations and the create at the end. */
+const starting: HelpJourney = {
+  journeyId: 'gettingStartedOrder',
+  actorRef: 'A',
+  steps: [step('first', 'explain', 'Order'), step('second', 'explain', 'Order'), create('add', 'Order')],
+};
+
+/** A business journey of another actor that creates Order, on pageB; a business journey of A that changes it, on pageA. */
+const creating: HelpJourney = { journeyId: 'creating', actorRef: 'B', steps: [create('new', 'Order')] };
+const changing: HelpJourney = { journeyId: 'changing', actorRef: 'A', steps: [step('save', 'submit', 'Order')] };
+
+function onboardingMenu(records: Record<string, string[]>, journeys: Record<string, string[]> = { creating: ['pageB'], changing: ['pageA'] }): unknown {
+  return { ...(menu() as Record<string, unknown>), meta: { journeys, records } };
+}
+
+const links = (plan: ReturnType<typeof linkExplainSteps>) => plan.pages.map(page => [page.pageId, page.steps.map(item => item.stepId)]);
+
+test('gettingStarted: the page of meta.records wins, and every explain goes there in step order', () => {
+  // pageA would win by the other two rules if pageB were not the record page.
+  const plan = linkExplainSteps([changing, { ...creating, journeyId: 'onA' }, starting], onboardingMenu({ Order: ['pageB'] }, { onA: ['pageA'], changing: ['pageA'] }));
+  assert.deepEqual(plan.findings, []);
+  assert.deepEqual(links(plan), [['pageB', ['first', 'second']]]);
+});
+
+test('gettingStarted: with no record page, the page of a business journey that creates the entity', () => {
+  const plan = linkExplainSteps([changing, creating, starting], onboardingMenu({}));
+  assert.deepEqual(links(plan), [['pageB', ['first', 'second']]]);
+});
+
+test('gettingStarted: with no record page and no creating journey, the explain-only rule, also without the act', () => {
+  const expected = [['pageA', ['first', 'second']]];
+  assert.deepEqual(links(linkExplainSteps([changing, starting], onboardingMenu({}))), expected);
+  const noAct = { ...starting, steps: starting.steps.slice(0, 2) };
+  assert.deepEqual(links(linkExplainSteps([changing, noAct], onboardingMenu({}))), expected);
+});
+
+test('gettingStarted: a record or creating page the actor does not see is passed over', () => {
+  const creatingAway = { creating: ['pageC'], changing: ['pageA'] };
+  const plan = linkExplainSteps([changing, creating, starting], onboardingMenu({ Order: ['pageC'] }, creatingAway));
+  assert.deepEqual(links(plan), [['pageA', ['first', 'second']]]);
+});
+
+test('gettingStarted: no page is HELP_STEP_NO_PAGE for each step', () => {
+  const plan = linkExplainSteps([starting], onboardingMenu({ Order: ['pageC'] }, {}));
+  assert.deepEqual(plan.pages, []);
+  assert.deepEqual(plan.findings.map(item => [item.code, item.stepId]), [[HELP_STEP_NO_PAGE, 'first'], [HELP_STEP_NO_PAGE, 'second']]);
+});
+
+test('aboutModule goes to the about entry, after the menu pages, whoever the actor is', () => {
+  const about: HelpJourney = { journeyId: 'aboutModule', actorRef: 'Nobody', steps: [step('what', 'explain', 'Order'), step('who', 'explain', '')] };
+  const plan = linkExplainSteps([about, mixed], menu());
+  assert.deepEqual(plan.findings, []);
+  assert.deepEqual(links(plan), [['pageA', ['why']], ['about', ['what', 'who']]]);
+});
+
+test('a business journey with an onboarding id and another shape keeps its own rule', () => {
+  const meta = onboardingMenu({ Order: ['pageA'] }, { gettingStartedOrder: ['pageB'], aboutModule: ['pageB'] });
+  const business = [
+    { ...starting, steps: [step('why', 'explain', 'Order'), step('send', 'submit', 'Order')] },
+    { journeyId: 'aboutModule', actorRef: 'A', steps: [step('how', 'explain', 'Order'), step('go', 'submit', 'Order')] },
+  ] satisfies HelpJourney[];
+  assert.deepEqual(links(linkExplainSteps(business, meta)), [['pageB', ['why', 'how']]]);
+});
+
+test('readJourneys keeps the effect of a step: the link needs it to recognize the onboarding shape', async (t) => {
+  const row = { journeyId: 'gettingStartedOrder', business: { actorRef: 'A', steps: starting.steps } };
+  t.mock.method(studioInputPort, 'listDefs', () => ['index', 'gettingStartedOrder']);
+  t.mock.method(studioInputPort, 'exists', () => true);
+  t.mock.method(studioInputPort, 'read', async () => `export const journey = ${JSON.stringify(row)} as const;\n`);
+  const journeys = await readJourneys({ project: 1, module: 'sample' });
+  assert.deepEqual(links(linkExplainSteps(journeys, onboardingMenu({ Order: ['pageB'] }))), [['pageB', ['first', 'second']]]);
+});
+
+test('readJourneys: onboarding journeys follow the index among their own positions; business ones do not move', async (t) => {
+  const explain = [step('why', 'explain', 'Order')];
+  const names = ['gettingStartedAlpha', 'gettingStartedMiddle', 'gettingStartedZulu'];
+  const files: Record<string, unknown> = Object.fromEntries(names.map(journeyId => [journeyId, { journeyId, business: { actorRef: 'A', steps: journeyId === 'gettingStartedMiddle' ? changing.steps : explain } }]));
+  files.index = { journeys: [{ journeyId: 'gettingStartedZulu' }, { journeyId: 'gettingStartedAlpha' }, { journeyId: 'gettingStartedMiddle' }] };
+  t.mock.method(studioInputPort, 'listDefs', () => Object.keys(files));
+  t.mock.method(studioInputPort, 'exists', () => true);
+  t.mock.method(studioInputPort, 'read', async (info: { shortName: string }) => `export const journey = ${JSON.stringify(files[info.shortName])} as const;\n`);
+  const order = async () => (await readJourneys({ project: 1, module: 'sample' })).map(item => item.journeyId);
+  assert.deepEqual(await order(), ['gettingStartedZulu', 'gettingStartedMiddle', 'gettingStartedAlpha']);
+  files.index = null;
+  assert.deepEqual(await order(), names);
 });

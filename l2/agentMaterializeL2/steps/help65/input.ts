@@ -10,6 +10,7 @@ import { studioPagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/ru
 import { m4ModuleLanguages, menuInfo, moduleDefsInfo } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
 import { helpPageFacts, linkExplainSteps, type HelpJourney, type HelpJourneyStep, type HelpModelInput, type HelpPlan } from '/_102020_/l2/agentMaterializeL2/steps/help65/plan.js';
 import { helpFactsFromDefs } from '/_102020_/l2/agentMaterializeL2/steps/help65/text.js';
+import { onboardingKind } from '/_102020_/l2/helpers/onboardingJourneys.js';
 
 export const promptInfo: Ns5FileInfo = { project: 102020, level: 2, folder: 'agentMaterializeL2/steps/help65', shortName: 'prompt', extension: '.md' };
 
@@ -23,12 +24,26 @@ function journeysFromRows(rows: Array<Record<string, unknown>>): HelpJourney[] {
     const business = row.business && typeof row.business === 'object' ? row.business as Record<string, unknown> : {};
     const steps: HelpJourneyStep[] = (Array.isArray(business.steps) ? business.steps : []).map(item => {
       const step = item && typeof item === 'object' ? item as Record<string, unknown> : {};
-      return { stepId: str(step.stepId), kind: str(step.kind), entity: str(step.entity), title: str(step.title), description: str(step.description) };
+      return { stepId: str(step.stepId), kind: str(step.kind), entity: str(step.entity), title: str(step.title), description: str(step.description), effect: str(step.effect) };
     });
     const journeyId = str(row.journeyId);
     if (journeyId) journeys.push({ journeyId, actorRef: str(business.actorRef), steps });
   }
   return journeys;
+}
+
+/**
+ * Files are read by name. The onboarding journeys swap places among the positions they already hold, to follow
+ * `journeys/index.defs.ts`; business journeys stay where they are. No readable index: nothing moves.
+ */
+function onboardingInIndexOrder(rows: Array<Record<string, unknown>>, index: Record<string, unknown> | null): Array<Record<string, unknown>> {
+  const listed = (Array.isArray(index?.journeys) ? index.journeys : []).map(item => str((item as { journeyId?: unknown } | null)?.journeyId));
+  const position = (row: Record<string, unknown>) => {
+    const at = listed.indexOf(str(row.journeyId));
+    return at < 0 ? listed.length : at;
+  };
+  const sorted = rows.filter(row => onboardingKind(row)).sort((a, b) => position(a) - position(b));
+  return rows.map(row => (onboardingKind(row) ? sorted.shift()! : row));
 }
 
 export async function readJourneys(identity: M4RunIdentity): Promise<HelpJourney[]> {
@@ -41,7 +56,9 @@ export async function readJourneys(identity: M4RunIdentity): Promise<HelpJourney
     const row = parseL4Literal(await studioInputPort.read(info));
     if (row) rows.push(row);
   }
-  return journeysFromRows(rows);
+  const indexInfo: Ns5FileInfo = { project: identity.project, level: 4, folder, shortName: 'index', extension: '.defs.ts' };
+  const index = studioInputPort.exists(indexInfo) ? parseL4Literal(await studioInputPort.read(indexInfo)) : null;
+  return journeysFromRows(onboardingInIndexOrder(rows, index));
 }
 
 /** Same assembly the help65 run hashes. `languages`, when passed, replaces the list in `module.defs.ts` and keeps the caller's order. */

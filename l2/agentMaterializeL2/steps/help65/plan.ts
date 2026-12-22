@@ -5,8 +5,11 @@
 // A module with no explain step plans nothing: no call and no file.
 
 import { sha256Text, stableJson } from '/_102020_/l2/agentMaterializeL2/helpers/hash.js';
+import { onboardingKind } from '/_102020_/l2/helpers/onboardingJourneys.js';
 
 export const HELP_STEP_NO_PAGE = 'HELP_STEP_NO_PAGE' as const;
+/** The entry of help.json that holds the `aboutModule` steps. It is not a page of the menu. */
+export const HELP_ABOUT_PAGE_ID = 'about' as const;
 
 export interface HelpJourneyStep {
   stepId: string;
@@ -15,6 +18,8 @@ export interface HelpJourneyStep {
   title: string;
   /** The intent the L4 wrote in `description`. */
   description: string;
+  /** What an `act` step does (`create`…). Only the link reads it: it never reaches the model input. */
+  effect?: string;
 }
 
 export interface HelpJourney {
@@ -118,11 +123,15 @@ export function helpActorPages(menu: unknown, actor: string): string[] {
   return [...pages].sort((a, b) => (index.get(a) ?? 0) - (index.get(b) ?? 0));
 }
 
-function journeyPageIds(menu: unknown, journeyId: string): string[] {
-  const journeys = (menu as { meta?: { journeys?: unknown } } | null)?.meta?.journeys;
-  if (!journeys || typeof journeys !== 'object' || Array.isArray(journeys)) return [];
-  const raw = (journeys as Record<string, unknown>)[journeyId];
+function metaPageIds(menu: unknown, map: 'journeys' | 'records', id: string): string[] {
+  const byId = (menu as { meta?: Record<string, unknown> } | null)?.meta?.[map];
+  if (!byId || typeof byId !== 'object' || Array.isArray(byId)) return [];
+  const raw = (byId as Record<string, unknown>)[id];
   return Array.isArray(raw) ? raw.map(str).filter(Boolean) : [];
+}
+
+function journeyPageIds(menu: unknown, journeyId: string): string[] {
+  return metaPageIds(menu, 'journeys', journeyId);
 }
 
 function firstListedInTree(listed: string[], tree: string[]): string | null {
@@ -151,6 +160,23 @@ function pageOfExplainOnly(step: HelpLinkedStep, journeys: readonly HelpJourney[
   return best;
 }
 
+function onboardingOf(journey: HelpJourney): ReturnType<typeof onboardingKind> {
+  return onboardingKind({ journeyId: journey.journeyId, business: { steps: journey.steps } });
+}
+
+/**
+ * `gettingStarted…` over E, among the pages its actor sees, the first that exists: the page that keeps E
+ * (`meta.records`), a page of a business journey that creates E, then the explain-only rule.
+ */
+function pageOfGettingStarted(step: HelpLinkedStep, journeys: readonly HelpJourney[], menu: unknown): string | null {
+  const seen = helpActorPages(menu, step.actorRef);
+  const creators = journeys.filter(journey => !onboardingOf(journey)
+    && journey.steps.some(item => item.kind === 'act' && item.effect === 'create' && item.entity === step.entity));
+  return firstListedInTree(metaPageIds(menu, 'records', step.entity), seen)
+    ?? firstListedInTree(creators.flatMap(journey => journeyPageIds(menu, journey.journeyId)), seen)
+    ?? pageOfExplainOnly(step, journeys, menu);
+}
+
 /** Explain steps of the module, in the order of `journeys` and of each journey. */
 export function collectExplainSteps(journeys: readonly HelpJourney[]): HelpLinkedStep[] {
   const steps: HelpLinkedStep[] = [];
@@ -173,6 +199,7 @@ export function collectExplainSteps(journeys: readonly HelpJourney[]): HelpLinke
 
 /**
  * Bind each explain step to a page.
+ * Onboarding first: `aboutModule` goes to the `about` entry, `gettingStarted…` follows `pageOfGettingStarted`.
  * 1. A journey that also has other steps: the first of its `meta.journeys` pages in tree order.
  * 2. A journey of only explain steps, actor A and entity E: the page of A (authorities) with the most journeys of A
  *    that have a non-explain step on E and that `meta.journeys` gives to it; a tie goes to the first in tree order.
@@ -186,7 +213,10 @@ export function linkExplainSteps(journeys: readonly HelpJourney[], menu: unknown
   for (const step of collectExplainSteps(journeys)) {
     const journey = byJourney.get(step.journeyId);
     const mixed = !!journey && journey.steps.some(item => item.kind !== 'explain');
-    const pageId = journey && mixed ? pageOfMixedJourney(journey, menu, tree) : pageOfExplainOnly(step, journeys, menu);
+    const onboarding = journey ? onboardingOf(journey) : null;
+    const pageId = onboarding === 'about' ? HELP_ABOUT_PAGE_ID
+      : onboarding === 'gettingStarted' ? pageOfGettingStarted(step, journeys, menu)
+        : journey && mixed ? pageOfMixedJourney(journey, menu, tree) : pageOfExplainOnly(step, journeys, menu);
     if (!pageId) {
       findings.push({ code: HELP_STEP_NO_PAGE, journeyId: step.journeyId, stepId: step.stepId });
       continue;

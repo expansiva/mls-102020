@@ -55,7 +55,11 @@ este arquivo no mesmo commit.
   DefsL2 a tiram do planejamento e dos defs (`l2/helpers/onboardingJourneys.ts`): não há tela nem rota vinda dela.
   Fora dessa forma, é jornada de negócio.
 - **Texto de ajuda (help65)** — cada passo `explain` do L4 é a intenção de uma explicação. O código liga o
-  passo a uma página: numa jornada com outros passos, à primeira página da jornada no menu; numa jornada só
+  passo a uma página. No onboarding: os de `aboutModule` vão para a entrada `about` do `help.json`; os de
+  `gettingStarted…` vão juntos, na ordem, para a primeira destas que o ator vê: a página de `meta.records` da
+  entidade; a de uma jornada de negócio que a cria (`act` `create`); a da regra de jornada só de explicação.
+  Entre si, as jornadas de onboarding seguem a ordem do `journeys/index.defs.ts`.
+  Nas outras jornadas: numa jornada com outros passos, à primeira página da jornada no menu; numa jornada só
   de explicação, à página do mesmo ator que tem mais jornadas sobre a mesma entidade. Sem página:
   `HELP_STEP_NO_PAGE`, sem texto e sem falhar a rodada. Uma chamada do modelo escreve os textos. Não há chamada se os
   dados são os mesmos, ou se só mudaram as línguas e o `help.json` já tem todas; quando há, ela reescreve também a

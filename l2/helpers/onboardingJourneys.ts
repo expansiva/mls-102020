@@ -35,12 +35,17 @@ export function onboardingCreates(journeys: readonly unknown[]): OnboardingCreat
 }
 
 export function isOnboardingJourney(journey: unknown): boolean {
+  return onboardingKind(journey) !== null;
+}
+
+/** Which of the two onboarding journeys this is; null for a business journey. */
+export function onboardingKind(journey: unknown): 'about' | 'gettingStarted' | null {
   const id = text(record(journey).journeyId);
   const steps = list(record(record(journey).business).steps);
-  if (steps.length === 0) return false;
-  if (id === 'aboutModule') return steps.every(step => text(record(step).kind) === 'explain');
-  if (!id.startsWith('gettingStarted')) return false;
-  return gettingStartedShape(steps);
+  if (steps.length === 0) return null;
+  if (id === 'aboutModule') return steps.every(step => text(record(step).kind) === 'explain') ? 'about' : null;
+  if (!id.startsWith('gettingStarted')) return null;
+  return gettingStartedShape(steps) ? 'gettingStarted' : null;
 }
 
 function gettingStartedCreate(journey: unknown): OnboardingCreate | null {
