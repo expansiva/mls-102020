@@ -57,18 +57,18 @@ function receiptAttempt(receipt: D2BffReceipt): '1' | '2' | null {
 }
 
 /**
- * d2_332: a design kept by the hashes is approved again, by the current code, from the answer that made it (the recorded attempt with verdict `accepted`).
- * Same design: nothing is written. Changed: the design and the receipt (its other fields kept) are written, without a model.
- * Refused: the page goes to the model. No usable record: the design is kept and the cause is said.
+ * The recorded answer that made the design the receipt approves: verdict `accepted`, of the same prompt, of the attempt the
+ * receipt names or else of its prompt size; the latest when both fit. `causes` says why an attempt did not.
+ * Reapproval (d2_332) and the Improve notebook (d2_380) read the same one.
  */
-export async function reapproveRecordedD2Bff(identity: Identity, pageId: string, context: D2BffContext, receipt: D2BffReceipt, port: D2BffReapprovePort): Promise<D2BffReapproval> {
+export async function d2BffRecordedAnswer(identity: Identity, pageId: string, receipt: D2BffReceipt, read: (info: Ns5FileInfo) => Promise<unknown>): Promise<{ record?: D2LlmResponseRecord; causes: string[] }> {
   const folder = `${identity.module}/pipeline/agentDefsL2/bff55/responses`;
   const attempt = receiptAttempt(receipt);
   const causes: string[] = [];
   const matches: Array<{ record: D2LlmResponseRecord; at: string }> = [];
   for (const tag of attempt ? [attempt] : ['1', '2']) {
     try {
-      const record = await port.readResponse(d2LlmResponseInfo(identity.project, folder, pageId, tag)) as D2LlmResponseRecord | null;
+      const record = await read(d2LlmResponseInfo(identity.project, folder, pageId, tag)) as D2LlmResponseRecord | null;
       if (!record) causes.push(`attempt ${tag}: record absent`);
       else if (record.verdict !== 'accepted') causes.push(`attempt ${tag}: verdict is not accepted`);
       else if (record.promptHash !== undefined && record.promptHash !== receipt.promptHash) causes.push(`attempt ${tag}: record of another prompt`);
@@ -77,7 +77,16 @@ export async function reapproveRecordedD2Bff(identity: Identity, pageId: string,
     } catch (error) { causes.push(`attempt ${tag}: ${error instanceof Error ? error.message : String(error)}`); }
   }
   // Both attempts match only when the receipt names none: the latest one made the design.
-  const chosen = [...matches].sort((left, right) => right.at.localeCompare(left.at))[0]?.record;
+  return { record: [...matches].sort((left, right) => right.at.localeCompare(left.at))[0]?.record, causes };
+}
+
+/**
+ * d2_332: a design kept by the hashes is approved again, by the current code, from the answer that made it (the recorded attempt with verdict `accepted`).
+ * Same design: nothing is written. Changed: the design and the receipt (its other fields kept) are written, without a model.
+ * Refused: the page goes to the model. No usable record: the design is kept and the cause is said.
+ */
+export async function reapproveRecordedD2Bff(identity: Identity, pageId: string, context: D2BffContext, receipt: D2BffReceipt, port: D2BffReapprovePort): Promise<D2BffReapproval> {
+  const { record: chosen, causes } = await d2BffRecordedAnswer(identity, pageId, receipt, port.readResponse);
   let raw: unknown;
   let readable = false;
   try { if (chosen) { raw = d2ToolPayload(chosen.raw, 'submitD2Bff', 'D2_BFF'); readable = true; } }

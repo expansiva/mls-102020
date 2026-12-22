@@ -85,7 +85,8 @@ O planejamento vive só no pool: nada é escrito em `l2/<mod>/web/`.
   `../skills/` e o esquema **não** entram na chave: mudá-los não refaz o menu. Se o código de hoje recusa a resposta
   gravada, o modelo é chamado.
 - **Anotações** — a resposta do menu20 pode trazer `notes`, para o caderno do Improve (`../helpers/improveNotes.ts`,
-  em `l2/helpers`). Fica só na resposta gravada: não vai ao `menu.json`, ao rascunho nem à chave.
+  em `l2/helpers`). Fica só na resposta gravada: não vai ao `menu.json`, ao rascunho nem à chave. Quem a leva ao caderno
+  é o finalize80 do agentDefsL2.
 
 ## 3. Passos
 

@@ -27,6 +27,7 @@ atualiza este arquivo no mesmo commit.
 | `web/shared/<page>.defs.ts` | o que a página e o BFF combinam (parâmetros de entrada, formulários, recargas) | agentMaterializeL2 |
 | `web/contracts/<page>.defs.ts` | o contrato da página com o backend: rotas (cmd/qry), entradas, saídas, JSDoc | **o L1** (agentDefsL1) e o agentMaterializeL2 |
 | `pipeline/agentDefsL2/<passo>/` | recibos de cada passo (hashes, custo, respostas) | este agente, para reaproveitar |
+| `pipeline/improveNotes.json` | o caderno do l2 para o Improve: o que o L4 não diz ou contradiz e o que foi decidido | o agente do Improve |
 
 O contrato é o ponto de troca com o L1: muda só com decisão do Wagner.
 
@@ -111,14 +112,17 @@ O contrato é o ponto de troca com o L1: muda só com decisão do Wagner.
 | bff55 | o desenho do BFF de cada página | **modelo**, com gate e um reparo |
 | shared60 | o shared de cada página, transcrito do desenho | código |
 | contracts70 | o contrato de cada página, com JSDoc e sem meta | código |
-| finalize80 | compila no Studio (page11 nos dois dispositivos, shared e contrato) e registra a posse dos arquivos | código |
+| finalize80 | compila no Studio (page11 nos dois dispositivos, shared e contrato), registra a posse dos arquivos e grava o caderno do Improve | código |
 
 `/pages` para no page11 (`entry10 → input20 → pages50 → finalize80`). `/rederive` refaz só os contratos a
 partir do BFF aprovado, sem modelo. `contracts30` e `finalize60` não são passos do fluxo: o primeiro só é usado por
 testes, e do segundo o finalize80 usa o código de compilação.
 
 As perguntas do pages50 e do bff55 levam o pedido original (`request`, o `sourcePrompt` do módulo) e pedem `notes`
-(o que o L4 não diz ou contradiz). As anotações ficam só na resposta gravada: nenhum artefato nem chave as vê.
+(o que o L4 não diz ou contradiz). Nenhum artefato nem chave as vê. O finalize80, também com o relatório `blocked`, lê
+as respostas aceitas (menu, telas, rotas) e o `fieldOrigins` do recibo e grava o caderno. Só regrava a unidade que mudou.
+Página fora do menu perde as anotações; página recusada na rodada mantém. Falha do caderno vira `warnings` no
+`report.json`, nunca falha da rodada.
 
 ## 4. O que ele não faz, e de quem é
 
