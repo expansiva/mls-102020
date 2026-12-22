@@ -2,7 +2,8 @@
 
 Documentação para pessoas e para agentes de outras filas. **Nenhum código lê esta pasta**, e ela não entra em
 prompt nem em chave de cache. O que o modelo lê fica em `../skills/` e nos `prompt.md` dos passos: não
-confundir. Quem muda o agente atualiza este arquivo no mesmo commit.
+confundir. Quem muda o agente, ou o código comum que ele usa (`l2/helpers/needs/`, `l2/helpers/defsInput/`),
+atualiza este arquivo no mesmo commit.
 
 ## 1. O que recebe e o que escreve
 
@@ -11,6 +12,8 @@ confundir. Quem muda o agente atualiza este arquivo no mesmo commit.
   transições, capacidades), `journeys/*`, `rules`, `workflows`, `integration`;
 - o plano do PlannerL2: `l4/<mod>/pool/l2/web/menu.json` (páginas, árvore do menu, `meta.journeys`,
   `meta.records`, `meta.processes`);
+- numa mudança do L4, `l4/<mod>/pool/l2/web/l4diff.json`: os campos que o L4 ganhou (só para dizer ao modelo
+  por que a página está sendo refeita);
 - o catálogo de moléculas do Studio (para escolher o componente de cada organismo).
 
 **Escreve** (em `l2/<mod>/`):
@@ -44,6 +47,12 @@ O contrato é o ponto de troca com o L1: muda só com decisão do Wagner.
   - **Quem escreve:** o NS5. **Quem lê:** código (atores da página, campos visíveis); o modelo recebe os
     atores e os campos já filtrados.
   - O modelo **não escolhe** ator nem permissão.
+  - Quem só tem grant `aggregateOnly` na entidade pode ver um total dela (origem `aggregate`), nunca um campo de
+    registro (origem `field`).
+- **Campo que a pessoa não digita (`filledBy`)** — marca do L4 na folha: `system` ou `platform` (a plataforma
+  preenche) e `module` (o fluxo do módulo preenche). As três valem o mesmo aqui: o campo fica fora do formulário e
+  da entrada do comando, e pode aparecer como leitura. A marca de um grupo não esconde os filhos.
+  - **Quem escreve:** o NS5. **Quem lê:** código (`l2/helpers/defsInput/filledBy.ts`).
 - **Jornada e passo** — o que um ator faz, em ordem. `act` com `effect` (create, update, transition,
   delete) vira gravação; `locate`/`inspect` viram leitura; `decide` vira transição; `explain` é só
   intenção para o texto de ajuda e não vira gravação nem leitura.
@@ -54,22 +63,38 @@ O contrato é o ponto de troca com o L1: muda só com decisão do Wagner.
   - **Quem escreve:** código, no input20, recalculado a cada rodada a partir do L4 e do menu.
   - **Não é** desenho: o modelo não acrescenta nem tira necessidade. Toda gravação da necessidade tem de virar
     comando, e nenhum comando pode ficar fora dela (gates do page11 e do bff55).
-  - Uma página **com jornada** grava pelo que a jornada diz. Uma página **só de cadastro** (`meta.records`,
-    sem jornada) grava pelo formulário, conforme as capacidades.
+  - Uma página grava pelos passos da jornada **e** pelo formulário: com formulário, mantém os registros que o menu
+    lhe deu em `meta.records` (tenha ou não jornada), conforme as capacidades.
+  - Transição com `by` vazio é movida por um processo: nenhuma página a dispara.
 - **page11** — o rascunho da página por dispositivo: intenção, seções, organismos e moléculas. **Não** traz
-  campo, rota nem regra; isso fica no page11Needs (interno) e no BFF.
+  campo, rota nem regra; isso fica no page11Needs (interno) e no BFF. O modelo recebe a lista das relações que o
+  formulário pode escolher (por exemplo, o fornecedor de um produto).
 - **Desenho do BFF** — por página: endpoints `cmd` (com `writes: "Entidade.operação"`) e `qry`, e as
   ligações (o que alimenta cada organismo, o que um comando recarrega, como uma seleção se resolve, que
   organismo e endpoint servem cada passo de jornada), com a **origem** de cada campo.
   - **Quem escreve:** o modelo, no bff55. **Quem confere:** código (só fatos: cobertura, entrada de cada
     gravação, origem visível aos atores, nada fora do plano).
+  - **Entrada do comando:** só o mínimo da gravação. Criar: os obrigatórios do L4 que o formulário daquele botão
+    edita. Alterar: `id` e `version`. Transição: o payload dela, mais `id` e `version`. Sistema de fora: as entradas
+    da conexão. O que mais o formulário edita tem de ir em algum comando dele: campo que nenhum botão leva é recusado
+    (`D2_BFF_FORM_FIELD_UNSENT`).
+  - **Quem chama** vem no contexto do `execBff`; a página não o pede como entrada.
+  - **Código completa o desenho:** uma lista que só traria `id` e campos calculados ganha o campo com que a pessoa
+    reconhece o registro (`displayField`), se todos os atores da página o veem.
 - **Shared e contrato** — derivados **por código** do desenho aprovado (shared60, contracts70). O contrato diz
   o que a página precisa, **não de onde vem**: origem e meta não chegam a ele; de onde vem é do L1.
+  - Num comando de **alterar**, o campo opcional aceita `null`: ausente mantém o valor, `null` esvazia. Criar,
+    transição e consulta não têm `null` por isso.
 - **Âncora `approved`** — o desenho anterior aprovado vai junto ao modelo quando a página reabre. Ele
   mantém nomes e forma; sem a âncora o contrato inteiro mudaria e o L1 teria de mudar.
 - **Recibo e reaproveitamento** — cada unidade guarda o hash da entrada (`unitInputHash`), do prompt
-  (`promptHash`) e, no pages50, da skill (`skillHash`). Mesma entrada: sem chamada de modelo e sem
-  escrita. Arquivo alterado fora do recibo (`sourceHash` diferente) bloqueia o finalize80.
+  (`promptHash`) e, no pages50, de `../skills/` (`skillHash`) e do template. Mesma entrada: sem chamada de modelo.
+  - No bff55 a resposta gravada passa de novo pelo código de hoje: igual, nada é escrito; diferente, o desenho é
+    regravado sem modelo; recusada, a página volta ao modelo. É assim que um conserto de código chega a uma página
+    pronta, enquanto a entrada for a mesma.
+  - Os textos (`description`) do esquema da ferramenta e a razão da regeração não entram nas chaves: mudá-los não
+    refaz página.
+  - Arquivo alterado fora do recibo (`sourceHash` diferente) bloqueia o finalize80.
 
 ## 3. Passos
 
@@ -84,8 +109,8 @@ O contrato é o ponto de troca com o L1: muda só com decisão do Wagner.
 | finalize80 | compila no Studio (page11 nos dois dispositivos, shared e contrato) e registra a posse dos arquivos | código |
 
 `/pages` para no page11 (`entry10 → input20 → pages50 → finalize80`). `/rederive` refaz só os contratos a
-partir do BFF aprovado, sem modelo. `contracts30` e `finalize60` estão congelados para testes antigos e não
-rodam.
+partir do BFF aprovado, sem modelo. `contracts30` e `finalize60` não são passos do fluxo: o primeiro só é usado por
+testes, e do segundo o finalize80 usa o código de compilação.
 
 ## 4. O que ele não faz, e de quem é
 
