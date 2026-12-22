@@ -151,6 +151,7 @@ export function buildP2MenuHumanPrompt(input: {
       recordsKept: candidates.recordsKept,
     }, null, 2),
     '',
+    recordsToSetUpSection(sources, candidates.recordsKept.map(row => row.entityRef)),
     '## What this actor must see, beyond journeys',
     JSON.stringify(candidates.beyondJourneys, null, 2),
     '',
@@ -181,6 +182,17 @@ export function buildP2MenuHumanPrompt(input: {
     input.gateFeedback ? `\n## Deterministic repair required\n${input.gateFeedback}` : '',
     input.previousDraft ? `\n## Current draft; keep unrelated fields\n${JSON.stringify(input.previousDraft, null, 2)}` : '',
   ].filter(item => item !== '').join('\n');
+}
+
+/** Records of recordsKept that a `gettingStarted…` journey creates, in journey order. Empty without one, so the prompt stays as it was. */
+function recordsToSetUpSection(sources: P2L4Sources, recordsKept: readonly string[]): string {
+  const rows = Object.entries(sources.configuredBy ?? {}).filter(([entityRef]) => recordsKept.includes(entityRef));
+  if (rows.length === 0) return '';
+  return [
+    '## Records to set up before the first use',
+    'Each record below needs a page where the named actor keeps it. List that page in meta.records.',
+    ...rows.map(([entityRef, actorRef]) => `- ${entityRef} actor=${actorRef}`),
+  ].join('\n');
 }
 
 /** `{inputHash, attempt}` beside the menu20 responses. `attempt` names the accepted `menu-<attempt>.json`. */

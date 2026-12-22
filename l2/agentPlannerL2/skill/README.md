@@ -45,6 +45,14 @@ O planejamento vive só no pool: nada é escrito em `l2/<mod>/web/`.
 - **Seleção do hub** — a página em que a pessoa escolhe o registro de que o hub trata. O código reconhece uma
   página que lista, que uma jornada aponta com `locate` naquela entidade e que não age sobre um registro já
   escolhido. Se falta e é preciso, o código cria `<hub>_selecao`.
+- **Onboarding** — jornada do L4 que só explica o módulo ou o primeiro cadastro. É reconhecida pelo id **e** pela
+  forma: `aboutModule` com todos os passos `explain`; `gettingStarted…` com todos os passos na mesma `entity`, um ou
+  mais `explain` e, no máximo, um `act` com `effect: create`, que é o último. Sai do planejamento (menu e
+  necessidades). Fora dessa forma, é jornada de negócio e segue como as outras. Quando um `gettingStarted…` cria o
+  registro, o pedido humano do menu ganha, depois dos candidatos, a seção `## Records to set up before the first
+  use`, uma linha `- <Entidade> actor=<ator>` por registro, na ordem das jornadas. Só entra o registro que está em `recordsKept` (o que `meta.records` aceita). Sem
+  nenhum, o pedido não muda.
+  **Quem escreve:** o What. **Quem lê:** código (`l2/helpers/onboardingJourneys.ts`).
 - **Telas atuais** — quando o módulo já tem telas, elas vão ao modelo com a ordem de manter ids, rótulos e textos e
   mudar só o que o L4 mudou.
 - **Candidatos** — hubs, páginas (entidade × ator), `recordsKept` e o que o ator precisa ver além das

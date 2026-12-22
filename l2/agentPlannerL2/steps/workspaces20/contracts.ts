@@ -1,6 +1,7 @@
 /// <mls fileReference="_102020_/l2/agentPlannerL2/steps/workspaces20/contracts.ts" enhancement="_blank"/>
 
 import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
+import { journeyForPlanning, onboardingCreates } from '/_102020_/l2/helpers/onboardingJourneys.js';
 
 export const P2_WORKSPACES_SCHEMA_VERSION = '2026-09-18-p2-workspaces-v1' as const;
 export const P2_WORKSPACE_KINDS = ['catalogue', 'hub', 'command'] as const;
@@ -66,6 +67,8 @@ export interface P2L4Sources {
   entities: P2OntologyEntityView[];
   /** contracts30: field catalog via ontologyPaths. */
   ontologyEntities: Ns5OntologyAnyEntity[];
+  /** Entity a `gettingStarted…` journey creates, and the actor of that journey. Absent when there is none. */
+  configuredBy?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -214,8 +217,9 @@ export function parseP2L4Sources(input: {
     };
   }).filter(entity => entity.entityId);
 
+  const creates = onboardingCreates(input.journeys);
   const journeys = input.journeys
-    .filter(item => !isExplainOnlyJourney(item))
+    .filter(item => !journeyForPlanning(item).drop)
     .map(item => parseJourney(item))
     .filter(journey => journey.journeyId);
   const ontologyEntities = (input.ontologyEntities || []).filter(isOntologyEntity);
@@ -227,6 +231,7 @@ export function parseP2L4Sources(input: {
     actors,
     entities,
     ontologyEntities,
+    ...(creates.length > 0 ? { configuredBy: Object.fromEntries(creates.map(item => [item.entityRef, item.actorRef])) } : {}),
   };
 }
 
@@ -282,12 +287,6 @@ function createP2ArtifactTool(
   };
   if (isRecord(defs)) parameters.$defs = defs;
   return { type: 'function', function: { name: toolName, description, parameters } } as mls.msg.LLMTool;
-}
-
-/** A journey whose steps are all `explain` (intent for the help text) is not a journey to plan. One that already had no steps stays. */
-function isExplainOnlyJourney(value: unknown): boolean {
-  const steps = list(record(record(value).business).steps).map(item => text(record(item).kind));
-  return steps.length > 0 && steps.every(kind => kind === 'explain');
 }
 
 function parseJourney(value: unknown): P2JourneyView {

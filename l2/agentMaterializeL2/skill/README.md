@@ -50,6 +50,10 @@ este arquivo no mesmo commit.
   tema claro nem escuro**: `transparent` no fundo, `currentColor` no texto e na borda. O claro e o escuro moram nos
   tokens; a tela não usa `dark:`, cor fixa nem `.less`. O prompt do pages50 pede, e o gate dele recusa o que fugir
   (`M4_PAGE_TOKEN`, `M4_PAGE_STYLE`).
+- **Onboarding** — jornada do L4 reconhecida pelo id **e** pela forma: `aboutModule` só com passos `explain`, ou
+  `gettingStarted…` na mesma `entity`, com um ou mais `explain` e, no máximo, um `act` `create` no fim. O planner e o
+  DefsL2 a tiram do planejamento e dos defs (`l2/helpers/onboardingJourneys.ts`): não há tela nem rota vinda dela.
+  Fora dessa forma, é jornada de negócio.
 - **Texto de ajuda (help65)** — cada passo `explain` do L4 é a intenção de uma explicação. O código liga o
   passo a uma página: numa jornada com outros passos, à primeira página da jornada no menu; numa jornada só
   de explicação, à página do mesmo ator que tem mais jornadas sobre a mesma entidade. Sem página:

@@ -58,6 +58,10 @@ O contrato é o ponto de troca com o L1: muda só com decisão do Wagner.
   intenção para o texto de ajuda e não vira gravação nem leitura.
   - **Quem escreve:** o NS5 ou o New Release. **Quem lê:** código (necessidades) e o modelo do bff55 (ligação
     de cada passo a organismo e endpoint; `continuesIn` quando o passo continua noutra página).
+- **Onboarding** — jornada do L4 reconhecida pelo id **e** pela forma: `aboutModule` só com passos `explain`, ou
+  `gettingStarted…` na mesma `entity`, com um ou mais `explain` e, no máximo, um `act` `create` no fim. Fica fora dos
+  defs: a jornada inteira sai da entrada (`input.json`), mesmo com o `act`, e não gera necessidade. Fora dessa forma,
+  é jornada de negócio. **Quem lê:** código (`l2/helpers/onboardingJourneys.ts`).
 - **Necessidade (need)** — o que cada página lê e grava, com a origem (`journey:<id>/<passo>`,
   `organism:form`, `process:<id>`) e os atores.
   - **Quem escreve:** código, no input20, recalculado a cada rodada a partir do L4 e do menu.

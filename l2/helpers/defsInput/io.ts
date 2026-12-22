@@ -10,6 +10,7 @@ import {
   type Ns5FileInfo,
 } from '/_102035_/l2/solution/fs.js';
 import { externalCatalogTexts } from '/_102020_/l2/helpers/defsInput/externalCatalog.js';
+import { journeyForPlanning } from '/_102020_/l2/helpers/onboardingJourneys.js';
 import { d2ArtifactsWithCurrentNeeds } from '/_102020_/l2/helpers/needs/fromBundle.js';
 import {
   D2_INPUT_REPORT_VERSION,
@@ -102,11 +103,12 @@ export async function readD2InputBundle(identity: D2RunIdentity): Promise<D2Read
   const journeys: Record<string, unknown> = {};
   const entities: Record<string, unknown> = {};
   // An explain step is intent for the help text (help65), not an operation. What the defs read, and what their reuse
-  // hashes see, comes without it; a journey of explain steps only is left out of the index too. The digests in
-  // `sources` stay the raw file hash: a module without explain is byte for byte what it was.
+  // hashes see, comes without it; a journey of explain steps only is left out of the index too, and so is an
+  // onboarding journey (`aboutModule`, `gettingStarted…` of the recognized shape). The digests in
+  // `sources` stay the raw file hash: a module without those journeys is byte for byte what it was.
   const droppedJourneyIds = new Set<string>();
   for (const id of journeyIds) {
-    const view = withoutExplain(get(`l4/${identity.module}/journeys/${id}.defs.ts`));
+    const view = journeyForPlanning(get(`l4/${identity.module}/journeys/${id}.defs.ts`));
     if (view.drop) droppedJourneyIds.add(id);
     else journeys[id] = view.value;
   }
@@ -242,17 +244,6 @@ function parseDefs(source: string, path: string): unknown {
   const parsed = parseNs4ClassicDefsSource<unknown>(source);
   if (!parsed) throw new Error(`INVALID_DEFS_SOURCE: ${path}`);
   return parsed;
-}
-
-/** The journey without its `explain` steps. `drop` only when it had steps and all of them were `explain`; a journey that had none stays. */
-function withoutExplain(journey: unknown): { drop: boolean; value: unknown } {
-  const root = record(journey);
-  const business = record(root.business);
-  if (!Array.isArray(business.steps)) return { drop: false, value: journey };
-  const steps = business.steps.filter(step => text(record(step).kind) !== 'explain');
-  if (steps.length === business.steps.length) return { drop: false, value: journey };
-  if (steps.length === 0) return { drop: true, value: journey };
-  return { drop: false, value: { ...root, business: { ...business, steps } } };
 }
 
 function idList(value: unknown, key: string): string[] {
