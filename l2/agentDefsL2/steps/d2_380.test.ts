@@ -77,11 +77,18 @@ void test('d2_380: pages50 writes the same bytes with and without notes, and the
   assert.match(noted.recorded, /"verdict":"accepted"/u);
 });
 
-void test('d2_380: the pages50 repair question does not carry the notes of the refused answer', async () => {
+/** The next step of a refused answer: the same as without notes, except that `previous` carries them. */
+function assertRepairKeepsNotes(noted: string, bare: string): void {
+  const expected = JSON.parse(bare) as { previous: Record<string, unknown> };
+  assert.equal(Object.hasOwn(expected.previous, 'notes'), false);
+  assert.deepEqual(JSON.parse(noted), { ...expected, previous: { ...expected.previous, notes: NOTES } });
+}
+
+void test('d2_380: the pages50 repair question carries the notes of the refused answer', async () => {
   const bare = await runPages({ ...pagesAnswer(), categoryReason: '' });
   const noted = await runPages({ ...pagesAnswer(), categoryReason: '', notes: NOTES });
   assert.match(bare.repair, /D2_PAGE11_CATEGORY_REASON/u);
-  assert.equal(noted.repair, bare.repair);
+  assertRepairKeepsNotes(noted.repair, bare.repair);
 });
 
 void test('d2_380: the pages50 question carries the request outside the page hash; a module without it has no key', async () => {
@@ -108,18 +115,19 @@ function bffContext(module: unknown): D2BffContext {
 const bffAnswer = () => ({ types: [], endpoints: [], bindings: { organisms: [], commands: [], selections: [], journeys: [], updates: [] } });
 
 /** The three files the bff55 step writes, held in memory. */
-async function runBff(answer: unknown): Promise<{ design: string; receipt: string; recorded: string; repair: string }> {
+async function runBff(answer: unknown, args: Record<string, unknown> = { attempt: 1 }): Promise<{ design: string; receipt: string; recorded: string; repair: string }> {
   const stor = mls.stor as unknown as Record<string, unknown>;
   const previous = { ...stor };
   const file = () => ({ status: 'changed', content: '' });
-  const files = { 'mod/pipeline/agentDefsL2/bff/items': file(), 'mod/pipeline/agentDefsL2/bff55/items': file(), 'mod/pipeline/agentDefsL2/bff55/responses/items-1': file() };
+  const record = `mod/pipeline/agentDefsL2/bff55/responses/items-${String(args.attempt)}`;
+  const files = { 'mod/pipeline/agentDefsL2/bff/items': file(), 'mod/pipeline/agentDefsL2/bff55/items': file(), [record]: file() };
   stor.files = files;
   stor.getKeyToFile = (info: { folder: string; shortName: string }) => `${info.folder}/${info.shortName}`;
   stor.localStor = { setContent: async (target: { content: string }, value: { content: string }) => { target.content = value.content; } };
   try {
-    const intents = await afterBff(agent, execution, stepOf({}, 'x', {}), stepOf({ project: 102047, module: 'mod', pageId: 'items', attempt: 1 }, 'submitD2Bff', answer), 1, async () => bffContext({}));
+    const intents = await afterBff(agent, execution, stepOf({}, 'x', {}), stepOf({ project: 102047, module: 'mod', pageId: 'items', ...args }, 'submitD2Bff', answer), 1, async () => bffContext({}));
     return { design: files['mod/pipeline/agentDefsL2/bff/items'].content, receipt: files['mod/pipeline/agentDefsL2/bff55/items'].content,
-      recorded: files['mod/pipeline/agentDefsL2/bff55/responses/items-1'].content, repair: nextArgs(intents) };
+      recorded: files[record].content, repair: nextArgs(intents) };
   } finally {
     for (const key of Object.keys(stor)) delete stor[key];
     Object.assign(stor, previous);
@@ -136,12 +144,15 @@ void test('d2_380: bff55 writes the same design and receipt with and without not
   assert.match(noted.recorded, /"verdict": "accepted"/u);
 });
 
-void test('d2_380: the bff55 repair question does not carry the notes of the refused answer', async () => {
+void test('d2_380: the bff55 repair question carries the notes of the refused answer', async () => {
   const refused = () => ({ ...bffAnswer(), endpoints: [{ id: 'save', kind: 'cmd', when: 'interaction', writes: '', input: [], output: [], rules: [], jsdoc: { purpose: 'p', input: 'i', processing: 'c', output: 'o' } }] });
   const bare = await runBff(refused());
   const noted = await runBff({ ...refused(), notes: NOTES });
   assert.match(bare.repair, /D2_BFF_/u);
-  assert.equal(noted.repair, bare.repair);
+  assertRepairKeepsNotes(noted.repair, bare.repair);
+  // The record and the receipt of the repair measure the same question, the size that picks the answer on reapproval.
+  const repaired = await runBff(bffAnswer(), JSON.parse(noted.repair) as Record<string, unknown>);
+  assert.equal((JSON.parse(repaired.recorded) as { promptChars: number }).promptChars, (JSON.parse(repaired.receipt) as { promptChars: number }).promptChars);
 });
 
 void test('d2_380: the bff55 question carries the request outside the unit input; a module without it has no key', async () => {
@@ -154,7 +165,7 @@ void test('d2_380: the bff55 question carries the request outside the unit input
   assert.equal(await bffUnitInputHash(asked), await bffUnitInputHash(bare));
 });
 
-void test('d2_380: both tool schemas offer notes, required of no answer', async () => {
+void test('d2_380: both tool schemas require notes', async () => {
   const stor = mls.stor as unknown as Record<string, unknown>;
   const previous = { ...stor };
   const schemaFile = (name: string) => ({ status: 'active', getContent: async () => readFileSync(new URL(`../schemas/${name}.json`, import.meta.url), 'utf8') });
@@ -166,7 +177,7 @@ void test('d2_380: both tool schemas offer notes, required of no answer', async 
   for (const schema of [pages, bffSchemaFor(bffContext({}))]) {
     const { properties, required } = schema as { properties: Record<string, unknown>; required: string[] };
     assert.equal(properties.notes, IMPROVE_NOTES_SCHEMA_PROPERTY);
-    assert.equal(required.includes('notes'), false);
+    assert.equal(required.includes('notes'), true);
     assert.equal(lintToolSchema(JSON.stringify(schema)), null);
   }
 });

@@ -2,7 +2,8 @@
 
 /**
  * d2_380: the `notes` a deciding call answers for the Improve notebook, and the user's original request those
- * calls read. The notes stay in the recorded answer only: no artifact and no key sees them.
+ * calls read. The notes stay in the recorded answer and in the pages50 and bff55 repair questions: no artifact and no
+ * key sees them.
  */
 
 import type { ImproveNoteDraft, ImproveNoteImportance } from '/_102035_/l2/solution/improve/notes.js';
@@ -24,7 +25,8 @@ const fields: Record<keyof ImproveNoteDraft, Record<string, unknown>> = {
 
 /**
  * The `notes` property of a tool schema. It lives in the schema because no reuse key reads the schema.
- * No tool lists it in `required`: nothing requires it of an answer (d2_74), and an answer without it stays valid.
+ * The three tools list it in `required`, because a model seldom writes an optional field, so a missing list would not say
+ * whether it looked. The readers do not require it: a recorded answer without it, or with null, stays valid.
  */
 export const IMPROVE_NOTES_SCHEMA_PROPERTY = {
   type: 'array',
@@ -37,6 +39,12 @@ export function withoutImproveNotes(response: unknown): unknown {
   if (!response || typeof response !== 'object' || Array.isArray(response) || !Object.hasOwn(response, 'notes')) return response;
   const { notes: _notes, ...rest } = response as Record<string, unknown>;
   return rest;
+}
+
+/** `previous` of a repair question: the refused answer as the code read it, plus the notes it carried, so the model can keep them. */
+export function keepingImproveNotes(previous: unknown, answer: unknown): unknown {
+  if (!previous || typeof previous !== 'object' || Array.isArray(previous) || !answer || typeof answer !== 'object' || !Object.hasOwn(answer, 'notes')) return previous;
+  return { ...previous, notes: (answer as { notes: unknown }).notes };
 }
 
 /** `sourcePrompt` of `module.defs.ts`; '' when the module has none. */

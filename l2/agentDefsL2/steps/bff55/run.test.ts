@@ -181,11 +181,12 @@ void test('d2_155: inicio with origin null passes the schema and the parser; a m
   const leaf = (schema.properties as { types: { items: { properties: { fields: { items: { required: string[]; properties: { origin: { anyOf: unknown[] } } } } } } } }).types.items.properties.fields.items;
   assert.deepEqual(leaf.required, ['name', 'type', 'origin']);
   assert.deepEqual(leaf.properties.origin.anyOf[1], { type: 'null' });
-  assert.equal(schemaMiss(schema, answer, 'inicio'), undefined);
+  // The tool asks for `notes` (d2_380); the fixture predates it and the parser does not require it.
+  assert.equal(schemaMiss(schema, { ...answer, notes: [] }, 'inicio'), undefined);
   buildD2BffDesign(answer);
 
   const stripped = structuredClone(answer);
   for (const type of stripped.types) for (const field of type.fields) if (field.origin === null) delete field.origin;
   for (const endpoint of stripped.endpoints) for (const field of [...endpoint.input, ...endpoint.output]) if (field.origin === null) delete field.origin;
-  assert.match(schemaMiss(schema, stripped, 'inicio') ?? '', /origin is required/u);
+  assert.match(schemaMiss(schema, { ...stripped, notes: [] }, 'inicio') ?? '', /origin is required/u);
 });

@@ -10,7 +10,7 @@ import { d2MoleculeCatalogPort } from '/_102020_/l2/agentDefsL2/steps/pages50/mo
 import { parseD2MoleculeGroupJudgment } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeSelection.js';
 import { loadD2PageTemplateContext } from '/_102020_/l2/agentDefsL2/steps/pages50/templateContext.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
-import { IMPROVE_NOTES_SCHEMA_PROPERTY, withoutImproveNotes } from '/_102020_/l2/helpers/improveNotes.js';
+import { IMPROVE_NOTES_SCHEMA_PROPERTY, keepingImproveNotes, withoutImproveNotes } from '/_102020_/l2/helpers/improveNotes.js';
 import { d2Page11WriteDuplicates } from '/_102020_/l2/agentDefsL2/helpers/page11Gate.js';
 import { d2LlmModelOf, d2LlmResponseInfo, recordD2LlmResponse, recordD2LlmVerdict, type D2LlmResponseRecord, type D2LlmResponseWriter } from '/_102020_/l2/helpers/llmResponses.js';
 import { buildD2Page11Needs } from '/_102020_/l2/agentDefsL2/helpers/page11Needs.js';
@@ -254,6 +254,7 @@ export async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.Execu
   const args = parseArgs(step.prompt || '');
   const name = args.stage === 'groups' ? 'submitD2MoleculeGroups' : args.stage === 'origins' ? D2_FIELD_ORIGINS_TOOL : 'submitD2Pages';
   let response: unknown;
+  let decided: unknown;
   let recorded: { info: ReturnType<typeof d2LlmResponseInfo>; record: D2LlmResponseRecord } | undefined;
   try {
     const data = await load(args);
@@ -268,8 +269,8 @@ export async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.Execu
       : data.prompt.length + 1 + data.skill.length + buildD2PagesDecisionPrompt(data, repair, approved).chars;
     recorded = { info, record: await recordD2LlmResponse(info, { attempt, model: d2LlmModelOf(step), promptChars, receivedAt: new Date().toISOString(), raw: step.interaction?.payload?.[0] ?? null }, ports.llmWriter) };
     response = toolPayload(step.interaction?.payload?.[0], name);
-    // d2_380: the notes stay in the record written above; nothing built from the answer, repair included, sees them.
-    if (args.stage === 'decision') response = fromDecisionLists(withoutImproveNotes(response));
+    // d2_380: nothing built from the answer sees its notes; only the record above and a repair question carry them.
+    if (args.stage === 'decision') { decided = response; response = fromDecisionLists(withoutImproveNotes(response)); }
     if (args.stage === 'groups') {
       const result = parseD2MoleculeGroupJudgment(response, organismSources(data.page).map(item => item.id), data.inventory);
       const selectedGroups = result.selected;
@@ -317,7 +318,7 @@ export async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.Execu
       try { await recordD2LlmVerdict(recorded.info, recorded.record, diagnostic, ports.llmWriter); }
       catch (recordError) { return [updateD2Status(context, parentStep, step, hookSequential, 'failed', recordError instanceof Error ? recordError.message : String(recordError))]; }
     }
-    if (args.attempt === 1 && !pagesSkipsRepair(diagnostic)) return [next(context, parentStep, { ...args, attempt: 2, diagnostic, previous: response }),
+    if (args.attempt === 1 && !pagesSkipsRepair(diagnostic)) return [next(context, parentStep, { ...args, attempt: 2, diagnostic, previous: keepingImproveNotes(response, decided) }),
       updateD2Status(context, parentStep, step, hookSequential, 'completed', `One repair scheduled for ${args.pageId}: ${diagnostic}`)];
     return [updateD2Status(context, parentStep, step, hookSequential, 'failed', `D2_PAGES_REPAIR_LIMIT: ${diagnostic}`)];
   }
@@ -368,7 +369,7 @@ export async function readPageSchema(enums: D2PageChoiceEnums = { writeKeys: [],
   pageShape.description = 'Page definition for this device: template, intent, sections, organisms and molecules.';
   needsShape.description = 'Internal needs of this device: reads, edits, selects and submits per organism.';
   const unit = { type: 'object', additionalProperties: false, description: 'Definition and needs of one device.', required: ['definition', 'needs'], properties: { definition: pageShape, needs: needsShape } };
-  return { type: 'object', additionalProperties: false, required: ['desktop', 'mobile', 'categoryReason'], properties: { desktop: unit, mobile: unit, categoryReason: { type: 'string', description: 'Why desktop and mobile share this template category.' }, notes: IMPROVE_NOTES_SCHEMA_PROPERTY } };
+  return { type: 'object', additionalProperties: false, required: ['desktop', 'mobile', 'categoryReason', 'notes'], properties: { desktop: unit, mobile: unit, categoryReason: { type: 'string', description: 'Why desktop and mobile share this template category.' }, notes: IMPROVE_NOTES_SCHEMA_PROPERTY } };
 }
 
 export function withWriteEnum(schema: Record<string, unknown>, writeKeys: readonly string[]): Record<string, unknown> {

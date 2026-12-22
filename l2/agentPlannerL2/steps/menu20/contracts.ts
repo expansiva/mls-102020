@@ -1337,7 +1337,7 @@ export function p2MenuEnumValues(
 
 /** Ids the code knows (entities, actors, journeys, processes, kept records) become enums of the menu schema (d2_67). */
 export function withP2MenuEnums(schema: Record<string, unknown>, sources: P2L4Sources, grants: readonly P2GrantView[], processes: readonly Ns5WorkflowTasksProcess[]): Record<string, unknown> {
-  const copy = structuredClone(schema) as { properties: Record<string, unknown>; $defs: Record<string, { properties: Record<string, Record<string, unknown>> }> };
+  const copy = structuredClone(schema) as { required: string[]; properties: Record<string, unknown>; $defs: Record<string, { properties: Record<string, Record<string, unknown>> }> };
   const values = p2MenuEnumValues(sources, grants, processes);
   const limit = (def: string, field: string, values: readonly string[]) => {
     const target = copy.$defs[def]?.properties?.[field];
@@ -1361,6 +1361,7 @@ export function withP2MenuEnums(schema: Record<string, unknown>, sources: P2L4So
   if (!page?.properties) throw new Error('menu.schema.json has no $defs.pageNode.properties.');
   page.properties.actsOnChosen = { type: 'boolean', description: 'True when this page acts on one record of its hub that the person already chose.' };
   copy.properties.notes = IMPROVE_NOTES_SCHEMA_PROPERTY;
+  copy.required = [...copy.required, 'notes'];
   return copy;
 }
 

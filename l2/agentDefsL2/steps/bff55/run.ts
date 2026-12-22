@@ -230,7 +230,7 @@ export function bffSchemaFor(context: D2BffContext): Record<string, unknown> {
       continuesIn: say('Page id where the journey continues, or empty when the step ends here.', optionalEnum(d2ContinuesInPages(context))),
     }) }),
   });
-  return row(['types', 'endpoints', 'bindings'], {
+  return row(['types', 'endpoints', 'bindings', 'notes'], {
     types: say('Named types the endpoints cite.', { type: 'array', items: row(['name', 'fields'], {
       name: say('Type name; the parser Pascal-cases it.', { type: 'string' }),
       description: say('Sentence stored on the named type.', { type: 'string' }),

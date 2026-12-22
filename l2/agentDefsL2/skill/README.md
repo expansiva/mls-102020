@@ -119,7 +119,8 @@ partir do BFF aprovado, sem modelo. `contracts30` e `finalize60` não são passo
 testes, e do segundo o finalize80 usa o código de compilação.
 
 As perguntas do pages50 e do bff55 levam o pedido original (`request`, o `sourcePrompt` do módulo) e pedem `notes`
-(o que o L4 não diz ou contradiz). Nenhum artefato nem chave as vê. O finalize80, também com o relatório `blocked`, lê
+(o que o L4 não diz ou contradiz). Nenhum artefato nem chave as vê; o pedido de reparo mostra as da tentativa
+recusada. O finalize80, também com o relatório `blocked`, lê
 as respostas aceitas (menu, telas, rotas) e o `fieldOrigins` do recibo e grava o caderno. Só regrava a unidade que mudou.
 Página fora do menu perde as anotações; página recusada na rodada mantém. Falha do caderno vira `warnings` no
 `report.json`, nunca falha da rodada.

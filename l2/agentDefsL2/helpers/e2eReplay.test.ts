@@ -406,7 +406,7 @@ void test('d2_74: the schema says what the parser requires; a query write the ho
   // origin is required on every leaf; on a leaf that names a type it is ignored, whatever its shape.
   const schema = bffSchemaFor(mesas) as { required: string[]; properties: { endpoints: { items: { properties: { writes: { enum: string[] }; output: { items: { required: string[] } } } } } } };
   assert.deepEqual(schema.properties.endpoints.items.properties.output.items.required, ['name', 'type', 'origin']);
-  assert.deepEqual(schema.required, ['types', 'endpoints', 'bindings']);
+  assert.deepEqual(schema.required, ['types', 'endpoints', 'bindings', 'notes']);
   assert.equal(schema.properties.endpoints.items.properties.writes.enum[0], '');
   const odd = withBindings();
   for (const endpoint of odd.endpoints) for (const leaf of endpoint.output) if (/^[A-Z]/u.test(String(leaf.type))) leaf.origin = { kind: 'field', paths: [] };

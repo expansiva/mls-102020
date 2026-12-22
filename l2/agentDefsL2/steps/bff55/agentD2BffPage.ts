@@ -3,7 +3,7 @@
 import type { IAgentAsync, IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
 import { readJson, writeJson, type Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
-import { withoutImproveNotes } from '/_102020_/l2/helpers/improveNotes.js';
+import { keepingImproveNotes, withoutImproveNotes } from '/_102020_/l2/helpers/improveNotes.js';
 import { d2LlmModelOf, d2LlmResponseInfo, recordD2LlmResponse, recordD2LlmVerdict, type D2LlmResponseRecord } from '/_102020_/l2/helpers/llmResponses.js';
 import { readD2Input } from '/_102020_/l2/helpers/defsInput/io.js';
 import { D2_BFF_PAGE_AGENT_NAME, markD2StepApproved, moduleTokenOk, readD2Pipeline } from '/_102020_/l2/agentDefsL2/helpers/d2Core.js';
@@ -215,6 +215,7 @@ function bffSkipsRepair(diagnostic: string): boolean {
 export async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, step: mls.msg.AIAgentStep, hookSequential: number, load: (identity: Identity, pageId: string) => Promise<D2BffContext> = loadD2BffContext): Promise<mls.msg.AgentIntent[]> {
   const args = parseArgs(step.prompt || '');
   let response: unknown;
+  let answered: unknown;
   let recorded: { info: ReturnType<typeof d2LlmResponseInfo>; record: D2LlmResponseRecord } | undefined;
   try {
     const data = await load(args, args.pageId);
@@ -222,8 +223,9 @@ export async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.Execu
     // The raw answer is kept before anything reads it (d2_69).
     const info = d2LlmResponseInfo(args.project, `${args.module}/pipeline/agentDefsL2/bff55/responses`, args.pageId, String(args.attempt));
     recorded = { info, record: await recordD2LlmResponse(info, { attempt: String(args.attempt), model: d2LlmModelOf(step), promptChars: built.chars, receivedAt: new Date().toISOString(), inputHash: data.inputHash, promptHash: await sha256Text(data.prompt), raw: step.interaction?.payload?.[0] ?? null }) };
-    // d2_380: the notes stay in the record written above; the design and the repair question never see them.
-    response = withoutImproveNotes(d2ToolPayload(step.interaction?.payload?.[0], 'submitD2Bff', 'D2_BFF'));
+    // d2_380: the design never sees the notes; only the record above and a repair question carry them.
+    answered = d2ToolPayload(step.interaction?.payload?.[0], 'submitD2Bff', 'D2_BFF');
+    response = withoutImproveNotes(answered);
     await approveD2BffUnit(data, response, built.chars, args.diagnostic ? built.chars : 0);
     await recordD2LlmVerdict(recorded.info, recorded.record, 'accepted');
   } catch (error) {
@@ -233,7 +235,7 @@ export async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.Execu
       try { await recordD2LlmVerdict(recorded.info, recorded.record, diagnostic); }
       catch (recordError) { return [updateD2Status(context, parentStep, step, hookSequential, 'failed', recordError instanceof Error ? recordError.message : String(recordError))]; }
     }
-    if (args.attempt === 1 && !bffSkipsRepair(diagnostic)) return [next(context, parentStep, { ...args, attempt: 2, diagnostic, previous: response }),
+    if (args.attempt === 1 && !bffSkipsRepair(diagnostic)) return [next(context, parentStep, { ...args, attempt: 2, diagnostic, previous: keepingImproveNotes(response, answered) }),
       updateD2Status(context, parentStep, step, hookSequential, 'completed', `One repair scheduled for ${args.pageId}: ${diagnostic}`)];
     return refuse(context, parentStep, step, hookSequential, args, `D2_BFF_REPAIR_LIMIT: ${diagnostic}`);
   }
