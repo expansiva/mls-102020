@@ -2,7 +2,8 @@
 
 Documentação para pessoas e para agentes de outras filas. **Nenhum código lê esta pasta**, e ela não entra em
 prompt nem em chave. O que o modelo lê fica nos `prompt.md`/`promptRepair.md` dos passos e no recorte do L4
-(`helpers/l4/context.ts`). Quem muda o agente atualiza este arquivo no mesmo commit.
+(`helpers/l4/context.ts`). Quem muda o agente, ou o código comum que ele usa (`l2/helpers/defsInput/`), atualiza
+este arquivo no mesmo commit.
 
 ## 1. O que recebe e o que escreve
 
@@ -32,16 +33,25 @@ prompt nem em chave. O que o modelo lê fica nos `prompt.md`/`promptRepair.md` d
   é completada no mínimo e vira achado no recibo; nada é calculado no navegador.
 - **Recorte do L4** — por página: as regras das rotas, os atores, as jornadas citadas no shared e as entidades
   que a página grava ou mostra. **Não inclui** capacidades nem grants: o materializador não decide acesso.
-  Passos `explain` ficam fora (servem só à ajuda).
+  Passos `explain` ficam fora (servem só à ajuda). O campo que a pessoa não digita (`filledBy`: `system`, `platform`
+  ou `module`) vai com a nota de quem o preenche, para nunca virar campo de formulário.
+- **Esvaziar um campo ao alterar** — num comando de alterar, a tela manda `null` só no campo opcional que tinha valor
+  e que a pessoa limpou; o que ela não mexeu não vira `null`.
 - **Unidade e reaproveitamento** — as unidades são o shared e cada página por dispositivo (e a variante de
-  UX, `page21`…). **Existe o `.ts`: não refaz.** O arquivo no disco é conferido contra o contrato atual: se
-  compila, fica (`kept`); se não, volta ao modelo como um reparo que parte dele. **Não existe: gera.** Mudança
-  de prompt, template ou molécula não refaz nada; `--force` apaga os gerados do escopo e refaz.
+  UX, `page21`…). **Não existe o `.ts`: gera.** Existe:
+  - nada mudou desde o recibo: fica, sem conferir de novo (`reused`), mesmo que alguém o tenha editado;
+  - os defs da própria unidade mudaram (contrato, shared e, na tela, o page11 dela): volta ao modelo como um reparo
+    que parte do arquivo (`M4_DEFS_CHANGED`), mesmo que ele compile;
+  - só o resto mudou (por exemplo, o recorte do L4): passa pelo gate e pela compilação; se passa, fica (`kept`), se
+    não, vira reparo.
+  - Mudança de prompt, template ou molécula não refaz nada; `--force` apaga os gerados do escopo e refaz.
+  - Cada unidade tem até quatro tentativas (a primeira e três reparos).
 - **Texto de ajuda (help65)** — cada passo `explain` do L4 é a intenção de uma explicação. O código liga o
   passo a uma página: numa jornada com outros passos, à primeira página da jornada no menu; numa jornada só
   de explicação, à página do mesmo ator que tem mais jornadas sobre a mesma entidade. Sem página:
-  `HELP_STEP_NO_PAGE`, sem texto e sem falhar a rodada. Uma chamada do modelo escreve os textos; hoje ela
-  reescreve também a língua já aprovada.
+  `HELP_STEP_NO_PAGE`, sem texto e sem falhar a rodada. Uma chamada do modelo escreve os textos. Não há chamada se os
+  dados são os mesmos, ou se só mudaram as línguas e o `help.json` já tem todas; quando há, ela reescreve também a
+  língua já aprovada.
 - **Tradução da navegação (nav67)** — rótulos e títulos nas línguas que faltam; o texto da língua do usuário é
   copiado por código. Sem língua faltando, não chama o modelo.
 - **Prova** — compilação no Studio. O agente roda no navegador (o collabmsg simula); CLI node não prova.
