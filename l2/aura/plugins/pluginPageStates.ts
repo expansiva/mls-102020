@@ -26,6 +26,7 @@ import { StateLitElement } from '/_102029_/l2/stateLitElement.js';
 import { getState, subscribe, unsubscribe } from '/_102029_/l2/collabState.js';
 import { getAuraState } from '/_102020_/l2/aura/helpers/auraState.js';
 import { getContentByMlsPath } from '/_102020_/l2/agentMaterializeL2/helpers/cfeMaterializeStudio.js';
+import { readPageDefinition } from '/_102020_/l2/aura/plugins/pageDefinitionRead.js';
 import { scenesOf, situationsOfDefs, type IPageSituation } from '/_102020_/l2/aura/helpers/scenarioL2.js';
 import { pageIdOf, pageSimulation } from '/_102020_/l2/aura/studio/studioPageSimulation.js';
 
@@ -34,6 +35,7 @@ const message_en = {
   noPage: 'Open a page to simulate its situations.',
   loading: 'Reading the page…',
   noDefs: 'The shared definition of this page was not found: there is nothing to simulate.',
+  unreadableDefs: 'The shared definition of this page could not be read. File:',
   hint: 'Only changes what is rendered — it never calls the backend.',
   scene: 'Scene',
   noScenes: 'This page has a single scene.',
@@ -57,6 +59,7 @@ const messages: Record<string, MessageType> = {
     noPage: 'Abra uma página para simular as situações dela.',
     loading: 'Lendo a página…',
     noDefs: 'A definição do shared desta página não foi encontrada: não há o que simular.',
+    unreadableDefs: 'Não foi possível ler a definição do shared desta página. Arquivo:',
     hint: 'Só muda o que é renderizado — nunca chama o backend.',
     scene: 'Cena',
     noScenes: 'Esta página tem uma cena só.',
@@ -77,6 +80,7 @@ const messages: Record<string, MessageType> = {
     noPage: 'Abra una página para simular sus situaciones.',
     loading: 'Leyendo la página…',
     noDefs: 'No se encontró la definición del shared de esta página: no hay nada que simular.',
+    unreadableDefs: 'No fue posible leer la definición del shared de esta página. Archivo:',
     hint: 'Solo cambia lo que se renderiza — nunca llama al backend.',
     scene: 'Escena',
     noScenes: 'Esta página tiene una sola escena.',
@@ -110,6 +114,8 @@ export class PluginPageStates extends StateLitElement {
   @state() private _loading = false;
   @state() private _pageLabel = '';
   @state() private _hasDefs = false;
+  /** The shared defs file that could not be read, or '' when there is none. */
+  @state() private _unreadableDefs = '';
   @state() private _scenes: string[] = [];
   @state() private _situations: IPageSituation[] = [];
 
@@ -168,6 +174,7 @@ export class PluginPageStates extends StateLitElement {
     this._scenes = [];
     this._situations = [];
     this._hasDefs = false;
+    this._unreadableDefs = '';
     this._pageLabel = '';
     this._prefix = '';
     if (!page) return;
@@ -178,28 +185,21 @@ export class PluginPageStates extends StateLitElement {
     if (!module) return;
 
     this._loading = true;
-    const [definition, rendered] = await Promise.all([
-      this._definitionOf(`/_${page.project}_/l2/${module}/web/shared/${page.shortName}.defs.js`),
+    const defsPath = `_${page.project}_/l2/${module}/web/shared/${page.shortName}.defs.ts`;
+    const [read, rendered] = await Promise.all([
+      readPageDefinition(defsPath),
       getContentByMlsPath(`_${page.project}_/l2/${page.folder}/${page.shortName}.ts`).catch(() => ''),
     ]);
     if (token !== this._loadToken) return;
     this._loading = false;
     this._prefix = `ui.${module}.${page.shortName}.`;
+    const definition = read.kind === 'definition' ? read.definition : null;
     this._hasDefs = definition !== null;
+    this._unreadableDefs = read.kind === 'unreadable' ? defsPath : '';
     this._scenes = scenesOf(rendered ?? '');
     this._situations = definition ? situationsOfDefs(definition, { code: 'studio.simulated', message: this.msg.sampleError }) : [];
     const members = new Set(['scenary', ...this._situations.flatMap(item => Object.keys(item.set))]);
     this._watch([...members].map(member => this._key(member)));
-  }
-
-  /** `definition` of the shared defs module, or null when the page has none or it does not load. */
-  private async _definitionOf(url: string): Promise<unknown> {
-    try {
-      const module = await import(url) as Record<string, unknown>;
-      return module.definition && typeof module.definition === 'object' ? module.definition : null;
-    } catch {
-      return null;
-    }
   }
 
   private _key(member: string): string {
@@ -248,6 +248,7 @@ export class PluginPageStates extends StateLitElement {
     const msg = this.msg;
     if (!this._pageLabel) return this._note(msg.noPage);
     if (this._loading) return this._note(msg.loading);
+    if (this._unreadableDefs) return this._note(`${msg.unreadableDefs} ${this._unreadableDefs}`);
     if (!this._hasDefs) return this._note(msg.noDefs);
     const page = this._situations.filter(item => item.command === null);
     const commands = [...new Set(this._situations.map(item => item.command).filter((id): id is string => !!id))];
@@ -332,7 +333,7 @@ export class PluginPageStates extends StateLitElement {
 
   private _note(text: string) {
     return html`<div class="rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/40 px-3 py-2.5">
-      <span class="text-xs text-gray-500 dark:text-gray-400">${text}</span>
+      <span class="text-xs break-words text-gray-500 dark:text-gray-400">${text}</span>
     </div>`;
   }
 }

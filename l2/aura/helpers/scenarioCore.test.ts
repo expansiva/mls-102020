@@ -95,7 +95,10 @@ test('the tab only draws the simulation: unmounting it restores nothing', () => 
 });
 
 test('the tab reads the page own files, and a load that lost the race does not write', () => {
-  assert.match(TAB, /web\/shared\/\$\{page\.shortName\}\.defs\.js/u, 'the shared defs');
+  assert.match(TAB, /web\/shared\/\$\{page\.shortName\}\.defs\.ts/u, 'the shared defs');
+  assert.match(TAB, /readPageDefinition\(defsPath\)/u, 'read as text');
+  const reader = readFileSync(new URL('../plugins/pageDefinitionRead.ts', import.meta.url), 'utf8');
+  for (const source of [TAB, reader]) assert.doesNotMatch(source, /\bimport\s*\(/u, 'a def is never imported');
   assert.match(TAB, /l2\/\$\{page\.folder\}\/\$\{page\.shortName\}\.ts/u, 'and the rendered variation, for the scenes');
   const load = TAB.slice(TAB.indexOf('private async _load('), TAB.indexOf('// ─── Simulating'));
   assert.ok((load.match(/token !== this\._loadToken/gu) ?? []).length >= 1, 'the await is fenced');
