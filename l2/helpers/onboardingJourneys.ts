@@ -10,6 +10,13 @@ export interface OnboardingCreate {
   actorRef: string;
 }
 
+/** Mark of the l5 item and page that finalize70 writes for `aboutModule`. They are not a screen of the module. */
+export const ONBOARDING_ABOUT_MARK = 'about' as const;
+
+export function isOnboardingAboutEntry(value: unknown): boolean {
+  return record(value).onboarding === ONBOARDING_ABOUT_MARK;
+}
+
 export function journeyForPlanning(journey: unknown): { drop: boolean; value: unknown } {
   if (isOnboardingJourney(journey)) return { drop: true, value: journey };
   const root = record(journey);

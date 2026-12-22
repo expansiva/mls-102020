@@ -23,6 +23,7 @@ este arquivo no mesmo commit.
 | `l2/<mod>/web/shared/<page>.ts` e `<page>Dts.txt` | a classe shared da página (estado, chamadas ao BFF) e a declaração dela | as páginas; o Studio compila |
 | `l2/<mod>/web/<device>/page11/<page>.ts` | a tela, por dispositivo (Tailwind, sem `.less`) | o runtime (shell) |
 | `l2/<mod>/web/help.json` | o texto de ajuda por página, nas línguas do módulo | finalize70 |
+| `l2/<mod>/web/<device>/page11/about.ts` | a página "Sobre", só com `aboutModule` no L4 (finalize70, sem modelo) | o runtime (shell) |
 | recibos em `l2/<mod>/pipeline/agentMaterializeL2/` | o que cada unidade gerou, achados, custo | este agente |
 | `l5/config.json` (só a parte do frontend do módulo) | navegação, entradas, `frontend.pages` (com `help`), línguas | o runtime (shell e servidor) |
 
@@ -67,6 +68,14 @@ este arquivo no mesmo commit.
   A resposta do modelo é lida por página + `stepId`. Uma chamada do modelo escreve os textos. Não há chamada se os
   dados são os mesmos, ou se só mudaram as línguas e o `help.json` já tem todas; quando há, ela reescreve também a
   língua já aprovada.
+- **Página "Sobre"** — com `aboutModule` no L4, o finalize70 escreve `about.ts` (desktop e mobile) a partir da
+  entrada `about` do `help.json`: o título e, por passo, subtítulo e texto, nas línguas que ela tem completas. Não há
+  shared, defs, rota própria nem marcadores `collab_i18n`: o agente de idiomas não a traduz; quando ele muda o
+  `help.json`, roda o finalize70, que a refaz. No `l5` ela é o último item do menu, com o `business.title` de
+  `aboutModule`, `actors: []` (todos veem), sem `help`, sem ser entrada de ninguém e marcada `onboarding: "about"`
+  (o planner a ignora). Sem `aboutModule`, o item e a página saem do `l5`. Com `aboutModule` e sem o texto, o que já
+  estava fica e o relatório diz `M4_ABOUT_TEXT_MISSING`. Se o módulo já tem uma página `about`, o passo para
+  (`M4_ABOUT_PAGE_CONFLICT`), sem sobrescrever.
 - **Tradução da navegação (nav67)** — rótulos e títulos nas línguas que faltam; o texto da língua do usuário é
   copiado por código. Sem língua faltando, não chama o modelo.
 - **Prova** — compilação no Studio. O agente roda no navegador (o collabmsg simula); CLI node não prova.

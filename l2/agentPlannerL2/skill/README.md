@@ -54,7 +54,8 @@ O planejamento vive só no pool: nada é escrito em `l2/<mod>/web/`.
   nenhum, o pedido não muda.
   **Quem escreve:** o What. **Quem lê:** código (`l2/helpers/onboardingJourneys.ts`).
 - **Telas atuais** — quando o módulo já tem telas, elas vão ao modelo com a ordem de manter ids, rótulos e textos e
-  mudar só o que o L4 mudou.
+  mudar só o que o L4 mudou. O item "Sobre" que o materializador escreve (`onboarding: "about"` no `l5`) não é tela:
+  fica de fora.
 - **Candidatos** — hubs, páginas (entidade × ator), `recordsKept` e o que o ator precisa ver além das
   jornadas, calculados por código e mostrados ao modelo como **sugestão, não resposta**.
 - **Capacidade** — função de acesso aos dados, com id do catálogo da plataforma. O planner **não vê a frase**:

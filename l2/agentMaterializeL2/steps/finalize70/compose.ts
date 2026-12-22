@@ -38,8 +38,13 @@ import { entryParamNeedsValueToEnter } from '/_102020_/l2/agentMaterializeL2/hel
 //   when items[id].label[userLanguage] is still the item's label; the same check copies `descriptions` and
 //   frontend.pages[].titles. A source text that moved drops that key. No file: the keys stay as they are.
 //   An id in the file that is not in the module is ignored. label and description of an existing item stay.
+// - About: with `aboutModule` in the L4, the `about` item is the last of the menu and its page the last of
+//   frontend.pages: `actors: []`, no landing, no help, no defs, marked `onboarding`. Label and title are the L4 title.
+//   Without it, a marked item and page leave.
 
 import { m4PageTag } from '/_102020_/l2/agentMaterializeL2/steps/pages50/gate.js';
+import { HELP_ABOUT_PAGE_ID } from '/_102020_/l2/agentMaterializeL2/steps/help65/plan.js';
+import { isOnboardingAboutEntry, ONBOARDING_ABOUT_MARK } from '/_102020_/l2/helpers/onboardingJourneys.js';
 
 export interface M4FinalizePage {
   pageId: string;
@@ -80,6 +85,11 @@ export interface M4FinalizeSources {
    * A different source drops that key. An id that is not in the module is ignored.
    */
   navigationText?: unknown;
+  /**
+   * Set when the L4 has `aboutModule`. With `label`, its text is in help.json: the item and the page are written.
+   * Without it, the ones already written stay as they are.
+   */
+  about?: { label?: string };
 }
 
 /** Stable id of the admin link to the platform screen. Not a page of the module. */
@@ -95,6 +105,7 @@ export interface M4NavigationItem {
   landing?: true;
   labels?: Record<string, string>;
   descriptions?: Record<string, string>;
+  onboarding?: typeof ONBOARDING_ABOUT_MARK;
 }
 export interface M4FinalizeResult {
   entry: Record<string, unknown>;
@@ -343,6 +354,7 @@ export function composeM4ModuleEntry(sources: M4FinalizeSources, current?: Recor
     const frontend = current?.frontend && typeof current.frontend === 'object' ? current.frontend as Record<string, unknown> : {};
     return Array.isArray(frontend.pages) ? frontend.pages as Array<Record<string, unknown>> : [];
   })();
+  const wroteAbout = [...currentNav, ...currentFrontendPages].some(isOnboardingAboutEntry);
   const planned: M4MenuPage[] = [
     ...order.filter(item => approved.has(item.pageId)),
     ...sources.pages.filter(page => !page.needsRecord && !order.some(item => item.pageId === page.pageId)).map(page => ({ pageId: page.pageId, label: m4HumanizeId(page.pageId) })),
@@ -408,7 +420,8 @@ export function composeM4ModuleEntry(sources: M4FinalizeSources, current?: Recor
     // A page that left the menu leaves the block. A record page stays (it still has a route). A page that exists
     // only in the config is not an approved page, so it stays. An actor whose landing left lands as a new actor.
     const onMenu = new Set<string>([...menuPages.keys(), ...recordPageIds]);
-    const dropped = new Set<string>();
+    // The About item and page leave here and come back below, last.
+    const dropped = new Set<string>(wroteAbout ? [HELP_ABOUT_PAGE_ID] : []);
     const note = (id: unknown) => {
       if (typeof id !== 'string' || !id || id === M4_EXTERNAL_SYSTEMS_NAV_ID || onMenu.has(id) || !approved.has(id)) return;
       dropped.add(id);
@@ -464,6 +477,24 @@ export function composeM4ModuleEntry(sources: M4FinalizeSources, current?: Recor
   const problems = applied.problems;
   disambiguateRepeatedLabels(navigation, pages, sources.actorTitles);
   applyPageHelp(pages, sources.help);
+  if (sources.about) {
+    const previousItem = wroteAbout ? currentNav.find(item => item?.id === HELP_ABOUT_PAGE_ID) : undefined;
+    const previousPage = wroteAbout ? currentFrontendPages.find(page => page.pageId === HELP_ABOUT_PAGE_ID) : undefined;
+    let item = previousItem ? structuredClone(previousItem) : undefined;
+    let page = previousPage ? structuredClone(previousPage) : undefined;
+    const label = sources.about.label;
+    if (label !== undefined) {
+      item = { ...item, id: HELP_ABOUT_PAGE_ID, label, href: `${basePath}/${HELP_ABOUT_PAGE_ID}`, description: '', actors: [], onboarding: ONBOARDING_ABOUT_MARK };
+      delete item.landing;
+      const { definition: _noDefs, ...written } = frontendPage(item);
+      page = { ...page, ...written, onboarding: ONBOARDING_ABOUT_MARK };
+    }
+    if (item) {
+      navigation = [...navigation, item];
+      if (!previousItem) navigationAdded = [...navigationAdded, item.id];
+    }
+    if (page) pages = [...pages, page];
+  }
   applyNavText(navigation, pages, sources.navigationText, sources.userLanguage);
 
   const before = current ?? {};

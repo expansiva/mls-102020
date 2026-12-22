@@ -12,15 +12,18 @@ import { parseL2Page11 } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page
 import { parseL2Shared } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
 import { m4DefsInfo } from '/_102020_/l2/agentMaterializeL2/steps/input20/io.js';
 import { readM4Snapshot } from '/_102020_/l2/agentMaterializeL2/steps/shared40/run.js';
-import { pageSourceInfo, studioPagePort, type M4PagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
+import { pageSourceInfo, productLocales, studioPagePort, type M4PagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
 import { extractExportedObject } from '/_102020_/l2/helpers/assistantCatalog/asSource.js';
-import { composeM4ModuleEntry, M4_EXTERNAL_SYSTEMS_NAV_ID, m4PageNeedsRecord, type M4FinalizePage } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/compose.js';
+import { composeM4ModuleEntry, M4_EXTERNAL_SYSTEMS_NAV_ID, m4HumanizeId, m4MenuPages, m4PageNeedsRecord, type M4FinalizePage } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/compose.js';
+import { M4_ABOUT_SOURCE_MARK, m4AboutMessages, m4AboutPageSource, m4AboutTitle } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/aboutPage.js';
+import { HELP_ABOUT_PAGE_ID } from '/_102020_/l2/agentMaterializeL2/steps/help65/plan.js';
+import { isOnboardingAboutEntry } from '/_102020_/l2/helpers/onboardingJourneys.js';
 import { themesFromSource } from '/_102020_/l2/aura/helpers/dsMatch/buildDesignSystemTs.js';
 import { designSystemNames } from '/_102020_/l2/aura/plugins/helpers/dsConfigList.js';
 
 export const M4_FINALIZE_VERSION = '2026-10-16-materialize-l2-finalize-v1' as const;
 
-export type M4FinalizePort = Pick<M4PagePort, 'read' | 'exists' | 'readJson' | 'writeText' | 'writeJson'>;
+export type M4FinalizePort = Pick<M4PagePort, 'read' | 'exists' | 'readJson' | 'writeText' | 'writeJson'> & Partial<Pick<M4PagePort, 'compile'>>;
 
 export interface M4FinalizeReceipt {
   schemaVersion: typeof M4_FINALIZE_VERSION;
@@ -65,6 +68,32 @@ export function helpInfo(identity: M4RunIdentity): Ns5FileInfo {
 }
 export function navigationTextInfo(identity: M4RunIdentity): Ns5FileInfo {
   return { project: identity.project, level: 2, folder: `${identity.module}/web`, shortName: 'navigation', extension: '.json' };
+}
+
+export function aboutJourneyInfo(identity: M4RunIdentity): Ns5FileInfo {
+  return { project: identity.project, level: 4, folder: `${identity.module}/journeys`, shortName: 'aboutModule', extension: '.defs.ts' };
+}
+
+const ABOUT_DEVICES = ['desktop', 'mobile'] as const;
+
+/** Stops when the module has its own `about` page: in the plan, in the files or in l5. What this step wrote is marked. */
+async function assertNoAboutPage(identity: M4RunIdentity, accepted: readonly string[], menu: unknown, current: Record<string, unknown> | undefined, port: M4FinalizePort): Promise<void> {
+  const found: string[] = [];
+  if (accepted.includes(HELP_ABOUT_PAGE_ID) || m4MenuPages(menu).pages.has(HELP_ABOUT_PAGE_ID)) found.push('the plan');
+  for (const info of [m4DefsInfo(identity, 'shared', HELP_ABOUT_PAGE_ID), ...ABOUT_DEVICES.map(device => m4DefsInfo(identity, device, HELP_ABOUT_PAGE_ID))]) {
+    if (port.exists(info)) found.push(displayPath(info));
+  }
+  for (const device of ABOUT_DEVICES) {
+    const info = pageSourceInfo(identity, HELP_ABOUT_PAGE_ID, device);
+    if (port.exists(info) && !(await port.read(info)).includes(M4_ABOUT_SOURCE_MARK)) found.push(displayPath(info));
+  }
+  const frontend = current?.frontend as { pages?: unknown } | undefined;
+  const rows = [current?.navigation, frontend?.pages].flatMap(list => (Array.isArray(list) ? list as Array<{ id?: unknown; pageId?: unknown }> : []))
+    .filter(row => (row?.id ?? row?.pageId) === HELP_ABOUT_PAGE_ID);
+  if (rows.length && !rows.some(isOnboardingAboutEntry)) found.push('l5/config.json');
+  if (found.length) {
+    throw new Error(`M4_ABOUT_PAGE_CONFLICT: the module ${identity.module} already has a page "${HELP_ABOUT_PAGE_ID}" (${found.join(', ')}). The "About" page of aboutModule was not written and l5/config.json was not changed.`);
+  }
 }
 
 /** actorId → title from l4/<module>/access.defs.ts. Missing file or unreadable export: none (the actorId is the suffix). */
@@ -141,6 +170,8 @@ export interface M4FinalizeLoaded {
   navigationAdded: string[];
   navigationKept: number;
   problems: string[];
+  /** The "About" page of each device, to be written when it differs. Empty without its text. */
+  aboutFiles: Array<{ info: Ns5FileInfo; source: string }>;
 }
 
 /**
@@ -191,8 +222,21 @@ export async function loadM4Finalize(identity: M4RunIdentity, port: M4FinalizePo
     for (const item of currentFrontend.pages as Array<{ pageId?: unknown }>) if (typeof item?.pageId === 'string') registered.add(item.pageId);
   }
   const kept = notApproved.filter(pageId => registered.has(pageId));
-  const composed = composeM4ModuleEntry({ ...identity, pages, keepPageIds: kept, menu, ...languages, designSystems, externalSystemIds, actorTitles, ...(help !== undefined ? { help } : {}), ...(navigationText !== undefined ? { navigationText } : {}) }, current);
-  return { pages, notApproved, kept, menu, languages, externalSystemIds, actorTitles, ...(help !== undefined ? { help } : {}), ...(navigationText !== undefined ? { navigationText } : {}), designSystems, info, raw, eol, config, modules, index, ...composed };
+  const aboutTitle = port.exists(aboutJourneyInfo(identity)) ? m4AboutTitle(await port.read(aboutJourneyInfo(identity))) : null;
+  let about: { label?: string } | undefined;
+  let aboutFiles: M4FinalizeLoaded['aboutFiles'] = [];
+  if (aboutTitle !== null) {
+    await assertNoAboutPage(identity, snapshot.accepted, menu, current, port);
+    const label = aboutTitle || m4HumanizeId(HELP_ABOUT_PAGE_ID);
+    const order = port.exists(moduleDefsInfo(identity)) ? productLocales(await port.read(moduleDefsInfo(identity))) : [];
+    const messages = m4AboutMessages({ help, navigationText, label, userLanguage: languages.userLanguage, order });
+    about = messages ? { label } : {};
+    if (messages) aboutFiles = ABOUT_DEVICES.map(device => ({ info: pageSourceInfo(identity, HELP_ABOUT_PAGE_ID, device), source: m4AboutPageSource(identity.project, identity.module, device, messages) }));
+  }
+  const composed = composeM4ModuleEntry({ ...identity, pages, keepPageIds: kept, menu, ...languages, designSystems, externalSystemIds, actorTitles, ...(help !== undefined ? { help } : {}), ...(navigationText !== undefined ? { navigationText } : {}), ...(about ? { about } : {}) }, current);
+  // help65 failed or did not run yet: the module is registered without the text, and the report says it.
+  if (about && about.label === undefined) composed.problems.push('M4_ABOUT_TEXT_MISSING');
+  return { aboutFiles, pages, notApproved, kept, menu, languages, externalSystemIds, actorTitles, ...(help !== undefined ? { help } : {}), ...(navigationText !== undefined ? { navigationText } : {}), designSystems, info, raw, eol, config, modules, index, ...composed };
 }
 
 export async function runM4Finalize(identity: M4RunIdentity, port: M4FinalizePort = studioPagePort): Promise<{ receipt: M4FinalizeReceipt; path: string }> {
@@ -204,13 +248,20 @@ export async function runM4Finalize(identity: M4RunIdentity, port: M4FinalizePor
   else modules.push(entry);
 
   const written = changes.length > 0 && pages.length > 0;
+  // The page files go first: l5 never names a page that was not written.
+  for (const file of pages.length > 0 ? loaded.aboutFiles : []) {
+    if (port.exists(file.info) && await port.read(file.info) === file.source) continue;
+    await port.writeText(file.info, file.source);
+    const compiled = await port.compile?.(file.info, file.source);
+    if (compiled?.errors.length) problems.push(`M4_ABOUT_COMPILE: ${displayPath(file.info)}: ${compiled.errors.join(' ')}`);
+  }
   if (written) await port.writeText(info, `${JSON.stringify(config, null, 2)}\n`.replace(/\n/gu, eol));
   const receipt: M4FinalizeReceipt = {
     schemaVersion: M4_FINALIZE_VERSION, ...identity, configPath: displayPath(info),
     pages: pages.map(page => page.pageId), notApproved, kept, navigationAdded, navigationKept, changes: written ? changes : [], written, problems,
   };
   const path = m4OwnedFile(identity, 'finalize70');
-  await port.writeJson(path, { ...receipt, sourcesHash: await sha256Text(JSON.stringify({ pages, menu, languages, externalSystemIds, actorTitles, ...(help !== undefined ? { help } : {}), ...(navigationText !== undefined ? { navigationText } : {}) })) });
+  await port.writeJson(path, { ...receipt, sourcesHash: await sha256Text(JSON.stringify({ pages, menu, languages, externalSystemIds, actorTitles, ...(help !== undefined ? { help } : {}), ...(navigationText !== undefined ? { navigationText } : {}), ...(loaded.aboutFiles.length ? { about: loaded.aboutFiles.map(file => file.source) } : {}) })) });
   return { receipt, path: displayPath(path) };
 }
 

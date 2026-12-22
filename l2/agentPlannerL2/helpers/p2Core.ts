@@ -21,6 +21,7 @@ import {
   type PoolMessage,
   type PoolTraceLine,
 } from '/_102035_/l2/solution/pool.js';
+import { isOnboardingAboutEntry } from '/_102020_/l2/helpers/onboardingJourneys.js';
 import type { Ns5PipelineStatus, Ns5PipelineStepState } from '/_102035_/l2/solution/types.js';
 
 export const P2_FLOW_ID = 'agentPlannerL2' as const;
@@ -593,7 +594,8 @@ function navigationItem(value: unknown): P2ConfigNavigationItem | null {
   return item;
 }
 
-/** Pages of this module in `l5/config.json`, in the order stored there. Missing module → empty. */
+/** Pages of this module in `l5/config.json`, in the order stored there. Missing module → empty.
+ *  The onboarding "About" item is written by finalize70 and is not a screen. */
 export function p2NavigationOfModule(config: unknown, moduleName: string): P2ConfigNavigationItem[] {
   const name = normalizeModuleName(moduleName);
   if (!config || typeof config !== 'object') return [];
@@ -608,6 +610,7 @@ export function p2NavigationOfModule(config: unknown, moduleName: string): P2Con
   const navigation = (entry as { navigation?: unknown }).navigation;
   if (!Array.isArray(navigation)) return [];
   return navigation.flatMap(item => {
+    if (isOnboardingAboutEntry(item)) return [];
     const parsed = navigationItem(item);
     return parsed ? [parsed] : [];
   });
