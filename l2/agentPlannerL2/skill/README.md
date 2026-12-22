@@ -44,9 +44,14 @@ O planejamento vive só no pool: nada é escrito em `l2/<mod>/web/`.
   exige que todo candidato apareça.
 - **`meta.processes`** — em que página cada processo do `workflows` aparece.
 - **`action`** — `new | change | keep | remove`, posto por código comparando com o que já é tela.
-- **Seleção do hub** — a página em que a pessoa escolhe o registro de que o hub trata. O código reconhece uma
-  página que lista, que uma jornada aponta com `locate` naquela entidade e que não age sobre um registro já
-  escolhido. Se falta e é preciso, o código cria `<hub>_selecao`.
+- **Seleção do hub** — a página em que a pessoa escolhe o registro de que o hub trata. A regra é por jornada: a
+  que tem `locate` naquela entidade, de um ator que escolhe e com página dentro do hub, **já começa** quando ela
+  mesma cita uma página que o ator vê, que lista e que não age sobre um registro já escolhido, dentro ou fora do
+  hub. A lista de outra jornada não conta. Se alguma não começa, o código cria `<hub>_selecao` e a põe no
+  `meta.journeys` **só das que não começam**, numa tela só. O texto é o do hub quando todas passam por ela; senão,
+  as `description` do passo `locate` das que ela atende (não vai ao pedido do modelo). Um ator que escolhe sem
+  jornada que localize ali segue a regra antiga: dispensa uma filha que já lista para um `locate`, ou uma página de
+  `locate` fora do hub que ele vê. Uma filha que cria a entidade dispensa a tela. O gate usa a mesma regra.
 - **Onboarding** — jornada do L4 que só explica o módulo ou o primeiro cadastro. É reconhecida pelo id **e** pela
   forma: `aboutModule` com todos os passos `explain`; `gettingStarted…` com todos os passos na mesma `entity`, um ou
   mais `explain` e, no máximo, um `act` com `effect: create`, que é o último. Sai do planejamento (menu e

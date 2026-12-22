@@ -17,6 +17,8 @@ export interface P2JourneyStepView {
   effect?: string;
   /** contracts30: transition cmd; decide branches share this id. */
   transitionRef?: string;
+  /** menu20: text of the selection page the code inserts for a `locate` step. Not sent to the model. */
+  description?: string;
 }
 
 export interface P2JourneyView {
@@ -305,6 +307,7 @@ function parseJourney(value: unknown): P2JourneyView {
         entity: text(step.entity),
         effect: text(step.effect) || undefined,
         transitionRef: memberId(text(step.transitionRef)) || undefined,
+        description: text(step.description) || undefined,
       };
     }).filter(step => step.stepId && step.kind !== 'explain'),
   };

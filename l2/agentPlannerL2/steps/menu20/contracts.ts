@@ -921,11 +921,15 @@ export function menuActionCounts(file: PoolMenuFile): Record<MenuAction, number>
 
 /**
  * A hub whose context is E gets a selection page when it has an "a escolher"
- * actor, at least one child with `actsOnChosen`, and no child that creates E
- * or that already is E's selection (`childIsHubSelection`).
+ * actor, at least one child with `actsOnChosen`, no child that creates E, and
+ * somebody without a list to start from (`hubStarts`). The older dispense by a
+ * child that already is E's selection (`childIsHubSelection`) holds only for an
+ * actor with no journey that locates E in the hub.
  * "Creates E" is a journey step `act`/`create` on E whose journey already
- * points at that child. It is skipped when every "a escolher" actor already
- * reaches a page outside the hub that a journey with `locate` on E points at.
+ * points at that child.
+ * Only the journeys that do not start get the new page. Its text is the hub's,
+ * or, when other journeys of the hub already start, the `locate` descriptions of
+ * the ones it serves.
  * The new page is also listed on the authority of an actor who receives those
  * children one by one.
  */
@@ -943,6 +947,7 @@ function ensureHubSelection(
   }
   const authorities: Record<string, string[]> = {};
   for (const [key, ids] of Object.entries(draft.authorities)) authorities[key] = [...ids];
+  const nodesById = indexMenuNodes(draft.tree);
 
   const walk = (nodes: readonly MenuNode[]): MenuNode[] => nodes.map(node => {
     if (node.kind === 'page') return node;
@@ -957,18 +962,20 @@ function ensureHubSelection(
     });
     const marked = markedPageIds(children);
     const choosers = chooserActors(node, children, draft, grants);
-    if (creates || recognized || !marked.length || !choosers.length) return { ...node, children };
+    if (creates || !marked.length || !choosers.length) return { ...node, children };
     const reachable = actorReachableIds(draft);
-    if (choosers.every(actor => actorHasOutsideLocate(actor, entity, childPages, reachable, journeysOut, journeyById))) {
-      return { ...node, children };
-    }
+    const starts = hubStarts(entity, childPages, choosers, nodesById, reachable, journeysOut, journeyById);
+    if (!starts.waiting.length && (recognized || !starts.idle.length)) return { ...node, children };
+    const ownText = starts.waiting.length && starts.waiting.length < starts.served.length
+      ? locateDescriptions(starts.waiting, entity)
+      : '';
     const id = nextSelectionId(node.id, taken);
     taken.add(id);
     const page: MenuPageNode = {
       id,
       kind: 'page',
       label: node.label,
-      organisms: [{ kind: 'list', text: node.text }],
+      organisms: [{ kind: 'list', text: ownText || node.text }],
     };
     for (const actor of choosers) {
       const key = actorAuthorityKey(actor);
@@ -977,13 +984,7 @@ function ensureHubSelection(
       if (!list.some(pageId => childPages.has(pageId))) continue;
       list.push(id);
     }
-    for (const [journeyId, pages] of Object.entries(journeysOut)) {
-      const journey = journeyById.get(journeyId);
-      if (!journey) continue;
-      const locates = journey.steps.some(step => step.kind === 'locate' && step.entity === entity);
-      if (!locates || !pages.some(pageId => childPages.has(pageId))) continue;
-      if (!pages.includes(id)) journeysOut[journeyId] = [id, ...pages];
-    }
+    for (const { journeyId } of starts.waiting) journeysOut[journeyId] = [id, ...journeysOut[journeyId]];
     return { ...node, children: [page, ...children] };
   });
 
@@ -1001,6 +1002,7 @@ export function hubSelectionIssues(
   const journeyById = new Map(journeys.map(journey => [journey.journeyId, journey]));
   const issues: Array<{ code: string; message: string }> = [];
   const reachable = actorReachableIds(next);
+  const nodesById = indexMenuNodes(next.tree);
   const visit = (nodes: readonly MenuNode[]) => {
     for (const node of nodes) {
       if (node.kind === 'page') continue;
@@ -1020,11 +1022,12 @@ export function hubSelectionIssues(
             }
           }
           const hubPages = pageIdsOf(node.children);
+          const starts = hubStarts(node.context, hubPages, choosers, nodesById, reachable, next.meta.journeys, journeyById);
           for (const actor of choosers) {
             const seen = reachable.get(actor) || new Set<string>();
             if (!marked.some(pageId => seen.has(pageId))) continue;
             if ([...selection].some(pageId => seen.has(pageId))) continue;
-            if (actorHasOutsideLocate(actor, node.context, hubPages, reachable, next.meta.journeys, journeyById)) continue;
+            if (!starts.idle.includes(actor) && !starts.waiting.some(journey => journey.actorRef === actor)) continue;
             issues.push({
               code: 'P2_MENU_HUB_NO_SELECTION',
               message: `P2_MENU_HUB_NO_SELECTION: hub ${node.id} (context ${node.context}) has no selection page reachable by actor ${actor}.`,
@@ -1050,6 +1053,56 @@ function markedPageIds(nodes: readonly MenuNode[]): string[] {
   };
   walk(nodes);
   return ids;
+}
+
+/**
+ * Who has no list to start from on a hub whose context is E. One rule for the
+ * inserted page and for the gate.
+ * `served`: journeys of an "a escolher" actor with `locate` on E and a page
+ * inside the hub. `waiting`: the served ones that cite no page their actor
+ * reaches, inside or outside the hub, that lists before a choice.
+ * `idle`: choosers with no served journey and no `locate` page outside the hub.
+ */
+function hubStarts(
+  entity: string,
+  hubPages: ReadonlySet<string>,
+  choosers: readonly string[],
+  nodesById: ReadonlyMap<string, MenuNode>,
+  reachable: ReadonlyMap<string, ReadonlySet<string>>,
+  journeys: Record<string, string[]>,
+  journeyById: ReadonlyMap<string, P2JourneyView>,
+): { served: P2JourneyView[]; waiting: P2JourneyView[]; idle: string[] } {
+  const served: P2JourneyView[] = [];
+  const waiting: P2JourneyView[] = [];
+  for (const [journeyId, pages] of Object.entries(journeys)) {
+    const journey = journeyById.get(journeyId);
+    if (!journey || !choosers.includes(journey.actorRef)) continue;
+    if (!journey.steps.some(step => step.kind === 'locate' && step.entity === entity)) continue;
+    if (!pages.some(pageId => hubPages.has(pageId))) continue;
+    served.push(journey);
+    const seen = reachable.get(journey.actorRef);
+    const starts = pages.some(pageId => {
+      const node = nodesById.get(pageId);
+      return node?.kind === 'page' && listsBeforeChoice(node) && seen?.has(pageId) === true;
+    });
+    if (!starts) waiting.push(journey);
+  }
+  const idle = choosers.filter(actor => !served.some(journey => journey.actorRef === actor)
+    && !actorHasOutsideLocate(actor, entity, hubPages, reachable, journeys, journeyById));
+  return { served, waiting, idle };
+}
+
+/** A page that lists and does not act on a record the person already chose. */
+function listsBeforeChoice(page: MenuPageNode & { actsOnChosen?: boolean }): boolean {
+  return page.actsOnChosen !== true && page.organisms.some(organism => organism.kind === 'list');
+}
+
+/** What the `locate` steps on E of these journeys say, one sentence each, without repeats. */
+function locateDescriptions(journeys: readonly P2JourneyView[], entity: string): string {
+  const texts = journeys.flatMap(journey => journey.steps
+    .filter(step => step.kind === 'locate' && step.entity === entity)
+    .flatMap(step => step.description ? [step.description] : []));
+  return [...new Set(texts)].join(' ');
 }
 
 /** The actor reaches a page outside the hub that a journey with `locate` on E already lists. */
@@ -1110,8 +1163,7 @@ function childIsHubSelection(
   journeys: Record<string, string[]>,
   journeyById: ReadonlyMap<string, P2JourneyView>,
 ): boolean {
-  if (page.actsOnChosen === true) return false;
-  if (!page.organisms.some(organism => organism.kind === 'list')) return false;
+  if (!listsBeforeChoice(page)) return false;
   for (const [journeyId, pages] of Object.entries(journeys)) {
     if (!pages.includes(page.id)) continue;
     const journey = journeyById.get(journeyId);
