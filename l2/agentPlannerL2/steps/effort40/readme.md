@@ -12,7 +12,7 @@ Deterministic. No LLM.
 
 `l4/<mod>/pool/l2/web/effort.json` (overwritten) and one `pool/l4` message
 `subject: "effort of <mod> (web) ready"`, `artifacts: ["pool/l2/web/effort.json"]`.
-Trace `delivered` on the l2 pipeline. The pool is not deleted. This step closes
+Trace `delivered` on the l2 pipeline. The answered `pool/l2` message is traced and deleted. This step closes
 the pipeline (`status: complete`) when every `flow.json` step is approved.
 
 ## Invariants

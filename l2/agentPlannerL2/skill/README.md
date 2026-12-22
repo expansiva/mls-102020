@@ -4,14 +4,16 @@ Documentação para pessoas e para agentes de outras filas. **Nenhum código lê
 em prompt nem em chave. O que o modelo lê fica em `../skills/menu.md`, `../skills/workspaces.md` e nos
 `prompt.md` dos passos: não confundir. A ordem dos passos é `../docs/flow.json`, lido só pelo teste
 `flowContract.test.ts`.
-Quem muda o agente atualiza este arquivo no mesmo commit.
+Quem muda o agente, ou o código comum que ele usa (`l2/helpers/needs/`, `l2/helpers/defsInput/`), atualiza este
+arquivo no mesmo commit.
 
 ## 1. O que recebe e o que escreve
 
 **Recebe:**
 - o L4 do módulo pronto (`l4/<mod>/`, `pipeline.json` com `status: complete`): jornadas, `access` (atores e
   grants), ontologia, `workflows` (processos), `integration` (sistemas de fora);
-- as mensagens em `l4/<mod>/pool/l2/` (do L4, ou do L1 com o `backend.json`).
+- as mensagens em `l4/<mod>/pool/l2/` (do L4, ou do L1 com o `backend.json`);
+- as telas que o módulo já tem, na navegação do `l5/config.json`.
 
 **Escreve:**
 
@@ -28,17 +30,23 @@ O planejamento vive só no pool: nada é escrito em `l2/<mod>/web/`.
 ## 2. Conceitos (o que é, o que não é, quem escreve, quem lê)
 
 - **Árvore do menu** — `hub` (agrupa, tem `context` = uma entidade do L4), `page` (tem `organisms[]`: lista,
-  formulário, detalhe, resumo, `inbox`, `alerts`…) e `group`. **Não é** o desenho da página: o arranjo é do
+  formulário, detalhe, resumo, `inbox`, `alerts`…) e `group`. São no máximo três níveis, e o terceiro só tem páginas. **Não é** o desenho da página: o arranjo é do
   agentDefsL2. **Quem escreve:** o modelo (menu20). **Quem lê:** DefsL2, MaterializeL2 e DefsL1.
 - **`authorities`** — visibilidade: que ator vê que nó (um hub dá acesso aos filhos). **Não é** permissão de
   dado: essa vem dos grants do L4.
 - **`meta.journeys`** — em que página(s) cada jornada acontece. Toda jornada do L4 tem de aparecer. Uma
   página com jornada grava pelo que a jornada diz.
-- **`meta.records`** — cadastros mantidos numa página sem jornada (`{ Entidade: [páginas] }`). Os
+- **`meta.records`** — cadastros que o formulário de uma página mantém, tenha ela jornada ou não
+  (`{ Entidade: [páginas] }`). Os
   candidatos saem de `writer: 'crud'` com grant (`recordsKept`); o modelo escolhe a página. O gate não
   exige que todo candidato apareça.
 - **`meta.processes`** — em que página cada processo do `workflows` aparece.
 - **`action`** — `new | change | keep | remove`, posto por código comparando com o que já é tela.
+- **Seleção do hub** — a página em que a pessoa escolhe o registro de que o hub trata. O código reconhece uma
+  página que lista, que uma jornada aponta com `locate` naquela entidade e que não age sobre um registro já
+  escolhido. Se falta e é preciso, o código cria `<hub>_selecao`.
+- **Telas atuais** — quando o módulo já tem telas, elas vão ao modelo com a ordem de manter ids, rótulos e textos e
+  mudar só o que o L4 mudou.
 - **Candidatos** — hubs, páginas (entidade × ator), `recordsKept` e o que o ator precisa ver além das
   jornadas, calculados por código e mostrados ao modelo como **sugestão, não resposta**.
 - **Capacidade** — função de acesso aos dados, com id do catálogo da plataforma. O planner **não vê a frase**:
@@ -47,27 +55,33 @@ O planejamento vive só no pool: nada é escrito em `l2/<mod>/web/`.
   ddm.
 - **Necessidade (needs30)** — por página: leituras e gravações, cada uma com a origem e os atores.
   - **Jornada:** `act` com `effect` → gravação; `locate`/`inspect` → leitura; `decide` → transição;
-    `explain` é ignorado (só serve ao texto de ajuda).
-  - **Formulário:** só numa página **sem jornada**, para as entidades em `meta.records` dela, conforme as
-    capacidades. Numa página com jornada, a gravação só vem dos passos `act`.
+    `explain` é ignorado (só serve ao texto de ajuda). Transição com `by` vazio é movida por um processo: nenhum
+    ator a dispara.
+  - **Formulário:** numa página com formulário, com ou sem jornada, para as entidades em `meta.records` dela,
+    conforme as capacidades. Soma-se ao que a jornada grava.
   - **Processo:** leitura das entidades do processo.
-  - Os atores da gravação do formulário são todos os que têm grant de gravação na entidade. Um ator de
-    gravação que não está na página gera `P2_NEEDS_WRITE_ACTOR_OFF_PAGE` só no console, sem falhar.
+  - Os atores da gravação do formulário são os da página com grant na entidade que não seja `aggregateOnly` (o
+    grant não distingue ler de gravar). Um ator de gravação que não está na página gera
+    `P2_NEEDS_WRITE_ACTOR_OFF_PAGE` só no console; se não sobra nenhum, `P2_NEEDS_WRITE_ACTORS_EMPTY` para a rodada.
   - O agentDefsL2 recalcula as necessidades a cada rodada com este mesmo código: corrigir o needs30 não
     exige rodar o planner de novo.
-- **Sem reaproveitamento** — o planner não tem chave de cache: o menu20 chama o modelo sempre.
+- **Reaproveitamento** — só no menu20. A chave cobre os dados que o modelo lê (L4, candidatos, listas de ids e telas
+  atuais). Entrada igual: a resposta aceita é aplicada de novo pelo código de hoje, sem modelo. O `prompt.md`, as
+  `../skills/` e o esquema **não** entram na chave: mudá-los não refaz o menu. Se o código de hoje recusa a resposta
+  gravada, o modelo é chamado.
 
 ## 3. Passos
 
 | passo | o que decide | código ou modelo |
 |---|---|---|
-| entry10 | pega a mensagem do pool, separa menu × esforço, abre o pipeline (apaga o pipeline e o `web/` da raiz ativa na conversa do menu) | código |
-| menu20 | a árvore, `authorities` e `meta` | **modelo** (uma chamada, até 2 reparos), com gate |
+| entry10 | pega a mensagem do pool, separa menu × esforço, abre o pipeline (na conversa do menu, um novo no lugar do anterior) | código |
+| menu20 | a árvore, `authorities` e `meta` | **modelo** (uma chamada, até 2 reparos), com gate; sem chamada se a entrada é a mesma |
 | needs30 | o que cada página lê e grava; manda a mensagem ao L1 | código |
 | effort40 | junta telas e backend no esforço; manda a mensagem ao L4; fecha o pipeline | código |
 | workspaces20 | (fora do fluxo; o código fica no disco) | modelo |
 
-`/candidate` faz o mesmo numa cópia do L4 em mudança (New Release), sem tocar no canônico.
+`/candidate` faz o mesmo numa cópia do L4 em mudança (New Release), sem tocar no canônico. Se o módulo ainda não tem
+telas, ele pode reaproveitar o menu aceito do módulo atual.
 
 ## 4. O que ele não faz, e de quem é
 
@@ -75,4 +89,5 @@ O planejamento vive só no pool: nada é escrito em `l2/<mod>/web/`.
 - **Não lê `l1/`**: o L4 é a única fonte de sentido de negócio.
 - **Não desenha a página nem o BFF** (o agentDefsL2) e **não escreve código** (o agentMaterializeL2).
 - **Não decide permissão de dado** (grants do L4) nem de onde vem o dado (o L1).
-- **Não apaga as mensagens do pool.**
+- **Não guarda mensagem respondida**: depois de escrever a resposta (needs30, effort40), registra e apaga do pool a
+  mensagem que a pediu. `menu.json`, `needs.json` e `effort.json` ficam.
