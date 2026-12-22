@@ -7,6 +7,7 @@ import { formChoicesFor } from '/_102020_/l2/agentDefsL2/helpers/formChoices.js'
 import { l4AddedFieldLines, type L4AddedField } from '/_102020_/l2/agentDefsL2/helpers/l4AddedFields.js';
 import { opensRecordPagesFor, type D2RecordOpenFacts } from '/_102020_/l2/agentDefsL2/helpers/recordOpens.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
+import { originalRequestOf } from '/_102020_/l2/helpers/improveNotes.js';
 import { d2NormalizeWriteKey, d2WriteKey, type D2Write } from '/_102020_/l2/helpers/defsInput/writeKey.js';
 import type { D2InputSnapshot, D2InputArtifacts, D2SelectedPage, D2RunIdentity } from '/_102020_/l2/helpers/defsInput/contracts.js';
 import { buildD2Page11WithExperience, parseD2Page11TemplateReference, gateD2Page11, gateD2Page11Pair, type D2Page11GateSources, type D2Page11Menu, type D2Page11NeedPage } from '/_102020_/l2/agentDefsL2/helpers/page11Gate.js';
@@ -292,6 +293,7 @@ export function normalizeNeedsPaths(needs: unknown, page: D2PagesContext['page']
 
 export function buildD2PagesDecisionPrompt(context: D2PagesContext, repair?: { diagnostic: string; previous: unknown }, approved?: D2ApprovedPage11 | null): { prompt: string; chars: number } {
   const { page, artifacts } = context;
+  const request = originalRequestOf(artifacts.module);
   const payload = {
     page: d2PagesPromptPage(context),
     menu: artifacts.menu,
@@ -313,6 +315,8 @@ export function buildD2PagesDecisionPrompt(context: D2PagesContext, repair?: { d
     approved: approved ? { desktop: { definition: approved.definitions.desktop, needs: approved.needs.desktop }, mobile: { definition: approved.definitions.mobile, needs: approved.needs.mobile } } : null,
     regeneration: approved ? { reason: d2RegenerationReason(context, approved) } : null,
     repair: repair ?? null,
+    // d2_380: only the question carries it; `pageUnitInputHash` does not read this object.
+    ...(request ? { request } : {}),
   };
   const prompt = JSON.stringify(payload);
   if (prompt.length > D2_PAGES_PROMPT_LIMIT_CHARS) throw new Error(`D2_PAGE11_PROMPT_LIMIT: ${prompt.length} > ${D2_PAGES_PROMPT_LIMIT_CHARS}`);

@@ -3,6 +3,7 @@
 import { displayPath, readJson, readSourceText, writeJson, type Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
+import { IMPROVE_NOTES_SCHEMA_PROPERTY, originalRequestOf, withoutImproveNotes } from '/_102020_/l2/helpers/improveNotes.js';
 import type { D2CatalogGap, D2RunIdentity } from '/_102020_/l2/helpers/defsInput/contracts.js';
 import { readD2Input, readD2InputBundle, assertD2InputSourcesStable } from '/_102020_/l2/helpers/defsInput/io.js';
 import { d2WriteByKey, d2WriteKey } from '/_102020_/l2/helpers/defsInput/writeKey.js';
@@ -54,6 +55,8 @@ export interface D2BffContext {
   fieldOrigins?: D2BffFieldOrigin[];
   /** Module journeys and needs pages. Absent, a create keeps the fk the answer wrote (d2_317). */
   registration?: D2BffNormalizeFacts['registration'];
+  /** d2_380: the user's original request. Outside `unitInput`. Absent when the module has none. */
+  request?: string;
 }
 
 export interface D2BffReceipt {
@@ -164,7 +167,7 @@ function submitAsksOf(context: D2BffContext): Array<{ intentId: string; organism
 
 export function buildD2BffPrompt(context: D2BffContext, repair?: { diagnostic: string; previous: unknown }): { systemPrompt: string; humanPrompt: string; chars: number } {
   const systemPrompt = `${D2_BFF_SYSTEM_PREFIX}\n\n${context.prompt}`;
-  const humanPrompt = JSON.stringify({ ...unitInput(context), submitAsks: submitAsksOf(context), approved: context.approved, repair: repair ?? null });
+  const humanPrompt = JSON.stringify({ ...unitInput(context), submitAsks: submitAsksOf(context), ...(context.request ? { request: context.request } : {}), approved: context.approved, repair: repair ?? null });
   const chars = systemPrompt.length + humanPrompt.length;
   if (chars > D2_BFF_PROMPT_LIMIT_CHARS) throw new Error(`D2_BFF_PROMPT_LIMIT: ${chars}`);
   return { systemPrompt, humanPrompt, chars };
@@ -249,6 +252,7 @@ export function bffSchemaFor(context: D2BffContext): Record<string, unknown> {
       })),
     }) }),
     bindings: say('How organisms, commands, selections, journeys and updates use the endpoints.', bindings),
+    notes: IMPROVE_NOTES_SCHEMA_PROPERTY,
   });
 }
 
@@ -276,7 +280,7 @@ export function d2BffApproved(context: D2BffContext, raw: unknown): D2BffDesign 
       forms.push({ organism, edits: row.edits, writes: row.submits.map(submit => submit.write) });
     }
   }
-  const design = normalizeD2BffDesign(buildD2BffDesign(raw, format), context.entities, d2ContractsTypeName(context.pageId), {
+  const design = normalizeD2BffDesign(buildD2BffDesign(withoutImproveNotes(raw), format), context.entities, d2ContractsTypeName(context.pageId), {
     writes: context.need.writes, external: context.external, ...(context.registration ? { registration: context.registration } : {}),
     forms, actors: context.need.actors, grants: context.grants,
   });
@@ -443,7 +447,9 @@ export function d2BffContextFrom(input: {
     const value = input.journeys[journeyId] as { business?: unknown } | undefined;
     return value ? [{ journeyId, business: value.business ?? value }] : [];
   });
+  const request = originalRequestOf(input.module);
   return {
+    ...(request ? { request } : {}),
     pageId: input.pageId,
     userLanguage: input.menu.userLanguage || (input.module as { userLanguage?: string } | null)?.userLanguage || 'en',
     page11: { desktop: parseD2Page11Definition(input.page11Text.desktop).definition, mobile: parseD2Page11Definition(input.page11Text.mobile).definition },

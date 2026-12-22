@@ -3,6 +3,7 @@
 import type { IAgentAsync, IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
 import { readJson, writeJson, type Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
+import { withoutImproveNotes } from '/_102020_/l2/helpers/improveNotes.js';
 import { d2LlmModelOf, d2LlmResponseInfo, recordD2LlmResponse, recordD2LlmVerdict, type D2LlmResponseRecord } from '/_102020_/l2/helpers/llmResponses.js';
 import { readD2Input } from '/_102020_/l2/helpers/defsInput/io.js';
 import { D2_BFF_PAGE_AGENT_NAME, markD2StepApproved, moduleTokenOk, readD2Pipeline } from '/_102020_/l2/agentDefsL2/helpers/d2Core.js';
@@ -212,7 +213,8 @@ export async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.Execu
     // The raw answer is kept before anything reads it (d2_69).
     const info = d2LlmResponseInfo(args.project, `${args.module}/pipeline/agentDefsL2/bff55/responses`, args.pageId, String(args.attempt));
     recorded = { info, record: await recordD2LlmResponse(info, { attempt: String(args.attempt), model: d2LlmModelOf(step), promptChars: built.chars, receivedAt: new Date().toISOString(), inputHash: data.inputHash, promptHash: await sha256Text(data.prompt), raw: step.interaction?.payload?.[0] ?? null }) };
-    response = d2ToolPayload(step.interaction?.payload?.[0], 'submitD2Bff', 'D2_BFF');
+    // d2_380: the notes stay in the record written above; the design and the repair question never see them.
+    response = withoutImproveNotes(d2ToolPayload(step.interaction?.payload?.[0], 'submitD2Bff', 'D2_BFF'));
     await approveD2BffUnit(data, response, built.chars, args.diagnostic ? built.chars : 0);
     await recordD2LlmVerdict(recorded.info, recorded.record, 'accepted');
   } catch (error) {

@@ -117,6 +117,9 @@ O contrato é o ponto de troca com o L1: muda só com decisão do Wagner.
 partir do BFF aprovado, sem modelo. `contracts30` e `finalize60` não são passos do fluxo: o primeiro só é usado por
 testes, e do segundo o finalize80 usa o código de compilação.
 
+As perguntas do pages50 e do bff55 levam o pedido original (`request`, o `sourcePrompt` do módulo) e pedem `notes`
+(o que o L4 não diz ou contradiz). As anotações ficam só na resposta gravada: nenhum artefato nem chave as vê.
+
 ## 4. O que ele não faz, e de quem é
 
 - **Não muda o L4** (o What, pelo NS5 e pelo New Release). L4 que não permite implementar é pedido ao dono.
