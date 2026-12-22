@@ -835,7 +835,7 @@ void test('menu20 prompt: home organisms only from beyond-journeys sources', () 
   assert.match(prompt, /`alerts` only from alert stages/);
   assert.match(prompt, /`inbox` only from human stages waiting for that actor/);
   assert.match(prompt, /If the block has nothing for a kind, do not emit that organism/);
-  assert.match(prompt, /Never write text stating that something is absent/);
+  assert.equal(prompt.includes('Never write text stating that something is absent'), false);
   assert.match(prompt, /that actor has no home: their entry is their first work page/);
   assert.match(prompt, /condition on data \/ derived \/ `ddm` → `summary` \/ `highlights`/);
   assert.match(prompt, /recurring scheduled duty → `alerts`/);

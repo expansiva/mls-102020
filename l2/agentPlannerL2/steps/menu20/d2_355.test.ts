@@ -543,3 +543,55 @@ void test('the reuse key is the same with and without the accepted answer', asyn
     setModuleRoot(MODULE, null);
   }
 });
+
+// d2_380: the answer may carry `notes` for the Improve notebook; no artifact sees them.
+
+const NOTE = {
+  subject: 'note subject', l4Names: [], l4Says: 'nothing', decided: 'kept one page', ifWrong: 'the person searches twice',
+  l4ShouldSay: 'note l4 should say', importance: 'could',
+};
+
+const draftKey = keyOf({ project: PROJECT, level: 4, folder: `${MODULE}/pool/l2`, shortName: 'menu20-draft', extension: '.json' });
+
+async function accept(host: Host, answer: unknown): Promise<void> {
+  const step = menuStep();
+  const intents = await afterP2MenuPromptStep(agentMeta(), contextWith(step, { type: 'flexible', result: answer }), step, step, 1);
+  assert.ok(intents.some(intent => intent.type === 'add-step' && (intent as mls.msg.AgentIntentAddStep).step.planning?.planId === 'menu20-done'));
+}
+
+void test('d2_380: the same answer with and without notes writes the same menu.json and draft', async () => {
+  const without = installHost();
+  seedTree(without);
+  await accept(without, answerFromFixture());
+
+  const withNotes = installHost();
+  seedTree(withNotes);
+  await accept(withNotes, { ...answerFromFixture() as object, notes: [NOTE] });
+
+  assert.equal(menuText(withNotes), menuText(without));
+  assert.equal(withNotes.files[draftKey].content, without.files[draftKey].content);
+  assert.equal(JSON.parse(withNotes.files[responseKey(MODULE)].content).raw.result.notes.length, 1);
+});
+
+void test('d2_380: a recorded answer with notes is reused, and the accepted block leaves them out', async () => {
+  const host = installHost();
+  seedTree(host);
+  await accept(host, { ...answerFromFixture() as object, notes: [NOTE] });
+  const canonicalMenu = menuText(host);
+  copyModuleTree(host, MODULE, CANDIDATE);
+  seedConfig(host, []);
+  setModuleRoot(MODULE, CANDIDATE);
+  try {
+    const step = menuStep();
+    assert.equal(asksModel(await beforeP2MenuPromptStep(agentMeta(), contextWith(step), step, step, 1)), false);
+    assert.deepEqual(pageIdsOf(menuText(host)), pageIdsOf(canonicalMenu));
+    delete host.files[responseKey(CANDIDATE)];
+    delete host.files[keyOf({ project: PROJECT, level: 4, folder: `${CANDIDATE}/pool/l2/responses/menu20`, shortName: 'input', extension: '.json' })];
+    otherInput(host);
+    const human = await requestOf(host);
+    assert.ok(human.includes(acceptedBlock(host)));
+    assert.equal(human.includes(NOTE.l4ShouldSay), false);
+  } finally {
+    setModuleRoot(MODULE, null);
+  }
+});

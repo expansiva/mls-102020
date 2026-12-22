@@ -2,6 +2,7 @@
 
 import type { IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
+import { withoutImproveNotes } from '/_102020_/l2/helpers/improveNotes.js';
 import { d2LlmModelOf, d2LlmResponseInfo, recordD2LlmResponse, recordD2LlmVerdict, type D2LlmResponseRecord } from '/_102020_/l2/helpers/llmResponses.js';
 import {
   accessFile,
@@ -379,7 +380,7 @@ export async function afterP2MenuPromptStep(
       status: 'running',
       updatedAt: new Date().toISOString(),
     });
-    const draftPath = await writeJson(p2DraftFile(moduleName, 'menu20'), payload);
+    const draftPath = await writeJson(p2DraftFile(moduleName, 'menu20'), withoutImproveNotes(payload));
     const applied = await applyMenuAnswer({
       moduleName,
       menuSources,

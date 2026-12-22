@@ -84,6 +84,8 @@ O planejamento vive só no pool: nada é escrito em `l2/<mod>/web/`.
   atuais). Entrada igual: a resposta aceita é aplicada de novo pelo código de hoje, sem modelo. O `prompt.md`, as
   `../skills/` e o esquema **não** entram na chave: mudá-los não refaz o menu. Se o código de hoje recusa a resposta
   gravada, o modelo é chamado.
+- **Anotações** — a resposta do menu20 pode trazer `notes`, para o caderno do Improve (`../helpers/improveNotes.ts`,
+  em `l2/helpers`). Fica só na resposta gravada: não vai ao `menu.json`, ao rascunho nem à chave.
 
 ## 3. Passos
 

@@ -25,6 +25,7 @@ import type {
   PoolNeedsPage,
 } from '/_102035_/l2/solution/poolPlan.js';
 import { isLucideIcon } from '/_102035_/l2/solution/lucideIcons.js';
+import { IMPROVE_NOTES_SCHEMA_PROPERTY, withoutImproveNotes } from '/_102020_/l2/helpers/improveNotes.js';
 import {
   readNs5WorkflowTasks,
   type Ns5AutomaticWorkflowTask,
@@ -382,7 +383,8 @@ export function collectBeyondJourneys(
 }
 
 export function normalizeMenuV2(value: unknown): MenuV2 {
-  const root = asRecord(value, '$');
+  // d2_380: `notes` is for the Improve notebook. It stays in the recorded answer only.
+  const root = asRecord(withoutImproveNotes(value), '$');
   exactKeys(root, ['tree', 'authorities', 'meta'], '$');
   const meta = asRecord(root.meta, '$.meta');
   // Model answers must name a place for every journey. A menu.json written before the field never comes through here.
@@ -1335,7 +1337,7 @@ export function p2MenuEnumValues(
 
 /** Ids the code knows (entities, actors, journeys, processes, kept records) become enums of the menu schema (d2_67). */
 export function withP2MenuEnums(schema: Record<string, unknown>, sources: P2L4Sources, grants: readonly P2GrantView[], processes: readonly Ns5WorkflowTasksProcess[]): Record<string, unknown> {
-  const copy = structuredClone(schema) as { $defs: Record<string, { properties: Record<string, Record<string, unknown>> }> };
+  const copy = structuredClone(schema) as { properties: Record<string, unknown>; $defs: Record<string, { properties: Record<string, Record<string, unknown>> }> };
   const values = p2MenuEnumValues(sources, grants, processes);
   const limit = (def: string, field: string, values: readonly string[]) => {
     const target = copy.$defs[def]?.properties?.[field];
@@ -1358,6 +1360,7 @@ export function withP2MenuEnums(schema: Record<string, unknown>, sources: P2L4So
   const page = copy.$defs.pageNode;
   if (!page?.properties) throw new Error('menu.schema.json has no $defs.pageNode.properties.');
   page.properties.actsOnChosen = { type: 'boolean', description: 'True when this page acts on one record of its hub that the person already chose.' };
+  copy.properties.notes = IMPROVE_NOTES_SCHEMA_PROPERTY;
   return copy;
 }
 

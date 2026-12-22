@@ -63,7 +63,7 @@ Each page is an array of organisms. `kind` is exactly one of: `list`, `detail`, 
 
 `actions` may only name what that actor's grants allow.
 
-Home organisms come from **what this actor must see, beyond journeys**. `summary` / `highlights` only from derived fields and `ddm` entities in that block; `alerts` only from alert stages; `inbox` only from human stages waiting for that actor. If the block has nothing for a kind, do not emit that organism. Never write text stating that something is absent. If nothing in the block applies to an actor, that actor has no home: their entry is their first work page.
+Home organisms come from **what this actor must see, beyond journeys**. `summary` / `highlights` only from derived fields and `ddm` entities in that block; `alerts` only from alert stages; `inbox` only from human stages waiting for that actor. If the block has nothing for a kind, do not emit that organism. If nothing in the block applies to an actor, that actor has no home: their entry is their first work page.
 
 The four classes (data, not a rule to invent screens):
 - condition on data / derived / `ddm` → `summary` / `highlights`
