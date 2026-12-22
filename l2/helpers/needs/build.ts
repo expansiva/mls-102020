@@ -154,6 +154,9 @@ export function collectP2NeedsPages(input: P2BuildNeedsInput): PoolNeedsPage[] {
   const callSets = d2CallSetsByStep(input.connections ?? []);
   const selectionContext = new Map(hubSelectionPages(menu).map(row => [row.pageId, row.context]));
   const hubContextOfPage = pageHubContext(menu);
+  // d2_375: a crud record a journey only creates, missing from meta.records and from every update,
+  // keeps its alter on the first form page of that journey. The journey create stays on its own origin.
+  const crudAlterPage = crudAlterFromCreateJourney(pages, homeIds, journeysOfPage, journeyById, entityById, recordsOfPage);
   const withSelectionRead = (pageId: string, reads: readonly PoolNeedsRead[], actors: readonly string[]): PoolNeedsRead[] => {
     const entityId = selectionContext.get(pageId);
     if (!entityId) return [...reads];
@@ -242,7 +245,11 @@ export function collectP2NeedsPages(input: P2BuildNeedsInput): PoolNeedsPage[] {
         addRead(entityId, 'organism:form');
         const formActors = formWriteActors(entityId, actors, grants);
         if (capabilities.includes('create') || capabilities.some(item => item.startsWith('register.'))) addWrite(entityId, 'create', '', 'organism:form', formActors);
-        if (capabilities.includes('update') || capabilities.includes('edit.platformFields')) addWrite(entityId, 'update', '', 'organism:form', formActors);
+        if (formCanUpdate(capabilities)) addWrite(entityId, 'update', '', 'organism:form', formActors);
+      }
+      for (const [entityId, pageId] of crudAlterPage) {
+        if (pageId !== page.id) continue;
+        addWrite(entityId, 'update', '', 'organism:form', formWriteActors(entityId, actors, grants));
       }
     }
 
@@ -517,6 +524,59 @@ function transitionBy(entityId: string, transitionRef: string, sources: P2L4Sour
   const transition = sources.entities.find(item => item.entityId === entityId)?.transitions
     .find(item => item.transitionId === transitionRef);
   return transition?.by ?? [];
+}
+
+/** True when the form path would write `update` for this entity (the same capability check as the records loop). */
+function formCanUpdate(capabilities: readonly string[]): boolean {
+  return capabilities.includes('update') || capabilities.includes('edit.platformFields');
+}
+
+/**
+ * Page that receives the d2_375 alter, one entity at a time.
+ * The record is `writer: 'crud'`, can be updated, is not listed in `meta.records`, and no page
+ * already writes its update. The page is the first form page, in menu-tree order, whose journey
+ * has an `act` with `effect: create` on that record. Home pages are skipped: they keep no writes.
+ */
+function crudAlterFromCreateJourney(
+  pages: readonly MenuStampedPageNode[],
+  homeIds: ReadonlySet<string>,
+  journeysOfPage: Map<string, string[]>,
+  journeyById: Map<string, P2JourneyView>,
+  entityById: Map<string, P2OntologyEntityView>,
+  recordsOfPage: Map<string, string[]>,
+): Map<string, string> {
+  const out = new Map<string, string>();
+  const listed = new Set<string>();
+  for (const entityIds of recordsOfPage.values()) {
+    for (const entityId of entityIds) listed.add(entityId);
+  }
+  const updated = new Set<string>();
+  for (const page of pages) {
+    if (homeIds.has(page.id)) continue;
+    for (const journeyId of journeysOfPage.get(page.id) || []) {
+      const journey = journeyById.get(journeyId);
+      if (!journey) continue;
+      for (const step of journey.steps) {
+        if (step.kind === 'act' && step.entity && step.effect === 'update') updated.add(step.entity);
+      }
+    }
+  }
+  for (const page of pages) {
+    if (homeIds.has(page.id) || !hasOrganism(page, 'form')) continue;
+    for (const journeyId of journeysOfPage.get(page.id) || []) {
+      const journey = journeyById.get(journeyId);
+      if (!journey) continue;
+      for (const step of journey.steps) {
+        if (step.kind !== 'act' || step.effect !== 'create' || !step.entity) continue;
+        const entityId = step.entity;
+        if (out.has(entityId) || listed.has(entityId) || updated.has(entityId)) continue;
+        const entity = entityById.get(entityId);
+        if (!entity || entity.writer !== 'crud' || !formCanUpdate(entity.capabilities)) continue;
+        out.set(entityId, page.id);
+      }
+    }
+  }
+  return out;
 }
 
 /**

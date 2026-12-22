@@ -65,6 +65,7 @@ O contrato é o ponto de troca com o L1: muda só com decisão do Wagner.
     comando, e nenhum comando pode ficar fora dela (gates do page11 e do bff55).
   - Uma página grava pelos passos da jornada **e** pelo formulário: com formulário, mantém os registros que o menu
     lhe deu em `meta.records` (tenha ou não jornada), conforme as capacidades.
+  - Um cadastro (`writer: crud`) com capacidade de alterar, fora de `meta.records`, que nenhuma página alteraria e que uma jornada cria, ganha o `update` na primeira página com formulário dessa jornada, com origem `organism:form`.
   - Transição com `by` vazio é movida por um processo: nenhuma página a dispara.
 - **page11** — o rascunho da página por dispositivo: intenção, seções, organismos e moléculas. **Não** traz
   campo, rota nem regra; isso fica no page11Needs (interno) e no BFF. O modelo recebe a lista das relações que o

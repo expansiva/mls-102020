@@ -58,7 +58,7 @@ O planejamento vive só no pool: nada é escrito em `l2/<mod>/web/`.
     `explain` é ignorado (só serve ao texto de ajuda). Transição com `by` vazio é movida por um processo: nenhum
     ator a dispara.
   - **Formulário:** numa página com formulário, com ou sem jornada, para as entidades em `meta.records` dela,
-    conforme as capacidades. Soma-se ao que a jornada grava.
+    conforme as capacidades. Soma-se ao que a jornada grava. Um cadastro (`writer: crud`) com capacidade de alterar, fora de `meta.records`, que nenhuma página alteraria e que uma jornada cria, ganha o `update` na primeira página com formulário dessa jornada, com origem `organism:form`.
   - **Processo:** leitura das entidades do processo.
   - Os atores da gravação do formulário são os da página com grant na entidade que não seja `aggregateOnly` (o
     grant não distingue ler de gravar). Um ator de gravação que não está na página gera
