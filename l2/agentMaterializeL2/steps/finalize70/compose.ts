@@ -38,9 +38,9 @@ import { entryParamNeedsValueToEnter } from '/_102020_/l2/agentMaterializeL2/hel
 //   when items[id].label[userLanguage] is still the item's label; the same check copies `descriptions` and
 //   frontend.pages[].titles. A source text that moved drops that key. No file: the keys stay as they are.
 //   An id in the file that is not in the module is ignored. label and description of an existing item stay.
-// - About: with `aboutModule` in the L4, the `about` item is the last of the menu and its page the last of
-//   frontend.pages: `actors: []`, no landing, no help, no defs, marked `onboarding`. Label and title are the L4 title.
-//   Without it, a marked item and page leave.
+// - About: with `aboutModule` in the L4, the `about` item is the first of the menu and its page the last of
+//   frontend.pages (`/<module>` opens the first page, so it does not open About): `actors: []`, no landing, no help,
+//   no defs, marked `onboarding`. Label and title are the L4 title. Without it, a marked item and page leave.
 
 import { m4PageTag } from '/_102020_/l2/agentMaterializeL2/steps/pages50/gate.js';
 import { HELP_ABOUT_PAGE_ID } from '/_102020_/l2/agentMaterializeL2/steps/help65/plan.js';
@@ -420,7 +420,7 @@ export function composeM4ModuleEntry(sources: M4FinalizeSources, current?: Recor
     // A page that left the menu leaves the block. A record page stays (it still has a route). A page that exists
     // only in the config is not an approved page, so it stays. An actor whose landing left lands as a new actor.
     const onMenu = new Set<string>([...menuPages.keys(), ...recordPageIds]);
-    // The About item and page leave here and come back below, last.
+    // The About item and page leave here and come back below: the item first, the page last.
     const dropped = new Set<string>(wroteAbout ? [HELP_ABOUT_PAGE_ID] : []);
     const note = (id: unknown) => {
       if (typeof id !== 'string' || !id || id === M4_EXTERNAL_SYSTEMS_NAV_ID || onMenu.has(id) || !approved.has(id)) return;
@@ -490,7 +490,7 @@ export function composeM4ModuleEntry(sources: M4FinalizeSources, current?: Recor
       page = { ...page, ...written, onboarding: ONBOARDING_ABOUT_MARK };
     }
     if (item) {
-      navigation = [...navigation, item];
+      navigation = [item, ...navigation];
       if (!previousItem) navigationAdded = [...navigationAdded, item.id];
     }
     if (page) pages = [...pages, page];

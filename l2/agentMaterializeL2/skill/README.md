@@ -71,9 +71,10 @@ este arquivo no mesmo commit.
 - **Página "Sobre"** — com `aboutModule` no L4, o finalize70 escreve `about.ts` (desktop e mobile) a partir da
   entrada `about` do `help.json`: o título e, por passo, subtítulo e texto, nas línguas que ela tem completas. Não há
   shared, defs, rota própria nem marcadores `collab_i18n`: o agente de idiomas não a traduz; quando ele muda o
-  `help.json`, roda o finalize70, que a refaz. No `l5` ela é o último item do menu, com o `business.title` de
-  `aboutModule`, `actors: []` (todos veem), sem `help`, sem ser entrada de ninguém e marcada `onboarding: "about"`
-  (o planner a ignora). Sem `aboutModule`, o item e a página saem do `l5`. Com `aboutModule` e sem o texto, o que já
+  `help.json`, roda o finalize70, que a refaz. No `l5` ela é o primeiro item do menu e a última de
+  `frontend.pages` (`/<módulo>` abre a primeira de `frontend.pages`: o "Sobre" não abre sozinho, o usuário clica
+  nele), com o `business.title` de `aboutModule`, `actors: []` (todos veem), sem `help`, sem ser entrada de
+  ninguém e marcada `onboarding: "about"` (o planner a ignora). Sem `aboutModule`, o item e a página saem do `l5`. Com `aboutModule` e sem o texto, o que já
   estava fica e o relatório diz `M4_ABOUT_TEXT_MISSING`. Se o módulo já tem uma página `about`, o passo para
   (`M4_ABOUT_PAGE_CONFLICT`), sem sobrescrever.
 - **Tradução da navegação (nav67)** — rótulos e títulos nas línguas que faltam; o texto da língua do usuário é

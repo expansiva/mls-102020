@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
+import { buildRoutesFromModuleConfig } from '/_102034_/l1/server/layer_1_external/frontend/appRegistry.js';
 import { m4OwnedFile } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { m4DefsInfo } from '/_102020_/l2/agentMaterializeL2/steps/input20/io.js';
 import { pageSourceInfo } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
@@ -80,14 +81,14 @@ const entryOf = (port: Memory) => JSON.parse(port.files.get(CONFIG)!).projects['
 const ids = (rows: Array<{ id?: string; pageId?: string }>) => rows.map(row => row.id ?? row.pageId);
 const messagesOf = (source: string) => JSON.parse(source.slice(source.indexOf('= {') + 2, source.indexOf('\n};\n') + 2)) as Record<string, { title: string; steps: Array<{ title: string; text: string }> }>;
 
-test('writes both pages and the last menu item, for everybody, without help or landing; a second run writes nothing', async () => {
+test('writes both pages and the first menu item, for everybody, without help or landing; a second run writes nothing', async () => {
   const port = onboarded();
   const { receipt } = await runM4Finalize(identity, port);
   assert.deepEqual(port.writes, [DESKTOP, MOBILE, CONFIG]);
   assert.deepEqual(receipt.problems, []);
   assert.equal(receipt.navigationAdded.at(-1), 'about');
   const entry = entryOf(port);
-  assert.deepEqual(entry.navigation.at(-1), { id: 'about', label: 'Sobre', href: '/reembolsoDespesas/about', description: '', actors: [], onboarding: 'about' });
+  assert.deepEqual(entry.navigation[0], { id: 'about', label: 'Sobre', href: '/reembolsoDespesas/about', description: '', actors: [], onboarding: 'about' });
   assert.deepEqual(entry.frontend.pages.at(-1), {
     pageId: 'about', route: '/reembolsoDespesas/about', source: 'l2/reembolsoDespesas/web/desktop/page11/about.ts',
     componentTag: 'reembolso-despesas--web--desktop--page11--about-102047', title: 'Sobre', actors: [], onboarding: 'about',
@@ -101,6 +102,25 @@ test('writes both pages and the last menu item, for everybody, without help or l
   const second = await runM4Finalize(identity, port);
   assert.equal(second.receipt.written, false);
   assert.deepEqual(port.writes, []);
+});
+
+test('About is first only on the menu: the pages, the landings and the screen /<module> opens stay', async () => {
+  const plain = memory();
+  await runM4Finalize(identity, plain);
+  const port = onboarded();
+  await runM4Finalize(identity, port);
+  const without = entryOf(plain);
+  const entry = entryOf(port);
+  assert.equal(entry.navigation[0].id, 'about');
+  assert.deepEqual(entry.navigation.slice(1), without.navigation);
+  assert.equal(entry.frontend.pages.at(-1).pageId, 'about');
+  assert.deepEqual(entry.frontend.pages[0], without.frontend.pages[0]);
+  assert.deepEqual(entry.landings, without.landings);
+  // The server's own routes: the shortcut of the module is the first of frontend.pages, whatever the menu says.
+  const home = (moduleConfig: Parameters<typeof buildRoutesFromModuleConfig>[1]) =>
+    buildRoutesFromModuleConfig('102047', moduleConfig).filter(route => route.aliases?.includes(`/${identity.module}`)).map(route => route.path);
+  assert.equal(home(without).length, 1);
+  assert.deepEqual(home(entry), home(without));
 });
 
 test('without aboutModule, or with a business journey of that id, the config is the same as without the file', async () => {
@@ -145,16 +165,34 @@ test('help.json without the about entry: nothing is written on the first run, wh
   assert.deepEqual(port.writes, []);
 });
 
-test('a new page enters before About, which stays last', async () => {
+test('a new page enters after About on the menu and before it in the pages', async () => {
   const port = onboarded();
   port.files.set(key(m4OwnedFile(identity, 'input')), JSON.stringify({ accepted: PAGES.filter(id => id !== 'inicio'), pages: [] }));
   await runM4Finalize(identity, port);
   port.files.set(key(m4OwnedFile(identity, 'input')), JSON.stringify({ accepted: PAGES, pages: [] }));
   await runM4Finalize(identity, port);
   const entry = entryOf(port);
-  assert.equal(ids(entry.navigation).at(-1), 'about');
-  assert.equal(ids(entry.frontend.pages).at(-1), 'about');
-  assert.equal(ids(entry.navigation).includes('inicio'), true);
+  assert.equal(ids(entry.navigation)[0], 'about');
+  assert.equal(ids(entry.navigation).at(-1), 'inicio');
+  assert.deepEqual(ids(entry.frontend.pages).slice(-2), ['inicio', 'about']);
+});
+
+test('a module with About last on the menu gets it first; the next run writes nothing', async () => {
+  const port = onboarded();
+  await runM4Finalize(identity, port);
+  const written = port.files.get(CONFIG)!;
+  const config = JSON.parse(written);
+  const old = config.projects['102047'].modules[0];
+  old.navigation = [...old.navigation.slice(1), old.navigation[0]];
+  port.files.set(key(configInfo(102047)), `${JSON.stringify(config, null, 2)}\n`);
+  port.writes.length = 0;
+  const { receipt } = await runM4Finalize(identity, port);
+  assert.deepEqual(receipt.changes, ['navigation']);
+  assert.deepEqual(port.writes, [CONFIG]);
+  assert.equal(port.files.get(CONFIG), written);
+  port.writes.length = 0;
+  assert.equal((await runM4Finalize(identity, port)).receipt.written, false);
+  assert.deepEqual(port.writes, []);
 });
 
 test('a module that already has a page "about" stops the step and keeps every file', async () => {
@@ -207,7 +245,7 @@ test('adding and removing a language rewrites the page from help.json', async ()
   const added = messagesOf(port.files.get(DESKTOP)!);
   assert.deepEqual(Object.keys(added), ['pt-br', 'en-us']);
   assert.deepEqual(added['en-us'], { title: 'About', steps: [{ title: 'What for', text: 'What the module is for.' }] });
-  assert.deepEqual(entryOf(port).navigation.at(-1).labels, { 'pt-BR': 'Sobre', 'en-US': 'About' });
+  assert.deepEqual(entryOf(port).navigation[0].labels, { 'pt-BR': 'Sobre', 'en-US': 'About' });
   assert.equal(entryOf(port).frontend.pages.at(-1).help, undefined);
 
   await removeMenuHelpThenFinalize(identity, ['en-US'], port);
