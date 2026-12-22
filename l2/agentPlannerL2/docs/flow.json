@@ -54,7 +54,7 @@
       "doneAnchor": "menu20-done",
       "modelAlias": "reasoning",
       "artifact": "l4/{module}/pool/l2/web/menu.json",
-      "goal": "One LLM call. Menu v2.2 tree (hub/page/group, organisms) from all journeys, access grants, ontology, workflows and the deterministic candidates (as data, not the answer), including records an actor maintains. Gate plus bounded repair. L2 stamps action against what is already a screen in l2 (today nothing is, so every node is new). Overwrite pool/l2/web/menu.json."
+      "goal": "One LLM call. Menu v2.2 tree (hub/page/group, organisms) from all journeys, access grants, ontology, workflows and the deterministic candidates (as data, not the answer), including records an actor maintains. Gate plus bounded repair. L2 stamps action against what is already a screen in l2 (today nothing is, so every node is new). Overwrite pool/l2/web/menu.json. In /candidate with no screens (empty l5 navigation) the request also carries the accepted menu20 answer of the module in force (responses/menu20, never menu.json; read only, outside the reuse key)."
     },
     {
       "id": "needs30",
@@ -70,7 +70,7 @@
       "dependsOn": ["entry10-done"],
       "doneAnchor": "effort40-done",
       "artifact": "l4/{module}/pool/l2/web/effort.json",
-      "goal": "No LLM. Join menu action (screens) with backend.json statuses into pool/l2/web/effort.json, one l2→l4 message, delivered trace. Structural gate. Closes the pipeline when every flow.json step is approved. Reached from the effort partition of entry10; not enqueued by name."
+      "goal": "No LLM. Join menu action (screens) with backend.json statuses into pool/l2/web/effort.json, one l2→l4 message, delivered trace. In /candidate with no screens the current pages are those of the menu.json of the module in force. Structural gate. Closes the pipeline when every flow.json step is approved. Reached from the effort partition of entry10; not enqueued by name."
     }
   ]
 }

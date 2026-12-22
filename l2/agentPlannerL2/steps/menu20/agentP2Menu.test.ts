@@ -897,10 +897,13 @@ void test('candidate prompt includes the config navigation as current screens, n
   assert.equal(human.includes('authorities'), false);
   assert.equal(human.includes('previousMenu'), false);
   assert.equal(human.includes('diffMenuTrees'), false);
-  const menuSource = readFileSync(path.join(HERE, 'agentP2Menu.ts'), 'utf8');
-  const effortSource = readFileSync(path.join(HERE, '../effort40/agentP2Effort.ts'), 'utf8');
-  assert.equal(menuSource.includes('p2CanonicalMenuFile'), false);
-  assert.equal(effortSource.includes('p2CanonicalMenuFile'), false);
+  // With screens, they are the only reference: an accepted menu changes nothing in the request.
+  const withAccepted = buildP2MenuHumanPrompt({
+    menuSources: { sources: loaded.sources, grants: loaded.grants, processes: loaded.processes, externalSystems: [] },
+    currentNavigation,
+    acceptedMenu: loadDraft() as Record<string, unknown>,
+  });
+  assert.equal(withAccepted, human);
 });
 
 void test('buildP2MenuFile fills the envelope from code, not the model', () => {

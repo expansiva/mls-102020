@@ -22,6 +22,7 @@ import {
   markP2Complete,
   markP2Step,
   p2BackendFile,
+  p2CanonicalMenuFile,
   readP2ModuleNavigation,
   p2DraftFile,
   p2EffortFile,
@@ -31,6 +32,7 @@ import {
   p2PipelineFile,
   readP2Pipeline,
   traceAndConsumeP2Input,
+  type P2ConfigNavigationItem,
   type P2PipelineState,
 } from '/_102020_/l2/agentPlannerL2/helpers/p2Core.js';
 import {
@@ -52,6 +54,7 @@ import {
   validateP2Effort,
 } from '/_102020_/l2/agentPlannerL2/steps/effort40/gate.js';
 import type {
+  MenuStampedNode,
   PoolEffortFile,
   PoolEffortUnattributed,
   PoolMenuFile,
@@ -205,7 +208,10 @@ async function loadCandidateEffort(moduleName: string, device: typeof P2_MENU_DE
   if (rawDiff === null) throw new Error(`pool/l2/${device}/l4diff.json is missing; the l4 candidate diff must run first.`);
   const needs = await readJson<PoolNeedsFile>(p2NeedsFile(moduleName, device));
   if (!needs) throw new Error(`pool/l1/${device}/needs.json is missing; the menu flow must run first.`);
-  const navigation = await readP2ModuleNavigation(moduleName);
+  const screens = await readP2ModuleNavigation(moduleName);
+  // With no screens yet, the current pages are those of the menu in force, whose ids are the final ones. Read only.
+  const accepted = screens.length ? null : await readJson<PoolMenuFile>(p2CanonicalMenuFile(moduleName, device));
+  const navigation = accepted ? menuPages(accepted.tree) : screens;
   const entityRules = await loadEntityRules(moduleName);
   const effortInfo = p2ChangeEffortFile(moduleName);
   const rawEffort = await readJson<unknown>(effortInfo);
@@ -223,6 +229,13 @@ async function loadCandidateEffort(moduleName: string, device: typeof P2_MENU_DE
     entityRules,
     changeEffort: checked.file,
   };
+}
+
+/** Pages of a menu tree in the shape of the navigation; effort40 reads only the id. */
+function menuPages(nodes: readonly MenuStampedNode[]): P2ConfigNavigationItem[] {
+  return nodes.flatMap(node => node.kind === 'page'
+    ? [{ id: node.id, label: node.label, href: '', description: '', actors: [] }]
+    : menuPages(node.children));
 }
 
 function p2ChangeEffortFile(moduleName: string): Ns5FileInfo {

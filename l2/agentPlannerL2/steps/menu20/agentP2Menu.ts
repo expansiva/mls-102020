@@ -108,6 +108,7 @@ export function buildP2MenuHumanPrompt(input: {
   gateFeedback?: string;
   previousDraft?: unknown;
   currentNavigation?: readonly P2ConfigNavigationItem[] | null;
+  acceptedMenu?: Record<string, unknown> | null;
 }): string {
   const { sources, grants, processes, sourcePrompt, externalSystems } = input.menuSources;
   const candidates = menuCandidates(sources, grants, processes);
@@ -142,6 +143,11 @@ export function buildP2MenuHumanPrompt(input: {
       '',
       '## the module\'s current screens — keep their ids, labels and wording; change only what the l4 diff changes',
       JSON.stringify(screensForPrompt(input.currentNavigation), null, 2),
+    ].join('\n') : '',
+    !screensForPrompt(input.currentNavigation) && input.acceptedMenu ? [
+      '',
+      '## the module\'s accepted menu, no screens yet — keep their ids, labels and wording; change only what the l4 diff changes',
+      JSON.stringify({ tree: input.acceptedMenu.tree, authorities: input.acceptedMenu.authorities, meta: input.acceptedMenu.meta }, null, 2),
     ].join('\n') : '',
     '',
     '## Candidates (deterministic; candidates, not the answer)',
@@ -221,9 +227,24 @@ async function readLiveScreens(moduleName: string): Promise<readonly P2ConfigNav
 }
 
 /**
+ * `/candidate` with no screens yet: the accepted answer of the module in force is the reference, whatever its key.
+ * It has the form the model returns, before the code adds pages and splits them: never `menu.json`.
+ * Null in every other case; with screens nothing is read.
+ */
+async function readAcceptedAnswerWithoutScreens(
+  moduleName: string,
+  navigation: readonly P2ConfigNavigationItem[] | null,
+): Promise<Record<string, unknown> | null> {
+  if (!isP2CandidateRoot(moduleName) || screensForPrompt(navigation)) return null;
+  const pair = await readUsableMenuPair(moduleFile(moduleName).project, normalizeModuleName(moduleName), null);
+  const payload = pair ? unwrapP2ArtifactPayload(pair.stored.raw) : null;
+  return isRecord(payload) ? payload : null;
+}
+
+/**
  * Hash of what the menu model reads from data: the human prompt without repair or draft, plus the
  * enum lists of the tool schema. The current-screens block is included when it is non-empty, the
- * same JSON the prompt carries. System prompt and the base schema stay out.
+ * same JSON the prompt carries. System prompt, the base schema and the accepted-menu block stay out.
  * Canonical JSON, sorted keys, no date.
  */
 export async function p2MenuInputHash(
@@ -300,6 +321,7 @@ export async function beforeP2MenuPromptStep(
       gateFeedback: parsed.gateFeedback,
       previousDraft: previous,
       currentNavigation,
+      acceptedMenu: await readAcceptedAnswerWithoutScreens(moduleName, currentNavigation),
     });
     return [promptReady(
       context,
@@ -512,11 +534,11 @@ async function reuseAcceptedMenu(
   ];
 }
 
-/** `{input, menu-<attempt>}` under `l4/<root>/pool/l2/responses/menu20`, or null when the pair cannot be reused. */
-async function readUsableMenuPair(project: number, root: string, inputHash: string): Promise<{ record: P2MenuInputRecord; stored: D2LlmResponseRecord } | null> {
+/** `{input, menu-<attempt>}` under `l4/<root>/pool/l2/responses/menu20`, or null when the pair cannot be reused. A null `inputHash` takes any key. */
+async function readUsableMenuPair(project: number, root: string, inputHash: string | null): Promise<{ record: P2MenuInputRecord; stored: D2LlmResponseRecord } | null> {
   const folder = `${root}/pool/l2/responses/menu20`;
   const record = await readJson<P2MenuInputRecord>({ project, level: 4, folder, shortName: 'input', extension: '.json' });
-  if (!record || record.inputHash !== inputHash || !record.attempt) return null;
+  if (!record || (inputHash !== null && record.inputHash !== inputHash) || !record.attempt) return null;
   const stored = await readJson<D2LlmResponseRecord>(d2LlmResponseInfo(project, folder, 'menu', record.attempt, 4));
   if (!stored || stored.verdict !== 'accepted') return null;
   return { record, stored };

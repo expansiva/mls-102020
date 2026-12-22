@@ -13,7 +13,8 @@ arquivo no mesmo commit.
 - o L4 do módulo pronto (`l4/<mod>/`, `pipeline.json` com `status: complete`): jornadas, `access` (atores e
   grants), ontologia, `workflows` (processos), `integration` (sistemas de fora);
 - as mensagens em `l4/<mod>/pool/l2/` (do L4, ou do L1 com o `backend.json`);
-- as telas que o módulo já tem, na navegação do `l5/config.json`.
+- as telas que o módulo já tem, na navegação do `l5/config.json`; no `/candidate` sem telas, o menu aceito do módulo
+  vigente (a resposta aceita em `l4/<mod>/pool/l2/responses/menu20/` e o `l4/<mod>/pool/l2/web/menu.json`, só leitura).
 
 **Escreve:**
 
@@ -56,6 +57,11 @@ O planejamento vive só no pool: nada é escrito em `l2/<mod>/web/`.
 - **Telas atuais** — quando o módulo já tem telas, elas vão ao modelo com a ordem de manter ids, rótulos e textos e
   mudar só o que o L4 mudou. O item "Sobre" que o materializador escreve (`onboarding: "about"` no `l5`) não é tela:
   fica de fora.
+  No `/candidate` sem telas, a referência é o menu aceito do módulo vigente. O menu20 manda, com a mesma ordem e fora da
+  chave de reaproveitamento, `tree`, `authorities` e `meta` da **resposta aceita** (`responses/menu20/`: `input.json` dá a
+  tentativa, o veredito é `accepted`, a chave não é comparada), na forma que o modelo devolve. Nunca o `menu.json`, que
+  já traz o que o código acrescenta; sem resposta aceita, não há bloco. O effort40 toma como atuais as páginas do
+  `menu.json`, onde os ids são os finais. Com telas no `l5`, só elas valem.
 - **Candidatos** — hubs, páginas (entidade × ator), `recordsKept` e o que o ator precisa ver além das
   jornadas, calculados por código e mostrados ao modelo como **sugestão, não resposta**.
 - **Capacidade** — função de acesso aos dados, com id do catálogo da plataforma. O planner **não vê a frase**:

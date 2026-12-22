@@ -99,7 +99,7 @@ const PAGE_KIND = new Set<EffortUnitRef['kind']>(['page']);
 const NO_PAGE_REASON = 'front-end effort names no page';
 
 export interface P2BuildEffortCandidate {
-  /** Current pages from `l5/config.json` navigation. Null when this run is not `/candidate`. */
+  /** Current pages: `l5/config.json` navigation, or the menu in force when it is empty. Null when this run is not `/candidate`. */
   navigation: readonly P2ConfigNavigationItem[] | null;
   l4diff: P2EffortL4DiffFile;
   needs: PoolNeedsFile;

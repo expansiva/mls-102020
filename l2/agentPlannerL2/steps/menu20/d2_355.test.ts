@@ -428,3 +428,118 @@ void test('candidate whose current answer the gate refuses asks the model and wa
     setModuleRoot(MODULE, null);
   }
 });
+
+// d2_378: in /candidate with no screens, the request carries the accepted answer of the module in force.
+
+const ACCEPTED_TITLE = '## the module\'s accepted menu, no screens yet — keep their ids, labels and wording; change only what the l4 diff changes';
+const ONE_SCREEN = [{ id: 'home', label: 'Home', href: '/home', description: '', actors: ['clerk'] }];
+
+const canonicalMenuKey = keyOf({ project: PROJECT, level: 4, folder: `${MODULE}/pool/l2/${P2_MENU_DEVICE}`, shortName: 'menu', extension: '.json' });
+
+function countReads(file: Stored): () => number {
+  let reads = 0;
+  const { getValueInfo, getContent } = file;
+  file.getValueInfo = async () => { reads += 1; return getValueInfo(); };
+  file.getContent = async () => { reads += 1; return getContent(); };
+  return () => reads;
+}
+
+async function requestOf(host: Host): Promise<string> {
+  const step = menuStep();
+  const intents = await beforeP2MenuPromptStep(agentMeta(), contextWith(step), step, step, 1);
+  assert.equal(asksModel(intents), true);
+  return (intents[0] as mls.msg.AgentIntentPromptReady).humanPrompt;
+}
+
+/** The block for the answer stored by the module in force. */
+function acceptedBlock(host: Host): string {
+  const { raw } = JSON.parse(host.files[responseKey(MODULE)].content) as { raw: { result: Record<string, unknown> } };
+  const { tree, authorities, meta } = raw.result;
+  return `${ACCEPTED_TITLE}\n${JSON.stringify({ tree, authorities, meta }, null, 2)}`;
+}
+
+function otherInput(host: Host): void {
+  inputFile(host).content = `${JSON.stringify({ inputHash: 'sha256:other', attempt: '1' })}\n`;
+}
+
+void test('candidate without screens sends the accepted answer, not menu.json, and leaves the module in force intact', async () => {
+  const host = installHost();
+  await openCandidate(host, []);
+  try {
+    otherInput(host);
+    const before = snapshotCanonical(host);
+    const answerReads = countReads(host.files[responseKey(MODULE)]);
+    const menuReads = countReads(host.files[canonicalMenuKey]);
+    const human = await requestOf(host);
+    assert.ok(answerReads() > 0);
+    assert.equal(menuReads(), 0);
+    assert.ok(human.includes(acceptedBlock(host)));
+    assert.equal(snapshotCanonical(host), before);
+  } finally {
+    setModuleRoot(MODULE, null);
+  }
+});
+
+void test('candidate with screens neither reads nor sends the accepted answer', async () => {
+  const host = installHost();
+  await openCandidate(host, ONE_SCREEN);
+  try {
+    const inputReads = countReads(inputFile(host));
+    const answerReads = countReads(host.files[responseKey(MODULE)]);
+    const menuReads = countReads(host.files[canonicalMenuKey]);
+    const human = await requestOf(host);
+    assert.deepEqual([inputReads(), answerReads(), menuReads()], [0, 0, 0]);
+    assert.equal(human.includes(ACCEPTED_TITLE), false);
+    assert.match(human, /the module's current screens/);
+  } finally {
+    setModuleRoot(MODULE, null);
+  }
+});
+
+void test('candidate without screens and without an accepted answer sends no block, even with a menu.json', async () => {
+  const host = installHost();
+  await openCandidate(host, []);
+  try {
+    otherInput(host);
+    assert.ok(host.files[canonicalMenuKey].content);
+    const stored = JSON.parse(host.files[responseKey(MODULE)].content) as { verdict: string };
+    stored.verdict = 'refused';
+    host.files[responseKey(MODULE)].content = JSON.stringify(stored);
+    const refused = await requestOf(host);
+    delete host.files[keyOf(inputFile(host))];
+    delete host.files[responseKey(MODULE)];
+    const missing = await requestOf(host);
+    for (const human of [refused, missing]) {
+      assert.equal(human.includes('accepted menu'), false);
+      assert.equal(human.includes('current screens'), false);
+    }
+  } finally {
+    setModuleRoot(MODULE, null);
+  }
+});
+
+void test('outside /candidate the accepted answer is not sent', async () => {
+  const host = installHost();
+  seedTree(host);
+  await acceptOnce(host);
+  otherInput(host);
+  const human = await requestOf(host);
+  assert.equal(human.includes('accepted menu'), false);
+});
+
+void test('the reuse key is the same with and without the accepted answer', async () => {
+  const host = installHost();
+  await openCandidate(host, []);
+  try {
+    const current = (JSON.parse(inputFile(host).content) as P2MenuInputRecord).inputHash;
+    const candidateHash = (): string => (JSON.parse(host.files[keyOf({ project: PROJECT, level: 4, folder: `${CANDIDATE}/pool/l2/responses/menu20`, shortName: 'input', extension: '.json' })].content) as P2MenuInputRecord).inputHash;
+    await acceptOnce(host);
+    assert.equal(candidateHash(), current);
+    delete host.files[keyOf(inputFile(host))];
+    delete host.files[responseKey(MODULE)];
+    await acceptOnce(host);
+    assert.equal(candidateHash(), current);
+  } finally {
+    setModuleRoot(MODULE, null);
+  }
+});
