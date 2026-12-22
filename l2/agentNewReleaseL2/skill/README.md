@@ -25,7 +25,8 @@ chama modelo. Quem muda o agente atualiza este arquivo no mesmo commit. O detalh
 - **Esforço de mudança (change effort)** — o que uma versão nova do L4 pede do frontend. **Quem escreve:** o
   New Release (L4) e o PlannerL2. **Não é** o L4: este agente não lê o sentido do negócio, só o plano.
 - **Só materializar** — nenhuma página nova, nenhum contrato muda: apaga os `.ts` das páginas e chama o
-  materializador. Como o materializador só gera o que não existe, apagar é o jeito de refazer.
+  materializador. Apagar faz a tela ser gerada do zero; sem apagar, o materializador manteria o arquivo ou o
+  repararia a partir do que já existe.
 - **Regerar** — página nova, contrato mudando ou defs a regerar: chama o agentDefsL2 do módulo inteiro e
   depois confere.
 - **Guarda** — depois do agentDefsL2, compara os defs do produto (`contracts`, `shared`, `page11` dos dois
