@@ -2,7 +2,6 @@
 
 import { parseDefs, checkSharedDtsProvenance, contractTsPathOf, headerEnhancementForOutputPath, insertGeneratedTsLineBreaks, sharedDtsArtifactRef, stampSharedDtsArtifact, stripAllWhitespace, type PipelineItem } from '/_102020_/l2/agentMaterializeL2/helpers/cfeMaterializeCore.js';
 import { declaredEnhancementPackages } from '/_102020_/l2/agentMaterializeL2/helpers/cfeMlsImports.js';
-import { sessionScope } from '/_102020_/l2/agentMaterializeL2/helpers/cfeSessionScope.js';
 import { createStorFile, deleteFile } from '/_102027_/l2/libStor.js';
 import {
   enterStudioCompile, formatCompilerDiagnostic, getStudioModel as getGeneratedModel, leaveStudioCompile,
@@ -151,23 +150,6 @@ export async function mlsImportContextForOutput(outputPath: string): Promise<{ k
   return { knownFiles, declaredPackages: declaredEnhancementPackages(source) };
 }
 
-export async function loadModuleByBuild(path: string): Promise<any> {
-  try {
-    const source = await getContentByMlsPath(path);
-    if (!source) return null;
-    const esbuild = await getEsbuild();
-    const result = await esbuild.transform(source, { loader: 'ts', format: 'esm', target: 'esnext' });
-    const blobUrl = URL.createObjectURL(new Blob([result.code], { type: 'text/javascript' }));
-    try {
-      return await import(blobUrl);
-    } finally {
-      URL.revokeObjectURL(blobUrl);
-    }
-  } catch {
-    return null;
-  }
-}
-
 /**
  * ONE hidden, persistent model+editor reused by every `formatGeneratedTsInStudio` call of the
  * session (cf_format_monaco_dispose, 28/ago).
@@ -253,6 +235,11 @@ export async function saveGeneratedTs(
   content: string,
   extension = '.ts',
 ): Promise<boolean> {
+  // d2_383: a def is data. Refused before the try, so the caller gets the error and not a `false`.
+  if (`${shortName}${extension}`.endsWith('.defs.ts')) {
+    const path = `_${project}_/l${level}/${folder ? `${folder}/` : ''}${shortName}${extension}`;
+    throw new Error(`saveGeneratedTs refused ${path}: a .defs.ts is data, no .ts is generated or compiled from it`);
+  }
   // OWNERSHIP, decided BEFORE anything below can create a model: createStorFile(needCreateModel=true) and
   // getGeneratedModel's getOrCreateModel both create one, so checking afterwards would always say "not
   // ours" and nothing would ever be released. A model already in the registry belongs to the Studio (the
@@ -531,20 +518,6 @@ export function extractToolCallArgs<T>(raw: unknown, toolName: string): T | null
   }
 
   return null;
-}
-
-async function getEsbuild(): Promise<any> {
-  const w = sessionScope() as any;
-  const url = 'https://cdn.jsdelivr.net/npm/esbuild-wasm@0.25.4/esm/browser.js';
-  if (!w.__cfeEsbuildInstance) w.__cfeEsbuildInstance = import(url);
-  const esbuild = await w.__cfeEsbuildInstance;
-  if (!w.__cfeEsbuildReady) {
-    w.__cfeEsbuildReady = esbuild.initialize({
-      wasmURL: 'https://cdn.jsdelivr.net/npm/esbuild-wasm@0.25.4/esbuild.wasm',
-    });
-  }
-  await w.__cfeEsbuildReady;
-  return esbuild;
 }
 
 async function compileGeneratedTs(project: number, level: number, folder: string, shortName: string, extension: string): Promise<void> {

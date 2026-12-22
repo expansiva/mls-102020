@@ -376,3 +376,19 @@ test('Studio index owns a generated mobile companion across writes, including th
   assert.equal(await studio.persistGeneratedPageTestsFileByMlsPath(mlsPath, source(mlsPath, 4)), false);
   assert.match(file.content, /manual: true/u);
 });
+
+test('saveGeneratedTs refuses a .defs.ts path, naming the file and why, and writes nothing', async () => {
+  const studio = await loadModule();
+  installStub();
+  let writes = 0;
+  g.mls.stor.localStor.setContent = async () => { writes += 1; };
+
+  await assert.rejects(
+    studio.saveGeneratedTs(PROJECT, 2, FOLDER, 'itemA', 'export const x = 1;', '.defs.ts'),
+    { message: `saveGeneratedTs refused _${PROJECT}_/l2/${FOLDER}/itemA.defs.ts: a .defs.ts is data, no .ts is generated or compiled from it` },
+  );
+  // The same path spelled with `.defs` in the short name.
+  await assert.rejects(studio.saveGeneratedTs(PROJECT, 2, FOLDER, 'itemA.defs', 'export const x = 1;'), /itemA\.defs\.ts: a \.defs\.ts is data/u);
+  assert.equal(writes, 0);
+  assert.equal(Object.keys(g.mls.editor.models).length, 0, 'no model is created for a refused path');
+});
