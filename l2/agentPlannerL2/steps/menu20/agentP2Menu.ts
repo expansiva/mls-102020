@@ -24,6 +24,7 @@ import {
   markP2Step,
   p2AgentFile,
   p2ClientConfigFile,
+  p2L4DiffFile,
   p2NavigationOfModule,
   readP2ModuleNavigation,
   p2DraftFile,
@@ -110,6 +111,7 @@ export function buildP2MenuHumanPrompt(input: {
   previousDraft?: unknown;
   currentNavigation?: readonly P2ConfigNavigationItem[] | null;
   acceptedMenu?: Record<string, unknown> | null;
+  l4DiffItems?: readonly unknown[] | null;
 }): string {
   const { sources, grants, processes, sourcePrompt, externalSystems } = input.menuSources;
   const candidates = menuCandidates(sources, grants, processes);
@@ -149,6 +151,11 @@ export function buildP2MenuHumanPrompt(input: {
       '',
       '## the module\'s accepted menu, no screens yet — keep their ids, labels and wording; change only what the l4 diff changes',
       JSON.stringify({ tree: input.acceptedMenu.tree, authorities: input.acceptedMenu.authorities, meta: input.acceptedMenu.meta }, null, 2),
+    ].join('\n') : '',
+    input.l4DiffItems?.length ? [
+      '',
+      '## The l4 diff of this release',
+      JSON.stringify(input.l4DiffItems, null, 2),
     ].join('\n') : '',
     '',
     '## Candidates (deterministic; candidates, not the answer)',
@@ -242,10 +249,17 @@ async function readAcceptedAnswerWithoutScreens(
   return isRecord(payload) ? payload : null;
 }
 
+/** `items` of the l4diff of this release, as stored. `/candidate` only: the file of the module in force is of an old run. */
+async function readReleaseDiffItems(moduleName: string): Promise<readonly unknown[] | null> {
+  if (!isP2CandidateRoot(moduleName)) return null;
+  const file = await readJson<{ items?: unknown }>(p2L4DiffFile(moduleName));
+  return Array.isArray(file?.items) && file.items.length ? file.items : null;
+}
+
 /**
  * Hash of what the menu model reads from data: the human prompt without repair or draft, plus the
  * enum lists of the tool schema. The current-screens block is included when it is non-empty, the
- * same JSON the prompt carries. System prompt, the base schema and the accepted-menu block stay out.
+ * same JSON the prompt carries. System prompt, the base schema, the accepted-menu block and the l4 diff block stay out.
  * Canonical JSON, sorted keys, no date.
  */
 export async function p2MenuInputHash(
@@ -323,6 +337,7 @@ export async function beforeP2MenuPromptStep(
       previousDraft: previous,
       currentNavigation,
       acceptedMenu: await readAcceptedAnswerWithoutScreens(moduleName, currentNavigation),
+      l4DiffItems: await readReleaseDiffItems(moduleName),
     });
     return [promptReady(
       context,

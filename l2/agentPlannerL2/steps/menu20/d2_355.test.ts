@@ -595,3 +595,81 @@ void test('d2_380: a recorded answer with notes is reused, and the accepted bloc
     setModuleRoot(MODULE, null);
   }
 });
+
+// d2_378 s5: in /candidate the request carries the items of the release's l4diff.
+
+const DIFF_TITLE = '## The l4 diff of this release';
+const DIFF_ITEMS = [{
+  changeId: 'grant:neutral', kind: 'grant', op: 'changed', entity: '', source: 'access.defs.ts',
+  before: { dataScope: { mode: 'own' } }, after: { dataScope: { mode: 'organization' } },
+}];
+const DIFF_BLOCK = `${DIFF_TITLE}\n${JSON.stringify(DIFF_ITEMS, null, 2)}`;
+
+function seedDiff(host: Host, root: string, items: unknown[] = DIFF_ITEMS): void {
+  seed(host, {
+    folder: `${root}/pool/l2/${P2_MENU_DEVICE}`,
+    shortName: 'l4diff',
+    extension: '.json',
+    content: `${JSON.stringify({ schemaVersion: '2026-09-21-p4-l4diff-v1', moduleName: MODULE, items })}\n`,
+  });
+}
+
+for (const [label, navigation, before] of [
+  ['without screens', [], ACCEPTED_TITLE],
+  ['with screens', ONE_SCREEN, "## the module's current screens"],
+] as const) {
+  void test(`candidate ${label} sends the l4 diff items after its reference`, async () => {
+    const host = installHost();
+    await openCandidate(host, [...navigation]);
+    try {
+      otherInput(host);
+      seedDiff(host, CANDIDATE);
+      const human = await requestOf(host);
+      assert.ok(human.includes(DIFF_BLOCK));
+      assert.ok(human.indexOf(before) >= 0 && human.indexOf(before) < human.indexOf(DIFF_TITLE));
+      assert.ok(human.indexOf(DIFF_TITLE) < human.indexOf('## Candidates'));
+    } finally {
+      setModuleRoot(MODULE, null);
+    }
+  });
+}
+
+void test('candidate without an l4diff file or without items sends no diff block', async () => {
+  const host = installHost();
+  await openCandidate(host, []);
+  try {
+    otherInput(host);
+    seedDiff(host, MODULE);
+    assert.equal((await requestOf(host)).includes(DIFF_TITLE), false);
+    seedDiff(host, CANDIDATE, []);
+    assert.equal((await requestOf(host)).includes(DIFF_TITLE), false);
+  } finally {
+    setModuleRoot(MODULE, null);
+  }
+});
+
+void test('outside /candidate the l4diff on disk is neither read nor sent', async () => {
+  const host = installHost();
+  seedTree(host);
+  await acceptOnce(host);
+  otherInput(host);
+  seedDiff(host, MODULE);
+  const reads = countReads(host.files[keyOf({ project: PROJECT, level: 4, folder: `${MODULE}/pool/l2/${P2_MENU_DEVICE}`, shortName: 'l4diff', extension: '.json' })]);
+  assert.equal((await requestOf(host)).includes(DIFF_TITLE), false);
+  assert.equal(reads(), 0);
+});
+
+void test('the l4 diff stays out of the reuse key: the same input still skips the model', async () => {
+  const host = installHost();
+  await openCandidate(host, []);
+  try {
+    seedDiff(host, CANDIDATE);
+    const step = menuStep();
+    const intents = await beforeP2MenuPromptStep(agentMeta(), contextWith(step), step, step, 1);
+    assert.equal(asksModel(intents), false);
+    const stored = (root: string): string => (JSON.parse(host.files[keyOf({ project: PROJECT, level: 4, folder: `${root}/pool/l2/responses/menu20`, shortName: 'input', extension: '.json' })].content) as P2MenuInputRecord).inputHash;
+    assert.equal(stored(CANDIDATE), stored(MODULE));
+  } finally {
+    setModuleRoot(MODULE, null);
+  }
+});

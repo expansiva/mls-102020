@@ -54,7 +54,7 @@
       "doneAnchor": "menu20-done",
       "modelAlias": "reasoning",
       "artifact": "l4/{module}/pool/l2/web/menu.json",
-      "goal": "One LLM call. Menu v2.2 tree (hub/page/group, organisms) from all journeys, access grants, ontology, workflows and the deterministic candidates (as data, not the answer), including records an actor maintains. Gate plus bounded repair. L2 stamps action against what is already a screen in l2 (today nothing is, so every node is new). Overwrite pool/l2/web/menu.json. In /candidate with no screens (empty l5 navigation) the request also carries the accepted menu20 answer of the module in force (responses/menu20, never menu.json; read only, outside the reuse key). The answer may carry notes for the Improve notebook: they stay in the recorded answer, and agentDefsL2 finalize80 writes them."
+      "goal": "One LLM call. Menu v2.2 tree (hub/page/group, organisms) from all journeys, access grants, ontology, workflows and the deterministic candidates (as data, not the answer), including records an actor maintains. Gate plus bounded repair. L2 stamps action against what is already a screen in l2 (today nothing is, so every node is new). Overwrite pool/l2/web/menu.json. In /candidate with no screens (empty l5 navigation) the request also carries the accepted menu20 answer of the module in force (responses/menu20, never menu.json; read only, outside the reuse key). In /candidate the request also carries the items of the revision's l4diff.json, as stored, with or without screens (outside the reuse key; never read outside /candidate). The answer may carry notes for the Improve notebook: they stay in the recorded answer, and agentDefsL2 finalize80 writes them."
     },
     {
       "id": "needs30",

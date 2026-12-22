@@ -17,6 +17,7 @@ Call the tool `submitP2Menu` once. Do not write Markdown around the tool argumen
 - **what this actor must see, beyond journeys**: human stages waiting for that actor, alert stages, mechanical effects their grant reaches, derived fields and `ddm` entities their grant reaches
 - **when the module already has live screens**: the module's current screens — keep their ids, labels and wording; change only what the l4 diff changes
 - **when a new release has no screens yet**: the module's accepted menu, as it was answered in these tool arguments (`tree`, `authorities`, `meta`) — keep their ids, labels and wording; change only what the l4 diff changes
+- **in a new release**: the l4 diff, what changed in the l4 since those screens or that menu. A page it touches keeps its id, and its label and texts are rewritten where they no longer say what the l4 says now. Every other page stays as it is.
 
 ## What to emit
 
