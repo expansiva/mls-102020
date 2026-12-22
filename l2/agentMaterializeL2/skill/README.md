@@ -46,6 +46,10 @@ este arquivo no mesmo commit.
     não, vira reparo.
   - Mudança de prompt, template ou molécula não refaz nada; `--force` apaga os gerados do escopo e refaz.
   - Cada unidade tem até quatro tentativas (a primeira e três reparos).
+- **Cor** — só pelos tokens do design system do projeto, e a cor reserva (a que vale se o token faltar) **não supõe
+  tema claro nem escuro**: `transparent` no fundo, `currentColor` no texto e na borda. O claro e o escuro moram nos
+  tokens; a tela não usa `dark:`, cor fixa nem `.less`. O prompt do pages50 pede, e o gate dele recusa o que fugir
+  (`M4_PAGE_TOKEN`, `M4_PAGE_STYLE`).
 - **Texto de ajuda (help65)** — cada passo `explain` do L4 é a intenção de uma explicação. O código liga o
   passo a uma página: numa jornada com outros passos, à primeira página da jornada no menu; numa jornada só
   de explicação, à página do mesmo ator que tem mais jornadas sobre a mesma entidade. Sem página:
