@@ -101,6 +101,21 @@ void test('d2_380: the pages50 question carries the request outside the page has
   assert.equal(await pageUnitInputHash(asked), await pageUnitInputHash(bare));
 });
 
+void test('d2_380: the pages50 question carries the rule texts that reach the page, outside the page hash', async () => {
+  const withRules = (rules?: Record<string, string>): D2PagesContext => {
+    const context = pagesContext({});
+    const entities = { Item: { entityId: 'Item', rules: ['itemNamed'] }, Other: { entityId: 'Other', rules: ['otherOnly'] } };
+    return { ...context, artifacts: { ...context.artifacts, entities, rules: rules && { schemaVersion: 'fixture', moduleName: 'mod', rules } } as unknown as D2PagesContext['artifacts'] };
+  };
+  const bare = withRules();
+  const ruled = withRules({ itemNamed: 'An item has a name.', otherOnly: 'Of another entity.', anyScreen: 'No entity links it.' });
+  const before = JSON.parse(buildD2PagesDecisionPrompt(bare).prompt) as Record<string, unknown>;
+  const after = JSON.parse(buildD2PagesDecisionPrompt(ruled).prompt) as Record<string, unknown>;
+  assert.equal(Object.hasOwn(before, 'rules'), false);
+  assert.deepEqual(after, { ...before, rules: { anyScreen: 'No entity links it.', itemNamed: 'An item has a name.' } });
+  assert.equal(await pageUnitInputHash(ruled), await pageUnitInputHash(bare));
+});
+
 function bffContext(module: unknown): D2BffContext {
   const page11 = renderD2Page11Definition({ project: 102047, module: 'mod', pageId: 'items', device: 'desktop' }, { template: { category: 'bespoke', experience: 'consultar' }, intent: 'i',
     sections: [{ id: 'main', priority: 'main', purpose: 'p', organisms: ['lista'] }], organisms: { lista: { kind: 'list', text: 't', intents: [] } }, molecules: {} });

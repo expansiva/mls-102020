@@ -119,11 +119,14 @@ partir do BFF aprovado, sem modelo. `contracts30` e `finalize60` não são passo
 testes, e do segundo o finalize80 usa o código de compilação.
 
 As perguntas do pages50 e do bff55 levam o pedido original (`request`, o `sourcePrompt` do módulo) e pedem `notes`
-(o que o L4 não diz ou contradiz). Nenhum artefato nem chave as vê; o pedido de reparo mostra as da tentativa
-recusada. O finalize80, também com o relatório `blocked`, lê
-as respostas aceitas (menu, telas, rotas) e o `fieldOrigins` do recibo e grava o caderno. Só regrava a unidade que mudou.
-Página fora do menu perde as anotações; página recusada na rodada mantém. Falha do caderno vira `warnings` no
-`report.json`, nunca falha da rodada.
+(o que o L4 não diz ou contradiz sobre o negócio; o desenho que cabe ao agente não é anotação). A pergunta do pages50
+leva também os textos das regras que tocam a tela (`rules`, fora da chave da página; sem regra, sem a chave). Nenhum
+artefato nem chave vê as `notes`; o pedido de reparo mostra as da tentativa recusada. O finalize80, também com o
+relatório `blocked`, lê as respostas aceitas (menu, telas, rotas) e o `fieldOrigins` do recibo e grava o caderno. Cada
+chamada aceita grava a sua: a tela e a origem de campo, em toda página aprovada no pages50; as rotas, em toda página de
+bff55 aceito, mesmo com shared ou contrato recusado. Chamada recusada não grava nem apaga o que estava. Só regrava a
+unidade que mudou. Página fora do menu perde as anotações. Falha do caderno vira `warnings` no `report.json`, nunca
+falha da rodada.
 
 ## 4. O que ele não faz, e de quem é
 

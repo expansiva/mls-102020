@@ -212,10 +212,13 @@ async function bffNotes(identity: D2RunIdentity, pageId: string, port: D2PagesFi
 }
 
 const PAGE_NOTE_PRODUCERS = [
-  { producer: 'agentDefsL2/pages50', origin: 'model', read: decisionNotes },
-  { producer: 'agentDefsL2/pages50/origins', origin: 'code', read: originNotes },
-  { producer: 'agentDefsL2/bff55', origin: 'model', read: bffNotes },
+  { producer: 'agentDefsL2/pages50', origin: 'model', call: 'screen', read: decisionNotes },
+  { producer: 'agentDefsL2/pages50/origins', origin: 'code', call: 'screen', read: originNotes },
+  { producer: 'agentDefsL2/bff55', origin: 'model', call: 'routes', read: bffNotes },
 ] as const;
+
+/** The pages whose pages50 answer (`screen`) or bff55 answer (`routes`) was not accepted in this round. */
+type D2NotesRefused = Record<typeof PAGE_NOTE_PRODUCERS[number]['call'], Set<string>>;
 
 /** The rows `replaceImproveNotes` refuses. Mirrored so a unit with such a row still compares equal on the next run. */
 function noteRefusal(draft: ImproveNoteDraft | null | undefined): ImproveNoteRefusal['reason'] | null {
@@ -238,10 +241,11 @@ function sameNotes(stored: ImproveNotesFile | null, producer: string, unit: Impr
 
 /**
  * d2_380: writes the notes of the accepted answers in the Improve notebook of l2. Only a unit that differs is written, so a
- * reused page keeps the id and date of its notes. A page out of the menu loses its notes; a page refused in this round keeps
- * what it had. Nothing here fails the run: every refused row and every failure is a warning.
+ * reused page keeps the id and date of its notes. A page out of the menu loses its notes; a call refused in this round keeps
+ * what it had, and the other calls of the page are written. Nothing here fails the run: every refused row and every failure
+ * is a warning.
  */
-async function writeImproveNotebook(identity: D2RunIdentity, menu: D2Menu | null, refused: ReadonlySet<string>, port: D2PagesFinalizePort): Promise<D2FinalizeWarning[]> {
+async function writeImproveNotebook(identity: D2RunIdentity, menu: D2Menu | null, refused: D2NotesRefused, port: D2PagesFinalizePort): Promise<D2FinalizeWarning[]> {
   const warnings: D2FinalizeWarning[] = [];
   const warn = (code: D2FinalizeWarning['code'], message: string, where: string): void => {
     warnings.push({ code, ...(where.startsWith('page:') ? { pageId: where.slice('page:'.length) } : {}), message });
@@ -275,9 +279,9 @@ async function writeImproveNotebook(identity: D2RunIdentity, menu: D2Menu | null
 
   if (menuAnswer) await write('agentPlannerL2/menu20', [{ where: 'menu', notes: menuAnswer }]);
   const inMenu = new Set(pageIds.map(pageId => `page:${pageId}`));
-  for (const { producer, origin, read } of PAGE_NOTE_PRODUCERS) {
+  for (const { producer, origin, call, read } of PAGE_NOTE_PRODUCERS) {
     const units: ImproveNotesUnit[] = [];
-    for (const pageId of pageIds.filter(id => !refused.has(id))) {
+    for (const pageId of pageIds.filter(id => !refused[call].has(id))) {
       try {
         const notes = await read(identity, pageId, port);
         if (notes) units.push({ where: `page:${pageId}`, origin, notes });
@@ -307,10 +311,10 @@ export async function finalizeD2Pages(identity: D2RunIdentity & { scope?: D2Scop
   const sources: D2FinalSource[] = [];
   const artifacts: D2PagesOwnership['artifacts'] = [];
   const approved = new Set<string>();
-  /** Pages a stage refused in this round: the Improve notebook keeps what it has of them. */
-  const refused = new Set<string>();
+  /** Calls a stage refused in this round: the Improve notebook keeps what it has of them. */
+  const refused: D2NotesRefused = { screen: new Set(), routes: new Set() };
   for (const pageId of pageIds) {
-    if (!await (port.reusable || reusableD2Page)(identity, pageId)) { refused.add(pageId); pending.push(`D2_FINALIZE_PAGE_STALE: ${pageId}`); continue; }
+    if (!await (port.reusable || reusableD2Page)(identity, pageId)) { refused.screen.add(pageId); refused.routes.add(pageId); pending.push(`D2_FINALIZE_PAGE_STALE: ${pageId}`); continue; }
     approved.add(pageId);
     const receipt = await (port.readReceipt || readD2PagesReceipt)(identity, pageId);
     if (!receipt) { pending.push(`D2_FINALIZE_RECEIPT_MISSING: ${pageId}`); continue; }
@@ -328,7 +332,11 @@ export async function finalizeD2Pages(identity: D2RunIdentity & { scope?: D2Scop
     if (scope !== 'all') continue;
     // d2_76: a page refused in bff55, shared60 or contracts70 has no shared or contract to check; it is listed once.
     const refusal = await (port.readRefusal || readStageRefusal)(identity, pageId);
-    if (refusal) { refused.add(pageId); pending.push(`${pageId}: ${refusal.stage}: ${refusalCode(refusal.diagnostic)}`); continue; }
+    if (refusal) {
+      if (refusal.stage === 'bff55') refused.routes.add(pageId);
+      pending.push(`${pageId}: ${refusal.stage}: ${refusalCode(refusal.diagnostic)}`);
+      continue;
+    }
     const sharedReceipt = await (port.readSharedReceipt || readD2SharedReceipt)(identity, pageId);
     const contractReceipt = await (port.readContractReceipt || ((id, page) => readJson<D2Contracts70Receipt>(contractReceiptInfo(id, page))))(identity, pageId);
     const sharedPath = displayPath(sharedInfo(identity, pageId));

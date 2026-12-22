@@ -138,16 +138,21 @@ function pathGrants(access: unknown): PathGrant[] {
   });
 }
 
-/** The `ontology` object of the pages50 decision prompt. Prompt and unit hash share this. */
-export function d2PagesPromptOntology(context: D2PagesContext): Record<string, unknown> {
+/** The L4 slice of the pages50 decision prompt. All entities go in: a rule linked by one the page does not touch stays out. */
+function d2PagesPromptSlice(context: D2PagesContext): ReturnType<typeof d2BffL4Slice> {
   const { page, artifacts } = context;
   return d2BffL4Slice(
-    Object.fromEntries(Object.entries(artifacts.entities).filter(([id]) => JSON.stringify([page.reads, page.writes, page.organisms]).includes(id))) as Record<string, Ns5OntologyAnyEntity>,
-    (artifacts.rules ?? {}) as Record<string, string>,
+    artifacts.entities as Record<string, Ns5OntologyAnyEntity>,
+    (record(artifacts.rules).rules ?? {}) as Record<string, string>,
     page as D2NeedPage,
     [],
     pathGrants(artifacts.access),
-  ).entities;
+  );
+}
+
+/** The `ontology` object of the pages50 decision prompt. Prompt and unit hash share this. */
+export function d2PagesPromptOntology(context: D2PagesContext): Record<string, unknown> {
+  return d2PagesPromptSlice(context).entities;
 }
 
 /** A page fingerprint avoids invalidating its receipt when another page changes. */
@@ -294,6 +299,7 @@ export function normalizeNeedsPaths(needs: unknown, page: D2PagesContext['page']
 export function buildD2PagesDecisionPrompt(context: D2PagesContext, repair?: { diagnostic: string; previous: unknown }, approved?: D2ApprovedPage11 | null): { prompt: string; chars: number } {
   const { page, artifacts } = context;
   const request = originalRequestOf(artifacts.module);
+  const slice = d2PagesPromptSlice(context);
   const payload = {
     page: d2PagesPromptPage(context),
     menu: artifacts.menu,
@@ -302,7 +308,9 @@ export function buildD2PagesDecisionPrompt(context: D2PagesContext, repair?: { d
       const row = record(raw);
       return text(row.pageId) === page.pageId ? row : { pageId: row.pageId, writes: row.writes };
     }) },
-    ontology: d2PagesPromptOntology(context),
+    ontology: slice.entities,
+    // d2_380: the rule texts that reach the page. Outside `pageUnitInputHash`.
+    ...(Object.keys(slice.rules).length ? { rules: slice.rules } : {}),
     // Disclosure is checked against the page actors' grants only.
     access: { grants: ((record(artifacts.access).grants as unknown[] | undefined) ?? []).filter(raw => page.actors.includes(text(record(raw).actorRef))) },
     categories: context.template.categories.map(item => {

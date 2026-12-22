@@ -30,7 +30,7 @@ const fields: Record<keyof ImproveNoteDraft, Record<string, unknown>> = {
  */
 export const IMPROVE_NOTES_SCHEMA_PROPERTY = {
   type: 'array',
-  description: 'Notes for whoever maintains the L4. One row for each thing the L4 leaves open and you had to decide, for each thing in it that does not fit what the person needs to do, and for each place where the L4 contradicts, restricts or leaves out something the user asked for in the original request. Follow the L4 anyway, and never widen what an actor may see or do because of a note. Decide and go on: a note is not a reason to stop. What the L4 already makes plain is not a note. Nothing to note: an empty list.',
+  description: 'Notes for whoever maintains the L4. One row for each thing about the business that the L4 leaves open and you had to decide, for each thing in it that does not fit what the person needs to do, and for each place where the L4 contradicts, restricts or leaves out something the user asked for in the original request. In that last case the fault is in the L4: say what it should say for the request to hold, not how to fit the screen or the routes to it. Follow the L4 anyway, and never widen what an actor may see or do because of a note. Decide and go on: a note is not a reason to stop. What is yours to design is not a note: the template category, the components, the navigation, how organisms, fields and writes are arranged, and what the screen and the routes settle between them. If something may exist in the L4 and only not have been given to you, say so. What the L4 already makes plain is not a note. Nothing to note: an empty list.',
   items: { type: 'object', additionalProperties: false, required: Object.keys(fields), properties: fields },
 };
 

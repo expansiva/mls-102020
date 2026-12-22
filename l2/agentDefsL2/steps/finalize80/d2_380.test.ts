@@ -178,7 +178,7 @@ void test('d2_380: the notebook takes the four producers, and only what changed 
   } finally { stor.restore(); }
 });
 
-void test('d2_380: a page refused in the round keeps its notes, also in a blocked report', async () => {
+void test('d2_380: each accepted call writes its notes, also in a blocked report; a refused one keeps what it had', async () => {
   const stor = installStor();
   try {
     await readyModule(true);
@@ -191,8 +191,7 @@ void test('d2_380: a page refused in the round keeps its notes, also in a blocke
     assert.equal(stale.status, 'blocked');
     assert.equal(stor.notebook(), before);
 
-    const scopeAll = { ...identity, scope: 'all' as const };
-    const refusedAtBff = await finalizeD2Pages(scopeAll, {
+    const refusedIn = async (stage: string) => (await finalizeD2Pages({ ...identity, scope: 'all' as const }, {
       readInput: async () => ({ ...identity, snapshotHash: 'sha256:input', selection: { writePageIds: ['first'] } } as D2InputSnapshot),
       readBundle: async () => ({ artifacts: { menu: { tree: [{ id: 'first', kind: 'page' }, { id: 'second', kind: 'page' }] } } as never, files: [], changedPageIds: [] }),
       assertStable: async () => undefined,
@@ -202,10 +201,19 @@ void test('d2_380: a page refused in the round keeps its notes, also in a blocke
       readSource: async () => SOURCE,
       compile: async () => [],
       markBlocked: async () => undefined,
-      readRefusal: async () => ({ stage: 'bff55', diagnostic: 'D2_BFF_REPAIR_LIMIT: x' }),
-    });
-    assert.equal(refusedAtBff.report.status, 'blocked');
-    assert.equal(stor.notebook(), before);
+      readRefusal: async () => ({ stage, diagnostic: 'D2_X_REPAIR_LIMIT: x' }),
+    })).report;
+
+    // The routes were refused: the screen notes are written and the old routes notes stay.
+    assert.equal((await refusedIn('bff55')).status, 'blocked');
+    assert.deepEqual(subjects(stor.notes(), PAGES, 'page:first'), ['new screen']);
+    assert.deepEqual(subjects(stor.notes(), BFF, 'page:first'), ['first routes']);
+
+    // The shared was refused: both calls were accepted and both are written.
+    await decisionAnswer('first', [draft('newer screen')]);
+    assert.equal((await refusedIn('shared60')).status, 'blocked');
+    assert.deepEqual(subjects(stor.notes(), PAGES, 'page:first'), ['newer screen']);
+    assert.deepEqual(subjects(stor.notes(), BFF, 'page:first'), ['new routes']);
   } finally { stor.restore(); }
 });
 
