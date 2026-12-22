@@ -37,6 +37,9 @@ export interface HelpLinkedStep {
   entity: string;
   actorRef: string;
   order: number;
+  /** Set on onboarding steps only: `title` and `intent` are the final text, copied by code. Absent keeps today's hash;
+   * `help65ModelInput` takes it away when there is nothing to copy. */
+  onboarding?: true;
 }
 
 export interface HelpPageFacts {
@@ -181,6 +184,7 @@ function pageOfGettingStarted(step: HelpLinkedStep, journeys: readonly HelpJourn
 export function collectExplainSteps(journeys: readonly HelpJourney[]): HelpLinkedStep[] {
   const steps: HelpLinkedStep[] = [];
   for (const journey of journeys) {
+    const onboarding = !!onboardingOf(journey);
     for (const step of journey.steps) {
       if (step.kind !== 'explain' || !step.stepId) continue;
       steps.push({
@@ -191,6 +195,7 @@ export function collectExplainSteps(journeys: readonly HelpJourney[]): HelpLinke
         entity: step.entity,
         actorRef: journey.actorRef,
         order: steps.length + 1,
+        ...(onboarding ? { onboarding: true as const } : {}),
       });
     }
   }
@@ -239,6 +244,8 @@ export interface HelpModelInput {
   pages: HelpPageFacts[];
   steps: HelpLinkedStep[];
   promptText: string;
+  /** The language the L4 is written in. Not hashed. */
+  userLanguage?: string;
 }
 
 export async function help65DataHash(input: HelpModelInput): Promise<string> {

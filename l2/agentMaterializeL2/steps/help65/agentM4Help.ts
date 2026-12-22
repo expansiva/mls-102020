@@ -7,10 +7,10 @@ import { addAgentStep, agentResult, updateAgentStatus } from '/_102020_/l2/agent
 import { studioInputPort } from '/_102020_/l2/agentMaterializeL2/steps/input20/io.js';
 import { studioPagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
 import { helpInfo, menuInfo } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
-import { collectExplainSteps, help65DataHash, help65FactsHash, help65SkipsCall, linkExplainSteps, type HelpPlan } from '/_102020_/l2/agentMaterializeL2/steps/help65/plan.js';
+import { collectExplainSteps, help65DataHash, help65FactsHash, help65SkipsCall, linkExplainSteps, type HelpModelInput, type HelpPlan } from '/_102020_/l2/agentMaterializeL2/steps/help65/plan.js';
 import { help65ModelInput, promptInfo, readJourneys } from '/_102020_/l2/agentMaterializeL2/steps/help65/input.js';
 import {
-  HELP_TOOL, gateHelp, help65AfterGate, help65Failure, help65HumanPrompt, help65RepairHuman, help65Usage, help65AttemptRecord, helpFileCoversLanguages, helpFileFromAnswer, helpToolSchema, parseHelpTool, type HelpFile,
+  HELP_TOOL, gateHelp, help65AfterGate, help65Failure, help65NeedsModel, help65HumanPrompt, help65RepairHuman, help65Usage, help65AttemptRecord, helpFileCoversLanguages, helpFileFromAnswer, helpToolSchema, parseHelpTool, type HelpFile,
 } from '/_102020_/l2/agentMaterializeL2/steps/help65/text.js';
 
 const repairPromptInfo: Ns5FileInfo = { ...promptInfo, shortName: 'promptRepair' };
@@ -113,7 +113,15 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
         updateAgentStatus(context, parentStep, step, hookSequential, 'completed', report),
       ];
     }
-    const human = repair ? help65RepairHuman(input, repair.diagnostic, repair.refused) : help65HumanPrompt(input);
+    if (!help65NeedsModel(plan.pages, input.languages)) {
+      await writeHelp(identity, input, helpFileFromAnswer(plan.pages, { pages: [] }, input.userLanguage), { cost: 0, tokens: 0 });
+      const report = `Wrote help.json for ${plan.pages.length} page(s) from the L4 text. No call.`;
+      return [
+        addAgentStep(context, parentStep.stepId, agentResult('Help', report, m4DoneId('help65'))),
+        updateAgentStatus(context, parentStep, step, hookSequential, 'completed', report),
+      ];
+    }
+    const human = repair ? help65RepairHuman(input, repair.diagnostic, repair.refused, plan.pages) : help65HumanPrompt(input, plan.pages);
     return [promptReady(context, parentStep, step, hookSequential, promptText, human, input.languages, plan.pages)];
   } catch (error) {
     return failedHelp(identity, context, parentStep, step, hookSequential, error instanceof Error ? error.message : String(error));
@@ -135,7 +143,7 @@ async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCon
     const input = await help65ModelInput(identity, plan, promptText);
     const payload = step.interaction?.payload?.[0];
     const parsed = parseHelpTool(payload);
-    const errors = 'error' in parsed ? [parsed.error] : gateHelp(plan.pages, input.languages, parsed);
+    const errors = 'error' in parsed ? [parsed.error] : gateHelp(plan.pages, input.languages, parsed, input.userLanguage);
     const decision = help65AfterGate(attempt, errors);
     // Every raw answer is kept, also when the gate refuses it, for the diagnosis (never read back by the agent).
     const record = help65AttemptRecord(identity, attempt, payload, errors, new Date().toISOString());
@@ -151,19 +159,7 @@ async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCon
     }
     if (decision === 'fail') return failedHelp(identity, context, parentStep, step, hookSequential, errors.join(' '));
     if ('error' in parsed) throw new Error(parsed.error);
-    const file: HelpFile = helpFileFromAnswer(plan.pages, parsed);
-    const previous = studioPagePort.exists(helpInfo(identity)) ? await studioPagePort.readJson<HelpFile>(helpInfo(identity)) : null;
-    await studioPagePort.writeJson(helpInfo(identity), file);
-    await studioPagePort.writeJson(m4OwnedFile(identity, 'help65'), {
-      schemaVersion: file.schemaVersion,
-      ...identity,
-      dataHash: await help65DataHash(input),
-      dataHashWithoutLanguages: await help65FactsHash(input),
-      cost: spent.cost,
-      tokens: spent.tokens,
-      ...(previous ? { previous: previous.pages ?? previous } : {}),
-    });
-    await markM4Step(identity, 'help65', { status: 'approved' });
+    await writeHelp(identity, input, helpFileFromAnswer(plan.pages, parsed, input.userLanguage), spent);
     const report = `Wrote help.json for ${plan.pages.length} page(s).`;
     return [
       addAgentStep(context, parentStep.stepId, agentResult('Help', report, m4DoneId('help65'))),
@@ -172,6 +168,22 @@ async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCon
   } catch (error) {
     return failedHelp(identity, context, parentStep, step, hookSequential, error instanceof Error ? error.message : String(error));
   }
+}
+
+/** help.json, its receipt (with what was there before) and the approved step. */
+async function writeHelp(identity: M4RunIdentity, input: HelpModelInput, file: HelpFile, spent: { cost: number; tokens: number }): Promise<void> {
+  const previous = studioPagePort.exists(helpInfo(identity)) ? await studioPagePort.readJson<HelpFile>(helpInfo(identity)) : null;
+  await studioPagePort.writeJson(helpInfo(identity), file);
+  await studioPagePort.writeJson(m4OwnedFile(identity, 'help65'), {
+    schemaVersion: file.schemaVersion,
+    ...identity,
+    dataHash: await help65DataHash(input),
+    dataHashWithoutLanguages: await help65FactsHash(input),
+    cost: spent.cost,
+    tokens: spent.tokens,
+    ...(previous ? { previous: previous.pages ?? previous } : {}),
+  });
+  await markM4Step(identity, 'help65', { status: 'approved' });
 }
 
 /** The step fails in the pipeline and in the report, and still emits its done marker so finalize70 runs. */

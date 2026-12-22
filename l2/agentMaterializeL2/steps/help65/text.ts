@@ -2,6 +2,7 @@
 
 // help65, the part with a model (l2_d2_292 s5). The link is already decided. This file checks the
 // tool answer, decides the one repair, and shapes help.json. No live model.
+// The text of an onboarding step in the user language is the L4's, copied by code (l2_d2_376 s3).
 
 import type { HelpLinkedStep, HelpModelInput, HelpPageFacts } from '/_102020_/l2/agentMaterializeL2/steps/help65/plan.js';
 
@@ -45,6 +46,31 @@ export function helpFileCoversLanguages(
 
 export interface HelpCallUsage { cost: number; tokens: number }
 
+type HelpLinkedPages = ReadonlyArray<{ pageId: string; steps: readonly HelpLinkedStep[] }>;
+
+/** Two pages can use the same stepId: an answer is known by page and stepId. */
+function helpStepKey(pageId: string, stepId: string): string {
+  return JSON.stringify([pageId, stepId]);
+}
+
+/** One product language and only onboarding steps: code writes every text, so there is no call. */
+export function help65NeedsModel(linked: HelpLinkedPages, languages: readonly string[]): boolean {
+  return new Set(languages).size > 1 || linked.some(page => page.steps.some(step => !step.onboarding));
+}
+
+/** Only with onboarding steps and a second language: what the model does with the text that is already final. */
+function help65TranslateLines(input: HelpModelInput, linked: HelpLinkedPages): string[] {
+  if (!input.userLanguage || new Set(input.languages).size < 2) return [];
+  const steps = linked.flatMap(page => page.steps.filter(step => step.onboarding).map(step => `- ${step.order}. ${step.stepId} of page ${page.pageId}`));
+  if (!steps.length) return [];
+  return [
+    '',
+    '# Onboarding steps',
+    `The Title and Intent of the steps below are already the final title and text in ${input.userLanguage}. Translate them into the other product languages without rewriting: same content and same paragraphs, nothing added and nothing removed. The rules about what a text covers and how long it is do not apply to these steps.`,
+    ...steps,
+  ];
+}
+
 /** `repair` on the first refusal, `fail` on the second. There is no third call. */
 export function help65AfterGate(attempt: number, errors: readonly string[]): 'accept' | 'repair' | 'fail' {
   if (!errors.length) return 'accept';
@@ -79,7 +105,7 @@ export function helpFactsFromDefs(
   };
 }
 
-export function help65HumanPrompt(input: HelpModelInput): string {
+export function help65HumanPrompt(input: HelpModelInput, linked: HelpLinkedPages = []): string {
   const lines = [
     `# Module`,
     `${input.moduleTitle || '(no title)'}`,
@@ -103,11 +129,12 @@ export function help65HumanPrompt(input: HelpModelInput): string {
   for (const step of input.steps) {
     lines.push(`- ${step.order}. ${step.stepId} on ${step.entity} (page from the link). Title: ${step.title}. Intent: ${step.intent || '(none)'}`);
   }
+  lines.push(...help65TranslateLines(input, linked));
   return lines.join('\n');
 }
 
-export function help65RepairHuman(input: HelpModelInput, diagnostic: string, refused: unknown): string {
-  return [help65HumanPrompt(input), '', '# Gate', diagnostic, '', '# Refused submitHelp', JSON.stringify(refused ?? null, null, 2)].join('\n');
+export function help65RepairHuman(input: HelpModelInput, diagnostic: string, refused: unknown, linked: HelpLinkedPages = []): string {
+  return [help65HumanPrompt(input, linked), '', '# Gate', diagnostic, '', '# Refused submitHelp', JSON.stringify(refused ?? null, null, 2)].join('\n');
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -174,15 +201,19 @@ export function help65Usage(payload: unknown, interaction?: { cost?: unknown; tr
 /**
  * Gate. Every linked step has a title and a text, in every module language, on a page that was linked,
  * and both stay under the ceiling. The message is what the one repair receives.
+ * An onboarding step keeps the L4 length, and what the answer has for it in `userLanguage` is dropped, so it is not checked.
  */
 export function gateHelp(
-  linked: ReadonlyArray<{ pageId: string; steps: readonly HelpLinkedStep[] }>,
+  linked: HelpLinkedPages,
   languages: readonly string[],
   answer: { pages: Array<{ pageId: string; steps: HelpStepText[] }> },
+  userLanguage = '',
 ): string[] {
   const errors: string[] = [];
   const expectedPages = new Set(linked.map(page => page.pageId));
-  const expectedSteps = new Map(linked.flatMap(page => page.steps.map(step => [step.stepId, page.pageId] as const)));
+  const expected = new Map(linked.flatMap(page => page.steps.map(step => [helpStepKey(page.pageId, step.stepId), { pageId: page.pageId, step }] as const)));
+  // The page is named only when the stepId alone would not say which step it is.
+  const named = (pageId: string, stepId: string) => ([...expected.values()].filter(item => item.step.stepId === stepId).length > 1 ? `${stepId} on ${pageId}` : stepId);
   const seen = new Set<string>();
   for (const page of answer.pages) {
     if (!expectedPages.has(page.pageId)) {
@@ -190,42 +221,56 @@ export function gateHelp(
       continue;
     }
     for (const step of page.steps) {
-      const owner = expectedSteps.get(step.stepId);
+      const here = expected.get(helpStepKey(page.pageId, step.stepId));
+      const owner = here ?? [...expected.values()].find(item => item.step.stepId === step.stepId);
       if (!owner) {
         errors.push(`HELP_STEP: ${step.stepId} is not a linked step.`);
         continue;
       }
-      if (owner !== page.pageId) errors.push(`HELP_STEP: ${step.stepId} belongs to ${owner}, not ${page.pageId}.`);
-      seen.add(step.stepId);
+      if (!here) errors.push(`HELP_STEP: ${step.stepId} belongs to ${owner.pageId}, not ${page.pageId}.`);
+      seen.add(helpStepKey(owner.pageId, step.stepId));
+      const name = named(page.pageId, step.stepId);
       for (const key of new Set([...Object.keys(step.title), ...Object.keys(step.text)])) {
-        if (!languages.includes(key)) errors.push(`HELP_LANG_EXTRA: ${step.stepId} has ${key}, which is not a product language of the module (${languages.join(', ')}).`);
+        if (!languages.includes(key)) errors.push(`HELP_LANG_EXTRA: ${name} has ${key}, which is not a product language of the module (${languages.join(', ')}).`);
       }
+      const onboarding = !!owner.step.onboarding;
       for (const language of languages) {
+        if (onboarding && language === userLanguage) continue;
         const title = step.title[language] ?? '';
         const text = step.text[language] ?? '';
-        if (!title || !text) errors.push(`HELP_LANG: ${step.stepId} is missing ${language}.`);
-        if (title.length > HELP_TITLE_MAX || text.length > HELP_TEXT_MAX) errors.push(`HELP_TEXT_LIMIT: ${step.stepId} (${language}) is over the ceiling (title ${HELP_TITLE_MAX}, text ${HELP_TEXT_MAX}).`);
+        if (!title || !text) errors.push(`HELP_LANG: ${name} is missing ${language}.`);
+        if (!onboarding && (title.length > HELP_TITLE_MAX || text.length > HELP_TEXT_MAX)) errors.push(`HELP_TEXT_LIMIT: ${name} (${language}) is over the ceiling (title ${HELP_TITLE_MAX}, text ${HELP_TEXT_MAX}).`);
       }
     }
   }
-  for (const [stepId] of expectedSteps) {
-    if (!seen.has(stepId)) errors.push(`HELP_STEP_TEXT: ${stepId} has no text.`);
+  for (const [key, { pageId, step }] of expected) {
+    if (!seen.has(key)) errors.push(`HELP_STEP_TEXT: ${named(pageId, step.stepId)} has no text.`);
   }
   return errors;
 }
 
-/** help.json in the order of the link, not the order the model chose. */
+/**
+ * help.json in the order of the link, not the order the model chose. The `userLanguage` text of an onboarding step
+ * comes from the link, never from the answer: with no call, the answer has no page.
+ */
 export function helpFileFromAnswer(
-  linked: ReadonlyArray<{ pageId: string; steps: readonly HelpLinkedStep[] }>,
+  linked: HelpLinkedPages,
   answer: { pages: Array<{ pageId: string; steps: HelpStepText[] }> },
+  userLanguage = '',
 ): HelpFile {
   const byStep = new Map<string, HelpStepText>();
-  for (const page of answer.pages) for (const step of page.steps) byStep.set(step.stepId, step);
+  for (const page of answer.pages) for (const step of page.steps) byStep.set(helpStepKey(page.pageId, step.stepId), step);
   const pages: HelpFile['pages'] = {};
   for (const page of linked) {
     pages[page.pageId] = page.steps.map(step => {
-      const row = byStep.get(step.stepId)!;
-      return { stepId: step.stepId, title: { ...row.title }, text: { ...row.text } };
+      const row = byStep.get(helpStepKey(page.pageId, step.stepId)) ?? (step.onboarding ? { title: {}, text: {} } : undefined);
+      const title: Record<string, string> = { ...row!.title };
+      const text: Record<string, string> = { ...row!.text };
+      if (step.onboarding && userLanguage) {
+        title[userLanguage] = step.title;
+        text[userLanguage] = step.intent;
+      }
+      return { stepId: step.stepId, title, text };
     });
   }
   return { schemaVersion: HELP_SCHEMA_VERSION, pages };

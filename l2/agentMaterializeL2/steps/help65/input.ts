@@ -61,11 +61,29 @@ export async function readJourneys(identity: M4RunIdentity): Promise<HelpJourney
   return journeysFromRows(onboardingInIndexOrder(rows, index));
 }
 
+/**
+ * An onboarding step with nothing to copy (no title, no description, or a `userLanguage` outside the module languages)
+ * loses the mark on the plan itself: the model writes it, under the ceiling, as any explain step.
+ */
+function unmarkWithoutSource(plan: HelpPlan, languages: readonly string[], userLanguage: string): void {
+  const marked = plan.pages.flatMap(page => page.steps).filter(step => step.onboarding);
+  if (!marked.length) return;
+  const known = languages.includes(userLanguage);
+  if (!known) console.warn(`[help65] userLanguage ${userLanguage || '(none)'} is not in productLanguages: the model writes the onboarding steps.`);
+  for (const step of marked) {
+    if (known && step.title && step.intent) continue;
+    if (known) console.warn(`[help65] ${step.journeyId}/${step.stepId} has no title or no description: the model writes it.`);
+    delete step.onboarding;
+  }
+}
+
 /** Same assembly the help65 run hashes. `languages`, when passed, replaces the list in `module.defs.ts` and keeps the caller's order. */
 export async function help65ModelInput(identity: M4RunIdentity, plan: HelpPlan, promptText: string, languages?: readonly string[]): Promise<HelpModelInput> {
   const moduleSource = studioInputPort.exists(moduleDefsInfo(identity)) ? await studioInputPort.read(moduleDefsInfo(identity)) : '';
-  const chosen = languages ? [...languages] : m4ModuleLanguages(moduleSource).productLanguages;
+  const declared = m4ModuleLanguages(moduleSource);
+  const chosen = languages ? [...languages] : declared.productLanguages;
   const moduleTitle = str((moduleSource ? parseL4Literal(moduleSource) : null)?.title);
+  unmarkWithoutSource(plan, chosen, declared.userLanguage);
   const pages = [];
   for (const page of plan.pages) {
     const label = page.pageId;
@@ -86,6 +104,7 @@ export async function help65ModelInput(identity: M4RunIdentity, plan: HelpPlan, 
   return {
     moduleTitle,
     languages: chosen,
+    userLanguage: declared.userLanguage,
     pages: pages.map(page => ({ ...page, label: withLabels.find(item => item.pageId === page.pageId)?.label || page.label })),
     steps: plan.pages.flatMap(page => page.steps),
     promptText,

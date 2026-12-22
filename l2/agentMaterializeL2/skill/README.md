@@ -61,7 +61,10 @@ este arquivo no mesmo commit.
   Entre si, as jornadas de onboarding seguem a ordem do `journeys/index.defs.ts`.
   Nas outras jornadas: numa jornada com outros passos, à primeira página da jornada no menu; numa jornada só
   de explicação, à página do mesmo ator que tem mais jornadas sobre a mesma entidade. Sem página:
-  `HELP_STEP_NO_PAGE`, sem texto e sem falhar a rodada. Uma chamada do modelo escreve os textos. Não há chamada se os
+  `HELP_STEP_NO_PAGE`, sem texto e sem falhar a rodada. Na `userLanguage`, o título e o texto do passo de onboarding
+  são o `title` e a `description` do L4, copiados por código; o teto de tamanho não vale para esses passos, nem nas traduções; o modelo só os traduz (pedido
+  humano, e o que ele devolver na `userLanguage` é descartado). Com uma língua e só onboarding não há chamada.
+  A resposta do modelo é lida por página + `stepId`. Uma chamada do modelo escreve os textos. Não há chamada se os
   dados são os mesmos, ou se só mudaram as línguas e o `help.json` já tem todas; quando há, ela reescreve também a
   língua já aprovada.
 - **Tradução da navegação (nav67)** — rótulos e títulos nas línguas que faltam; o texto da língua do usuário é
