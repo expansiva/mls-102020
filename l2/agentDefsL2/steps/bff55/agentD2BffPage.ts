@@ -11,7 +11,7 @@ import { d2BffWarningsOf, type D2BffDesign } from '/_102020_/l2/agentDefsL2/help
 import { addD2Step, d2Result, updateD2Status } from '/_102020_/l2/agentDefsL2/helpers/d2Intents.js';
 import { d2PagesRefusedMessage, d2ToolPayload, settleD2Pages, type D2PageSettlePort } from '/_102020_/l2/agentDefsL2/helpers/d2PageSettle.js';
 import {
-  approveD2BffUnit, bffDesignInfo, d2BffApproved, bffReceiptInfo, bffSchemaFor, bffUnitInputHash, buildD2BffPrompt, loadD2BffContext, readD2BffReceipt, readD2BffRefusal,
+  approveD2BffUnit, bffDesignInfo, d2BffApproved, d2BffPromptHash, bffReceiptInfo, bffSchemaFor, bffUnitInputHash, buildD2BffPrompt, loadD2BffContext, readD2BffReceipt, readD2BffRefusal,
   D2_BFF_REFUSAL_VERSION, D2_BFF_VERSION, type D2BffContext, type D2BffReceipt,
 } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
 
@@ -118,7 +118,7 @@ export async function reusableD2Bff(identity: Identity, pageId: string, port: D2
   if (!receipt || receipt.schemaVersion !== D2_BFF_VERSION || receipt.project !== identity.project || receipt.module !== identity.module || receipt.pageId !== pageId) return false;
   try {
     const context = await port.context(identity, pageId);
-    if (await sha256Text(context.prompt) !== receipt.promptHash || await bffUnitInputHash(context) !== receipt.unitInputHash) return false;
+    if (await d2BffPromptHash(context) !== receipt.promptHash || await bffUnitInputHash(context) !== receipt.unitInputHash) return false;
     if (await sha256Text(JSON.stringify(await port.readDesign(bffDesignInfo(identity, pageId)))) !== receipt.designHash) return false;
     return !port.reapprove || await reapproveRecordedD2Bff(identity, pageId, context, receipt, port.reapprove) !== 'refused';
   } catch (error) {
@@ -145,7 +145,7 @@ const replayPort: D2BffReplayPort = {
  */
 async function recordedOnSameInput(record: D2LlmResponseRecord, data: D2BffContext): Promise<boolean> {
   if (typeof record.inputHash !== 'string' || record.inputHash === '' || record.inputHash !== data.inputHash) return false;
-  return typeof record.promptHash === 'string' && record.promptHash !== '' && record.promptHash === await sha256Text(data.prompt);
+  return typeof record.promptHash === 'string' && record.promptHash !== '' && record.promptHash === await d2BffPromptHash(data);
 }
 
 /**
@@ -222,7 +222,7 @@ export async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.Execu
     const built = buildD2BffPrompt(data, args.diagnostic ? { diagnostic: args.diagnostic, previous: args.previous } : undefined);
     // The raw answer is kept before anything reads it (d2_69).
     const info = d2LlmResponseInfo(args.project, `${args.module}/pipeline/agentDefsL2/bff55/responses`, args.pageId, String(args.attempt));
-    recorded = { info, record: await recordD2LlmResponse(info, { attempt: String(args.attempt), model: d2LlmModelOf(step), promptChars: built.chars, receivedAt: new Date().toISOString(), inputHash: data.inputHash, promptHash: await sha256Text(data.prompt), raw: step.interaction?.payload?.[0] ?? null }) };
+    recorded = { info, record: await recordD2LlmResponse(info, { attempt: String(args.attempt), model: d2LlmModelOf(step), promptChars: built.chars, receivedAt: new Date().toISOString(), inputHash: data.inputHash, promptHash: await d2BffPromptHash(data), raw: step.interaction?.payload?.[0] ?? null }) };
     // d2_380: the design never sees the notes; only the record above and a repair question carry them.
     answered = d2ToolPayload(step.interaction?.payload?.[0], 'submitD2Bff', 'D2_BFF');
     response = withoutImproveNotes(answered);

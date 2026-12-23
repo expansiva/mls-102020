@@ -18,7 +18,7 @@ import type { D2ExternalCallSources } from '/_102020_/l2/helpers/defsInput/opera
 import type { D2PageRefusal } from '/_102020_/l2/agentDefsL2/helpers/d2PageSettle.js';
 import { d2SharedDeriveIssues, deriveD2Shared } from '/_102020_/l2/agentDefsL2/helpers/d2SharedDerive.js';
 import { d2JourneyUnserved } from '/_102020_/l2/agentDefsL2/helpers/d2SharedV2.js';
-import { readD2PagesReceipt } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
+import { readD2PagesReceipt, isD2DraftPage } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
 import type { D2FieldOriginRecord } from '/_102020_/l2/agentDefsL2/steps/pages50/fieldOrigins.js';
 
 export const D2_BFF_VERSION = '2026-10-04-agent-defs-l2-bff-v2' as const;
@@ -106,6 +106,11 @@ function pageWrites(need: D2NeedPage): Array<{ key: string; operation: string; t
 }
 
 const BFF_PLAN_HOW = 'What was decided for this page. The query of a `see` takes every row the `see` `informs` as a filter or a search, even when the page does not mention it; `order` is the order it returns. A command takes what its act `informs`, plus what the write asks for. When one command serves two acts, it asks as required only what every one of them requires, so that each act can be done alone. A list that points to another record brings the field that names it.';
+
+/** The instruction of the page, as receipt and recorded answer prove it: `prompt.md`, and with a plan also the text that goes with the plan. */
+export function d2BffPromptHash(context: Pick<D2BffContext, 'prompt' | 'plan'>): Promise<string> {
+  return sha256Text(context.plan ? `${context.prompt}\n${BFF_PLAN_HOW}` : context.prompt);
+}
 
 /** Everything A reads except the prompt text: its hash decides reuse. */
 function unitInput(context: D2BffContext): Record<string, unknown> {
@@ -308,7 +313,7 @@ export async function approveD2BffUnit(context: D2BffContext, raw: unknown, prom
   const warnings = d2BffWarningsOf(design);
   const receipt: D2BffReceipt = {
     schemaVersion: D2_BFF_VERSION, ...context.identity, pageId: context.pageId, inputHash: context.inputHash,
-    unitInputHash: await bffUnitInputHash(context), promptHash: await sha256Text(context.prompt),
+    unitInputHash: await bffUnitInputHash(context), promptHash: await d2BffPromptHash(context),
     promptChars, repairPromptChars, designHash: await sha256Text(JSON.stringify(design)),
     ...(warnings.length ? { warnings } : {}),
   };
@@ -428,7 +433,8 @@ export async function loadD2BffContext(identity: D2RunIdentity, pageId: string):
       integration: artifacts.integration, catalogs: artifacts.catalogs, catalogGaps: artifacts.catalogGaps,
       plan: artifacts.plan?.[pageId],
     }),
-    identity, inputHash: snapshot.snapshotHash, prompt, approved: await readApprovedD2Bff(identity, pageId),
+    identity, inputHash: snapshot.snapshotHash, prompt,
+    approved: isD2DraftPage(snapshot.selection.pages.find(item => item.pageId === pageId)) ? null : await readApprovedD2Bff(identity, pageId),
     ...(fieldOrigins?.length ? { fieldOrigins } : {}),
     registration: d2NormalizeFactsFrom(artifacts, pageId)?.registration,
   };

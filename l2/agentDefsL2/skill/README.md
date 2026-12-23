@@ -102,7 +102,7 @@ O contrato é o ponto de troca com o L1: muda só com decisão do Wagner.
 - **Âncora `approved`** — o desenho anterior aprovado vai junto ao modelo quando a página reabre. Ele
   mantém nomes e forma; sem a âncora o contrato inteiro mudaria e o L1 teria de mudar.
 - **Recibo e reaproveitamento** — cada unidade guarda o hash da entrada (`unitInputHash`), do prompt
-  (`promptHash`) e, no pages50, de `../skills/` (`skillHash`) e do template. Mesma entrada: sem chamada de modelo.
+  (`promptHash`; numa página com plano, o do bff55 inclui o texto que acompanha o plano; página que o plano ainda vai criar não parte de versão aprovada) e, no pages50, de `../skills/` (`skillHash`) e do template. Mesma entrada: sem chamada de modelo.
   - No bff55 a resposta gravada passa de novo pelo código de hoje: igual, nada é escrito; diferente, o desenho é
     regravado sem modelo; recusada, a página volta ao modelo. É assim que um conserto de código chega a uma página
     pronta, enquanto a entrada for a mesma.

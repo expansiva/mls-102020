@@ -18,7 +18,7 @@ import { d2Page11Hash, parseD2Page11Definition } from '/_102020_/l2/agentDefsL2/
 import { readL4AddedFields } from '/_102020_/l2/agentDefsL2/helpers/l4AddedFields.js';
 import type { D2RecordOpenFacts } from '/_102020_/l2/agentDefsL2/helpers/recordOpens.js';
 import { parseD2SharedV2 } from '/_102020_/l2/helpers/sharedV2/format.js';
-import { approveD2PagesUnit, assertD2PagesIssues, buildD2PagesDecisionPrompt, d2ChosenMolecules, d2PageChoiceEnums, d2PageIssues, d2PagesDraft, d2PagesUncoveredFields, menuOrigins, type D2ApprovedPage11, type D2PageChoiceEnums, type D2PagesDraft, needsInfo, pageUnitInputHash, readD2PagesReceipt, sourceInfo, D2_PAGES_VERSION, D2_PAGE11_NEEDS_VERSION, type D2PagesContext, type D2PagesReceipt, type D2PagesResponse, type D2PagesWriter, D2_PAGES_PROMPT_LIMIT_CHARS } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
+import { approveD2PagesUnit, assertD2PagesIssues, buildD2PagesDecisionPrompt, d2ChosenMolecules, d2PageChoiceEnums, d2PageIssues, d2PagesDraft, d2PagesUncoveredFields, menuOrigins, isD2DraftPage, type D2ApprovedPage11, type D2PageChoiceEnums, type D2PagesDraft, needsInfo, pageUnitInputHash, readD2PagesReceipt, sourceInfo, D2_PAGES_VERSION, D2_PAGE11_NEEDS_VERSION, type D2PagesContext, type D2PagesReceipt, type D2PagesResponse, type D2PagesWriter, D2_PAGES_PROMPT_LIMIT_CHARS } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
 import { addGroupAssessment, type D2UncoveredCreateField } from '/_102020_/l2/agentDefsL2/helpers/d2FieldOrigins.js';
 import { D2_FIELD_ORIGINS_SYSTEM_PROMPT, D2_FIELD_ORIGINS_TOOL, d2FieldOriginsPrompt, d2FieldOriginsSchema, parseD2FieldOrigins, partitionD2FieldOrigins, type D2FieldOriginAnswers } from '/_102020_/l2/agentDefsL2/steps/pages50/fieldOrigins.js';
 import type { D2MoleculeGroup } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeContext.js';
@@ -102,12 +102,15 @@ export interface D2PagesReusePort {
   context(identity: { project: number; module: string }, pageId: string, selectedGroups: Record<string, string[]>): Promise<D2PagesContext>;
   readSource(info: ReturnType<typeof sourceInfo>): Promise<string>;
   readNeeds(info: ReturnType<typeof needsInfo>): Promise<unknown>;
+  /** d2_393: the page on disk is a draft (`isD2DraftPage`). Absent in a port that never has one. */
+  isDraft?(identity: { project: number; module: string }, pageId: string): Promise<boolean>;
 }
 const reusePort: D2PagesReusePort = {
   readReceipt: readD2PagesReceipt,
   context: (identity, pageId, selectedGroups) => contextFor({ ...identity, pageId, stage: 'groups', attempt: 1, selectedGroups }),
   readSource: readSourceText,
   readNeeds: info => readJson<unknown>(info),
+  isDraft: async (identity, pageId) => isD2DraftPage((await readD2Input(identity))?.selection.pages.find(item => item.pageId === pageId)),
 };
 
 /** Full receipt and disk check before scheduling either LLM stage. */
@@ -149,8 +152,9 @@ export async function reusableD2Page(identity: { project: number; module: string
 }
 
 /** The approved page11 on disk (both devices and drafts), or null when there is none or it no longer parses. */
-export async function readApprovedPage11(identity: { project: number; module: string }, pageId: string, port: Pick<D2PagesReusePort, 'readSource' | 'readNeeds'> = reusePort): Promise<D2ApprovedPage11 | null> {
+export async function readApprovedPage11(identity: { project: number; module: string }, pageId: string, port: Pick<D2PagesReusePort, 'readSource' | 'readNeeds' | 'isDraft'> = reusePort): Promise<D2ApprovedPage11 | null> {
   try {
+    if (await port.isDraft?.(identity, pageId)) return null;
     const definitions = {} as D2ApprovedPage11['definitions'];
     const needs = {} as D2ApprovedPage11['needs'];
     for (const device of ['desktop', 'mobile'] as const) {
