@@ -133,7 +133,8 @@ recusada e pede para mantê-las, menos a que a correção resolver; o esquema di
   tela que muda, página que não veio é a mesma, e ação só sai com motivo (`removeActs`). L4 sem mudança e plano sem erro:
   grava os dois arquivos sem chamar o modelo. Recusada se há `frontend.json`: falta a regra das telas prontas que a
   mudança atinge (`l4_p4_418`).
-- **2ª e 3ª:** `pool/l2/frontend20/open-<n>.json` e o plano que já existe (`rounds.ts`: troca só as páginas devolvidas).
+- **2ª e 3ª:** `pool/l2/frontend20/open-<n>.json` e o plano que já existe (`rounds.ts`: troca só as páginas devolvidas). A oferta
+  de busca ou filtro aceita vira linha de `informs` da ação, não só texto em `expects`; ordem e paginação ficam em `expects`.
 
 Ajuda na tela (d2_387 s4): a página tem `help` (obrigatório, vazio quando não há), os `journeyId` das jornadas
 `gettingStarted…` cujo texto aparece nela (os problemas de `help` voltam uma vez, como o sem lugar; o de ator sem tela

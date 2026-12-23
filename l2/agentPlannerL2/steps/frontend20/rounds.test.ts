@@ -326,6 +326,12 @@ test('an offer on a closed act is in its own section; with no offer there is no 
   assert.ok(section(onlyOffers.request.humanPrompt, 'Open acts').includes('None.'));
 });
 
+test('the request of the second round says that search and filter go in informs', async () => {
+  const { request } = await requestOf(offersOnly);
+  assert.ok(request.systemPrompt.includes("what the person types or chooses to search or filter becomes a row of the act's `informs`"));
+  assert.ok(!request.systemPrompt.includes('informs or expects'));
+});
+
 test('a used offer lists the closed act; an ignored one needs no reply and changes nothing', () => {
   const used: PlanPageDraft = {
     ...fuelLogs,
