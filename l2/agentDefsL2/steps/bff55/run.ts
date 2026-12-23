@@ -105,7 +105,7 @@ function pageWrites(need: D2NeedPage): Array<{ key: string; operation: string; t
   });
 }
 
-const BFF_PLAN_HOW = 'What was decided for this page. The query of a `see` takes every row the `see` `informs` as a filter or a search, even when the page does not mention it; `order` is the order it returns. A command takes what its act `informs`, plus what the write asks for. A list that points to another record brings the field that names it.';
+const BFF_PLAN_HOW = 'What was decided for this page. The query of a `see` takes every row the `see` `informs` as a filter or a search, even when the page does not mention it; `order` is the order it returns. A command takes what its act `informs`, plus what the write asks for. When one command serves two acts, it asks as required only what every one of them requires, so that each act can be done alone. A list that points to another record brings the field that names it.';
 
 /** Everything A reads except the prompt text: its hash decides reuse. */
 function unitInput(context: D2BffContext): Record<string, unknown> {
