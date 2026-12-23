@@ -108,9 +108,10 @@ O planejamento vive só no pool: nada é escrito em `l2/<mod>/web/`.
 | effort40 | junta telas e backend no esforço; manda a mensagem ao L4; fecha o pipeline | código |
 | workspaces20 | (fora do fluxo; o código fica no disco) | modelo |
 
-**`frontend20` (em construção, AINDA NÃO RODA):** passo novo ao lado dos de cima, fora do fluxo. Por ora só lê o L4
-inteiro do módulo e monta o texto dele, um bloco por arquivo (`steps/frontend20/wholeL4.ts`). Arquivo que não se lê para
-a leitura com o nome dele. Não chama o modelo nem grava nada.
+**`frontend20` (em construção, AINDA NÃO RODA):** passo novo ao lado dos de cima, fora do fluxo. Lê o L4 inteiro do
+módulo, um bloco por arquivo (`steps/frontend20/wholeL4.ts`; arquivo que não se lê para a leitura com o nome dele), e monta
+o pedido (`prompt.ts`): o `prompt.md`, o L4 e a ferramenta do `frontend.schema.json`, em que atores e entidades são lista
+fechada do L4. Nada no fluxo o chama: não envia ao modelo nem grava.
 
 `/candidate` faz o mesmo numa cópia do L4 em mudança (New Release), sem tocar no canônico. Se o módulo ainda não tem
 telas, ele pode reaproveitar o menu aceito do módulo atual.
