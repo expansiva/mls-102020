@@ -101,6 +101,7 @@ const page = (pageId: string, actor: string, entity: string, field: string, does
   label: pageId,
   description: pageId,
   icon: 'list',
+  help: [],
   actors: [actor],
   shows: [{ what: pageId, entity, fields: [field] }],
   does,
@@ -132,6 +133,8 @@ async function basePlan(): Promise<{ l4: WholeL4; plan: FrontendPlanDraft }> {
   return { l4, plan };
 }
 
+const ownEntity = (from: string): string[] => [from.split('.')[0]];
+
 function applied(result: FrontendRevisionResult): Extract<FrontendRevisionResult, { ok: true }> {
   assert.ok(result.ok, result.ok ? '' : JSON.stringify(result.issues));
   return result;
@@ -159,6 +162,14 @@ const ruleChange: L4DiffItem = {
   after: { ruleId: 'r', description: 'O km é obrigatório.' },
 };
 
+test('the page of a revision carries help, required', async () => {
+  const { l4, plan } = await basePlan();
+  const request = buildRevisionRequest(l4, plan, [ruleChange], [], FILES);
+  assert.ok(request);
+  const { $defs } = request.tool.function.parameters as unknown as { $defs: { page: { required: string[] } } };
+  assert.ok($defs.page.required.includes('help'));
+});
+
 test('a rule changed and one act changed: only it is in changed and the other pages are byte for byte', async () => {
   const { l4, plan } = await basePlan();
   const request = buildRevisionRequest(l4, plan, [ruleChange], problemsOf(plan, l4), FILES);
@@ -171,7 +182,7 @@ test('a rule changed and one act changed: only it is in changed and the other pa
 
   const before = JSON.stringify(plan);
   const changedPage: PlanPageDraft = { ...fuelLogs, does: [listFuelLogs, { ...registerFuelLog, expects: 'O km fica gravado.' }] };
-  const result = applied(applyRevision(plan, { ...nothing, pages: [changedPage] }, [], 'web'));
+  const result = applied(applyRevision(plan, { ...nothing, pages: [changedPage] }, [], 'web', ownEntity));
   assert.deepEqual(result.changed, ['web.fuelLogs.registerFuelLog']);
   assert.deepEqual(result.plan.pages.map(row => row.pageId), ['vehicles', 'fuelLogs', 'workshops']);
   for (const at of [0, 2]) assert.equal(JSON.stringify(result.plan.pages[at]), JSON.stringify(plan.pages[at]));
@@ -193,7 +204,7 @@ test('a new capability enters as an act of a page that exists, and the old ids s
   assert.ok(request && section(request.humanPrompt, 'What in your plan no longer holds').includes('Veiculo.comment'));
 
   const withComment: PlanPageDraft = { ...vehicles, does: [...vehicles.does, act('gestor', 'commentVehicle', 'do', 'Veiculo.comment')] };
-  const result = applied(applyRevision(plan, { ...nothing, pages: [withComment] }, problems, 'web'));
+  const result = applied(applyRevision(plan, { ...nothing, pages: [withComment] }, problems, 'web', ownEntity));
   assert.deepEqual(result.changed, ['web.vehicles.commentVehicle']);
   assert.deepEqual(
     result.plan.pages.flatMap(row => row.does.map(action => `${row.pageId}.${action.actionId}`)),
@@ -223,19 +234,19 @@ test('an entity taken out of the L4: the request says what no longer holds, the 
 
   const removePages = [{ pageId: 'workshops', why: 'A oficina saiu do L4.' }];
   // A new reason for a dead address leaves too.
-  const result = applied(applyRevision(plan, { ...nothing, removePages, withoutScreen: [{ from: dead[0].from, why: 'x' }] }, problems, 'web'));
+  const result = applied(applyRevision(plan, { ...nothing, removePages, withoutScreen: [{ from: dead[0].from, why: 'x' }] }, problems, 'web', ownEntity));
   assert.deepEqual(result.plan.pages, [vehicles, fuelLogs]);
   assert.deepEqual(result.plan.withoutScreen, plan.withoutScreen.filter(row => !row.from.startsWith('Oficina.')));
   assert.deepEqual(result.changed, []);
   assert.deepEqual(problemsOf(result.plan, l4), []);
 
-  assert.deepEqual(codes(applyRevision(plan, { ...nothing, removePages: [{ pageId: 'workshops', why: ' ' }] }, problems, 'web')), ['P2_ROUND_NO_WHY']);
+  assert.deepEqual(codes(applyRevision(plan, { ...nothing, removePages: [{ pageId: 'workshops', why: ' ' }] }, problems, 'web', ownEntity)), ['P2_ROUND_NO_WHY']);
 });
 
 test('over ready screens, one the revision takes out is marked remove with the reason of removePages', async () => {
   const { plan } = await basePlan();
   const why = 'A oficina saiu do L4.';
-  const result = applied(applyRevision(plan, { ...nothing, removePages: [{ pageId: 'workshops', why }] }, [], 'web'));
+  const result = applied(applyRevision(plan, { ...nothing, removePages: [{ pageId: 'workshops', why }] }, [], 'web', ownEntity));
   const ready = {
     schemaVersion: '2026-12-22-frontend-v1' as const, moduleName: MODULE, frontend: 'web',
     pages: plan.pages.map(row => ({ ...row, contract: `l2/${MODULE}/web/contracts/${row.pageId}.defs.ts` })),
@@ -247,17 +258,17 @@ test('over ready screens, one the revision takes out is marked remove with the r
 test('an act that disappears with no removeActs row goes back to the model', async () => {
   const { plan } = await basePlan();
   const lost: PlanPageDraft = { ...fuelLogs, does: [listFuelLogs] };
-  const refused = applyRevision(plan, { ...nothing, pages: [lost] }, [], 'web');
+  const refused = applyRevision(plan, { ...nothing, pages: [lost] }, [], 'web', ownEntity);
   assert.deepEqual(codes(refused), ['P2_REVISION_ACT_LOST']);
   assert.match(refused.ok ? '' : refused.issues[0].message, /page 'fuelLogs' .*: registerFuelLog\./u);
 
   const row = { pageId: 'fuelLogs', actionId: 'registerFuelLog', why: 'O lançamento passou a vir de fora.' };
-  const result = applied(applyRevision(plan, { ...nothing, pages: [lost], removeActs: [row] }, [], 'web'));
+  const result = applied(applyRevision(plan, { ...nothing, pages: [lost], removeActs: [row] }, [], 'web', ownEntity));
   assert.deepEqual(result.plan.pages, [vehicles, lost, workshops]);
   assert.deepEqual(result.changed, []);
 
   const bad = (removeActs: FrontendRevisionAnswer['removeActs'], pages: PlanPageDraft[] = [lost]): string[] =>
-    codes(applyRevision(plan, { ...nothing, pages, removeActs }, [], 'web'));
+    codes(applyRevision(plan, { ...nothing, pages, removeActs }, [], 'web', ownEntity));
   assert.deepEqual(bad([{ ...row, why: ' ' }]), ['P2_ROUND_NO_WHY']);
   assert.deepEqual(bad([row, { ...row, actionId: 'ghost' }]), ['P2_REVISION_UNKNOWN_ACT']);
   assert.deepEqual(bad([row, row]), ['P2_ROUND_DUPLICATE']);
@@ -268,7 +279,7 @@ test('an act that disappears with no removeActs row goes back to the model', asy
 test('an empty list of changes and a plan with no error: there is no request, and the plan is the same', async () => {
   const { l4, plan } = await basePlan();
   assert.equal(buildRevisionRequest(l4, plan, [], problemsOf(plan, l4), FILES), null);
-  assert.equal(JSON.stringify(applied(applyRevision(plan, nothing, [], 'web')).plan), JSON.stringify(plan));
+  assert.equal(JSON.stringify(applied(applyRevision(plan, nothing, [], 'web', ownEntity)).plan), JSON.stringify(plan));
 
   // What has no place is a warning an accepted plan may carry: alone it asks for nothing.
   const unplaced = { ...plan, withoutScreen: [] };

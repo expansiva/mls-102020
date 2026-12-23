@@ -131,6 +131,12 @@ recusada e pede para mantê-las, menos a que a correção resolver; o esquema di
   mudança atinge (`l4_p4_418`).
 - **2ª e 3ª:** `pool/l2/frontend20/open-<n>.json` e o plano que já existe (`rounds.ts`: troca só as páginas devolvidas).
 
+Ajuda na tela (d2_387 s4): a página tem `help` (obrigatório, vazio quando não há), os `journeyId` das jornadas
+`gettingStarted…` cujo texto aparece nela (os problemas de `help` voltam uma vez, como o sem lugar; o de ator sem tela
+nunca vai ao modelo, só fica nos avisos); `rules.md` diz em qual tela cada uma vai, e `shows` aceita a entidade para a
+qual um registro trazido aponta. Plano de antes sem `help` não é completado por código. O que entra em `changed` é o
+`changedPlanActions` do `mls-102035` (`solution/plan/changed.ts`), nas três formas, com o `planBroughtEntities`; mudar só `help` não entra.
+
 Falta, com `frontend.json` já pronto (New Release sobre telas prontas): marcar `change` na tela de plano igual cujo L4
 mudou (regra, campo, acesso). Depende do `touched.ts` do `mls-102035`; até lá as duas formas da 1ª volta recusam.
 

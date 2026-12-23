@@ -32,9 +32,12 @@ import { isLucideIcon } from '/_102035_/l2/solution/lucideIcons.js';
 import {
   checkFrontendPlan,
   L4_PLAN_WARN_AFTER_ONE_RETURN,
+  L4_PLAN_WARN_ONLY,
+  planBroughtEntities,
   type L4PlanIssue,
   type L4PlanSources,
 } from '/_102035_/l2/solution/plan/check.js';
+import { changedPlanActions } from '/_102035_/l2/solution/plan/changed.js';
 import {
   frontendPlanFile,
   readFrontendPlan,
@@ -72,7 +75,6 @@ import {
 import {
   applyRound,
   buildRoundRequest,
-  changedActions,
   type FrontendRoundAnswer,
 } from '/_102020_/l2/agentPlannerL2/steps/frontend20/rounds.js';
 import { loadWholeL4, type WholeL4 } from '/_102020_/l2/agentPlannerL2/steps/frontend20/wholeL4.js';
@@ -215,9 +217,11 @@ async function runAfter(
     const judged = await judge(args, withoutImproveNotes(payload));
     // A code of the warn list goes back once and then stays as a warning; any other stops after the repairs.
     const wasSaid = (problem: PlanWarning): boolean => judged.said.some(old => old.code === problem.code && old.where === problem.where);
-    const goesBack = judged.problems.some(problem => !isWarnCode(problem.code) || (args.repairAttempt === 0 && !wasSaid(problem)));
+    // A code only the code can see is never said to the model; it stays in the warnings of the round.
+    const sayable = judged.problems.filter(problem => !isWarnOnly(problem.code));
+    const goesBack = sayable.some(problem => !isWarnCode(problem.code) || (args.repairAttempt === 0 && !wasSaid(problem)));
     if (goesBack) {
-      const feedback = formatProblems(judged.problems);
+      const feedback = formatProblems(sayable);
       await verdict(feedback);
       if (args.repairAttempt >= MAX_REPAIRS) throw new Error(`frontend20 round ${args.round} refused:\n${feedback}`);
       const next = args.repairAttempt + 1;
@@ -412,7 +416,7 @@ async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
       problems: checkFrontendPlan(plan, planSources(l4)),
       dropped,
       plan,
-      changed: changedActions(nothing.plan, plan, P2_MENU_DEVICE),
+      changed: changedPlanActions([], plan.pages, P2_MENU_DEVICE, planBroughtEntities(planSources(l4))),
     };
   }
 
@@ -423,7 +427,7 @@ async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
   if (args.round === 1) {
     const { answer: revision, dropped } = dropUnknownIcons(answer as FrontendRevisionAnswer);
     const { l4, tobe, plan, broken } = await loadRevision(args);
-    const applied = applyRevision(plan, revision, broken, P2_MENU_DEVICE);
+    const applied = applyRevision(plan, revision, broken, P2_MENU_DEVICE, planBroughtEntities(planSources(l4)));
     if (!applied.ok) return { ...nothing, problems: applied.issues };
     return {
       problems: checkFrontendPlan(applied.plan, planSources(l4)),
@@ -442,7 +446,7 @@ async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
 
   const { answer: round, dropped } = dropUnknownIcons(answer as FrontendRoundAnswer);
   const { l4, tobe, plan, open } = await loadRound(args);
-  const applied = applyRound(plan, round, open, P2_MENU_DEVICE);
+  const applied = applyRound(plan, round, open, P2_MENU_DEVICE, planBroughtEntities(planSources(l4)));
   if (!applied.ok) return { ...nothing, problems: applied.issues };
   return {
     problems: checkFrontendPlan(applied.plan, planSources(l4)),
@@ -604,6 +608,10 @@ function warningNote(judged: Judged): string {
 
 function isWarnCode(code: string): boolean {
   return (L4_PLAN_WARN_AFTER_ONE_RETURN as ReadonlySet<string>).has(code);
+}
+
+function isWarnOnly(code: string): boolean {
+  return (L4_PLAN_WARN_ONLY as ReadonlySet<string>).has(code);
 }
 
 function formatProblems(problems: readonly PlanWarning[]): string {

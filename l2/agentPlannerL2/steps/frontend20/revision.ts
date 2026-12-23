@@ -9,14 +9,18 @@
 import { withRules, type FrontendRequest } from '/_102020_/l2/agentPlannerL2/steps/frontend20/prompt.js';
 import {
   buildChangeTool,
-  changedActions,
   mergeScreens,
   screenIssues,
   type FrontendScreenChanges,
   type LostActCheck,
 } from '/_102020_/l2/agentPlannerL2/steps/frontend20/rounds.js';
 import { wholeL4Text, type WholeL4 } from '/_102020_/l2/agentPlannerL2/steps/frontend20/wholeL4.js';
-import { L4_PLAN_WARN_AFTER_ONE_RETURN, type L4PlanIssue } from '/_102035_/l2/solution/plan/check.js';
+import { changedPlanActions } from '/_102035_/l2/solution/plan/changed.js';
+import {
+  L4_PLAN_WARN_AFTER_ONE_RETURN,
+  L4_PLAN_WARN_ONLY,
+  type L4PlanIssue,
+} from '/_102035_/l2/solution/plan/check.js';
 import type { FrontendPlanDraft, PlanWarning } from '/_102035_/l2/solution/plan/types.js';
 import type { L4DiffItem } from '/_102035_/l2/solution/poolPlan.js';
 
@@ -56,7 +60,7 @@ export function buildRevisionRequest(
     `# L4\n\n${wholeL4Text(l4)}`,
     `# Your plan\n\n${JSON.stringify(plan)}`,
     `# What changed in the L4\n\n${changes.map(change => JSON.stringify(change)).join('\n') || 'None.'}`,
-    `# What in your plan no longer holds\n\n${problems.map(problem => `- ${problem.where}: ${problem.message}`).join('\n') || 'None.'}`,
+    `# What in your plan no longer holds\n\n${problems.filter(problem => !L4_PLAN_WARN_ONLY.has(problem.code)).map(problem => `- ${problem.where}: ${problem.message}`).join('\n') || 'None.'}`,
   ];
   return {
     systemPrompt: withRules(files.revisePrompt, files.rules),
@@ -77,6 +81,7 @@ export function applyRevision(
   answer: FrontendRevisionAnswer,
   problems: readonly L4PlanIssue[],
   frontend: string,
+  entitiesOf: (from: string) => readonly string[],
 ): FrontendRevisionResult {
   const issues = [...screenIssues(plan, answer, unlistedActs(plan, answer)), ...removedActIssues(plan, answer)];
   if (issues.length) return { ok: false, issues };
@@ -84,7 +89,7 @@ export function applyRevision(
   const merged = mergeScreens(plan, answer);
   const gone = goneRows(problems);
   const next: FrontendPlanDraft = { ...merged, withoutScreen: merged.withoutScreen.filter(row => !gone.has(row.from)) };
-  return { ok: true, plan: next, changed: changedActions(plan, next, frontend) };
+  return { ok: true, plan: next, changed: changedPlanActions(plan.pages, next.pages, frontend, entitiesOf) };
 }
 
 /** A returned page keeps every act it had, unless `removeActs` says why it left. A removed page has its `why`. */

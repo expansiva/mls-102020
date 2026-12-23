@@ -12,6 +12,7 @@ import {
   type FrontendRequest,
 } from '/_102020_/l2/agentPlannerL2/steps/frontend20/prompt.js';
 import { wholeL4Text, type WholeL4 } from '/_102020_/l2/agentPlannerL2/steps/frontend20/wholeL4.js';
+import { changedPlanActions } from '/_102035_/l2/solution/plan/changed.js';
 import { planAnswerId } from '/_102035_/l2/solution/plan/types.js';
 import type {
   FrontendPlanDraft,
@@ -136,12 +137,14 @@ export function applyRound(
   answer: FrontendRoundAnswer,
   open: PlanOpenFile,
   frontend: string,
+  entitiesOf: (from: string) => readonly string[],
 ): FrontendRoundResult {
   const issues = roundIssues(plan, answer, open, frontend);
   if (issues.length) return { ok: false, issues };
 
   const next = mergeScreens(plan, answer);
-  return { ok: true, plan: next, changed: changedActions(plan, next, frontend), replies: answer.replies };
+  const changed = changedPlanActions(plan.pages, next.pages, frontend, entitiesOf);
+  return { ok: true, plan: next, changed, replies: answer.replies };
 }
 
 /**
@@ -248,47 +251,7 @@ export function screenIssues(plan: FrontendPlanDraft, answer: FrontendScreenChan
   return issues;
 }
 
-/**
- * The `answerId` of the new or different acts, which the backend answers again. An act is different when any
- * of its keys is, or who does it; a `see` act also when what its page shows of an entity of its `from` is.
- * A removed act is not listed: the backend sees it in the plan file.
- */
-export function changedActions(before: FrontendPlanDraft, after: FrontendPlanDraft, frontend: string): string[] {
-  const old = actionsById(before, frontend);
-  return [...actionsById(after, frontend)]
-    .filter(([answerId, placed]) => {
-      const prior = old.get(answerId);
-      return !prior || isDifferent(prior, placed);
-    })
-    .map(([answerId]) => answerId);
-}
-
-function isDifferent(prior: PlacedAction, next: PlacedAction): boolean {
-  if (canonical(asAnswered(prior)) !== canonical(asAnswered(next))) return true;
-  if (next.action.kind !== 'see') return false;
-  return next.action.from.some(ref => {
-    const entity = ref.split('.')[0];
-    return canonical(shownOf(prior.page, entity)) !== canonical(shownOf(next.page, entity));
-  });
-}
-
-/** An act that names no actor is done by the ones of its page, as the check of the plan reads it. */
-function asAnswered({ page, action }: PlacedAction): PlanAction {
-  return action.actors.length ? action : { ...action, actors: page.actors };
-}
-
-function shownOf(page: PlanPageDraft, entity: string): PlanPageDraft['shows'] {
-  return page.shows.filter(row => row.entity === entity);
-}
-
 function actionsById(plan: FrontendPlanDraft, frontend: string): Map<string, PlacedAction> {
   return new Map(plan.pages.flatMap(page => page.does.map((action): [string, PlacedAction] =>
     [planAnswerId(frontend, page.pageId, action.actionId), { page, action }])));
-}
-
-/** Key order is not a change; list order is. */
-function canonical(value: unknown): string {
-  return JSON.stringify(value, (_key, node: unknown) => node && typeof node === 'object' && !Array.isArray(node)
-    ? Object.fromEntries(Object.entries(node).sort(([a], [b]) => a.localeCompare(b)))
-    : node);
 }

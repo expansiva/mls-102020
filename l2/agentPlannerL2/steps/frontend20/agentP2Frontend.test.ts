@@ -136,6 +136,7 @@ const vehicles: PlanPageDraft = {
   label: 'Veículos',
   description: 'Os veículos da frota.',
   icon: 'truck',
+  help: [],
   actors: ['gestor'],
   shows: [{ what: 'Os veículos', entity: 'Veiculo', fields: ['Veiculo.placa'] }],
   does: [
@@ -149,6 +150,7 @@ const fuelLogs: PlanPageDraft = {
   label: 'Abastecimentos',
   description: 'Os abastecimentos que o motorista lançou.',
   icon: 'fuel',
+  help: [],
   actors: ['motorista'],
   shows: [{ what: 'Meus abastecimentos', entity: 'Abastecimento', fields: ['Abastecimento.data'] }],
   does: [
@@ -853,4 +855,78 @@ test('the refusals: a changes file that cannot be read, a file with no plan befo
   await refused({ ...first, file: 'l2/frontend20/open-2.json' }, /needs file 'l2\/frontend20\/changes-1\.json' or none; it got/u);
   await refused({ ...first, candidate: '../x' }, /\.\./u);
   assert.deepEqual(outputs(host), []);
+});
+
+/** An onboarding journey of one explanation, added to the fixture in memory: the Frota has none. */
+function addOnboarding(host: Host, actorRef: string): void {
+  const journeyId = 'gettingStartedFuelLog';
+  const index = host.files[keyOf(l4Info('journeys/index.defs.ts'))];
+  assert.ok(index.content.includes('"journeys": ['));
+  index.content = index.content.replace('"journeys": [', `"journeys": [{ "journeyId": "${journeyId}", "actorRef": "${actorRef}", "title": "Para começar" },`);
+  const journey = {
+    journeyId,
+    business: { actorRef, title: 'Para começar', steps: [{ stepId: 'understand', kind: 'explain', entity: 'Abastecimento', title: 'Entender', description: 'O que é um abastecimento.' }] },
+  };
+  seed(host, l4Info(`journeys/${journeyId}.defs.ts`), `export const journey = ${JSON.stringify(journey)} as const;\n\nexport default journey;\n`);
+}
+
+/** The plan from before as it was written before pages had `help`. */
+function dropHelp(host: Host): void {
+  const file = host.files[keyOf(l4Info('tobe_frontend.json'))];
+  const tobe = JSON.parse(file.content) as { pages: Record<string, unknown>[] };
+  for (const page of tobe.pages) delete page.help;
+  file.content = JSON.stringify(tobe);
+}
+
+const codesOf = (host: Host, round: number): string[] =>
+  read<PlanFrontendRound>(host, `pool/l2/frontend20/round-${round}.json`).warnings.map(warning => warning.code);
+
+test('a plan from before with no help and a changed L4: the request says it and the model puts it', async () => {
+  const host = installHost();
+  await afterFirstRound(host);
+  dropHelp(host);
+  addOnboarding(host, 'motorista');
+  changesFile(host, [ruleChange]);
+  const step = frontendStep('frontend20', revision);
+  const { humanPrompt } = promptOf(await ask(step));
+  assert.match(humanPrompt, /- help\[gettingStartedFuelLog\]: /u);
+
+  const page: PlanPageDraft = { ...fuelLogs, help: ['gettingStartedFuelLog'] };
+  const done = statusOf(await answerWith(step, flexible({ ...unchanged, pages: [page], notes: [] })));
+  assert.equal(done.status, 'completed', done.trace);
+  assert.deepEqual(codesOf(host, 1), []);
+  assert.deepEqual(read<TobeFrontendFile>(host, 'tobe_frontend.json').pages[1].help, ['gettingStartedFuelLog']);
+  assert.deepEqual(read<PlanFrontendRound>(host, 'pool/l2/frontend20/round-1.json').changed, []);
+});
+
+test('a plan from before with no help and no change of the L4: no call, the plan stays and the warning is said', async () => {
+  const host = installHost();
+  await afterFirstRound(host);
+  dropHelp(host);
+  addOnboarding(host, 'motorista');
+  changesFile(host, []);
+  const done = statusOf(await ask(frontendStep('frontend20', revision)));
+  assert.equal(done.status, 'completed', done.trace);
+  assert.deepEqual(codesOf(host, 1), ['L4PLAN_HELP_MISSING']);
+  assert.ok(read<TobeFrontendFile>(host, 'tobe_frontend.json').pages.every(page => !page.help?.length));
+});
+
+test('a warning only the code can see is never said to the model and stays in the round', async () => {
+  const host = installHost();
+  const plan = await complete([vehicles]);
+  addOnboarding(host, 'motorista');
+  const step = frontendStep('frontend20', first);
+  const wrong = { ...plan, pages: [{ ...vehicles, does: [vehicles.does[0], { ...vehicles.does[1], from: ['Veiculo.fly'] }] }] };
+  const repair = addedStep(await answerWith(step, flexible({ ...wrong, notes: [] })));
+  const feedback = String((JSON.parse(repair.prompt || '{}') as Record<string, unknown>).gateFeedback);
+  assert.match(feedback, /L4PLAN_UNKNOWN_FROM/u);
+  assert.ok(!feedback.includes('L4PLAN_HELP_NO_SCREEN'), feedback);
+
+  const done = statusOf(await answerWith(repair, flexible({ ...plan, notes: [] })));
+  assert.equal(done.status, 'completed', done.trace);
+  assert.deepEqual(codesOf(host, 1), ['L4PLAN_HELP_NO_SCREEN']);
+
+  changesFile(host, [ruleChange]);
+  const { humanPrompt } = promptOf(await ask(frontendStep('frontend20', revision)));
+  assert.ok(humanPrompt.includes('# What in your plan no longer holds\n\nNone.'), humanPrompt.slice(-400));
 });

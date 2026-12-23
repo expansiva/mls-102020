@@ -111,6 +111,7 @@ const fuelLogs = {
   label: 'Abastecimentos',
   description: 'Os abastecimentos que o motorista lançou.',
   icon: 'fuel',
+  help: [],
   actors: ['motorista'],
   shows: [{ what: 'Meus abastecimentos', entity: 'Abastecimento', fields: ['Abastecimento.data', 'Abastecimento.details.valor'] }],
   does: [listFuelLogs, registerFuelLog],
@@ -149,6 +150,17 @@ test('the request is prompt.md and rules.md, the whole L4 and one tool with the 
 const RULES_ADDED = [
   ' Nothing else goes there: no event, no help journey, no generic `transition`, no capability that only reads or numbers.',
 ];
+/** What d2_387 s4 changed: two sentences of `rules.md` replaced, and `help` in the page. [now, before] */
+const RULES_REPLACED: Array<[string, string]> = [
+  [
+    'no screen and no act for them. Each `gettingStarted…` goes in the `help` of exactly one screen its actor uses: the one where that record is kept or, when it speaks of no record of its own, the first screen of that actor. `aboutModule` goes nowhere: it is its own menu entry.',
+    'no screen for them. A record they create still needs the screen where it is kept.',
+  ],
+  [
+    'by a `see` act of the same screen, directly or because a record that act brings points to it.',
+    'by a `see` act of the same screen.',
+  ],
+];
 const PATH_FORMAT = '`Entity.path`, with the entity in front, such as `Entity.details.name`';
 const DESCRIBED: Array<[string, string, string, string | undefined]> = [
   ['page', 'icon', 'Lucide icon name in kebab-case, such as `credit-card`; empty when none fits', 'A Lucide icon name.'],
@@ -176,9 +188,16 @@ test('the request from zero differs from the one of 3e29f64c only by what d2_387
     assert.equal(prompt.split(sentence).length, 2, sentence);
     return prompt.replace(sentence, '');
   }, request.systemPrompt);
-  assert.equal(before, reference.systemPrompt);
+  const undone = RULES_REPLACED.reduce((prompt, [now, old]) => {
+    assert.equal(prompt.split(now).length, 2, now);
+    return prompt.replace(now, old);
+  }, before);
+  assert.equal(undone, reference.systemPrompt);
   const tool = structuredClone(request.tool);
-  const defs = (tool.function.parameters as unknown as { $defs: Record<string, { properties: Record<string, { description?: string }> }> }).$defs;
+  const defs = (tool.function.parameters as unknown as { $defs: Record<string, { required: string[]; properties: Record<string, { description?: string }> }> }).$defs;
+  assert.equal(defs.page.properties.help.description, 'The `gettingStarted…` journeys whose text appears on this screen, by journeyId.');
+  assert.equal(defs.page.required.pop(), 'help');
+  delete defs.page.properties.help;
   for (const [def, key, now, old] of DESCRIBED) {
     const property = defs[def].properties[key];
     assert.equal(property.description, now, `${def}.${key}`);
@@ -236,6 +255,7 @@ test('the schema refuses a key the code writes, an actor or entity from outside 
     ['action actor', withAction({ actors: ['mecanico'] }), /does\/0\/actors\/0 must be equal to one of the allowed values/u],
     ['entity', withPage({ shows: [{ ...fuelLogs.shows[0], entity: 'Pneu' }] }), /shows\/0\/entity must be equal to one of the allowed values/u],
     ['kind', withAction({ kind: 'edit' }), /kind must be equal to one of the allowed values/u],
+    ['no help', withPage({ help: undefined }), /required property 'help'/u],
     ['no notes', { pages: good.pages, withoutScreen: good.withoutScreen }, /required property 'notes'/u],
   ];
   for (const [name, result, message] of refused) {
