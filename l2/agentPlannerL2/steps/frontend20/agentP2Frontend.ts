@@ -28,6 +28,7 @@ import {
   writeJson,
   type Ns5FileInfo,
 } from '/_102035_/l2/solution/fs.js';
+import type { ImproveNoteDraft } from '/_102035_/l2/solution/improve/notes.js';
 import { isLucideIcon } from '/_102035_/l2/solution/lucideIcons.js';
 import {
   checkFrontendPlan,
@@ -124,6 +125,8 @@ interface Judged {
   /** Why each ready page left, for the marks. */
   reasons: Record<string, string>;
   removed: RemovedItem[];
+  /** The notes `tobe_frontend.json` will hold: the ones from before, then those of an accepted answer. Never asked of the model. */
+  notes: ImproveNoteDraft[];
 }
 
 /** The request of a round, or the plan that stays as it is, with no call. */
@@ -231,7 +234,7 @@ async function runAfter(
       ];
     }
 
-    const roundPath = await writeRound(args, judged);
+    const roundPath = await writeRound(args, { ...judged, notes: [...judged.notes, ...answerNotes(payload)] });
     await verdict('accepted');
     return [updateStatus(context, mutationParent, step, hookSequential, 'completed', `frontend20 approved: ${roundPath}${warningNote(judged)}`)];
   } catch (error) {
@@ -291,7 +294,7 @@ async function roundRequest(args: FrontendArgs): Promise<FrontendRequest> {
 }
 
 async function revisionRequest(args: FrontendArgs): Promise<Asked> {
-  const [changes, { l4, tobe, plan, broken }, revisePrompt, rules, frontendSchema, revisionSchema] = await Promise.all([
+  const [changes, { l4, tobe, plan, notes, broken }, revisePrompt, rules, frontendSchema, revisionSchema] = await Promise.all([
     readChangesFile(args),
     loadRevision(args),
     readP2AgentText(FOLDER, 'revise', '.md'),
@@ -301,7 +304,7 @@ async function revisionRequest(args: FrontendArgs): Promise<Asked> {
   ]);
   const request = buildRevisionRequest(l4, plan, changes, broken, { revisePrompt, rules, frontendSchema, revisionSchema });
   if (request) return { request };
-  return { kept: { problems: broken, dropped: [], said: broken, plan, changed: [], replies: [], reasons: removalReasons(tobe, []), removed: [] } };
+  return { kept: { problems: broken, dropped: [], said: broken, plan, changed: [], replies: [], reasons: removalReasons(tobe, []), removed: [], notes } };
 }
 
 /** A plan from scratch over ready screens would give the ones it does not repeat as removed. */
@@ -321,6 +324,8 @@ async function loadPlanBefore(args: FrontendArgs): Promise<{
   l4: WholeL4;
   tobe: TobeFrontendFile | null;
   plan: FrontendPlanDraft;
+  /** Kept apart from `plan`, which is what the model reads. */
+  notes: ImproveNoteDraft[];
 }> {
   const [l4, ready, tobe] = await Promise.all([
     loadWholeL4(args.moduleName),
@@ -330,7 +335,9 @@ async function loadPlanBefore(args: FrontendArgs): Promise<{
   if (!ready && !tobe) {
     throw new Error(`frontend20 round ${args.round} has no plan to change: ${moduleFolder(args.moduleName)} has no tobe_frontend.json nor frontend.json.`);
   }
-  return { l4, tobe, plan: draftOf(effectiveFrontend(ready, tobe)) };
+  // As `withoutScreen`: the pending file says, and only without it the ready one.
+  const notes = (tobe ? tobe.notes : ready?.notes) ?? [];
+  return { l4, tobe, plan: draftOf(effectiveFrontend(ready, tobe)), notes };
 }
 
 /** `broken` is what in the plan from before no longer holds against the L4 as it is now. */
@@ -402,7 +409,7 @@ async function repairSection(args: FrontendArgs): Promise<string> {
 }
 
 async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
-  const nothing: Judged = { problems: [], dropped: [], said: [], plan: { pages: [], withoutScreen: [] }, changed: [], replies: [], reasons: {}, removed: [] };
+  const nothing: Judged = { problems: [], dropped: [], said: [], plan: { pages: [], withoutScreen: [] }, changed: [], replies: [], reasons: {}, removed: [], notes: [] };
   const frontendSchema = await readSchema('frontend.schema');
 
   if (args.round === 1 && !args.file) {
@@ -426,7 +433,7 @@ async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
 
   if (args.round === 1) {
     const { answer: revision, dropped } = dropUnknownIcons(answer as FrontendRevisionAnswer);
-    const { l4, tobe, plan, broken } = await loadRevision(args);
+    const { l4, tobe, plan, notes, broken } = await loadRevision(args);
     const applied = applyRevision(plan, revision, broken, P2_MENU_DEVICE, planBroughtEntities(planSources(l4)));
     if (!applied.ok) return { ...nothing, problems: applied.issues };
     return {
@@ -441,11 +448,12 @@ async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
         ...removedPages(revision.removePages),
         ...revision.removeActs.map(row => ({ id: `${row.pageId}.${row.actionId}`, why: row.why })),
       ],
+      notes,
     };
   }
 
   const { answer: round, dropped } = dropUnknownIcons(answer as FrontendRoundAnswer);
-  const { l4, tobe, plan, open } = await loadRound(args);
+  const { l4, tobe, plan, notes, open } = await loadRound(args);
   const applied = applyRound(plan, round, open, P2_MENU_DEVICE, planBroughtEntities(planSources(l4)));
   if (!applied.ok) return { ...nothing, problems: applied.issues };
   return {
@@ -457,7 +465,13 @@ async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
     replies: applied.replies,
     reasons: removalReasons(tobe, round.removePages),
     removed: [...removedPages(round.removePages), ...actsGone(plan, applied.plan, applied.replies)],
+    notes,
   };
+}
+
+/** The `notes` of an answer as they came; a missing or null list is none. */
+function answerNotes(answer: Record<string, unknown>): ImproveNoteDraft[] {
+  return Array.isArray(answer.notes) ? answer.notes as ImproveNoteDraft[] : [];
 }
 
 /** Unknown Lucide names become `''`, as in menu20; only the pages the answer brought are read. */
@@ -509,7 +523,8 @@ async function writeRound(args: FrontendArgs, judged: Judged): Promise<string> {
     warnings: [...judged.problems, ...judged.dropped].map(({ code, where, message }) => ({ code, where, message })),
     removed: judged.removed,
   };
-  await writeTobeFrontendPlan(tobe);
+  // `markFrontend` builds the file from the plan and does not carry the notes.
+  await writeTobeFrontendPlan(judged.notes.length ? { ...tobe, notes: judged.notes } : tobe);
   return writeJson(poolFile(args.moduleName, `round-${args.round}`), round);
 }
 

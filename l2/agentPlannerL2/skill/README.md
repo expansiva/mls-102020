@@ -119,6 +119,10 @@ só o que a resposta deixou sem lugar volta). Aceito, grava `l4/<mod>/tobe_front
 `pool/l2/frontend20/round-<n>.json`, sempre com `removed: [{ id, why }]` (tela: `pageId`; ação: `pageId.actionId`).
 Falha não grava nenhum dos dois.
 
+As `notes` das respostas aceitas ficam em `notes` do `tobe_frontend.json`, somadas volta a volta (do zero começa vazia; sem
+anotação, sem o campo; o ponto de partida é o do `tobe_`, sem ele o do `frontend.json`). Não voltam ao modelo nas voltas
+seguintes nem vão ao `round-<n>.json`.
+
 Acertos da primeira prova paga (d2_387, 23/12/2026): o pedido de correção leva as anotações (`notes`) da resposta
 recusada e pede para mantê-las, menos a que a correção resolver; o esquema diz o formato de `fields`, `field`, `from`,
 `steps` e `icon`; `rules.md` diz o que não entra em `withoutScreen`; ícone que o Lucide não tem é gravado vazio, com aviso `P2_FRONTEND_ICON` no round.

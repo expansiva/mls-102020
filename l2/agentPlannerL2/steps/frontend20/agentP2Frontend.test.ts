@@ -313,7 +313,7 @@ test('the first round asks with the whole L4 and writes the plan and, last, the 
     ...page, contract: `l2/${MODULE}/web/contracts/${page.pageId}.defs.ts`, mark: 'new',
   })));
   assert.deepEqual(tobe.withoutScreen, plan.withoutScreen);
-  assert.ok(!JSON.stringify(tobe).includes('notes'));
+  assert.deepEqual(tobe.notes, [note]);
   assert.deepEqual(read<PlanFrontendRound>(host, 'pool/l2/frontend20/round-1.json'), {
     round: 1,
     changed: ['web.vehicles.listVehicles', 'web.vehicles.createVehicle', 'web.fuelLogs.listFuelLogs', 'web.fuelLogs.registerFuelLog'],
@@ -929,4 +929,78 @@ test('a warning only the code can see is never said to the model and stays in th
   changesFile(host, [ruleChange]);
   const { humanPrompt } = promptOf(await ask(frontendStep('frontend20', revision)));
   assert.ok(humanPrompt.includes('# What in your plan no longer holds\n\nNone.'), humanPrompt.slice(-400));
+});
+
+const noteOf = (subject: string) => ({
+  subject, l4Names: [], l4Says: 'x', decided: 'y', ifWrong: 'z', l4ShouldSay: 'w', importance: 'could',
+});
+const notesOf = (host: Host): unknown => read<TobeFrontendFile>(host, 'tobe_frontend.json').notes;
+
+test('the notes of three rounds add up in order, do not go back to the model and are not in the round file', async () => {
+  const host = installHost();
+  const plan = await complete([vehicles, fuelLogs]);
+  statusOf(await answerWith(frontendStep('frontend20', first), flexible({ ...plan, notes: [noteOf('noteOne')] })));
+  assert.deepEqual(notesOf(host), [noteOf('noteOne')]);
+  openFile(host, 2, {});
+  openFile(host, 3, {});
+  assert.ok(!promptOf(await ask(frontendStep('frontend20-2', later(2)))).humanPrompt.includes('noteOne'));
+  for (const [round, subject] of [[2, 'noteTwo'], [3, 'noteThree']] as const) {
+    const done = statusOf(await answerWith(frontendStep(`frontend20-${round}`, later(round)), flexible({ ...nothing, notes: [noteOf(subject)] })));
+    assert.equal(done.status, 'completed', done.trace);
+    assert.ok(!host.files[keyOf(l4Info(`pool/l2/frontend20/round-${round}.json`))].content.includes('notes'));
+  }
+  assert.deepEqual(notesOf(host), [noteOf('noteOne'), noteOf('noteTwo'), noteOf('noteThree')]);
+});
+
+test('a plan from scratch over a tobe_ with notes keeps only the new ones; with none, no field', async () => {
+  const host = installHost();
+  const plan = await complete([vehicles, fuelLogs]);
+  for (const [notes, expected] of [[[noteOf('old')], [noteOf('old')]], [[noteOf('new')], [noteOf('new')]], [[], undefined]] as const) {
+    const done = statusOf(await answerWith(frontendStep('frontend20', first), flexible({ ...plan, notes })));
+    assert.equal(done.status, 'completed', done.trace);
+    assert.deepEqual(notesOf(host), expected);
+  }
+  assert.ok(!host.files[keyOf(l4Info('tobe_frontend.json'))].content.includes('"notes"'));
+});
+
+test('a refused answer leaves no note; only those of the accepted one are written', async () => {
+  const host = installHost();
+  const plan = await complete([vehicles, fuelLogs]);
+  const wrong = { ...plan, pages: [{ ...vehicles, does: [vehicles.does[0], { ...vehicles.does[1], from: ['Veiculo.fly'] }] }, fuelLogs] };
+  const repair = addedStep(await answerWith(frontendStep('frontend20', first), flexible({ ...wrong, notes: [noteOf('refused')] })));
+  const done = statusOf(await answerWith(repair, flexible({ ...plan, notes: [noteOf('accepted')] })));
+  assert.equal(done.status, 'completed', done.trace);
+  assert.deepEqual(notesOf(host), [noteOf('accepted')]);
+});
+
+test('a revision keeps the notes from before, with no call, and adds the ones of an answer', async () => {
+  const host = installHost();
+  const plan = await complete([vehicles, fuelLogs]);
+  statusOf(await answerWith(frontendStep('frontend20', first), flexible({ ...plan, notes: [noteOf('noteFromBefore')] })));
+  changesFile(host, []);
+  assert.equal(statusOf(await ask(frontendStep('frontend20', revision))).status, 'completed');
+  assert.deepEqual(notesOf(host), [noteOf('noteFromBefore')]);
+  changesFile(host, [ruleChange]);
+  assert.ok(!promptOf(await ask(frontendStep('frontend20', revision))).humanPrompt.includes('noteFromBefore'));
+  const done = statusOf(await answerWith(frontendStep('frontend20', revision), flexible({ ...unchanged, notes: [noteOf('revised')] })));
+  assert.equal(done.status, 'completed', done.trace);
+  assert.deepEqual(notesOf(host), [noteOf('noteFromBefore'), noteOf('revised')]);
+});
+
+test('a round over ready screens with no tobe_ starts from the notes of frontend.json', async () => {
+  const host = installHost();
+  const plan = await complete([vehicles, fuelLogs]);
+  seed(host, l4Info('frontend.json'), JSON.stringify({
+    schemaVersion: '2026-12-22-frontend-v1', moduleName: MODULE, frontend: 'web',
+    pages: plan.pages.map(page => ({ ...page, contract: `l2/${MODULE}/web/contracts/${page.pageId}.defs.ts` })),
+    withoutScreen: plan.withoutScreen,
+    notes: [noteOf('ready')],
+  }));
+  openFile(host, 2, { items: [cannot('web.fuelLogs.registerFuelLog')] });
+  const page: PlanPageDraft = { ...fuelLogs, does: [fuelLogs.does[0], { ...fuelLogs.does[1], expects: 'Aparece na lista.' }] };
+  const done = statusOf(await answerWith(frontendStep('frontend20-2', later(2)), flexible({
+    ...nothing, pages: [page], replies: [{ answerId: 'web.fuelLogs.registerFuelLog', reply: 'Mudei.' }], notes: [noteOf('two')],
+  })));
+  assert.equal(done.status, 'completed', done.trace);
+  assert.deepEqual(notesOf(host), [noteOf('ready'), noteOf('two')]);
 });
