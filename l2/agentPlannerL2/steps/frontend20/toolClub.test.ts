@@ -2,8 +2,7 @@
 
 /**
  * d2_392 s3: an invented tool lending club, with no model. `fixtures/toolClub/answer.json` is written by hand in
- * the shape of the strict tool. The check is the one of `mls-102035`: a case it does not cover yet is `todo`,
- * with the expected code. The codes of the new checks are proposed here; l4_p4_444 s2 names them.
+ * the shape of the strict tool. The check is the one of `mls-102035`.
  */
 
 import assert from 'node:assert/strict';
@@ -65,17 +64,6 @@ function returnsWith(code: string, change: (value: Answer) => void): void {
   assert.ok(codes.includes(code), `expected ${code}, got: ${codes.join(', ') || 'no issue'}`);
 }
 
-/** Settings out, with the reasons: what the check of today accepts (it asks every actor of a page for every act). */
-function businessOnly(): Answer {
-  return answer(value => {
-    value.pages = value.pages.filter(page => page.pageId !== 'settings');
-    value.withoutScreen.push(...[
-      'Implement.create', 'Implement.update', 'Borrower.create',
-      'settingsKeeper.addImplement', 'settingsKeeper.retireImplement', 'settingsDesk.addBorrower',
-    ].map(from => ({ from, why: 'Left out of this case.' })));
-  });
-}
-
 describe('tool club: the plan of the answer', () => {
   it('has one settings screen, the last, each act with its step and each actor with only their acts', () => {
     const { pages } = planOf(answer());
@@ -109,59 +97,55 @@ describe('tool club: the plan of the answer', () => {
 });
 
 describe('tool club: the check of mls-102035', () => {
-  it('accepts the business screens, a do with one step of each actor included', () => {
-    assert.deepEqual(checkFrontendPlan(planOf(businessOnly()), sources), []);
-  });
-
-  it('accepts the settings screen of two actors', { todo: 'l4_p4_444 s2: access and denied field by who does the act' }, () => {
+  it('accepts the whole answer: a settings screen of two actors, a do with one step of each actor', () => {
     assert.deepEqual(checkFrontendPlan(planOf(answer()), sources), []);
   });
 
-  it('returns a settings step outside the settings screen', { todo: 'L4PLAN_SETTINGS_PAGE' }, () => {
+  it('returns a settings step outside the settings screen', () => {
     returnsWith('L4PLAN_SETTINGS_PAGE', value => {
       const moved = pageOf(value, 'settings').does.splice(1, 1);
       pageOf(value, 'lend').does.push({ ...moved[0], actionId: 'registerImplement' });
     });
   });
 
-  it('returns a business act inside the settings screen', { todo: 'L4PLAN_SETTINGS_PAGE' }, () => {
+  it('returns a business act inside the settings screen', () => {
     returnsWith('L4PLAN_SETTINGS_PAGE', value => { pageOf(value, 'settings').does.push(actOf(value, 'lend', 'lend')); });
   });
 
-  it('returns an act with no step', { todo: 'L4PLAN_NO_STEP' }, () => {
+  it('returns an act with no step', () => {
     returnsWith('L4PLAN_NO_STEP', value => { actOf(value, 'returns', 'noteReturn').steps = []; });
   });
 
-  it('returns a do with two steps of the same actor', { todo: 'L4PLAN_STEP_ACTOR' }, () => {
+  it('returns a do with two steps of the same actor', () => {
     returnsWith('L4PLAN_STEP_ACTOR', value => { actOf(value, 'returns', 'takeBack').steps.push('returnAtDesk.noteReturn'); });
   });
 
-  it('returns a screen with an actor no act has', { todo: 'L4PLAN_PAGE_ACTORS' }, () => {
+  it('returns a screen with an actor no act has', () => {
     returnsWith('L4PLAN_PAGE_ACTORS', value => { pageOf(value, 'lend').actors.push('keeper'); });
   });
 
-  it('returns an inform with no field and no what', { todo: 'L4PLAN_INFORM_WHAT' }, () => {
+  it('returns an inform with no field and no what', () => {
     returnsWith('L4PLAN_INFORM_WHAT', value => { actOf(value, 'returns', 'listBorrowings').informs[0].what = ''; });
   });
 
-  it('returns an order by a field that does not exist', { todo: 'L4PLAN_UNKNOWN_FIELD for order' }, () => {
+  it('returns an order by a field that does not exist', () => {
     returnsWith('L4PLAN_UNKNOWN_FIELD', value => { actOf(value, 'lend', 'listImplements').order = ['Implement.colour']; });
   });
 
-  it('returns an order by a field denied to the actor', { todo: 'L4PLAN_FIELD_DENIED for order' }, () => {
-    const plan = businessOnly();
+  it('returns an order by a field denied to the actor', () => {
+    const plan = answer();
     actOf(plan, 'lend', 'listImplements').order = ['Implement.details.cost'];
     assert.ok(codesOf(plan).includes('L4PLAN_FIELD_DENIED'));
   });
 
   for (const key of ['short', 'more'] as const) {
-    it(`returns an explain with '${key}' empty`, { todo: 'L4PLAN_EXPLAIN_EMPTY' }, () => {
+    it(`returns an explain with '${key}' empty`, () => {
       returnsWith('L4PLAN_EXPLAIN_EMPTY', value => { pageOf(value, 'lend').explain[key] = ''; });
     });
   }
 });
 
-/* The round through the step: needs part B (d2_392 s2). */
+/* The round through the step. */
 
 const PROJECT = 900001;
 interface Info { project: number; level: number; folder: string; shortName: string; extension: string }
@@ -237,9 +221,9 @@ async function firstRound(value: Answer): Promise<{ intents: mls.msg.AgentIntent
 
 const PLAN_FILES = /\/(?:tobe_)?(?:frontend|backend)\.json$/;
 
-describe('tool club: the round through the step (part B)', () => {
+describe('tool club: the round through the step', () => {
   it('writes the clean plan in the round file, and none of the four plan files', async () => {
-    const value = businessOnly();
+    const value = answer();
     actOf(value, 'lend', 'lend').informs[0].what = 'the tool';
     const { intents, host } = await firstRound(value);
     const round = Object.values(host.files).find(file => file.folder === 'toolClub/pool/l2/frontend20' && file.shortName === 'round-1');
@@ -250,8 +234,8 @@ describe('tool club: the round through the step (part B)', () => {
     assert.deepEqual(host.writes.filter(file => PLAN_FILES.test(file)), []);
   });
 
-  it('sends an act with no step back once, with the reason, and does not cut it', { todo: 'L4PLAN_NO_STEP' }, async () => {
-    const value = businessOnly();
+  it('sends an act with no step back once, with the reason, and does not cut it', async () => {
+    const value = answer();
     actOf(value, 'returns', 'noteReturn').steps = [];
     const { intents, host } = await firstRound(value);
     const added = intents.find((intent): intent is mls.msg.AgentIntentAddStep => intent.type === 'add-step');

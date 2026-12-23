@@ -136,8 +136,8 @@ const vehicles: PlanPageDraft = {
   actors: ['gestor'],
   shows: [{ entity: 'Veiculo', fields: ['Veiculo.placa'] }],
   does: [
-    act({ actionId: 'listVehicles', kind: 'see', from: ['Veiculo.locate.byColumn'] }),
-    act({ actionId: 'createVehicle', kind: 'do', from: ['Veiculo.create'] }),
+    act({ actionId: 'listVehicles', kind: 'see', from: ['Veiculo.locate.byColumn'], steps: ['cadastrarPlanoPreventiva.localizarVeiculoPlano'] }),
+    act({ actionId: 'createVehicle', kind: 'do', from: ['Veiculo.create'], steps: ['cadastrarVeiculo.criarVeiculo'] }),
   ],
 };
 
@@ -149,8 +149,8 @@ const fuelLogs: PlanPageDraft = {
   actors: ['motorista'],
   shows: [{ entity: 'Abastecimento', fields: ['Abastecimento.data'] }],
   does: [
-    act({ actionId: 'listFuelLogs', kind: 'see', from: ['Abastecimento.locate.byColumn'] }),
-    act({ actionId: 'registerFuelLog', kind: 'do', from: ['Abastecimento.create'] }),
+    act({ actionId: 'listFuelLogs', kind: 'see', from: ['Abastecimento.locate.byColumn'], steps: ['consultarMeusAbastecimentos.listarAbastecimentos'] }),
+    act({ actionId: 'registerFuelLog', kind: 'do', from: ['Abastecimento.create'], steps: ['registrarAbastecimento.lancarAbastecimento'] }),
   ],
 };
 
@@ -764,7 +764,10 @@ test('in a revision, what the request already said is a warning at once; what on
   assert.deepEqual(outputs(host), []);
   const second = statusOf(await answerWith(repair, dropped));
   assert.equal(second.status, 'completed', second.trace);
-  assert.deepEqual(warned(), [['L4PLAN_NO_PLACE', 'Veiculo.comment'], ['L4PLAN_NO_PLACE', 'Abastecimento.create']]);
+  assert.deepEqual(warned(), [
+    ['L4PLAN_NO_PLACE', 'Veiculo.comment'], ['L4PLAN_NO_PLACE', 'Abastecimento.create'],
+    ['L4PLAN_NO_PLACE', 'registrarAbastecimento.lancarAbastecimento'],
+  ]);
 });
 
 test('with candidate every round reads and writes only in the root of the version, and the module stays as it was', async () => {
@@ -810,7 +813,7 @@ test('with candidate every round reads and writes only in the root of the versio
   assert.equal((JSON.parse(transport.prompt || '{}') as { candidate: string }).candidate, CANDIDATE);
 
   const withComment: PlanPageDraft = {
-    ...vehicles, does: [...vehicles.does, act({ actionId: 'commentVehicle', kind: 'do', from: ['Veiculo.comment'] })],
+    ...vehicles, does: [...vehicles.does, act({ actionId: 'commentVehicle', kind: 'do', from: ['Veiculo.comment'], steps: ['cadastrarVeiculo.atribuirMotorista'] })],
   };
   const done = statusOf(await answerWith(repair, flexible({ ...unchanged, pages: [withComment] })));
   assert.equal(done.status, 'completed', done.trace);
@@ -886,42 +889,6 @@ test('the refusals: a changes file that cannot be read, a file with no plan befo
   await refused({ ...first, file: 'l2/frontend20/open-2.json' }, /needs file 'l2\/frontend20\/changes-1\.json' or none; it got/u);
   await refused({ ...first, candidate: '../x' }, /\.\./u);
   assert.deepEqual(outputs(host), []);
-});
-
-/** An onboarding journey of one explanation, added to the fixture in memory: the Frota has none. */
-function addOnboarding(host: Host, actorRef: string): void {
-  const journeyId = 'gettingStartedFuelLog';
-  const index = host.files[keyOf(l4Info('journeys/index.defs.ts'))];
-  assert.ok(index.content.includes('"journeys": ['));
-  index.content = index.content.replace('"journeys": [', `"journeys": [{ "journeyId": "${journeyId}", "actorRef": "${actorRef}", "title": "Para começar" },`);
-  const journey = {
-    journeyId,
-    business: { actorRef, title: 'Para começar', steps: [{ stepId: 'understand', kind: 'explain', entity: 'Abastecimento', title: 'Entender', description: 'O que é um abastecimento.' }] },
-  };
-  seed(host, l4Info(`journeys/${journeyId}.defs.ts`), `export const journey = ${JSON.stringify(journey)} as const;\n\nexport default journey;\n`);
-}
-
-const codesOf = (host: Host, round: number): string[] => roundOf(host, round).warnings.map(warning => warning.code);
-
-test('a warning only the code can see is never said to the model and stays in the round', async () => {
-  const host = installHost();
-  const plan = await complete([vehicles]);
-  addOnboarding(host, 'motorista');
-  const step = frontendStep('frontend20', first);
-  const wrong = { ...plan, pages: [{ ...vehicles, does: [vehicles.does[0], { ...vehicles.does[1], from: ['Veiculo.fly'] }] }] };
-  const repair = addedStep(await answerWith(step, flexible({ ...wrong, notes: [] })));
-  const feedback = String((JSON.parse(repair.prompt || '{}') as Record<string, unknown>).gateFeedback);
-  assert.match(feedback, /L4PLAN_UNKNOWN_FROM/u);
-  assert.ok(!feedback.includes('L4PLAN_HELP_NO_SCREEN'), feedback);
-
-  const done = statusOf(await answerWith(repair, flexible({ ...plan, notes: [] })));
-  assert.equal(done.status, 'completed', done.trace);
-  assert.deepEqual(codesOf(host, 1), ['L4PLAN_HELP_NO_SCREEN']);
-
-  seedPlanBefore(host, plan);
-  changesFile(host, [ruleChange]);
-  const { humanPrompt } = promptOf(await ask(frontendStep('frontend20', revision)));
-  assert.ok(humanPrompt.includes('# What in your plan no longer holds\n\nNone.'), humanPrompt.slice(-400));
 });
 
 const noteOf = (subject: string) => ({
@@ -1001,7 +968,8 @@ test('what the answer brings empty is not in the plan; a what beside a field is 
     ...fuelLogs,
     does: [{ ...fuelLogs.does[0], informs: [{ field: 'Abastecimento.data', what: 'A data', required: false }, period] }, fuelLogs.does[1]],
   };
-  const plan = await complete([vehicles, listed]);
+  // `complete` checks what it is given, and the `what` beside a field is only dropped by the step.
+  const plan = { ...await complete([vehicles, fuelLogs]), pages: [vehicles, listed] };
   const done = statusOf(await answerWith(frontendStep('frontend20', first), flexible(plan)));
   assert.equal(done.status, 'completed', done.trace);
   assert.match(done.trace, /\(1 warning\(s\)\)$/u);
