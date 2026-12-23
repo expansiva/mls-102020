@@ -112,6 +112,8 @@ O planejamento vive só no pool: nada é escrito em `l2/<mod>/web/`.
 módulo, um bloco por arquivo (`steps/frontend20/wholeL4.ts`; arquivo que não se lê para a leitura com o nome dele), e monta
 o pedido (`prompt.ts`): o `prompt.md`, o L4 e a ferramenta do `frontend.schema.json`, em que atores e entidades são lista
 fechada do L4. Nada no fluxo o chama: não envia ao modelo nem grava.
+As voltas com o L1 (`rounds.ts`, `rounds.md`, `rounds.schema.json`; também fora do fluxo) montam o pedido com os itens
+em aberto e as ofertas, trocam no plano só as páginas devolvidas e listam em `changed` as ações que o L1 responde de novo.
 
 `/candidate` faz o mesmo numa cópia do L4 em mudança (New Release), sem tocar no canônico. Se o módulo ainda não tem
 telas, ele pode reaproveitar o menu aceito do módulo atual.

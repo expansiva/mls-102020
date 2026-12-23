@@ -1,0 +1,33 @@
+{
+  "$id": "https://collab.codes/schemas/agentPlannerL2/frontendRound/2026-12-22-p2-frontend-round-v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["pages", "removePages", "withoutScreen", "replies"],
+  "properties": {
+    "pages": { "type": "array", "description": "Only the screens that change, whole.", "items": { "$ref": "#/$defs/page" } },
+    "removePages": { "type": "array", "items": { "$ref": "#/$defs/removePage" } },
+    "withoutScreen": { "type": "array", "description": "Only the rows that are added.", "items": { "$ref": "#/$defs/withoutScreenRow" } },
+    "replies": { "type": "array", "items": { "$ref": "#/$defs/reply" } }
+  },
+  "$defs": {
+    "removePage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pageId", "why"],
+      "properties": {
+        "pageId": { "type": "string" },
+        "why": { "type": "string" }
+      }
+    },
+    "reply": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["answerId", "reply"],
+      "properties": {
+        "answerId": { "type": "string", "description": "The id of the open act, as given." },
+        "reply": { "type": "string", "description": "What changed on the screen, or where the L4 shows it can be done." }
+      }
+    }
+  }
+}
