@@ -15,5 +15,5 @@ How to decide:
 - The journey whose `group` is `about` is its own menu entry: no screen and no act for it.
 - When two passages of the L4 disagree, follow the access and write a note naming both passages. Never settle it in silence.
 - Each screen stands on its own: when the person acts on one record, the screen starts with the list where they find it.
-- Page and act ids are in English, lowerCamel. Texts are in `userLanguage`.
+- Page and act ids are in English, lowerCamel. Texts are in `userLanguage`, the sentences of a note too; the `subject` of a note stays in English.
 - Do not invent an actor, an entity, a field or a rule.

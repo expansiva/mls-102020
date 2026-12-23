@@ -190,6 +190,10 @@ const RULES_REPLACED: Array<[string, string]> = [
     'by a `see` act of the same screen, directly or because a record that act brings points to it.',
     'by a `see` act of the same screen.',
   ],
+  [
+    'Texts are in `userLanguage`, the sentences of a note too; the `subject` of a note stays in English.',
+    'Texts are in `userLanguage`.',
+  ],
   // d2_388: the order of the screens (`prompt.md`) and what `informs` lists.
   [
     'For each actor, the work the module is for comes first; a screen that only keeps the records that work uses comes last. A person',
