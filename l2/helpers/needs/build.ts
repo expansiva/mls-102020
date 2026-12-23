@@ -357,7 +357,7 @@ function homeReads(
   return [...reads.values()];
 }
 
-function pushRead(
+export function pushRead(
   reads: Map<string, PoolNeedsRead>,
   entityId: string,
   from: string,
@@ -598,7 +598,7 @@ function formWriteActors(entityId: string, pageActors: readonly string[], grants
   });
 }
 
-function pushWrite(
+export function pushWrite(
   writes: Map<string, P2NeedsWrite>,
   entityId: string,
   operation: P2NeedsOperation,
@@ -625,7 +625,7 @@ function pushWrite(
   current.actors = mergeNames([...current.actors, ...actionActors]);
 }
 
-function finishPage(
+export function finishPage(
   pageId: string,
   actors: readonly string[],
   reads: PoolNeedsRead[],

@@ -12,6 +12,7 @@ import {
 import { externalCatalogTexts } from '/_102020_/l2/helpers/defsInput/externalCatalog.js';
 import { journeyForPlanning } from '/_102020_/l2/helpers/onboardingJourneys.js';
 import { d2ArtifactsWithCurrentNeeds } from '/_102020_/l2/helpers/needs/fromBundle.js';
+import { d2InputFromPlan } from '/_102020_/l2/helpers/defsInput/fromPlan.js';
 import {
   D2_INPUT_REPORT_VERSION,
   type D2InputArtifacts,
@@ -85,7 +86,9 @@ export async function writeRefusedD2Input(identity: D2RunIdentity, problems: D2I
 }
 
 export async function readD2InputBundle(identity: D2RunIdentity): Promise<D2ReadBundle> {
-  const fixedInfos = sourceInfos(identity);
+  // d2_393: a module with `frontend.json` is read from it and `tobe_frontend.json`, never from the pool.
+  const planned = await fileExists(jsonInfo(identity, identity.module, 'frontend'));
+  const fixedInfos = sourceInfos(identity, planned);
   const fixed = await Promise.all(fixedInfos.map(readOne));
   const parsed = new Map(fixed.map(source => [displayPath(source.info), source.parsed]));
   const journeyIndexRaw = record(parsed.get(`l4/${identity.module}/journeys/index.defs.ts`));
@@ -142,7 +145,17 @@ export async function readD2InputBundle(identity: D2RunIdentity): Promise<D2Read
     artifacts.catalogs = loaded.texts;
     artifacts.catalogGaps = loaded.unresolved;
   }
-  const current = d2ArtifactsWithCurrentNeeds(artifacts);
+  const current = planned ? {
+    artifacts: {
+      ...artifacts,
+      ...d2InputFromPlan({
+        ...artifacts,
+        frontend: get(`l4/${identity.module}/frontend.json`),
+        tobe: get(`l4/${identity.module}/tobe_frontend.json`),
+      }),
+    },
+    changedPageIds: [],
+  } : d2ArtifactsWithCurrentNeeds(artifacts);
   return {
     artifacts: current.artifacts,
     files: all.map(source => ({ info: source.info, digest: source.digest })),
@@ -207,7 +220,15 @@ async function readOne(info: Ns5FileInfo): Promise<ReadSource> {
   };
 }
 
-function sourceInfos(identity: D2RunIdentity): Ns5FileInfo[] {
+async function fileExists(info: Ns5FileInfo): Promise<boolean> {
+  try { await readSourceText(info); return true; }
+  catch (error) {
+    if (error instanceof Error && error.message.includes('file not found')) return false;
+    throw error;
+  }
+}
+
+function sourceInfos(identity: D2RunIdentity, planned: boolean): Ns5FileInfo[] {
   const module = identity.module;
   return [
     defsInfo(identity, module, 'module'),
@@ -217,10 +238,15 @@ function sourceInfos(identity: D2RunIdentity): Ns5FileInfo[] {
     defsInfo(identity, module, 'workflows'),
     defsInfo(identity, module, 'access'),
     defsInfo(identity, module, 'integration'),
-    jsonInfo(identity, `${module}/pool/l2/web`, 'menu'),
-    jsonInfo(identity, `${module}/pool/l1/web`, 'needs'),
-    jsonInfo(identity, `${module}/pool/l2/web`, 'backend'),
-    jsonInfo(identity, `${module}/pool/l2/web`, 'effort'),
+    ...(planned ? [
+      jsonInfo(identity, module, 'frontend'),
+      jsonInfo(identity, module, 'tobe_frontend'),
+    ] : [
+      jsonInfo(identity, `${module}/pool/l2/web`, 'menu'),
+      jsonInfo(identity, `${module}/pool/l1/web`, 'needs'),
+      jsonInfo(identity, `${module}/pool/l2/web`, 'backend'),
+      jsonInfo(identity, `${module}/pool/l2/web`, 'effort'),
+    ]),
   ];
 }
 

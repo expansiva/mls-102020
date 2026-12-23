@@ -10,10 +10,17 @@ atualiza este arquivo no mesmo commit.
 **Recebe** (de `l4/<mod>/` e do pool do planner, no projeto do módulo):
 - o L4 do módulo: `module`, `access` (atores e grants), `ontology/*` (entidades, campos, relações,
   transições, capacidades), `journeys/*`, `rules`, `workflows`, `integration`;
-- o plano do PlannerL2: `l4/<mod>/pool/l2/web/menu.json` (páginas, árvore do menu, `meta.journeys`,
-  `meta.records`, `meta.processes`);
-- numa mudança do L4, `l4/<mod>/pool/l2/web/l4diff.json`: os campos que o L4 ganhou (só para dizer ao modelo
-  por que a página está sendo refeita);
+- o plano das telas, de um de dois lugares. O código decide pelo que existe no módulo:
+  - **com `l4/<mod>/frontend.json`**: ele e o `tobe_frontend.json`, e nada do `pool/`. O `helpers/defsInput/fromPlan.ts`
+    monta em memória o menu, as necessidades, o esforço e o backend (vazio) nas formas do pool. Organismos: um por ato
+    `see`, um `form` por entidade que cria ou altera informando algo, um `actions` por entidade com os outros atos (na
+    tabela `CRUD`, eles ficam na lista). Gravação: a que o `from` do ato cita, nunca o `effect` do passo. `tobe_`:
+    `create`, `change`, `remove`; sem tarefa, a página está pronta. A página do plano vai no pedido do pages50 e do bff55
+    (chave `plan`);
+  - **sem ele**: `l4/<mod>/pool/l2/web/menu.json` (páginas, árvore do menu, `meta.journeys`, `meta.records`,
+    `meta.processes`), `needs.json`, `backend.json` e `effort.json`;
+- numa mudança do L4 planejada no pool, `l4/<mod>/pool/l2/web/l4diff.json`: os campos que o L4 ganhou (só para dizer ao
+  modelo por que a página está sendo refeita);
 - o catálogo de moléculas do Studio (para escolher o componente de cada organismo).
 
 **Escreve** (em `l2/<mod>/`):
@@ -65,7 +72,8 @@ O contrato é o ponto de troca com o L1: muda só com decisão do Wagner.
   é jornada de negócio. **Quem lê:** código (`l2/helpers/onboardingJourneys.ts`).
 - **Necessidade (need)** — o que cada página lê e grava, com a origem (`journey:<id>/<passo>`,
   `organism:form`, `process:<id>`) e os atores.
-  - **Quem escreve:** código, no input20, recalculado a cada rodada a partir do L4 e do menu.
+  - **Quem escreve:** código, no input20, recalculado a cada rodada a partir do L4 e do menu (ou do `frontend.json`, onde
+    ele existe: aí as duas regras de formulário abaixo não se aplicam, só o `from` grava).
   - **Não é** desenho: o modelo não acrescenta nem tira necessidade. Toda gravação da necessidade tem de virar
     comando, e nenhum comando pode ficar fora dela (gates do page11 e do bff55).
   - Uma página grava pelos passos da jornada **e** pelo formulário: com formulário, mantém os registros que o menu

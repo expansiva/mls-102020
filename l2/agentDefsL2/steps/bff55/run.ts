@@ -1,5 +1,6 @@
 /// <mls fileReference="_102020_/l2/agentDefsL2/steps/bff55/run.ts" enhancement="_blank"/>
 
+import type { PlanPage } from '/_102035_/l2/solution/plan/types.js';
 import { displayPath, readJson, readSourceText, writeJson, type Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
@@ -57,6 +58,8 @@ export interface D2BffContext {
   registration?: D2BffNormalizeFacts['registration'];
   /** d2_380: the user's original request. Outside `unitInput`. Absent when the module has none. */
   request?: string;
+  /** d2_393: the page of `frontend.json`. Absent on a module planned in the pool. */
+  plan?: PlanPage;
 }
 
 export interface D2BffReceipt {
@@ -102,6 +105,8 @@ function pageWrites(need: D2NeedPage): Array<{ key: string; operation: string; t
   });
 }
 
+const BFF_PLAN_HOW = 'What was decided for this page. The `informs` of a `see` are the filters and the search its query takes, and `order` is the order it returns. A command takes what its act `informs`, plus what the write asks for. A list that points to another record brings the field that names it.';
+
 /** Everything A reads except the prompt text: its hash decides reuse. */
 function unitInput(context: D2BffContext): Record<string, unknown> {
   const pageOf = (device: D2Page11Device) => ({
@@ -111,6 +116,8 @@ function unitInput(context: D2BffContext): Record<string, unknown> {
   });
   return {
     pageId: context.pageId,
+    // d2_393: only a page planned in `frontend.json` has the key.
+    ...(context.plan ? { plan: { explain: context.plan.explain, shows: context.plan.shows, does: context.plan.does, how: BFF_PLAN_HOW } } : {}),
     userLanguage: context.userLanguage,
     actors: context.need.actors,
     page11: { desktop: pageOf('desktop'), mobile: pageOf('mobile') },
@@ -419,6 +426,7 @@ export async function loadD2BffContext(identity: D2RunIdentity, pageId: string):
       need, menu: artifacts.menu as D2Menu, module: artifacts.module, entities: artifacts.entities as Record<string, Ns5OntologyAnyEntity>,
       access: artifacts.access, rules: artifacts.rules, journeys: artifacts.journeys,
       integration: artifacts.integration, catalogs: artifacts.catalogs, catalogGaps: artifacts.catalogGaps,
+      plan: artifacts.plan?.[pageId],
     }),
     identity, inputHash: snapshot.snapshotHash, prompt, approved: await readApprovedD2Bff(identity, pageId),
     ...(fieldOrigins?.length ? { fieldOrigins } : {}),
@@ -441,6 +449,7 @@ export function d2BffContextFrom(input: {
   integration?: unknown;
   catalogs?: Record<string, string>;
   catalogGaps?: Record<string, D2CatalogGap>;
+  plan?: PlanPage;
 }): Omit<D2BffContext, 'identity' | 'inputHash' | 'prompt' | 'approved'> {
   const linked = Object.entries(input.menu.meta?.journeys ?? {}).filter(([, pages]) => pages.includes(input.pageId)).map(([id]) => id).sort();
   const journeys = linked.flatMap(journeyId => {
@@ -451,6 +460,7 @@ export function d2BffContextFrom(input: {
   return {
     ...(request ? { request } : {}),
     pageId: input.pageId,
+    ...(input.plan ? { plan: input.plan } : {}),
     userLanguage: input.menu.userLanguage || (input.module as { userLanguage?: string } | null)?.userLanguage || 'en',
     page11: { desktop: parseD2Page11Definition(input.page11Text.desktop).definition, mobile: parseD2Page11Definition(input.page11Text.mobile).definition },
     page11Text: input.page11Text,

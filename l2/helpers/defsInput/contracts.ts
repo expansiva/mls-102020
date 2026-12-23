@@ -1,5 +1,6 @@
 /// <mls fileReference="_102020_/l2/helpers/defsInput/contracts.ts" enhancement="_blank"/>
 
+import type { PlanPage } from '/_102035_/l2/solution/plan/types.js';
 import type { PoolPlanStatus } from '/_102035_/l2/solution/poolPlan.js';
 
 export interface D2RunIdentity { project: number; module: string }
@@ -56,6 +57,8 @@ export interface D2SelectedPage {
   usecases: Array<Record<string, unknown>>;
   operationBindings?: D2OperationBinding[];
   destinations: D2Destination[];
+  /** The page of `frontend.json`. Absent on a module planned in the pool. */
+  plan?: PlanPage;
 }
 
 export interface D2OperationBinding {
@@ -144,6 +147,8 @@ export interface D2InputArtifacts {
   needs: unknown;
   backend: unknown;
   effort: unknown;
+  /** `frontend.json` pages by `pageId`. Absent on a module planned in the pool. */
+  plan?: Record<string, PlanPage>;
   /** Catalog source by `connectionId`. Set only when the module has an `external` entity. */
   catalogs?: Record<string, string>;
   /** Distinct refusals by `connectionId`. Set only when the module has an `external` entity. */
