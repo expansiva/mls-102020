@@ -6,7 +6,7 @@
  */
 
 import type { ImproveNoteDraft } from '/_102035_/l2/solution/improve/notes.js';
-import type { PlanAction, PlanInform, PlanPageDraft, PlanWarning } from '/_102035_/l2/solution/plan/types.js';
+import { PLAN_SETTINGS_PAGE_ID, type PlanAction, type PlanInform, type PlanPageDraft, type PlanWarning } from '/_102035_/l2/solution/plan/types.js';
 
 /** A page as the strict tool returns it: `detail`, `order` and `what` always present, empty when there is none. */
 export interface FrontendAnswerPage extends Omit<PlanPageDraft, 'does'> {
@@ -44,7 +44,7 @@ export function planFromAnswer(pages: readonly FrontendAnswerPage[]): { pages: P
 
 /** The `settings` screen is the last of the menu; the others keep their order. */
 export function settingsLast<T extends Pick<PlanPageDraft, 'pageId'>>(pages: readonly T[]): T[] {
-  return [...pages.filter(page => page.pageId !== 'settings'), ...pages.filter(page => page.pageId === 'settings')];
+  return [...pages.filter(page => page.pageId !== PLAN_SETTINGS_PAGE_ID), ...pages.filter(page => page.pageId === PLAN_SETTINGS_PAGE_ID)];
 }
 
 /** `# Notes already left`, or '' when there is none. */

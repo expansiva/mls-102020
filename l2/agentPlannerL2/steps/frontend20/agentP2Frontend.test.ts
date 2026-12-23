@@ -25,6 +25,7 @@ import type {
   PlanOpenFile,
   PlanPageDraft,
 } from '/_102035_/l2/solution/plan/types.js';
+import { BACKEND_PLAN_SCHEMA_VERSION, TOBE_PLAN_SCHEMA_VERSION, planTableItem } from '/_102035_/l2/solution/plan/types.js';
 import type { L4DiffItem } from '/_102035_/l2/solution/poolPlan.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -932,8 +933,13 @@ test('a three-round conversation: the notes add up, the next round reads them an
   const plan = await complete([vehicles, fuelLogs]);
   // Plan files with nothing ready, so the conversation may start over them.
   seedPlanBefore(host, plan, [noteOf('fromBefore')]);
-  seed(host, l4Info('backend.json'), '{"kept":1}');
-  seed(host, l4Info('tobe_backend.json'), '{"kept":2}');
+  seed(host, l4Info('backend.json'), JSON.stringify({
+    schemaVersion: BACKEND_PLAN_SCHEMA_VERSION, moduleName: MODULE, operations: [], tables: [{ entity: 'Veiculo' }],
+  }));
+  seed(host, l4Info('tobe_backend.json'), JSON.stringify({
+    schemaVersion: TOBE_PLAN_SCHEMA_VERSION, moduleName: MODULE,
+    tasks: [{ item: planTableItem('Veiculo'), do: 'create', why: 'new table' }], notes: [],
+  }));
   const before = planFiles(host);
   statusOf(await answerWith(frontendStep('frontend20', first), flexible({ ...plan, notes: [noteOf('noteOne')] })));
   assert.deepEqual(roundOf(host, 1).notes, [noteOf('noteOne')], 'from scratch only the new ones');
