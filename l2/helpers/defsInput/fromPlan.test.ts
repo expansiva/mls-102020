@@ -115,6 +115,16 @@ describe('d2_393: the input read from frontend.json', () => {
     assert.deepEqual(tree.find(node => node.id === 'returns')!.organisms.map(organism => organism.kind), ['list', 'actions']);
   });
 
+  it('leaves out of a list the steps a do of the page cites, unless none is left', async () => {
+    const { bundle, needs } = await read(club(value => { value.pages[0].does[0].steps.push('lendImplement.writeBorrowing'); }));
+    const tree = (bundle.artifacts.menu as any).tree as Array<{ id: string; organisms: Array<{ kind: string; text: string }> }>;
+    const textsOf = (pageId: string) => tree.find(node => node.id === pageId)!.organisms.map(organism => organism.text);
+    assert.doesNotMatch(textsOf('lend')[0], /writeBorrowing/);
+    assert.match(textsOf('lend')[0], /findImplement/);
+    assert.match(textsOf('returns')[0], /takeBack/);
+    assert.ok(needs[0].reads.find(row => row.entity === 'Implement')!.from.includes('journey:lendImplement/writeBorrowing'));
+  });
+
   it('reads the record a linking inform points to', async () => {
     const { needs } = await read(club(value => {
       const lend = value.pages[0];

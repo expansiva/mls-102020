@@ -141,9 +141,12 @@ export function d2InputFromPlan(input: D2FromPlanInput): D2FromPlan {
     const others = new Map<string, PlanAction[]>();
     const push = (map: Map<string, PlanAction[]>, key: string, action: PlanAction) => map.set(key, [...(map.get(key) ?? []), action]);
     const crud = new Set(page.shows.filter(row => row.maintenance === 'CRUD').map(row => row.entity));
+    // A `see` also cites the steps of writing: those a `do` of the page cites are told there, not in the list.
+    const written = new Set(page.does.filter(item => item.kind === 'do').flatMap(item => item.steps));
     for (const action of page.does.filter(item => item.kind === 'see')) {
+      const read = action.steps.filter(ref => !written.has(ref));
       const targets = action.from.map(from => resolve(page, action, from));
-      lists.push({ kind: targets.length && targets.every(item => item.byId) ? 'detail' : 'list', entity: targets[0]?.entity ?? '', actions: [action] });
+      lists.push({ kind: targets.length && targets.every(item => item.byId) ? 'detail' : 'list', entity: targets[0]?.entity ?? '', actions: [read.length ? { ...action, steps: read } : action] });
     }
     for (const action of page.does.filter(item => item.kind === 'do')) {
       for (const target of action.from.map(from => resolve(page, action, from))) {
