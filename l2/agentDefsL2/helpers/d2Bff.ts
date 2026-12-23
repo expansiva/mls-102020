@@ -1558,19 +1558,19 @@ export function d2BffWarningsOf(design: D2BffDesign): D2BffIssue[] {
 
 export interface D2BffAccess { actors: string[]; grants: string[]; scope: string }
 
-/** Per-command access recorded by `d2BffAccess` on the design the contracts later render. */
+/** Per-route access recorded by `d2BffAccess` on the design the contracts later render: the routes that differ from the page access. */
 const writeAccessByDesign = new WeakMap<D2BffDesign, Map<string, D2BffAccess>>();
 
 /** The access object `d2BffAccess` returned, tied to the design that produced it (d2_314 s3c). A hand-built access has no mark. */
 const writeAccessByReturned = new WeakMap<D2BffAccess, { design: D2BffDesign; byEndpoint: Map<string, D2BffAccess> }>();
 
-/** Access of one command, when the needs write it fulfills names its actors. Absent keeps the page access. */
+/** Access of one route, when its write names its actors or its records have another scope. Absent keeps the page access. */
 export function d2BffWriteAccess(design: D2BffDesign, endpointId: string): D2BffAccess | undefined {
   return writeAccessByDesign.get(design)?.get(endpointId);
 }
 
 /**
- * Write-route access when `access` is the object `d2BffAccess` returned for `design`.
+ * Route access when `access` is the object `d2BffAccess` returned for `design`.
  * A literal access (no mark) returns undefined, and the caller keeps it on every route.
  * A marked access from another design throws: falling back to the page would reopen the write.
  */
@@ -1585,6 +1585,7 @@ export function d2BffMarkedWriteAccess(access: D2BffAccess, design: D2BffDesign,
  * The page access, as a query states it: page actors, their grants over the entities the endpoints touch, the scope.
  * A command that fulfills a needs write takes that write's actors and the grants of those roles on the write entity.
  * A grant whose disclosure mode is `aggregateOnly` never enters a write route (same mark as the route grant rule).
+ * The scope is per route, by the records it returns or writes (`routeScope`); with none reached by a grant, the access keeps its own.
  */
 export function d2BffAccess(design: D2BffDesign, need: D2NeedPage, grants: readonly D2Grant[]): D2BffAccess {
   const touched = new Set<string>();
@@ -1595,15 +1596,43 @@ export function d2BffAccess(design: D2BffDesign, need: D2NeedPage, grants: reado
   const page = accessOf(need.actors, grants.filter(grant => grant.entityRefs.some(id => touched.has(id))), need);
   const byEndpoint = new Map<string, D2BffAccess>();
   for (const endpoint of design.endpoints) {
-    if (endpoint.kind !== 'cmd' || !endpoint.writes) continue;
-    const write = d2WriteByKey(need.writes, endpoint.writes);
-    if (!write?.actors) continue;
-    const onEntity = grants.filter(grant => grant.entityRefs.includes(write.entity) && grant.disclosure.mode !== 'aggregateOnly');
-    byEndpoint.set(endpoint.id, { ...accessOf(write.actors, onEntity, need), actors: write.actors });
+    const write = endpoint.kind === 'cmd' && endpoint.writes ? d2WriteByKey(need.writes, endpoint.writes) : undefined;
+    let access = page;
+    if (write?.actors) {
+      const onEntity = grants.filter(grant => grant.entityRefs.includes(write.entity) && grant.disclosure.mode !== 'aggregateOnly');
+      access = { ...accessOf(write.actors, onEntity, need), actors: write.actors };
+    }
+    const usable = write?.actors ? grants.filter(grant => grant.disclosure.mode !== 'aggregateOnly') : grants;
+    const scope = routeScope(endpoint, design, access.actors, usable);
+    if (scope && scope !== access.scope) access = { ...access, scope };
+    if (access !== page) byEndpoint.set(endpoint.id, access);
   }
   writeAccessByDesign.set(design, byEndpoint);
   writeAccessByReturned.set(page, { design, byEndpoint });
   return page;
+}
+
+/** The records a route returns: the root of each output leaf, looking inside a type that has no root of its own. */
+function outputRoots(rows: readonly D2BffLeaf[], design: Pick<D2BffDesign, 'types'>, seen: ReadonlySet<string> = new Set()): string[] {
+  return rows.flatMap(leaf => {
+    const ref = parseD2BffType(leaf.type);
+    if (ref?.base !== 'ref') return leaf.origin?.kind === 'field' ? leaf.origin.paths.map(entityOf) : [];
+    const root = d2BffTypeRoot(ref.ref, design);
+    if (root) return [root];
+    if (seen.has(ref.ref)) return [];
+    return outputRoots(design.types.find(item => item.name === ref.ref)?.fields ?? [], design, new Set([...seen, ref.ref]));
+  });
+}
+
+/**
+ * The scope of the access to what the route returns or writes, the most restrictive one: any mode other than
+ * `organization` is more restrictive than it. A record only read to compose another is no root. Undefined: no grant reaches a root.
+ */
+function routeScope(endpoint: D2BffEndpoint, design: D2BffDesign, actors: readonly string[], grants: readonly D2Grant[]): string | undefined {
+  const roots = new Set([...outputRoots(endpoint.output, design), ...(endpoint.writes ? [entityOf(endpoint.writes)] : [])]);
+  const modes = grants.filter(grant => actors.includes(grant.actorRef) && grant.entityRefs.some(id => roots.has(id)))
+    .flatMap(grant => (grant.dataScope?.mode ? [grant.dataScope.mode] : []));
+  return modes.find(mode => mode !== 'organization') ?? modes[0];
 }
 
 function accessOf(actors: readonly string[], grants: readonly D2Grant[], need: D2NeedPage): D2BffAccess {

@@ -45,7 +45,7 @@ export function buildD2ContractFromBff(input: {
     output: inline(endpoint.output, entities, true, false),
     meta: { output: {}, lists: {}, params: {} },
     rules: endpoint.rules,
-    access: (endpoint.kind === 'cmd' && endpoint.writes ? d2BffMarkedWriteAccess(input.access, design, endpoint.id, input.pageId) : undefined) ?? input.access,
+    access: d2BffMarkedWriteAccess(input.access, design, endpoint.id, input.pageId) ?? input.access,
     jsdoc: jsdocOf(endpoint, labels, keys, input.fieldOrigins),
   }));
   return { module: input.module, pageId: input.pageId, projections, routes };

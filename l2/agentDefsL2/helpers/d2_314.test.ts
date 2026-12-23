@@ -56,7 +56,7 @@ void test('d2_314 a marked access from another design throws and a literal acces
   const cloned = structuredClone(design);
   assert.throws(
     () => buildD2ContractFromBff({ module: 'alpha', pageId: 'rows', design: cloned, access: page, entities: {}, userLanguage: 'en' }),
-    (error: Error) => error.message.includes('D2_BFF_WRITE_ACCESS_DESIGN_MISMATCH') && error.message.includes('rows') && error.message.includes('save'),
+    (error: Error) => error.message.includes('D2_BFF_WRITE_ACCESS_DESIGN_MISMATCH') && error.message.includes('rows') && error.message.includes('load'), // every route asks for its access; the first one says it
   );
 
   const literal = { actors: ['clerk', 'viewer'], grants: ['manageItem', 'seeItem', 'itemTotals'], scope: 'own' };
