@@ -59,7 +59,8 @@ export type FrontendScreenChanges = Pick<FrontendRoundAnswer, 'pages' | 'removeP
 export type LostActCheck = (where: string, pageId: string, returned?: PlanPageDraft) => PlanWarning[];
 
 export type FrontendRoundResult =
-  | { ok: true; plan: FrontendPlanDraft; changed: string[]; replies: PlanReply[] }
+  /** `replies` are the ones that count; `replyIssues` is what is wrong with the others and with the missing ones. */
+  | { ok: true; plan: FrontendPlanDraft; changed: string[]; replies: PlanReply[]; replyIssues: PlanWarning[] }
   | { ok: false; issues: PlanWarning[] };
 
 interface RoundSchema {
@@ -131,7 +132,7 @@ function openReason(item: PlanAnswer | PlanDoubt): string {
   return 'can';
 }
 
-/** An answer with an issue changes nothing. */
+/** An answer with a screen issue changes nothing and gives every issue; the replies alone touch no screen. */
 export function applyRound(
   plan: FrontendPlanDraft,
   answer: FrontendRoundAnswer,
@@ -139,12 +140,13 @@ export function applyRound(
   frontend: string,
   entitiesOf: (from: string) => readonly string[],
 ): FrontendRoundResult {
-  const issues = roundIssues(plan, answer, open, frontend);
-  if (issues.length) return { ok: false, issues };
+  const { replies, replyIssues } = roundReplies(answer, open);
+  const issues = closedActIssues(plan, answer, open, frontend);
+  if (issues.length) return { ok: false, issues: [...replyIssues, ...issues] };
 
   const next = mergeScreens(plan, answer);
   const changed = changedPlanActions(plan.pages, next.pages, frontend, entitiesOf);
-  return { ok: true, plan: next, changed, replies: answer.replies };
+  return { ok: true, plan: next, changed, replies, replyIssues };
 }
 
 /**
@@ -177,32 +179,41 @@ function stillWithoutScreen(plan: FrontendPlanDraft): PlanWithoutScreen[] {
   return plan.withoutScreen.filter(row => !cited.has(row.from));
 }
 
-function roundIssues(
-  plan: FrontendPlanDraft,
-  answer: FrontendRoundAnswer,
-  open: PlanOpenFile,
-  frontend: string,
-): PlanWarning[] {
-  const issues: PlanWarning[] = [];
-  const add = (code: string, where: string, message: string): void => { issues.push({ code, where, message }); };
+/** Only a reply of an open or offered act counts, not empty, and the first of each. */
+function roundReplies(answer: FrontendRoundAnswer, open: PlanOpenFile): { replies: PlanReply[]; replyIssues: PlanWarning[] } {
+  const replyIssues: PlanWarning[] = [];
+  const add = (code: string, where: string, message: string): void => { replyIssues.push({ code, where, message }); };
   const openIds = new Set(open.items.map(item => item.answerId));
   const offered = new Set(open.offers.map(offer => offer.answerId));
 
   const replied = new Set<string>();
-  for (const { answerId, reply } of answer.replies) {
+  const replies: PlanReply[] = [];
+  for (const row of answer.replies) {
+    const { answerId, reply } = row;
     const at = `replies[${answerId}]`;
     if (!openIds.has(answerId) && !offered.has(answerId)) {
       add('P2_ROUND_UNKNOWN_REPLY', at, `'${answerId}' is not an open act. Open acts: ${[...openIds].join(', ') || 'none'}.`);
     } else if (replied.has(answerId)) {
       add('P2_ROUND_DUPLICATE', at, `'${answerId}' has two replies. Keep one.`);
     }
-    if (reply.trim()) replied.add(answerId);
+    if (!reply.trim()) continue;
+    if (!replied.has(answerId) && (openIds.has(answerId) || offered.has(answerId))) replies.push(row);
+    replied.add(answerId);
   }
   for (const answerId of openIds) {
     if (replied.has(answerId)) continue;
     add('P2_ROUND_NO_REPLY', `replies[${answerId}]`, `the open act '${answerId}' has no reply. Say what changed on the screen, or where the L4 shows it can be done.`);
   }
+  return { replies, replyIssues };
+}
 
+function closedActIssues(
+  plan: FrontendPlanDraft,
+  answer: FrontendRoundAnswer,
+  open: PlanOpenFile,
+  frontend: string,
+): PlanWarning[] {
+  const openIds = new Set(open.items.map(item => item.answerId));
   /** Acts of a page of the plan that the backend already accepted: the ones that are not open. */
   const closedActs = (page: PlanPageDraft | undefined): PlanAction[] =>
     (page?.does ?? []).filter(action => !openIds.has(planAnswerId(frontend, page?.pageId ?? '', action.actionId)));
@@ -212,7 +223,7 @@ function roundIssues(
     if (!lost.length) return [];
     return [{ code: 'P2_ROUND_CLOSED_ACT_REMOVED', where, message: `page '${pageId}' holds acts the backend already accepted: ${lost.map(action => action.actionId).join(', ')}. Keep the page and change only the open acts.` }];
   };
-  return [...issues, ...screenIssues(plan, answer, lostClosed)];
+  return screenIssues(plan, answer, lostClosed);
 }
 
 /** What only an answer can get wrong about the pages and the rows it hands back. */

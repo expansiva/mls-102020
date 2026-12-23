@@ -547,6 +547,42 @@ test('an open act that leaves a page in a round is in removed, with the reply to
   assert.deepEqual(removedOf(host, 2), [{ id: 'fuelLogs.registerFuelLog', why: reply }]);
 });
 
+/** The same answer three times: the first of the round and its two repairs. */
+async function sameThrice(payload: unknown): Promise<{ feedback: string; last: { status: string; trace: string } }> {
+  const one = addedStep(await answerWith(frontendStep('frontend20-2', later(2)), payload));
+  const two = addedStep(await answerWith(one, payload));
+  assert.equal(two.planning?.planId, 'frontend20-2-repair-2');
+  const feedback = String((JSON.parse(one.prompt || '{}') as Record<string, unknown>).gateFeedback);
+  return { feedback, last: statusOf(await answerWith(two, payload)) };
+}
+
+test('a missing reply goes back twice; the third time the round is written with the warning, and the act that left is in removed', async () => {
+  const host = installHost();
+  const plan = await afterFirstRound(host);
+  openFile(host, 2, { items: [cannot('web.fuelLogs.registerFuelLog')] });
+  const left: PlanPageDraft = { ...fuelLogs, does: [fuelLogs.does[0]] };
+  const rows = (await complete([vehicles, left])).withoutScreen.filter(row => !plan.withoutScreen.some(old => old.from === row.from));
+  const unknown = { answerId: 'web.x.y', reply: 'a' };
+
+  const { feedback, last } = await sameThrice(flexible({ ...nothing, pages: [left], withoutScreen: rows, replies: [unknown] }));
+  assert.match(feedback, /P2_ROUND_UNKNOWN_REPLY[\s\S]*P2_ROUND_NO_REPLY/u);
+  assert.equal(last.status, 'completed', last.trace);
+  const round = roundOf(host, 2);
+  assert.deepEqual(round.replies, []);
+  assert.deepEqual(round.warnings.map(warning => warning.code), ['P2_ROUND_UNKNOWN_REPLY', 'P2_ROUND_NO_REPLY']);
+  assert.deepEqual(removedOf(host, 2), [{ id: 'fuelLogs.registerFuelLog', why: 'left the plan in round 2 with no reply' }]);
+});
+
+test('a missing reply with a screen issue stops the third time, with nothing written', async () => {
+  const host = installHost();
+  await afterFirstRound(host);
+  openFile(host, 2, { items: [cannot('web.fuelLogs.registerFuelLog')] });
+  const { last } = await sameThrice(flexible({ ...nothing, pages: [{ ...fuelLogs, does: [fuelLogs.does[1]] }] }));
+  assert.equal(last.status, 'failed');
+  assert.match(last.trace, /P2_ROUND_NO_REPLY[\s\S]*P2_ROUND_CLOSED_ACT_REMOVED/u);
+  assert.equal(host.files[keyOf(l4Info('pool/l2/frontend20/round-2.json'))], undefined);
+});
+
 /** A plan from scratch does not see the ready screens, so it would give them as removed. */
 test('a first round with no file over ready screens is refused, before the call and after it', async () => {
   const host = installHost();

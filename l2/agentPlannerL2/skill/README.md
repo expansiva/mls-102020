@@ -144,7 +144,7 @@ recusada e pede para mantê-las, menos a que a correção resolver; o esquema di
   grava o arquivo da volta sem chamar o modelo. O plano de antes é o `frontend.json`. Recusada com item pronto na
   definição (o mesmo `planFromScratchRefusal`): falta a regra das telas prontas que a mudança atinge (`l4_p4_418`).
 - **2ª e 3ª:** `pool/l2/frontend20/open-<n>.json` e o plano que já existe (`rounds.ts`: troca só as páginas devolvidas). A oferta
-  de busca ou filtro aceita vira linha de `informs` da ação, não só texto em `detail`; a ordem vai em `order`.
+  de busca ou filtro aceita vira linha de `informs` da ação, não só texto em `detail`; a ordem vai em `order`. Problema só de `replies` volta ao modelo enquanto há correção; na última, a volta é gravada com o aviso, e a ação que saiu sem réplica vai em `removed` com o motivo escrito pelo código.
 
 O que entra em `changed` é o `changedPlanActions` do `mls-102035` (`solution/plan/changed.ts`), nas três formas, com o
 `planBroughtEntities`.

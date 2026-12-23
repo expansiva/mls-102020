@@ -188,13 +188,27 @@ async function requestOf(openFile: PlanOpenFile) {
   return { l4, request: buildRoundRequest({ l4, frontend: 'web', plan, open: openFile }, FILES) };
 }
 
-test('an open item with no reply goes back to the model', () => {
-  for (const replies of [[], [{ ...reply, reply: '  ' }]]) {
-    const result = applyRound(plan, { ...nothing, replies }, open, 'web', ownEntity);
-    assert.deepEqual(codes(result), ['P2_ROUND_NO_REPLY']);
-    assert.match(result.ok ? '' : result.issues[0].message, /web\.fuelLogs\.registerFuelLog/u);
+test('a missing, empty, unknown or repeated reply is a reply issue: the plan is applied with the replies that count', () => {
+  const unknown = { answerId: 'web.x.y', reply: 'a' };
+  const page: PlanPageDraft = { ...fuelLogs, does: [listFuelLogs, listVehicles] };
+  const cases: [FrontendRoundAnswer['replies'], string[], FrontendRoundAnswer['replies']][] = [
+    [[], ['P2_ROUND_NO_REPLY'], []],
+    [[{ ...reply, reply: '  ' }], ['P2_ROUND_NO_REPLY'], []],
+    [[reply, unknown], ['P2_ROUND_UNKNOWN_REPLY'], [reply]],
+    [[reply, { ...reply, reply: 'outra' }], ['P2_ROUND_DUPLICATE'], [reply]],
+  ];
+  for (const [replies, expected, kept] of cases) {
+    const result = applied(applyRound(plan, { ...nothing, pages: [page], replies }, open, 'web', ownEntity));
+    assert.deepEqual(result.replyIssues.map(issue => issue.code), expected);
+    assert.deepEqual(result.replies, kept);
+    assert.deepEqual(result.plan.pages[0], page);
   }
-  assert.deepEqual(codes(applyRound(plan, { ...nothing, replies: [reply, { answerId: 'web.x.y', reply: 'a' }] }, open, 'web', ownEntity)), ['P2_ROUND_UNKNOWN_REPLY']);
+  assert.deepEqual(applied(applyRound(plan, { ...nothing, replies: [reply] }, open, 'web', ownEntity)).replyIssues, []);
+});
+
+test('a screen issue refuses the answer with every issue, the replies included', () => {
+  const lost: PlanPageDraft = { ...fuelLogs, does: [listFuelLogs, registerFuelLog] };
+  assert.deepEqual(codes(applyRound(plan, { ...nothing, pages: [lost] }, open, 'web', ownEntity)), ['P2_ROUND_NO_REPLY', 'P2_ROUND_CLOSED_ACT_REMOVED']);
 });
 
 test('a page out of the answer stays the same, and changed has only the changed and the new acts', () => {

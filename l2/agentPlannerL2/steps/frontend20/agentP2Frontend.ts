@@ -101,6 +101,8 @@ interface FrontendArgs {
 /** What one answer makes of the plan: the problems that refuse it, or the plan to write. */
 interface Judged {
   problems: PlanWarning[];
+  /** What is wrong only with the replies of a round: it goes back while there is a repair, then stays as a warning. */
+  replyIssues: PlanWarning[];
   /** What code took out of the answer, such as an icon that does not exist: warnings only, they send nothing back. */
   dropped: PlanWarning[];
   /** What the request of a revision showed as no longer holding: for a warn code, that was its one return. */
@@ -206,9 +208,10 @@ async function runAfter(
     const wasSaid = (problem: PlanWarning): boolean => judged.said.some(old => old.code === problem.code && old.where === problem.where);
     // A code only the code can see is never said to the model; it stays in the warnings of the round.
     const sayable = judged.problems.filter(problem => !isWarnOnly(problem.code));
-    const goesBack = sayable.some(problem => !isWarnCode(problem.code) || (args.repairAttempt === 0 && !wasSaid(problem)));
+    const goesBack = sayable.some(problem => !isWarnCode(problem.code) || (args.repairAttempt === 0 && !wasSaid(problem)))
+      || (judged.replyIssues.length > 0 && args.repairAttempt < MAX_REPAIRS);
     if (goesBack) {
-      const feedback = formatProblems(sayable);
+      const feedback = formatProblems([...judged.replyIssues, ...sayable]);
       await verdict(feedback);
       if (args.repairAttempt >= MAX_REPAIRS) throw new Error(`frontend20 round ${args.round} refused:\n${feedback}`);
       const next = args.repairAttempt + 1;
@@ -290,7 +293,7 @@ async function revisionRequest(args: FrontendArgs): Promise<Asked> {
   ]);
   const request = buildRevisionRequest(l4, plan, changes, broken, { revisePrompt, rules, frontendSchema, revisionSchema });
   if (request) return { request };
-  return { kept: { problems: broken, dropped: [], said: broken, plan, changed: [], replies: [], removed: [], notes } };
+  return { kept: { problems: broken, replyIssues: [], dropped: [], said: broken, plan, changed: [], replies: [], removed: [], notes } };
 }
 
 /** A plan from scratch over ready screens would give the ones it does not repeat as removed. */
@@ -392,7 +395,7 @@ async function repairSection(args: FrontendArgs): Promise<string> {
 }
 
 async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
-  const nothing: Judged = { problems: [], dropped: [], said: [], plan: { pages: [], withoutScreen: [] }, changed: [], replies: [], removed: [], notes: [] };
+  const nothing: Judged = { problems: [], replyIssues: [], dropped: [], said: [], plan: { pages: [], withoutScreen: [] }, changed: [], replies: [], removed: [], notes: [] };
   const frontendSchema = await readSchema('frontend.schema');
 
   if (args.round === 1 && !args.file) {
@@ -423,6 +426,7 @@ async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
     const next = menuOrder(applied.plan);
     return {
       problems: checkFrontendPlan(next, planSources(l4)),
+      replyIssues: [],
       dropped,
       said: broken,
       plan: next,
@@ -443,12 +447,13 @@ async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
   const next = menuOrder(applied.plan);
   return {
     problems: checkFrontendPlan(next, planSources(l4)),
+    replyIssues: applied.replyIssues,
     dropped,
     said: [],
     plan: next,
     changed: applied.changed,
     replies: applied.replies,
-    removed: [...removedPages(round.removePages), ...actsGone(plan, next, applied.replies)],
+    removed: [...removedPages(round.removePages), ...actsGone(plan, next, applied.replies, args.round)],
     notes,
   };
 }
@@ -488,16 +493,16 @@ function removedPages(removePages: FrontendRoundAnswer['removePages']): PlanRemo
   return removePages.map(row => ({ id: row.pageId, why: row.why }));
 }
 
-/** In a round only an open act leaves a page that stays, and the reply to it says why. */
-function actsGone(before: FrontendPlanDraft, after: FrontendPlanDraft, replies: readonly PlanReply[]): PlanRemoved[] {
+/** In a round only an open act leaves a page that stays; the reply to it says why, when there is one. */
+function actsGone(before: FrontendPlanDraft, after: FrontendPlanDraft, replies: readonly PlanReply[], round: number): PlanRemoved[] {
   const said = new Map(replies.map(row => [row.answerId, row.reply]));
   return after.pages.flatMap(page => {
     const kept = new Set(page.does.map(action => action.actionId));
     return (before.pages.find(row => row.pageId === page.pageId)?.does ?? [])
       .filter(action => !kept.has(action.actionId))
       .map(action => {
-        const why = said.get(planAnswerId(P2_MENU_DEVICE, page.pageId, action.actionId));
-        if (!why) throw new Error(`frontend20 has no reply for the act '${page.pageId}.${action.actionId}' that left the plan.`);
+        const why = said.get(planAnswerId(P2_MENU_DEVICE, page.pageId, action.actionId))
+          ?? `left the plan in round ${round} with no reply`;
         return { id: `${page.pageId}.${action.actionId}`, why };
       });
   });
@@ -509,7 +514,7 @@ async function writeRound(args: FrontendArgs, judged: Judged): Promise<string> {
     round: args.round,
     changed: judged.changed,
     replies: judged.replies,
-    warnings: [...judged.problems, ...judged.dropped].map(({ code, where, message }) => ({ code, where, message })),
+    warnings: [...judged.problems, ...judged.replyIssues, ...judged.dropped].map(({ code, where, message }) => ({ code, where, message })),
     removed: judged.removed,
     plan: { frontend: P2_MENU_DEVICE, ...judged.plan },
     notes: judged.notes,
@@ -606,7 +611,7 @@ function retryStep(
 }
 
 function warningNote(judged: Judged): string {
-  const count = judged.problems.length + judged.dropped.length;
+  const count = judged.problems.length + judged.replyIssues.length + judged.dropped.length;
   return count ? ` (${count} warning(s))` : '';
 }
 
