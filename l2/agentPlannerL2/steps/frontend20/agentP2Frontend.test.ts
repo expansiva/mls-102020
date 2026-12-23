@@ -423,6 +423,27 @@ test('only "no place" left after one return is written, with the warning', async
   assert.deepEqual(round.warnings.map(warning => [warning.code, warning.where]), [['L4PLAN_NO_PLACE', left.from]]);
 });
 
+const settings: PlanPageDraft = { ...fuelLogs, pageId: 'settings' };
+
+test('from scratch, settings in the middle goes to the end, with nothing said about it', async () => {
+  const host = installHost();
+  const plan = await complete([settings, vehicles]);
+  const done = statusOf(await answerWith(frontendStep('frontend20', first), flexible({ ...plan, notes: [] })));
+  assert.equal(done.status, 'completed', done.trace);
+  assert.deepEqual(roundOf(host, 1).plan.pages.map(page => page.pageId), ['vehicles', 'settings']);
+  assert.deepEqual(roundOf(host, 1).warnings, []);
+});
+
+test('a new screen of the second round stays before settings', async () => {
+  const host = installHost();
+  const plan = await complete([settings]);
+  statusOf(await answerWith(frontendStep('frontend20', first), flexible({ ...plan, notes: [] })));
+  openFile(host, 2, {});
+  const done = statusOf(await answerWith(frontendStep('frontend20-2', later(2)), flexible({ ...nothing, pages: [vehicles] })));
+  assert.equal(done.status, 'completed', done.trace);
+  assert.deepEqual(roundOf(host, 2).plan.pages.map(page => page.pageId), ['vehicles', 'settings']);
+});
+
 test('the second round changes only the page that came back', async () => {
   const host = installHost();
   const plan = await afterFirstRound(host);
@@ -925,7 +946,7 @@ test('a three-round conversation: the notes add up, the next round reads them an
     const { frontend: _frontend, ...left } = roundOf(host, round - 1).plan;
     assert.deepEqual(left, plan);
     assert.ok(humanPrompt.includes(`# Your plan\n\n${JSON.stringify(left)}`), 'the plan of the round before');
-    assert.ok(humanPrompt.endsWith(`# Notes already left\n\nWrite only what these do not say.\n\n${JSON.stringify(said.map(noteOf))}`), humanPrompt.slice(-300));
+    assert.ok(humanPrompt.endsWith(`# Notes already left\n\nWrite only what these do not say.\n\n${said.map(subject => JSON.stringify(noteOf(subject))).join('\n')}`), humanPrompt.slice(-300));
     const done = statusOf(await answerWith(step, flexible({ ...nothing, notes: [noteOf(subject)] })));
     assert.equal(done.status, 'completed', done.trace);
     said.push(subject);

@@ -42,6 +42,11 @@ export function planFromAnswer(pages: readonly FrontendAnswerPage[]): { pages: P
   return { pages: plan, warnings };
 }
 
+/** The `settings` screen is the last of the menu; the others keep their order. */
+export function settingsLast<T extends Pick<PlanPageDraft, 'pageId'>>(pages: readonly T[]): T[] {
+  return [...pages.filter(page => page.pageId !== 'settings'), ...pages.filter(page => page.pageId === 'settings')];
+}
+
 /** `# Notes already left`, or '' when there is none. */
 export function notesSection(notes: readonly ImproveNoteDraft[]): string {
   if (!notes.length) return '';

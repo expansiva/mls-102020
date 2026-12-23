@@ -63,7 +63,7 @@ import {
 } from '/_102020_/l2/agentPlannerL2/helpers/p2Core.js';
 import { P2_STEP_HOOKS, updateStatus } from '/_102020_/l2/agentPlannerL2/helpers/p2Dispatch.js';
 import { buildFrontendRequest, type FrontendRequest } from '/_102020_/l2/agentPlannerL2/steps/frontend20/prompt.js';
-import { notesSection, planFromAnswer, type FrontendAnswerPage } from '/_102020_/l2/agentPlannerL2/steps/frontend20/plan.js';
+import { notesSection, planFromAnswer, settingsLast, type FrontendAnswerPage } from '/_102020_/l2/agentPlannerL2/steps/frontend20/plan.js';
 import {
   applyRevision,
   buildRevisionRequest,
@@ -398,7 +398,8 @@ async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
   if (args.round === 1 && !args.file) {
     const problems = shapeProblems(answer, frontendSchema, frontendSchema.$defs ?? {}, 'answer');
     if (problems.length) return { ...nothing, problems };
-    const { answer: plan, dropped } = cleanAnswer(answer as RawAnswer<FrontendPlanDraft>);
+    const { answer: cleaned, dropped } = cleanAnswer(answer as RawAnswer<FrontendPlanDraft>);
+    const plan = menuOrder(cleaned);
     await refuseFromScratch(args.moduleName);
     const l4 = await loadWholeL4(args.moduleName);
     return {
@@ -419,11 +420,12 @@ async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
     const { l4, plan, notes, broken } = await loadRevision(args);
     const applied = applyRevision(plan, revision, broken, P2_MENU_DEVICE, planBroughtEntities(planSources(l4)));
     if (!applied.ok) return { ...nothing, problems: applied.issues };
+    const next = menuOrder(applied.plan);
     return {
-      problems: checkFrontendPlan(applied.plan, planSources(l4)),
+      problems: checkFrontendPlan(next, planSources(l4)),
       dropped,
       said: broken,
-      plan: applied.plan,
+      plan: next,
       changed: applied.changed,
       replies: [],
       removed: [
@@ -438,16 +440,22 @@ async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
   const { l4, plan, notes, open } = await loadRound(args);
   const applied = applyRound(plan, round, open, P2_MENU_DEVICE, planBroughtEntities(planSources(l4)));
   if (!applied.ok) return { ...nothing, problems: applied.issues };
+  const next = menuOrder(applied.plan);
   return {
-    problems: checkFrontendPlan(applied.plan, planSources(l4)),
+    problems: checkFrontendPlan(next, planSources(l4)),
     dropped,
     said: [],
-    plan: applied.plan,
+    plan: next,
     changed: applied.changed,
     replies: applied.replies,
-    removed: [...removedPages(round.removePages), ...actsGone(plan, applied.plan, applied.replies)],
+    removed: [...removedPages(round.removePages), ...actsGone(plan, next, applied.replies)],
     notes,
   };
+}
+
+/** The plan with its screens in the order of the menu: position only, nothing is said about it. */
+function menuOrder(plan: FrontendPlanDraft): FrontendPlanDraft {
+  return { ...plan, pages: settingsLast(plan.pages) };
 }
 
 /** The `notes` of an answer as they came; a missing or null list is none. */

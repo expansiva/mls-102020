@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { notesSection, planFromAnswer, type FrontendAnswerPage } from '/_102020_/l2/agentPlannerL2/steps/frontend20/plan.js';
+import { notesSection, planFromAnswer, settingsLast, type FrontendAnswerPage } from '/_102020_/l2/agentPlannerL2/steps/frontend20/plan.js';
 import type { ImproveNoteDraft } from '/_102035_/l2/solution/improve/notes.js';
 
 type Action = FrontendAnswerPage['does'][number];
@@ -75,4 +75,10 @@ test('with no note there is no section; with notes, the sentence and each note',
     notesSection([note, other]),
     `# Notes already left\n\nWrite only what these do not say.\n\n${JSON.stringify(note)}\n${JSON.stringify(other)}`,
   );
+});
+
+test('settings goes last and the others keep their order; without it nothing changes', () => {
+  const ids = (pageIds: string[]): string[] => settingsLast(pageIds.map(pageId => ({ pageId }))).map(row => row.pageId);
+  assert.deepEqual(ids(['tools', 'settings', 'loans']), ['tools', 'loans', 'settings']);
+  assert.deepEqual(ids(['tools', 'loans']), ['tools', 'loans']);
 });
