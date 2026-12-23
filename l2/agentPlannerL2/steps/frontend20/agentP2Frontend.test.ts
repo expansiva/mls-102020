@@ -97,7 +97,7 @@ function installHost(): Host {
     },
   };
   for (const relative of fixtureFiles()) seed(host, l4Info(relative), readFileSync(path.join(FIXTURE, relative), 'utf8'));
-  for (const name of ['prompt.md', 'rounds.md', 'frontend.schema.json', 'rounds.schema.json']) {
+  for (const name of ['prompt.md', 'rules.md', 'rounds.md', 'frontend.schema.json', 'rounds.schema.json']) {
     const at = name.lastIndexOf('.');
     seed(host, {
       project: 102020, level: 2, folder: 'agentPlannerL2/steps/frontend20', shortName: name.slice(0, at), extension: name.slice(at),
@@ -256,7 +256,8 @@ test('the first round asks with the whole L4 and writes the plan and, last, the 
   const host = installHost();
   const step = frontendStep('frontend20', first);
   const request = promptOf(await ask(step));
-  assert.equal(request.systemPrompt, readFileSync(path.join(HERE, 'prompt.md'), 'utf8'));
+  const part = (name: string): string => readFileSync(path.join(HERE, name), 'utf8');
+  assert.equal(request.systemPrompt, `${part('prompt.md').trimEnd()}\n\n${part('rules.md')}`);
   assert.equal(request.tools?.[0].function.name, 'submitP2Frontend');
   assert.ok(request.humanPrompt.startsWith(`## l4/${MODULE}/module.defs.ts\n`));
   assert.ok(!request.humanPrompt.includes('# Problems in your last answer'));

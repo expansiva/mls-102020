@@ -6,6 +6,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -46,7 +47,7 @@ function fixtureFiles(sub = ''): string[] {
   });
 }
 
-/** The fixture in the run project, the agent's own two files in 102020. `edit` changes one fixture file in memory. */
+/** The fixture in the run project, the agent's own three files in 102020. `edit` changes one fixture file in memory. */
 function installHost(edit?: { relative: string; change: (content: string) => string }): void {
   const files: Record<string, unknown> = {};
   const put = (project: number, level: number, full: string, content: string): void => {
@@ -62,7 +63,7 @@ function installHost(edit?: { relative: string; change: (content: string) => str
     const content = readFileSync(path.join(FIXTURE, relative), 'utf8');
     put(PROJECT, 4, `${MODULE}/${relative}`, edit?.relative === relative ? edit.change(content) : content);
   }
-  for (const name of ['prompt.md', 'frontend.schema.json']) {
+  for (const name of ['prompt.md', 'rules.md', 'frontend.schema.json']) {
     put(102020, 2, `agentPlannerL2/steps/frontend20/${name}`, readFileSync(path.join(HERE, name), 'utf8'));
   }
   (globalThis as unknown as Record<string, unknown>).mls = {
@@ -131,16 +132,36 @@ const good = {
   notes: [note],
 };
 
-test('the request is prompt.md, the whole L4 and one tool with the actors and entities of the L4 closed', async () => {
+test('the request is prompt.md and rules.md, the whole L4 and one tool with the actors and entities of the L4 closed', async () => {
   installHost();
   const request = await buildFrontendRequest(MODULE);
-  assert.equal(request.systemPrompt, readFileSync(path.join(HERE, 'prompt.md'), 'utf8'));
+  const read = (name: string): string => readFileSync(path.join(HERE, name), 'utf8');
+  assert.equal(request.systemPrompt, `${read('prompt.md').trimEnd()}\n\n${read('rules.md')}`);
   assert.equal(request.tool.function.name, FRONTEND_TOOL_NAME);
   const parameters = parametersOf(request);
   assert.deepEqual(parameters.$defs.actorId.enum, ['motorista', 'gestor']);
   assert.deepEqual(parameters.$defs.entityId.enum, ['Veiculo', 'Motorista', 'Oficina', 'Abastecimento', 'PlanoManutencao', 'OrdemManutencao']);
   assert.deepEqual(parameters.properties.result.required, ['pages', 'withoutScreen', 'notes']);
   assert.deepEqual(parameters.properties.result.properties.notes, IMPROVE_NOTES_SCHEMA_PROPERTY);
+});
+
+/**
+ * `firstRound_3e29f64c.json` was written by the code of 3e29f64c, before `rules.md` left `prompt.md`: the system
+ * prompt whole (the same as `git show 3e29f64c:<prompt.md>`), the human prompt and the tool by their hash.
+ * A change of `prompt.md`, `rules.md`, the schema or the fixture on purpose writes it again.
+ */
+test('the request from zero is the same as the one of 3e29f64c', async () => {
+  installHost();
+  const request = await buildFrontendRequest(MODULE);
+  const reference = JSON.parse(readFileSync(path.join(HERE, 'fixtures/firstRound_3e29f64c.json'), 'utf8')) as {
+    systemPrompt: string;
+    humanPromptSha256: string;
+    toolSha256: string;
+  };
+  const sha = (value: string): string => createHash('sha256').update(value).digest('hex');
+  assert.equal(request.systemPrompt, reference.systemPrompt);
+  assert.equal(sha(request.humanPrompt), reference.humanPromptSha256);
+  assert.equal(sha(JSON.stringify(request.tool)), reference.toolSha256);
 });
 
 test('the request carries step descriptions, rule texts, field limits and capability sentences', async () => {

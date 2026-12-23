@@ -117,6 +117,11 @@ confere o plano inteiro com o `mls-102035` e devolve o problema ao modelo até d
 vira aviso). Aceito, grava `l4/<mod>/tobe_frontend.json` e, por último, `pool/l2/frontend20/round-<n>.json`. Falha não
 grava nenhum dos dois.
 
+O pedido do zero é `prompt.md` + `rules.md` (como decidir). A revisão de um plano, quando o L4 muda (`revision.ts`:
+`revise.md` + `rules.md`, `revision.schema.json`), está escrita e **ainda não ligada** ao passo: leva o L4 novo, o plano
+de antes, o que mudou e o que deixou de valer; volta só a tela que muda, página que não veio é a mesma, e ação só sai
+com motivo (`removeActs`). L4 sem mudança e plano sem erro: não há chamada.
+
 `/candidate` faz o mesmo numa cópia do L4 em mudança (New Release), sem tocar no canônico. Se o módulo ainda não tem
 telas, ele pode reaproveitar o menu aceito do módulo atual.
 

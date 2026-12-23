@@ -1,7 +1,7 @@
 /// <mls fileReference="_102020_/l2/agentPlannerL2/steps/frontend20/prompt.ts" enhancement="_blank"/>
 
 /**
- * The request of the frontend planner: `prompt.md`, the whole L4 and the tool.
+ * The request of the frontend planner: `prompt.md` and `rules.md`, the whole L4 and the tool.
  * The types of the answer and its check live in `mls-102035`.
  */
 
@@ -63,16 +63,22 @@ export function buildFrontendTool(schema: Record<string, unknown>): mls.msg.LLMT
   } as mls.msg.LLMTool;
 }
 
+/** What plans screens reads its own text and then `rules.md`, how to decide. */
+export function withRules(prompt: string, rules: string): string {
+  return `${prompt.trimEnd()}\n\n${rules}`;
+}
+
 export async function buildFrontendRequest(moduleName: string): Promise<FrontendRequest> {
   const schemaInfo = p2AgentFile(FOLDER, 'frontend.schema', '.json');
-  const [l4, systemPrompt, schema] = await Promise.all([
+  const [l4, prompt, rules, schema] = await Promise.all([
     loadWholeL4(moduleName),
     readP2AgentText(FOLDER, 'prompt', '.md'),
+    readP2AgentText(FOLDER, 'rules', '.md'),
     readJson<Record<string, unknown>>(schemaInfo),
   ]);
   if (!schema) throw new Error(`frontend20 cannot read ${displayPath(schemaInfo)}.`);
   return {
-    systemPrompt,
+    systemPrompt: withRules(prompt, rules),
     humanPrompt: wholeL4Text(l4),
     tool: buildFrontendTool(withFrontendEnums(schema, l4)),
   };

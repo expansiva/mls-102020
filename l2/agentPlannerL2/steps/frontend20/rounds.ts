@@ -51,6 +51,12 @@ export interface FrontendRoundFiles {
   roundsSchema: Record<string, unknown>;
 }
 
+/** The part of an answer that changes screens; the revision returns it too. */
+export type FrontendScreenChanges = Pick<FrontendRoundAnswer, 'pages' | 'removePages' | 'withoutScreen'>;
+
+/** What a page takes out and may not; `returned` is the page as it came back, absent when it is removed. */
+export type LostActCheck = (where: string, pageId: string, returned?: PlanPageDraft) => PlanWarning[];
+
 export type FrontendRoundResult =
   | { ok: true; plan: FrontendPlanDraft; changed: string[]; replies: PlanReply[] }
   | { ok: false; issues: PlanWarning[] };
@@ -71,32 +77,29 @@ export function buildRoundRequest(input: FrontendRoundInput, files: FrontendRoun
   return {
     systemPrompt: files.systemPrompt,
     humanPrompt: roundHumanPrompt(input),
-    tool: buildRoundTool(files.roundsSchema, files.frontendSchema, input.l4),
+    tool: buildChangeTool(files.roundsSchema, files.frontendSchema, input.l4, {
+      name: FRONTEND_ROUND_TOOL_NAME,
+      description: 'Submit the screens that change and one reply for each open act.',
+    }),
   };
 }
 
 /** The page, the closed lists and `notes` are the ones of the first round. */
-function buildRoundTool(
-  roundsSchema: Record<string, unknown>,
+export function buildChangeTool(
+  changeSchema: Record<string, unknown>,
   frontendSchema: Record<string, unknown>,
   l4: WholeL4,
+  submit: { name: string; description: string },
 ): mls.msg.LLMTool {
   const first = withFrontendEnums(frontendSchema, l4) as RoundSchema;
-  const round = roundsSchema as RoundSchema;
+  const round = changeSchema as RoundSchema;
   const tool = buildFrontendTool({
     ...round,
     required: [...round.required, 'notes'],
     properties: { ...round.properties, notes: first.properties.notes },
     $defs: { ...first.$defs, ...round.$defs },
   });
-  return {
-    ...tool,
-    function: {
-      ...tool.function,
-      name: FRONTEND_ROUND_TOOL_NAME,
-      description: 'Submit the screens that change and one reply for each open act.',
-    },
-  };
+  return { ...tool, function: { ...tool.function, ...submit } };
 }
 
 function roundHumanPrompt(input: FrontendRoundInput): string {
@@ -127,10 +130,7 @@ function openReason(item: PlanAnswer | PlanDoubt): string {
   return 'can';
 }
 
-/**
- * The returned pages take the place of the ones with the same `pageId`, the removed ones leave and new ones go
- * last. A page that did not come back is the same object. An answer with an issue changes nothing.
- */
+/** An answer with an issue changes nothing. */
 export function applyRound(
   plan: FrontendPlanDraft,
   answer: FrontendRoundAnswer,
@@ -140,6 +140,15 @@ export function applyRound(
   const issues = roundIssues(plan, answer, open, frontend);
   if (issues.length) return { ok: false, issues };
 
+  const next = mergeScreens(plan, answer);
+  return { ok: true, plan: next, changed: changedActions(plan, next, frontend), replies: answer.replies };
+}
+
+/**
+ * The returned pages take the place of the ones with the same `pageId`, the removed ones leave and new ones go
+ * last. A page that did not come back is the same object.
+ */
+export function mergeScreens(plan: FrontendPlanDraft, answer: FrontendScreenChanges): FrontendPlanDraft {
   const sent = new Map(answer.pages.map(page => [page.pageId, page]));
   const removed = new Set(answer.removePages.map(row => row.pageId));
   const had = new Set(plan.pages.map(page => page.pageId));
@@ -156,7 +165,7 @@ export function applyRound(
     ],
   };
   next.withoutScreen = stillWithoutScreen(next);
-  return { ok: true, plan: next, changed: changedActions(plan, next, frontend), replies: answer.replies };
+  return next;
 }
 
 /** A row that an act now cites leaves: the screen covers it, and the two together contradict each other. */
@@ -191,19 +200,28 @@ function roundIssues(
     add('P2_ROUND_NO_REPLY', `replies[${answerId}]`, `the open act '${answerId}' has no reply. Say what changed on the screen, or where the L4 shows it can be done.`);
   }
 
+  /** Acts of a page of the plan that the backend already accepted: the ones that are not open. */
+  const closedActs = (page: PlanPageDraft | undefined): PlanAction[] =>
+    (page?.does ?? []).filter(action => !openIds.has(planAnswerId(frontend, page?.pageId ?? '', action.actionId)));
+  const lostClosed: LostActCheck = (where, pageId, returned) => {
+    const kept = new Set(returned?.does.map(action => action.actionId));
+    const lost = closedActs(plan.pages.find(row => row.pageId === pageId)).filter(action => !kept.has(action.actionId));
+    if (!lost.length) return [];
+    return [{ code: 'P2_ROUND_CLOSED_ACT_REMOVED', where, message: `page '${pageId}' holds acts the backend already accepted: ${lost.map(action => action.actionId).join(', ')}. Keep the page and change only the open acts.` }];
+  };
+  return [...issues, ...screenIssues(plan, answer, lostClosed)];
+}
+
+/** What only an answer can get wrong about the pages and the rows it hands back. */
+export function screenIssues(plan: FrontendPlanDraft, answer: FrontendScreenChanges, lost: LostActCheck): PlanWarning[] {
+  const issues: PlanWarning[] = [];
+  const add = (code: string, where: string, message: string): void => { issues.push({ code, where, message }); };
+
   const sent = new Set<string>();
   for (const { pageId } of answer.pages) {
     if (sent.has(pageId)) add('P2_ROUND_DUPLICATE', `pages[${pageId}]`, `page '${pageId}' came twice. Return it once, whole.`);
     sent.add(pageId);
   }
-
-  /** Acts of a page of the plan that the backend already accepted: the ones that are not open. */
-  const closedActs = (page: PlanPageDraft | undefined): PlanAction[] =>
-    (page?.does ?? []).filter(action => !openIds.has(planAnswerId(frontend, page?.pageId ?? '', action.actionId)));
-  const lostActs = (where: string, pageId: string, lost: PlanAction[]): void => {
-    if (!lost.length) return;
-    add('P2_ROUND_CLOSED_ACT_REMOVED', where, `page '${pageId}' holds acts the backend already accepted: ${lost.map(action => action.actionId).join(', ')}. Keep the page and change only the open acts.`);
-  };
 
   const removed = new Set<string>();
   for (const { pageId, why } of answer.removePages) {
@@ -214,14 +232,12 @@ function roundIssues(
     if (sent.has(pageId)) add('P2_ROUND_PAGE_AND_REMOVAL', at, `page '${pageId}' is both returned and removed. Choose one.`);
     if (!why.trim()) add('P2_ROUND_NO_WHY', at, `page '${pageId}' is removed with no reason. Say why.`);
     removed.add(pageId);
-    lostActs(at, pageId, closedActs(page));
+    issues.push(...lost(at, pageId));
   }
 
   for (const page of answer.pages) {
     if (removed.has(page.pageId)) continue;
-    const kept = new Set(page.does.map(action => action.actionId));
-    const had = closedActs(plan.pages.find(row => row.pageId === page.pageId));
-    lostActs(`pages[${page.pageId}]`, page.pageId, had.filter(action => !kept.has(action.actionId)));
+    issues.push(...lost(`pages[${page.pageId}]`, page.pageId, page));
   }
 
   const reasons = new Set<string>();
