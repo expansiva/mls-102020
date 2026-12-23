@@ -19,10 +19,16 @@ import {
   type FrontendRevisionFiles,
   type FrontendRevisionResult,
 } from '/_102020_/l2/agentPlannerL2/steps/frontend20/revision.js';
+import type { FrontendAnswerPage } from '/_102020_/l2/agentPlannerL2/steps/frontend20/plan.js';
 import { loadWholeL4, wholeL4Text, type WholeL4 } from '/_102020_/l2/agentPlannerL2/steps/frontend20/wholeL4.js';
 import { checkFrontendPlan, type L4PlanIssue } from '/_102035_/l2/solution/plan/check.js';
 import { markFrontend } from '/_102035_/l2/solution/plan/marks.js';
-import type { FrontendPlanDraft, PlanAction, PlanPageDraft } from '/_102035_/l2/solution/plan/types.js';
+import {
+  FRONTEND_PLAN_SCHEMA_VERSION,
+  type FrontendPlanDraft,
+  type PlanAction,
+  type PlanPageDraft,
+} from '/_102035_/l2/solution/plan/types.js';
 import type { L4DiffItem } from '/_102035_/l2/solution/poolPlan.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -85,40 +91,36 @@ const FILES: FrontendRevisionFiles = {
   revisionSchema: JSON.parse(readFile('revision.schema.json')) as Record<string, unknown>,
 };
 
-const act = (actor: string, actionId: string, kind: PlanAction['kind'], from: string): PlanAction => ({
+const act = (actionId: string, kind: PlanAction['kind'], step: string, from: string): PlanAction => ({
   actionId,
   kind,
-  act: actionId,
-  actors: [actor],
+  steps: [step],
   from: [from],
-  steps: [],
   informs: [],
-  expects: 'A lista é atualizada.',
 });
 
 const page = (pageId: string, actor: string, entity: string, field: string, does: PlanAction[]): PlanPageDraft => ({
   pageId,
   label: pageId,
-  description: pageId,
   icon: 'list',
-  help: [],
+  explain: { short: pageId, more: pageId },
   actors: [actor],
-  shows: [{ what: pageId, entity, fields: [field] }],
+  shows: [{ entity, fields: [field] }],
   does,
 });
 
 const vehicles = page('vehicles', 'gestor', 'Veiculo', 'Veiculo.placa', [
-  act('gestor', 'listVehicles', 'see', 'Veiculo.locate.byColumn'),
-  act('gestor', 'createVehicle', 'do', 'Veiculo.create'),
+  act('listVehicles', 'see', 'cadastrarPlanoPreventiva.localizarVeiculoPlano', 'Veiculo.locate.byColumn'),
+  act('createVehicle', 'do', 'cadastrarVeiculo.criarVeiculo', 'Veiculo.create'),
 ]);
 
-const registerFuelLog = act('motorista', 'registerFuelLog', 'do', 'Abastecimento.create');
-const listFuelLogs = act('motorista', 'listFuelLogs', 'see', 'Abastecimento.locate.byColumn');
+const registerFuelLog = act('registerFuelLog', 'do', 'registrarAbastecimento.lancarAbastecimento', 'Abastecimento.create');
+const listFuelLogs = act('listFuelLogs', 'see', 'consultarMeusAbastecimentos.listarAbastecimentos', 'Abastecimento.locate.byColumn');
 const fuelLogs = page('fuelLogs', 'motorista', 'Abastecimento', 'Abastecimento.data', [listFuelLogs, registerFuelLog]);
 
 const workshops = page('workshops', 'gestor', 'Oficina', 'Oficina.details.identification.name', [
-  act('gestor', 'listWorkshops', 'see', 'Oficina.locate.byName'),
-  act('gestor', 'registerWorkshop', 'do', 'Oficina.register.createOrAttach'),
+  act('listWorkshops', 'see', 'cadastrarPlanoPreventiva.localizarVeiculoPlano', 'Oficina.locate.byName'),
+  act('registerWorkshop', 'do', 'cadastrarVeiculo.criarVeiculo', 'Oficina.register.createOrAttach'),
 ]);
 
 const PAGES = [vehicles, fuelLogs, workshops];
@@ -132,6 +134,17 @@ async function basePlan(): Promise<{ l4: WholeL4; plan: FrontendPlanDraft }> {
   assert.deepEqual(problemsOf(plan, l4), []);
   return { l4, plan };
 }
+
+/** The page as the strict tool returns it: every field, empty when there is none. */
+const answered = (draft: PlanPageDraft): FrontendAnswerPage => ({
+  ...draft,
+  does: draft.does.map(action => ({
+    ...action,
+    order: action.order ?? [],
+    detail: action.detail ?? '',
+    informs: action.informs.map(row => ({ ...row, what: row.what ?? '' })),
+  })),
+});
 
 const ownEntity = (from: string): string[] => [from.split('.')[0]];
 
@@ -162,12 +175,12 @@ const ruleChange: L4DiffItem = {
   after: { ruleId: 'r', description: 'O km é obrigatório.' },
 };
 
-test('the page of a revision carries help, required', async () => {
+test('the page of a revision carries explain, required', async () => {
   const { l4, plan } = await basePlan();
   const request = buildRevisionRequest(l4, plan, [ruleChange], [], FILES);
   assert.ok(request);
   const { $defs } = request.tool.function.parameters as unknown as { $defs: { page: { required: string[] } } };
-  assert.ok($defs.page.required.includes('help'));
+  assert.ok($defs.page.required.includes('explain'));
 });
 
 test('a rule changed and one act changed: only it is in changed and the other pages are byte for byte', async () => {
@@ -181,7 +194,7 @@ test('a rule changed and one act changed: only it is in changed and the other pa
   assert.ok(section(request.humanPrompt, 'What in your plan no longer holds').includes('None.'));
 
   const before = JSON.stringify(plan);
-  const changedPage: PlanPageDraft = { ...fuelLogs, does: [listFuelLogs, { ...registerFuelLog, expects: 'O km fica gravado.' }] };
+  const changedPage: PlanPageDraft = { ...fuelLogs, does: [listFuelLogs, { ...registerFuelLog, detail: 'O km fica gravado.' }] };
   const result = applied(applyRevision(plan, { ...nothing, pages: [changedPage] }, [], 'web', ownEntity));
   assert.deepEqual(result.changed, ['web.fuelLogs.registerFuelLog']);
   assert.deepEqual(result.plan.pages.map(row => row.pageId), ['vehicles', 'fuelLogs', 'workshops']);
@@ -203,7 +216,7 @@ test('a new capability enters as an act of a page that exists, and the old ids s
   const request = buildRevisionRequest(l4, plan, [added], problems, FILES);
   assert.ok(request && section(request.humanPrompt, 'What in your plan no longer holds').includes('Veiculo.comment'));
 
-  const withComment: PlanPageDraft = { ...vehicles, does: [...vehicles.does, act('gestor', 'commentVehicle', 'do', 'Veiculo.comment')] };
+  const withComment: PlanPageDraft = { ...vehicles, does: [...vehicles.does, act('commentVehicle', 'do', 'cadastrarVeiculo.atribuirMotorista', 'Veiculo.comment')] };
   const result = applied(applyRevision(plan, { ...nothing, pages: [withComment] }, problems, 'web', ownEntity));
   assert.deepEqual(result.changed, ['web.vehicles.commentVehicle']);
   assert.deepEqual(
@@ -248,7 +261,7 @@ test('over ready screens, one the revision takes out is marked remove with the r
   const why = 'A oficina saiu do L4.';
   const result = applied(applyRevision(plan, { ...nothing, removePages: [{ pageId: 'workshops', why }] }, [], 'web', ownEntity));
   const ready = {
-    schemaVersion: '2026-12-22-frontend-v1' as const, moduleName: MODULE, frontend: 'web',
+    schemaVersion: FRONTEND_PLAN_SCHEMA_VERSION, moduleName: MODULE, frontend: 'web',
     pages: plan.pages.map(row => ({ ...row, contract: `l2/${MODULE}/web/contracts/${row.pageId}.defs.ts` })),
     withoutScreen: plan.withoutScreen,
   };
@@ -305,9 +318,9 @@ test('the tool reuses the page of the first round, can be strict and judges an a
     [request.tool],
   );
   const row = { pageId: 'fuelLogs', actionId: 'registerFuelLog', why: 'x' };
-  const good = { pages: [fuelLogs], removePages: [{ pageId: 'workshops', why: 'x' }], removeActs: [row], withoutScreen: [], notes: [] };
+  const good = { pages: [answered(fuelLogs)], removePages: [{ pageId: 'workshops', why: 'x' }], removeActs: [row], withoutScreen: [], notes: [] };
   assert.deepEqual(check(good), { valid: true, errors: [] });
-  assert.match(check({ ...good, pages: [{ ...fuelLogs, actors: ['mecanico'] }] }).errors.join('\n'), /pages\/0\/actors\/0 must be equal to one of the allowed values/u);
+  assert.match(check({ ...good, pages: [{ ...answered(fuelLogs), actors: ['mecanico'] }] }).errors.join('\n'), /pages\/0\/actors\/0 must be equal to one of the allowed values/u);
   assert.match(check({ ...good, removeActs: [{ pageId: 'fuelLogs', actionId: 'x' }] }).errors.join('\n'), /required property 'why'/u);
   const { removeActs: _removeActs, ...noRemoveActs } = good;
   assert.match(check(noRemoveActs).errors.join('\n'), /required property 'removeActs'/u);

@@ -19,6 +19,7 @@ import {
   type FrontendRoundFiles,
   type FrontendRoundResult,
 } from '/_102020_/l2/agentPlannerL2/steps/frontend20/rounds.js';
+import type { FrontendAnswerPage } from '/_102020_/l2/agentPlannerL2/steps/frontend20/plan.js';
 import { loadWholeL4, wholeL4Text } from '/_102020_/l2/agentPlannerL2/steps/frontend20/wholeL4.js';
 import { planBroughtEntities } from '/_102035_/l2/solution/plan/check.js';
 import type {
@@ -74,34 +75,30 @@ const FILES: FrontendRoundFiles = {
   roundsSchema: readJsonFile('rounds.schema.json'),
 };
 
-const act = (change: Partial<PlanAction> & Pick<PlanAction, 'actionId' | 'kind' | 'from'>): PlanAction => ({
-  act: change.actionId,
-  actors: ['motorista'],
-  steps: [],
+const act = (change: Partial<PlanAction> & Pick<PlanAction, 'actionId' | 'kind' | 'steps' | 'from'>): PlanAction => ({
   informs: [],
-  expects: 'A lista é atualizada.',
   ...change,
 });
 
-const listFuelLogs = act({ actionId: 'listFuelLogs', kind: 'see', from: ['Abastecimento.locate.byColumn'] });
-const listVehicles = act({ actionId: 'listVehicles', kind: 'see', from: ['Veiculo.locate.byColumn'] });
+const listFuelLogs = act({ actionId: 'listFuelLogs', kind: 'see', steps: ['consultarMeusAbastecimentos.listarAbastecimentos'], from: ['Abastecimento.locate.byColumn'] });
+const listVehicles = act({ actionId: 'listVehicles', kind: 'see', steps: ['registrarAbastecimento.localizarVeiculo'], from: ['Veiculo.locate.byColumn'] });
 const registerFuelLog = act({
   actionId: 'registerFuelLog',
   kind: 'do',
+  steps: ['registrarAbastecimento.conferirVeiculo'],
   from: ['Abastecimento.create'],
-  informs: [{ what: 'Os litros', field: 'Abastecimento.details.litros', required: true }],
+  informs: [{ field: 'Abastecimento.details.litros', required: true }],
 });
 
 const fuelLogs: PlanPageDraft = {
   pageId: 'fuelLogs',
   label: 'Abastecimentos',
-  description: 'Os abastecimentos que o motorista lançou.',
   icon: 'fuel',
-  help: [],
+  explain: { short: 'Os abastecimentos.', more: 'O motorista confere e lança abastecimentos.' },
   actors: ['motorista'],
   shows: [
-    { what: 'Meus abastecimentos', entity: 'Abastecimento', fields: ['Abastecimento.data', 'Abastecimento.details.valor'] },
-    { what: 'Meus veículos', entity: 'Veiculo', fields: ['Veiculo.placa'] },
+    { entity: 'Abastecimento', fields: ['Abastecimento.data', 'Abastecimento.details.valor'] },
+    { entity: 'Veiculo', fields: ['Veiculo.placa'] },
   ],
   does: [listFuelLogs, listVehicles, registerFuelLog],
 };
@@ -109,14 +106,13 @@ const fuelLogs: PlanPageDraft = {
 const orders: PlanPageDraft = {
   pageId: 'orders',
   label: 'Ordens',
-  description: 'As ordens de manutenção.',
   icon: 'wrench',
-  help: [],
+  explain: { short: 'As ordens.', more: 'O gestor conclui as ordens.' },
   actors: ['gestor'],
-  shows: [{ what: 'As ordens', entity: 'OrdemManutencao', fields: ['OrdemManutencao.id'] }],
+  shows: [{ entity: 'OrdemManutencao', fields: ['OrdemManutencao.id'] }],
   does: [
-    act({ actionId: 'listOrders', kind: 'see', from: ['OrdemManutencao.locate.byColumn'], actors: ['gestor'] }),
-    act({ actionId: 'concludeOrder', kind: 'do', from: ['OrdemManutencao.concluir'], actors: ['gestor'] }),
+    act({ actionId: 'listOrders', kind: 'see', steps: ['concluirOrdem.localizarOrdem'], from: ['OrdemManutencao.locate.byColumn'] }),
+    act({ actionId: 'concludeOrder', kind: 'do', steps: ['concluirOrdem.registrarConclusao'], from: ['OrdemManutencao.concluir'] }),
   ],
 };
 
@@ -156,6 +152,17 @@ const offersOnly: PlanOpenFile = { round: 2, items: [], offers: [offer] };
 const reply = { answerId: cannotRegister.answerId, reply: 'Os litros estão em ontology.Abastecimento.' };
 const nothing: FrontendRoundAnswer = { pages: [], removePages: [], withoutScreen: [], replies: [] };
 
+/** The page as the strict tool returns it: every field, empty when there is none. */
+const answered = (page: PlanPageDraft): FrontendAnswerPage => ({
+  ...page,
+  does: page.does.map(action => ({
+    ...action,
+    order: action.order ?? [],
+    detail: action.detail ?? '',
+    informs: action.informs.map(row => ({ ...row, what: row.what ?? '' })),
+  })),
+});
+
 const ownEntity = (from: string): string[] => [from.split('.')[0]];
 
 function applied(result: FrontendRoundResult): Extract<FrontendRoundResult, { ok: true }> {
@@ -194,9 +201,9 @@ test('a page out of the answer stays the same, and changed has only the changed 
   const before = JSON.stringify(plan);
   const changedPage: PlanPageDraft = {
     ...fuelLogs,
-    does: [listFuelLogs, listVehicles, { ...registerFuelLog, expects: 'O abastecimento aparece.' }],
+    does: [listFuelLogs, listVehicles, { ...registerFuelLog, detail: 'O abastecimento aparece.' }],
   };
-  const extra: PlanPageDraft = { ...orders, pageId: 'plans', does: [act({ actionId: 'listPlans', kind: 'see', from: ['PlanoManutencao.locate.byColumn'] })] };
+  const extra: PlanPageDraft = { ...orders, pageId: 'plans', does: [act({ actionId: 'listPlans', kind: 'see', steps: ['acompanharPreventivasVencidas.listarVencidos'], from: ['PlanoManutencao.locate.byColumn'] })] };
   const result = applied(applyRound(plan, { ...nothing, pages: [extra, changedPage], replies: [reply] }, open, 'web', ownEntity));
   assert.deepEqual(result.changed, ['web.fuelLogs.registerFuelLog', 'web.plans.listPlans']);
   assert.deepEqual(result.plan.pages.map(page => page.pageId), ['fuelLogs', 'orders', 'plans']);
@@ -206,25 +213,26 @@ test('a page out of the answer stays the same, and changed has only the changed 
 });
 
 test('keys in another order are not a change, and a taken out act is not listed', () => {
-  const { expects, ...rest } = listFuelLogs;
-  const page: PlanPageDraft = { ...fuelLogs, does: [{ expects, ...rest }, listVehicles] };
+  const { from, ...rest } = listFuelLogs;
+  const page: PlanPageDraft = { ...fuelLogs, does: [{ ...rest, from }, listVehicles] };
   const row = { from: 'Abastecimento.create', why: 'O L4 não diz onde guardar os litros.' };
   const result = applied(applyRound(plan, { ...nothing, pages: [page], withoutScreen: [row], replies: [reply] }, open, 'web', ownEntity));
   assert.deepEqual(result.changed, []);
   assert.deepEqual(result.plan.withoutScreen, [...plan.withoutScreen, row]);
 });
 
-test('only the help of a page changing lists no act', () => {
-  const page: PlanPageDraft = { ...fuelLogs, help: ['gettingStartedFuelLog'] };
+test('only the explain of a page changing lists no act', () => {
+  const explain = { short: 'Outra.', more: 'Outra explicação.' };
+  const page: PlanPageDraft = { ...fuelLogs, explain };
   const result = applied(applyRound(plan, { ...nothing, pages: [page], replies: [reply] }, open, 'web', ownEntity));
   assert.deepEqual(result.changed, []);
-  assert.deepEqual(result.plan.pages[0].help, ['gettingStartedFuelLog']);
+  assert.deepEqual(result.plan.pages[0].explain, explain);
 });
 
-test('the page of a round carries help, required', async () => {
+test('the page of a round carries explain, required', async () => {
   const { request } = await requestOf(open);
   const { $defs } = request.tool.function.parameters as unknown as { $defs: { page: { required: string[] } } };
-  assert.ok($defs.page.required.includes('help'));
+  assert.ok($defs.page.required.includes('explain'));
 });
 
 test('only the shows of an entity changing lists the see acts of that entity, and no other', () => {
@@ -278,7 +286,7 @@ test('a returned page without a closed act goes back; without an open one it pas
   const openGone: PlanPageDraft = { ...fuelLogs, does: [listFuelLogs, listVehicles] };
   applied(applyRound(plan, { ...nothing, pages: [openGone], replies: [reply] }, open, 'web', ownEntity));
   // A closed act changed with no offer stays valid: the backend answers it again.
-  const rewritten: PlanPageDraft = { ...fuelLogs, does: [listFuelLogs, { ...listVehicles, expects: 'Outra.' }, registerFuelLog] };
+  const rewritten: PlanPageDraft = { ...fuelLogs, does: [listFuelLogs, { ...listVehicles, detail: 'Outra.' }, registerFuelLog] };
   assert.deepEqual(applied(applyRound(plan, { ...nothing, pages: [rewritten], replies: [reply] }, open, 'web', ownEntity)).changed, ['web.fuelLogs.listVehicles']);
 });
 
@@ -294,7 +302,7 @@ test('a withoutScreen row that an act now cites, in from or steps, leaves the pl
   const page: PlanPageDraft = {
     ...fuelLogs,
     does: [listFuelLogs, listVehicles, { ...registerFuelLog, steps: ['registrarAbastecimento.lancarAbastecimento'] },
-      act({ actionId: 'removeFuelLog', kind: 'do', from: ['Abastecimento.delete'] })],
+      act({ actionId: 'removeFuelLog', kind: 'do', steps: ['registrarAbastecimento.lancarAbastecimento'], from: ['Abastecimento.delete'] })],
   };
   const added = { from: 'Abastecimento.create', why: 'Contradiz a ação que fica.' };
   const result = applied(applyRound(start, { ...nothing, pages: [page], withoutScreen: [added], replies: [reply] }, open, 'web', ownEntity));
@@ -335,7 +343,7 @@ test('the request of the second round says that search and filter go in informs'
 test('a used offer lists the closed act; an ignored one needs no reply and changes nothing', () => {
   const used: PlanPageDraft = {
     ...fuelLogs,
-    does: [{ ...listFuelLogs, informs: [{ what: 'O período', field: null, required: false }] }, listVehicles, registerFuelLog],
+    does: [{ ...listFuelLogs, informs: [{ field: null, what: 'O período', required: false }] }, listVehicles, registerFuelLog],
   };
   assert.deepEqual(applied(applyRound(plan, { ...nothing, pages: [used] }, offersOnly, 'web', ownEntity)).changed, ['web.fuelLogs.listFuelLogs']);
 
@@ -356,10 +364,10 @@ test('the tool reuses the page of the first round, can be strict and judges an a
     { choices: [{ message: { tool_calls: [{ function: { name: FRONTEND_ROUND_TOOL_NAME, arguments: JSON.stringify({ type: 'flexible', result }) } }] } }] },
     [request.tool],
   );
-  const good = { ...nothing, pages: [fuelLogs], removePages: [{ pageId: 'orders', why: 'x' }], replies: [reply], notes: [] };
+  const good = { ...nothing, pages: [answered(fuelLogs)], removePages: [{ pageId: 'orders', why: 'x' }], replies: [reply], notes: [] };
   assert.deepEqual(check(good), { valid: true, errors: [] });
-  assert.match(check({ ...good, pages: [{ ...fuelLogs, actors: ['mecanico'] }] }).errors.join('\n'), /pages\/0\/actors\/0 must be equal to one of the allowed values/u);
-  assert.match(check({ ...good, pages: [{ ...fuelLogs, contract: 'x' }] }).errors.join('\n'), /additional properties/u);
+  assert.match(check({ ...good, pages: [{ ...answered(fuelLogs), actors: ['mecanico'] }] }).errors.join('\n'), /pages\/0\/actors\/0 must be equal to one of the allowed values/u);
+  assert.match(check({ ...good, pages: [{ ...answered(fuelLogs), contract: 'x' }] }).errors.join('\n'), /additional properties/u);
   const { replies: _replies, ...noReplies } = good;
   assert.match(check(noReplies).errors.join('\n'), /required property 'replies'/u);
 });
