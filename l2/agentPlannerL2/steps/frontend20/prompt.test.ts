@@ -87,33 +87,30 @@ async function proxyCheck(request: FrontendRequest, result: unknown): Promise<Ch
 const listFuelLogs = {
   actionId: 'listFuelLogs',
   kind: 'see',
-  act: 'Ver meus abastecimentos',
-  actors: ['motorista'],
   from: ['Abastecimento.locate.byColumn'],
   steps: ['consultarMeusAbastecimentos.listarAbastecimentos'],
   informs: [{ what: 'O período', field: null, required: false }],
-  expects: 'A lista mostra os abastecimentos do período.',
+  order: ['Abastecimento.data'],
+  detail: '',
 };
 
 const registerFuelLog = {
   actionId: 'registerFuelLog',
   kind: 'do',
-  act: 'Registrar um abastecimento',
-  actors: ['motorista'],
   from: ['Abastecimento.create'],
   steps: ['registrarAbastecimento.lancarAbastecimento'],
-  informs: [{ what: 'Os litros', field: 'Abastecimento.details.litros', required: true }],
-  expects: 'O abastecimento aparece na lista.',
+  informs: [{ what: '', field: 'Abastecimento.details.litros', required: true }],
+  order: [],
+  detail: '',
 };
 
 const fuelLogs = {
   pageId: 'fuelLogs',
   label: 'Abastecimentos',
-  description: 'Os abastecimentos que o motorista lançou.',
+  explain: { short: 'Os abastecimentos que o motorista lançou.', more: 'O motorista abre esta tela para lançar um abastecimento.' },
   icon: 'fuel',
-  help: [],
   actors: ['motorista'],
-  shows: [{ what: 'Meus abastecimentos', entity: 'Abastecimento', fields: ['Abastecimento.data', 'Abastecimento.details.valor'] }],
+  shows: [{ entity: 'Abastecimento', fields: ['Abastecimento.data', 'Abastecimento.details.valor'] }],
   does: [listFuelLogs, registerFuelLog],
 };
 
@@ -146,13 +143,41 @@ test('the request is prompt.md and rules.md, the whole L4 and one tool with the 
   assert.deepEqual(parameters.properties.result.properties.notes, IMPROVE_NOTES_SCHEMA_PROPERTY);
 });
 
-/** What d2_387 and d2_388 changed since 3e29f64c, and nothing else: the sentences listed here and five descriptions of the schema. */
+/** What d2_387, d2_388 and d2_392 changed since 3e29f64c, and nothing else: the sentences listed here and five descriptions of the schema. */
 const RULES_ADDED = [
   ' Nothing else goes there: no event, no help journey, no generic `transition`, no capability that only reads or numbers.',
   '- Two screens never have the same `label`, even when different actors use them.\n',
 ];
-/** What d2_387 s4 changed: two sentences of `rules.md` replaced, and `help` in the page. [now, before] */
+/** [now, before]. d2_392 first, so the later pairs still see the text of d2_387 and d2_388. */
 const RULES_REPLACED: Array<[string, string]> = [
+  [
+    '- An act exists because a journey step asks for it. A `do` cites in `steps` the one step it fulfils, or one step of each actor who does it. A `see` cites every step it serves, including the step of the act it prepares. When the work seems to need an act that no step asks for, leave it out and write a note saying who would need it and for what.\n- An act is done by the actors of the journeys it cites. The `actors` of a screen are the actors of its acts, no more and no less.',
+    '- Whoever keeps a record needs to see all of it, correct it and take it out of use, when the L4 has a capability for that. Read the grant description: it says who keeps and who only consults.',
+  ],
+  [
+    '- `shows` lists',
+    '- `steps` lists the journey steps (`journeyId.stepId`) that the act fulfils; empty when no journey speaks of it.\n- `shows` lists',
+  ],
+  [
+    '`field` is the L4 field (`Entity.path`), and then `what` is empty; when it is not a field, such as a period, `field` is null and `what` names it.',
+    '`field` is the L4 field (`Entity.path`), or null when it is not a field, such as a search text or a period.',
+  ],
+  [
+    '- The text of an act is the text of its step: never write it again. `detail` is for what the screen does and neither the step, the fields, the search nor the order says, such as which records a list opens with, that it brings more or fewer records than the step says, or a condition the backend answered. It is empty in most acts.\n- `order` lists the L4 fields a list can be ordered by; the first one is how it opens. Empty in an act that brings one record or writes.\n- `explain` is read by someone who opens the screen for the first time. `short` is one sentence: what the screen is for. `more` says when the screen is used, what comes before and after it, and what happens with what is done there. A few sentences, with a blank line between paragraphs. It names no button and no position, because the screen is not drawn yet, and promises nothing the L4 does not say. Both are in the module\'s `userLanguage`.',
+    '- `expects` says what changes on the screen after the act. `act`, `what` and `expects` are said the way the person would say them, in the module\'s `userLanguage`.',
+  ],
+  [
+    'each `act` step that no act uses',
+    'each `act` step of a business journey that no act uses',
+  ],
+  [
+    '- The journeys whose `group` is `settings` keep the base tables. All their steps, of every actor, go in one screen, `settings`, the last of the menu, and no other act goes there. Its label is the word people use for settings in the module\'s `userLanguage`. Each table has its own row in `shows`, with the fields to list and to edit, and its own acts, one for each step. The list of a table brings every record, also the ones taken out of use; when the step does not say it, `detail` does. The `explain` of the screen says what these tables are for and that each person sees the ones they keep.\n- The journey whose `group` is `about` is its own menu entry: no screen and no act for it.',
+    '- The journeys `aboutModule` and `gettingStarted…` are help texts built elsewhere: no screen and no act for them. Each `gettingStarted…` goes in the `help` of exactly one screen its actor uses: the one where that record is kept or, when it speaks of no record of its own, the first screen of that actor. `aboutModule` goes nowhere: it is its own menu entry.',
+  ],
+  [
+    'what the person does on each screen and what they inform;\n- how each screen explains itself to the person who opens it;',
+    'what the person does on each screen, what they inform and what they see afterwards;',
+  ],
   [
     'no screen and no act for them. Each `gettingStarted…` goes in the `help` of exactly one screen its actor uses: the one where that record is kept or, when it speaks of no record of its own, the first screen of that actor. `aboutModule` goes nowhere: it is its own menu entry.',
     'no screen for them. A record they create still needs the screen where it is kept.',
@@ -185,7 +210,7 @@ const DESCRIBED: Array<[string, string, string, string | undefined]> = [
  * prompt whole (the same as `git show 3e29f64c:<prompt.md>`), the human prompt and the tool by their hash.
  * A change of `prompt.md`, `rules.md`, the schema or the fixture on purpose is listed above and undone here.
  */
-test('the request from zero differs from the one of 3e29f64c only by what d2_387 and d2_388 say', async () => {
+test('the request from zero differs from the one of 3e29f64c only by what d2_387, d2_388 and d2_392 say', async () => {
   installHost();
   const request = await buildFrontendRequest(MODULE);
   const reference = JSON.parse(readFileSync(path.join(HERE, 'fixtures/firstRound_3e29f64c.json'), 'utf8')) as {
@@ -204,10 +229,40 @@ test('the request from zero differs from the one of 3e29f64c only by what d2_387
   }, before);
   assert.equal(undone, reference.systemPrompt);
   const tool = structuredClone(request.tool);
-  const defs = (tool.function.parameters as unknown as { $defs: Record<string, { required: string[]; properties: Record<string, { description?: string }> }> }).$defs;
-  assert.equal(defs.page.properties.help.description, 'The `gettingStarted…` journeys whose text appears on this screen, by journeyId.');
-  assert.equal(defs.page.required.pop(), 'help');
-  delete defs.page.properties.help;
+  const defs = (tool.function.parameters as unknown as { $defs: Record<string, { required: string[]; properties: Record<string, { description?: string; type?: string; items?: unknown; enum?: string[] }> }> }).$defs;
+  defs.page.required = ['pageId', 'label', 'description', 'icon', 'actors', 'shows', 'does'];
+  const icon = defs.page.properties.icon;
+  defs.page.properties = {
+    pageId: { type: 'string' },
+    label: { type: 'string', description: 'Name of the screen in the menu.' },
+    description: { type: 'string', description: 'What the screen is for.' },
+    icon,
+    actors: { type: 'array', items: { $ref: '#/$defs/actorId' } },
+    shows: { type: 'array', items: { $ref: '#/$defs/shows' } },
+    does: { type: 'array', items: { $ref: '#/$defs/action' } },
+  };
+  const fields = defs.shows.properties.fields;
+  defs.shows.required = ['what', 'entity', 'fields'];
+  defs.shows.properties = {
+    what: { type: 'string' },
+    entity: defs.shows.properties.entity,
+    fields,
+  };
+  const from = defs.action.properties.from;
+  const steps = defs.action.properties.steps;
+  defs.action.required = ['actionId', 'kind', 'act', 'actors', 'from', 'steps', 'informs', 'expects'];
+  defs.action.properties = {
+    actionId: { type: 'string' },
+    kind: defs.action.properties.kind,
+    act: { type: 'string' },
+    actors: { type: 'array', items: { $ref: '#/$defs/actorId' } },
+    from,
+    steps,
+    informs: { type: 'array', items: { $ref: '#/$defs/inform' } },
+    expects: { type: 'string' },
+  };
+  delete defs.inform.properties.what.description;
+  delete defs.explain;
   for (const [def, key, now, old] of DESCRIBED) {
     const property = defs[def].properties[key];
     assert.equal(property.description, now, `${def}.${key}`);
@@ -262,10 +317,10 @@ test('the schema refuses a key the code writes, an actor or entity from outside 
     ['blocked', withAction({ blocked: 'no' }), /additional properties/u],
     ['top key', { ...good, frontend: 'web' }, /additional properties/u],
     ['page actor', withPage({ actors: ['mecanico'] }), /pages\/0\/actors\/0 must be equal to one of the allowed values/u],
-    ['action actor', withAction({ actors: ['mecanico'] }), /does\/0\/actors\/0 must be equal to one of the allowed values/u],
+    ['action actor', withAction({ actors: ['mecanico'] }), /additional properties/u],
     ['entity', withPage({ shows: [{ ...fuelLogs.shows[0], entity: 'Pneu' }] }), /shows\/0\/entity must be equal to one of the allowed values/u],
     ['kind', withAction({ kind: 'edit' }), /kind must be equal to one of the allowed values/u],
-    ['no help', withPage({ help: undefined }), /required property 'help'/u],
+    ['no explain', withPage({ explain: undefined }), /required property 'explain'/u],
     ['no notes', { pages: good.pages, withoutScreen: good.withoutScreen }, /required property 'notes'/u],
   ];
   for (const [name, result, message] of refused) {

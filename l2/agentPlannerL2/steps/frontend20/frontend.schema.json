@@ -1,5 +1,5 @@
 {
-  "$id": "https://collab.codes/schemas/agentPlannerL2/frontend/2026-12-22-p2-frontend-v1",
+  "$id": "https://collab.codes/schemas/agentPlannerL2/frontend/2026-12-23-p2-frontend-v2",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "additionalProperties": false,
@@ -14,24 +14,31 @@
     "page": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["pageId", "label", "description", "icon", "actors", "shows", "does", "help"],
+      "required": ["pageId", "label", "explain", "icon", "actors", "shows", "does"],
       "properties": {
         "pageId": { "type": "string" },
         "label": { "type": "string", "description": "Name of the screen in the menu." },
-        "description": { "type": "string", "description": "What the screen is for." },
+        "explain": { "$ref": "#/$defs/explain" },
         "icon": { "type": "string", "description": "Lucide icon name in kebab-case, such as `credit-card`; empty when none fits" },
         "actors": { "type": "array", "items": { "$ref": "#/$defs/actorId" } },
         "shows": { "type": "array", "items": { "$ref": "#/$defs/shows" } },
-        "does": { "type": "array", "items": { "$ref": "#/$defs/action" } },
-        "help": { "type": "array", "items": { "type": "string" }, "description": "The `gettingStarted…` journeys whose text appears on this screen, by journeyId." }
+        "does": { "type": "array", "items": { "$ref": "#/$defs/action" } }
+      }
+    },
+    "explain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["short", "more"],
+      "properties": {
+        "short": { "type": "string", "description": "One sentence: what the screen is for." },
+        "more": { "type": "string", "description": "When the screen is used, what comes before and after it, and what happens with what is done there." }
       }
     },
     "shows": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["what", "entity", "fields"],
+      "required": ["entity", "fields"],
       "properties": {
-        "what": { "type": "string" },
         "entity": { "$ref": "#/$defs/entityId" },
         "fields": { "type": "array", "items": { "type": "string" }, "description": "`Entity.path`, with the entity in front, such as `Entity.details.name`" }
       }
@@ -39,16 +46,15 @@
     "action": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["actionId", "kind", "act", "actors", "from", "steps", "informs", "expects"],
+      "required": ["actionId", "kind", "from", "steps", "informs", "order", "detail"],
       "properties": {
         "actionId": { "type": "string" },
         "kind": { "type": "string", "enum": ["see", "do"] },
-        "act": { "type": "string" },
-        "actors": { "type": "array", "items": { "$ref": "#/$defs/actorId" } },
         "from": { "type": "array", "items": { "type": "string" }, "description": "`Entity.capability`, `Entity.transitionId` or `connectionId.operationId`" },
         "steps": { "type": "array", "items": { "type": "string" }, "description": "`journeyId.stepId`" },
         "informs": { "type": "array", "items": { "$ref": "#/$defs/inform" } },
-        "expects": { "type": "string" }
+        "order": { "type": "array", "items": { "type": "string" }, "description": "L4 fields a list can be ordered by; the first is how it opens. Empty when the act brings one record or writes." },
+        "detail": { "type": "string", "description": "What the screen does that neither the step, the fields, the search nor the order says. Empty in most acts." }
       }
     },
     "inform": {
@@ -56,7 +62,7 @@
       "additionalProperties": false,
       "required": ["what", "field", "required"],
       "properties": {
-        "what": { "type": "string" },
+        "what": { "type": "string", "description": "Empty when `field` is an L4 field; names it when `field` is null." },
         "field": { "type": ["string", "null"], "description": "`Entity.path`, with the entity in front, such as `Entity.details.name`" },
         "required": { "type": "boolean", "description": "True when the act cannot be done without it." }
       }
