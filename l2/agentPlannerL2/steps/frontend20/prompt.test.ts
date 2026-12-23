@@ -146,9 +146,10 @@ test('the request is prompt.md and rules.md, the whole L4 and one tool with the 
   assert.deepEqual(parameters.properties.result.properties.notes, IMPROVE_NOTES_SCHEMA_PROPERTY);
 });
 
-/** What d2_387 changed since 3e29f64c, and nothing else: one sentence of `rules.md` and five descriptions of the schema. */
+/** What d2_387 and d2_388 changed since 3e29f64c, and nothing else: the sentences listed here and five descriptions of the schema. */
 const RULES_ADDED = [
   ' Nothing else goes there: no event, no help journey, no generic `transition`, no capability that only reads or numbers.',
+  '- Two screens never have the same `label`, even when different actors use them.\n',
 ];
 /** What d2_387 s4 changed: two sentences of `rules.md` replaced, and `help` in the page. [now, before] */
 const RULES_REPLACED: Array<[string, string]> = [
@@ -159,6 +160,15 @@ const RULES_REPLACED: Array<[string, string]> = [
   [
     'by a `see` act of the same screen, directly or because a record that act brings points to it.',
     'by a `see` act of the same screen.',
+  ],
+  // d2_388: the order of the screens (`prompt.md`) and what `informs` lists.
+  [
+    'For each actor, the work the module is for comes first; a screen that only keeps the records that work uses comes last. A person',
+    'A person',
+  ],
+  [
+    'An act that creates a record linked to another one also informs that other record, by the field that points to it, even when the person already chose it in the list of the same screen. In an act that writes, what the L4 says is derived, or filled by the platform or the module, is not informed; a `see` may search by it.',
+    'What the L4 says is derived, or filled by the platform or the module, is not informed.',
   ],
 ];
 const PATH_FORMAT = '`Entity.path`, with the entity in front, such as `Entity.details.name`';
@@ -175,7 +185,7 @@ const DESCRIBED: Array<[string, string, string, string | undefined]> = [
  * prompt whole (the same as `git show 3e29f64c:<prompt.md>`), the human prompt and the tool by their hash.
  * A change of `prompt.md`, `rules.md`, the schema or the fixture on purpose is listed above and undone here.
  */
-test('the request from zero differs from the one of 3e29f64c only by what d2_387 says', async () => {
+test('the request from zero differs from the one of 3e29f64c only by what d2_387 and d2_388 say', async () => {
   installHost();
   const request = await buildFrontendRequest(MODULE);
   const reference = JSON.parse(readFileSync(path.join(HERE, 'fixtures/firstRound_3e29f64c.json'), 'utf8')) as {

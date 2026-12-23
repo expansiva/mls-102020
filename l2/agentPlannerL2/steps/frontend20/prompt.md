@@ -8,7 +8,7 @@ You plan the screens of one finished module. The human prompt carries the whole 
 Call the tool once.
 
 Decide:
-- which screens exist, for whom, and in what order. A person opens the app at the first screen that names their actor;
+- which screens exist, for whom, and in what order. For each actor, the work the module is for comes first; a screen that only keeps the records that work uses comes last. A person opens the app at the first screen that names their actor;
 - what each screen shows;
 - what the person does on each screen, what they inform and what they see afterwards;
 - what the L4 allows and will have no screen, and why.
