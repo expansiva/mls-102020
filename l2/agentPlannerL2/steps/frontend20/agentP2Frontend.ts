@@ -4,6 +4,8 @@
  * One round of the frontend side of `agentPlannerL4 /l4files`: ask the model, check the whole plan, write
  * `tobe_frontend.json` and, last, `pool/l2/frontend20/round-<n>.json`. Outside `flow.json`: no pool message
  * and no `pipeline.json` of the planner. A failure writes neither file.
+ * The first round plans from scratch or, with `file`, revises the plan from before; a revision with nothing to
+ * ask writes both files with no call. `candidate` is the root of a version: everything is read and written there.
  */
 
 import type { IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
@@ -19,14 +21,26 @@ import {
   displayPath,
   moduleFile,
   moduleFolder,
+  preserveModuleRoots,
   readJson,
   readSourceText,
   writeJson,
   type Ns5FileInfo,
 } from '/_102035_/l2/solution/fs.js';
-import { checkFrontendPlan, L4_PLAN_WARN_AFTER_ONE_RETURN, type L4PlanSources } from '/_102035_/l2/solution/plan/check.js';
-import { readFrontendPlan, readTobeFrontendPlan, writeTobeFrontendPlan } from '/_102035_/l2/solution/plan/files.js';
+import {
+  checkFrontendPlan,
+  L4_PLAN_WARN_AFTER_ONE_RETURN,
+  type L4PlanIssue,
+  type L4PlanSources,
+} from '/_102035_/l2/solution/plan/check.js';
+import {
+  frontendPlanFile,
+  readFrontendPlan,
+  readTobeFrontendPlan,
+  writeTobeFrontendPlan,
+} from '/_102035_/l2/solution/plan/files.js';
 import { effectiveFrontend, markFrontend } from '/_102035_/l2/solution/plan/marks.js';
+import { planAnswerId } from '/_102035_/l2/solution/plan/types.js';
 import type {
   FrontendPlanDraft,
   PlanFrontendRound,
@@ -37,6 +51,7 @@ import type {
   PlanWarning,
   TobeFrontendFile,
 } from '/_102035_/l2/solution/plan/types.js';
+import type { L4DiffItem } from '/_102035_/l2/solution/poolPlan.js';
 import {
   P2_MENU_DEVICE,
   applyP2CandidateRoot,
@@ -47,6 +62,11 @@ import {
 } from '/_102020_/l2/agentPlannerL2/helpers/p2Core.js';
 import { P2_STEP_HOOKS, updateStatus } from '/_102020_/l2/agentPlannerL2/helpers/p2Dispatch.js';
 import { buildFrontendRequest, type FrontendRequest } from '/_102020_/l2/agentPlannerL2/steps/frontend20/prompt.js';
+import {
+  applyRevision,
+  buildRevisionRequest,
+  type FrontendRevisionAnswer,
+} from '/_102020_/l2/agentPlannerL2/steps/frontend20/revision.js';
 import {
   applyRound,
   buildRoundRequest,
@@ -60,12 +80,26 @@ const FOLDER = 'steps/frontend20';
 const MAX_ROUND = 3;
 const MAX_REPAIRS = 2;
 const MAX_TRANSPORT_RETRIES = 1;
+/** What the L4 planner sends on the first round of a module whose L4 changed. */
+const CHANGES_FILE = 'l2/frontend20/changes-1.json';
+
+/** `candidate` and `removed` are not in the types of `mls-102035` yet (l4_p4_418): both leave when they are there. */
+type FrontendStepArgs = PlanStepArgs & { candidate?: string };
+type FrontendRound = PlanFrontendRound & { removed: RemovedItem[] };
+
+/** A page (`<pageId>`) or an act (`<pageId>.<actionId>`) that left the plan in this round. */
+interface RemovedItem {
+  id: string;
+  why: string;
+}
 
 interface FrontendArgs {
   moduleName: string;
   round: number;
-  /** `l2/frontend20/open-<n>.json`, under the module's pool; empty on the first round. */
+  /** Under the module's pool. First round: `changes-1.json` for a revision, empty from scratch. Then `open-<n>.json`. */
   file: string;
+  /** The root of the version, already resolved; empty is the module. */
+  candidate: string;
   repairAttempt: number;
   transportAttempt: number;
   gateFeedback: string;
@@ -79,8 +113,13 @@ interface Judged {
   plan: FrontendPlanDraft;
   changed: string[];
   replies: PlanReply[];
-  removed: Record<string, string>;
+  /** Why each ready page left, for the marks. */
+  reasons: Record<string, string>;
+  removed: RemovedItem[];
 }
+
+/** The request of a round, or the plan that stays as it is, with no call. */
+type Asked = { request: FrontendRequest } | { kept: Judged };
 
 interface SchemaNode {
   $ref?: string;
@@ -92,6 +131,7 @@ interface SchemaNode {
   $defs?: Record<string, SchemaNode>;
 }
 
+/** The root a step points at is its own: it is put back when the hook ends. */
 export async function beforeP2FrontendPromptStep(
   _agent: IAgentMeta,
   context: mls.msg.ExecutionContext,
@@ -101,11 +141,26 @@ export async function beforeP2FrontendPromptStep(
   args?: string,
 ): Promise<mls.msg.AgentIntent[]> {
   if (!context.task) throw new Error('[agentPlannerL2:frontend20] task invalid');
+  return preserveModuleRoots(() => runBefore(context, parentStep, step, hookSequential, args));
+}
+
+async function runBefore(
+  context: mls.msg.ExecutionContext,
+  parentStep: mls.msg.AIAgentStep,
+  step: mls.msg.AIAgentStep,
+  hookSequential: number,
+  args?: string,
+): Promise<mls.msg.AgentIntent[]> {
   try {
     const parsed = resolveArgs(args || step.prompt);
-    const request = parsed.round === 1 ? await buildFrontendRequest(parsed.moduleName) : await roundRequest(parsed);
-    const humanPrompt = [request.humanPrompt, await repairSection(parsed)].filter(Boolean).join('\n\n');
-    return [promptReady(context, parentStep, hookSequential, args || String(step.prompt || ''), { ...request, humanPrompt })];
+    const asked = await askRound(parsed);
+    if ('kept' in asked) {
+      const roundPath = await writeRound(parsed, asked.kept);
+      const mutationParent = findMutableParent(context, parentStep);
+      return [updateStatus(context, mutationParent, step, hookSequential, 'completed', `frontend20 approved with no call, the L4 did not change and the plan holds: ${roundPath}${warningNote(asked.kept)}`)];
+    }
+    const humanPrompt = [asked.request.humanPrompt, await repairSection(parsed)].filter(Boolean).join('\n\n');
+    return [promptReady(context, parentStep, hookSequential, args || String(step.prompt || ''), { ...asked.request, humanPrompt })];
   } catch (error) {
     return [updateStatus(context, parentStep, step, hookSequential, 'failed', errorMessage(error))];
   }
@@ -113,6 +168,15 @@ export async function beforeP2FrontendPromptStep(
 
 export async function afterP2FrontendPromptStep(
   _agent: IAgentMeta,
+  context: mls.msg.ExecutionContext,
+  parentStep: mls.msg.AIAgentStep,
+  step: mls.msg.AIAgentStep,
+  hookSequential: number,
+): Promise<mls.msg.AgentIntent[]> {
+  return preserveModuleRoots(() => runAfter(context, parentStep, step, hookSequential));
+}
+
+async function runAfter(
   context: mls.msg.ExecutionContext,
   parentStep: mls.msg.AIAgentStep,
   step: mls.msg.AIAgentStep,
@@ -158,8 +222,7 @@ export async function afterP2FrontendPromptStep(
 
     const roundPath = await writeRound(args, judged);
     await verdict('accepted');
-    const warningNote = judged.problems.length ? ` (${judged.problems.length} warning(s))` : '';
-    return [updateStatus(context, mutationParent, step, hookSequential, 'completed', `frontend20 approved: ${roundPath}${warningNote}`)];
+    return [updateStatus(context, mutationParent, step, hookSequential, 'completed', `frontend20 approved: ${roundPath}${warningNote(judged)}`)];
   } catch (error) {
     // No sibling is drained: the steps around this one belong to the L4 planner.
     return [updateStatus(context, parentStep, step, hookSequential, 'failed', errorMessage(error))];
@@ -176,21 +239,31 @@ function resolveArgs(value: unknown): FrontendArgs {
   if (!moduleTokenOk(moduleName)) throw new Error('frontend20 needs a lowerCamel moduleName.');
   const round = integer(root.round);
   if (round < 1 || round > MAX_ROUND) throw new Error(`frontend20 needs a round from 1 to ${MAX_ROUND}.`);
-  const file = round === 1 ? '' : text(root.file);
-  if (round > 1 && file !== `l2/frontend20/open-${round}.json`) {
-    throw new Error(`frontend20 round ${round} needs file 'l2/frontend20/open-${round}.json'; it got '${file}'.`);
+  const file = text(root.file);
+  const expected = round === 1 ? CHANGES_FILE : `l2/frontend20/open-${round}.json`;
+  if (file !== expected && (round > 1 || file)) {
+    throw new Error(`frontend20 round ${round} needs file '${expected}'${round === 1 ? ' or none' : ''}; it got '${file}'.`);
   }
-  const rootRefusal = applyP2CandidateRoot(moduleName, '');
+  const candidate = text(root.candidate);
+  const rootRefusal = applyP2CandidateRoot(moduleName, candidate);
   if (rootRefusal) throw new Error(rootRefusal);
   return {
     moduleName,
     round,
     file,
+    candidate,
     repairAttempt: integer(root.repairAttempt),
     transportAttempt: integer(root.transportAttempt),
     gateFeedback: text(root.gateFeedback),
     previousAttempt: text(root.previousAttempt),
   };
+}
+
+async function askRound(args: FrontendArgs): Promise<Asked> {
+  if (args.round > 1) return { request: await roundRequest(args) };
+  if (args.file) return revisionRequest(args);
+  await refuseOverReadyPlan(args.moduleName);
+  return { request: await buildFrontendRequest(args.moduleName) };
 }
 
 async function roundRequest(args: FrontendArgs): Promise<FrontendRequest> {
@@ -206,23 +279,52 @@ async function roundRequest(args: FrontendArgs): Promise<FrontendRequest> {
   );
 }
 
-/** The L4, the plan as it stands (ready and pending, without the address code gives) and the open file. */
-async function loadRound(args: FrontendArgs): Promise<{
+async function revisionRequest(args: FrontendArgs): Promise<Asked> {
+  const [changes, { l4, tobe, plan, broken }, revisePrompt, rules, frontendSchema, revisionSchema] = await Promise.all([
+    readChangesFile(args),
+    loadRevision(args),
+    readP2AgentText(FOLDER, 'revise', '.md'),
+    readP2AgentText(FOLDER, 'rules', '.md'),
+    readSchema('frontend.schema'),
+    readSchema('revision.schema'),
+  ]);
+  const request = buildRevisionRequest(l4, plan, changes, broken, { revisePrompt, rules, frontendSchema, revisionSchema });
+  if (request) return { request };
+  return { kept: { problems: broken, plan, changed: [], replies: [], reasons: removalReasons(tobe, []), removed: [] } };
+}
+
+/** A plan from scratch over ready screens would give the ones it does not repeat as removed. */
+async function refuseOverReadyPlan(moduleName: string): Promise<void> {
+  if (!await readFrontendPlan(moduleName)) return;
+  throw new Error(`frontend20 does not plan ${moduleName} from scratch: ${displayPath(frontendPlanFile(moduleName))} has ready screens, and a new plan would give them as removed. The first round over them needs file '${CHANGES_FILE}'.`);
+}
+
+/** The L4 and the plan as it stands: ready and pending, without the address code gives. */
+async function loadPlanBefore(args: FrontendArgs): Promise<{
   l4: WholeL4;
   tobe: TobeFrontendFile | null;
   plan: FrontendPlanDraft;
-  open: PlanOpenFile;
 }> {
-  const [l4, ready, tobe, open] = await Promise.all([
+  const [l4, ready, tobe] = await Promise.all([
     loadWholeL4(args.moduleName),
     readFrontendPlan(args.moduleName),
     readTobeFrontendPlan(args.moduleName),
-    readOpenFile(args),
   ]);
   if (!ready && !tobe) {
-    throw new Error(`frontend20 round ${args.round} has no plan to change: ${args.moduleName} has no tobe_frontend.json nor frontend.json.`);
+    throw new Error(`frontend20 round ${args.round} has no plan to change: ${moduleFolder(args.moduleName)} has no tobe_frontend.json nor frontend.json.`);
   }
-  return { l4, tobe, plan: draftOf(effectiveFrontend(ready, tobe)), open };
+  return { l4, tobe, plan: draftOf(effectiveFrontend(ready, tobe)) };
+}
+
+/** `broken` is what in the plan from before no longer holds against the L4 as it is now. */
+async function loadRevision(args: FrontendArgs): Promise<Awaited<ReturnType<typeof loadPlanBefore>> & { broken: L4PlanIssue[] }> {
+  const before = await loadPlanBefore(args);
+  return { ...before, broken: checkFrontendPlan(before.plan, planSources(before.l4)) };
+}
+
+async function loadRound(args: FrontendArgs): Promise<Awaited<ReturnType<typeof loadPlanBefore>> & { open: PlanOpenFile }> {
+  const [before, open] = await Promise.all([loadPlanBefore(args), readOpenFile(args)]);
+  return { ...before, open };
 }
 
 function draftOf(plan: ReturnType<typeof effectiveFrontend>): FrontendPlanDraft {
@@ -232,20 +334,32 @@ function draftOf(plan: ReturnType<typeof effectiveFrontend>): FrontendPlanDraft 
   };
 }
 
-async function readOpenFile(args: FrontendArgs): Promise<PlanOpenFile> {
-  const info = poolFile(args.moduleName, `open-${args.round}`);
-  let value: unknown;
+async function readPoolJson(info: Ns5FileInfo): Promise<unknown> {
   try {
-    value = JSON.parse(await readSourceText(info));
+    return JSON.parse(await readSourceText(info)) as unknown;
   } catch (error) {
     throw new Error(`frontend20 cannot read ${displayPath(info)}: ${errorMessage(error)}`);
   }
+}
+
+async function readOpenFile(args: FrontendArgs): Promise<PlanOpenFile> {
+  const info = poolFile(args.moduleName, `open-${args.round}`);
+  const value = await readPoolJson(info);
   const rows = (list: unknown): boolean => Array.isArray(list)
     && list.every(row => isRecord(row) && typeof row.answerId === 'string');
   if (!isRecord(value) || !rows(value.items) || !rows(value.offers)) {
     throw new Error(`frontend20 cannot read ${displayPath(info)}: it needs 'items' and 'offers', each row with an answerId.`);
   }
   return value as unknown as PlanOpenFile;
+}
+
+async function readChangesFile(args: FrontendArgs): Promise<L4DiffItem[]> {
+  const info = poolFile(args.moduleName, 'changes-1');
+  const value = await readPoolJson(info);
+  if (!isRecord(value) || !Array.isArray(value.items) || !value.items.every(isRecord)) {
+    throw new Error(`frontend20 cannot read ${displayPath(info)}: it needs 'items', the list of what changed in the L4.`);
+  }
+  return value.items as unknown as L4DiffItem[];
 }
 
 /** The refused answer and why, for a repair; empty on a first answer. */
@@ -255,42 +369,58 @@ async function repairSection(args: FrontendArgs): Promise<string> {
   const stored = await readJson<D2LlmResponseRecord>(info);
   if (!stored) throw new Error(`frontend20 cannot read ${displayPath(info)}.`);
   const previous = withoutImproveNotes(unwrapP2ArtifactPayload(stored.raw));
+  const fromScratch = args.round === 1 && !args.file;
   return [
     '# Problems in your last answer',
-    args.round === 1
+    fromScratch
       ? 'Return the whole plan again. Change only what is pointed out here.'
       : 'Your plan above did not change. Answer the round again, whole: your last answer, changed only where pointed out here.',
     args.gateFeedback,
-    args.round === 1 ? '# The plan you proposed' : '# Your last answer',
+    fromScratch ? '# The plan you proposed' : '# Your last answer',
     JSON.stringify(previous),
   ].join('\n\n');
 }
 
 async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
-  const nothing: Judged = { problems: [], plan: { pages: [], withoutScreen: [] }, changed: [], replies: [], removed: {} };
+  const nothing: Judged = { problems: [], plan: { pages: [], withoutScreen: [] }, changed: [], replies: [], reasons: {}, removed: [] };
   const frontendSchema = await readSchema('frontend.schema');
 
-  if (args.round === 1) {
+  if (args.round === 1 && !args.file) {
     const problems = shapeProblems(answer, frontendSchema, frontendSchema.$defs ?? {}, 'answer');
     if (problems.length) return { ...nothing, problems };
     const plan = answer as FrontendPlanDraft;
-    const [l4, ready, tobe] = await Promise.all([
-      loadWholeL4(args.moduleName),
-      readFrontendPlan(args.moduleName),
-      readTobeFrontendPlan(args.moduleName),
-    ]);
+    await refuseOverReadyPlan(args.moduleName);
+    const l4 = await loadWholeL4(args.moduleName);
     return {
       ...nothing,
       problems: checkFrontendPlan(plan, planSources(l4)),
       plan,
-      changed: changedActions(draftOf(effectiveFrontend(ready, null)), plan, P2_MENU_DEVICE),
-      removed: removalReasons(tobe, []),
+      changed: changedActions(nothing.plan, plan, P2_MENU_DEVICE),
     };
   }
 
-  const roundsSchema = await readSchema('rounds.schema');
-  const problems = shapeProblems(answer, roundsSchema, { ...frontendSchema.$defs, ...roundsSchema.$defs }, 'answer');
+  const changeSchema = await readSchema(args.round === 1 ? 'revision.schema' : 'rounds.schema');
+  const problems = shapeProblems(answer, changeSchema, { ...frontendSchema.$defs, ...changeSchema.$defs }, 'answer');
   if (problems.length) return { ...nothing, problems };
+
+  if (args.round === 1) {
+    const revision = answer as FrontendRevisionAnswer;
+    const { l4, tobe, plan, broken } = await loadRevision(args);
+    const applied = applyRevision(plan, revision, broken, P2_MENU_DEVICE);
+    if (!applied.ok) return { ...nothing, problems: applied.issues };
+    return {
+      problems: checkFrontendPlan(applied.plan, planSources(l4)),
+      plan: applied.plan,
+      changed: applied.changed,
+      replies: [],
+      reasons: removalReasons(tobe, revision.removePages),
+      removed: [
+        ...removedPages(revision.removePages),
+        ...revision.removeActs.map(row => ({ id: `${row.pageId}.${row.actionId}`, why: row.why })),
+      ],
+    };
+  }
+
   const round = answer as FrontendRoundAnswer;
   const { l4, tobe, plan, open } = await loadRound(args);
   const applied = applyRound(plan, round, open, P2_MENU_DEVICE);
@@ -300,8 +430,28 @@ async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
     plan: applied.plan,
     changed: applied.changed,
     replies: applied.replies,
-    removed: removalReasons(tobe, round.removePages),
+    reasons: removalReasons(tobe, round.removePages),
+    removed: [...removedPages(round.removePages), ...actsGone(plan, applied.plan, applied.replies)],
   };
+}
+
+function removedPages(removePages: FrontendRoundAnswer['removePages']): RemovedItem[] {
+  return removePages.map(row => ({ id: row.pageId, why: row.why }));
+}
+
+/** In a round only an open act leaves a page that stays, and the reply to it says why. */
+function actsGone(before: FrontendPlanDraft, after: FrontendPlanDraft, replies: readonly PlanReply[]): RemovedItem[] {
+  const said = new Map(replies.map(row => [row.answerId, row.reply]));
+  return after.pages.flatMap(page => {
+    const kept = new Set(page.does.map(action => action.actionId));
+    return (before.pages.find(row => row.pageId === page.pageId)?.does ?? [])
+      .filter(action => !kept.has(action.actionId))
+      .map(action => {
+        const why = said.get(planAnswerId(P2_MENU_DEVICE, page.pageId, action.actionId));
+        if (!why) throw new Error(`frontend20 has no reply for the act '${page.pageId}.${action.actionId}' that left the plan.`);
+        return { id: `${page.pageId}.${action.actionId}`, why };
+      });
+  });
 }
 
 /** Why each ready page left: what is already pending removal, then what this answer removes. */
@@ -315,12 +465,13 @@ function removalReasons(tobe: TobeFrontendFile | null, removePages: FrontendRoun
 /** `tobe_frontend.json` first; the round file last, because it is what says the round is over. */
 async function writeRound(args: FrontendArgs, judged: Judged): Promise<string> {
   const ready = await readFrontendPlan(args.moduleName);
-  const tobe = markFrontend(args.moduleName, P2_MENU_DEVICE, judged.plan, ready, judged.removed);
-  const round: PlanFrontendRound = {
+  const tobe = markFrontend(args.moduleName, P2_MENU_DEVICE, judged.plan, ready, judged.reasons);
+  const round: FrontendRound = {
     round: args.round,
     changed: judged.changed,
     replies: judged.replies,
     warnings: judged.problems.map(({ code, where, message }) => ({ code, where, message })),
+    removed: judged.removed,
   };
   await writeTobeFrontendPlan(tobe);
   return writeJson(poolFile(args.moduleName, `round-${args.round}`), round);
@@ -395,11 +546,12 @@ function retryStep(
   change: Partial<FrontendArgs>,
 ): mls.msg.AIAgentStep {
   const planId = args.round === 1 ? 'frontend20' : `frontend20-${args.round}`;
-  const asked: PlanStepArgs = {
+  const asked: FrontendStepArgs = {
     moduleName: args.moduleName,
     l4Files: true,
     round: args.round,
     ...(args.file ? { file: args.file } : {}),
+    ...(args.candidate ? { candidate: args.candidate } : {}),
   };
   const step = createP2RetryStep('frontend20', args.moduleName, kind, attempt, {
     planId,
@@ -411,6 +563,10 @@ function retryStep(
     ...change,
   });
   return { ...step, planning: { planId: `${planId}-${kind}-${attempt}`, dependsOn: [], executionMode: 'sequential', executionHost: 'client' } };
+}
+
+function warningNote(judged: Judged): string {
+  return judged.problems.length ? ` (${judged.problems.length} warning(s))` : '';
 }
 
 function isWarnCode(code: string): boolean {

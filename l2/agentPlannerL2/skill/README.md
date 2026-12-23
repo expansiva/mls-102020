@@ -109,18 +109,24 @@ O planejamento vive só no pool: nada é escrito em `l2/<mod>/web/`.
 | workspaces20 | (fora do fluxo; o código fica no disco) | modelo |
 
 **`frontend20` (ligado ao despacho; quem o cria é o `agentPlannerL4 /l4files`, que ainda não existe):** passo ao lado dos
-de cima, fora do `flow.json`; `@@agentPlannerL2 <mod>` não o monta. Recebe `{ moduleName, l4Files: true, round, file }`,
-`planId` `frontend20`, `frontend20-2` ou `frontend20-3`; não usa a mensagem do pool nem o `pipeline.json` do planner.
-Lê o L4 inteiro (`steps/frontend20/wholeL4.ts`) e, da 2ª volta em diante, `pool/l2/frontend20/open-<n>.json` e o plano
-que já existe (`rounds.ts`: troca só as páginas devolvidas). Guarda a resposta crua em `pool/l2/responses/frontend20/`,
-confere o plano inteiro com o `mls-102035` e devolve o problema ao modelo até duas vezes (sem lugar: uma vez, depois
-vira aviso). Aceito, grava `l4/<mod>/tobe_frontend.json` e, por último, `pool/l2/frontend20/round-<n>.json`. Falha não
-grava nenhum dos dois.
+de cima, fora do `flow.json`; `@@agentPlannerL2 <mod>` não o monta. Recebe `{ moduleName, l4Files: true, round, file,
+candidate }`, `planId` `frontend20`, `frontend20-2` ou `frontend20-3`; não usa a mensagem do pool nem o `pipeline.json`
+do planner. `candidate` é a raiz da versão, já resolvida: com ele tudo é lido e gravado lá (L4, plano, `pool/`); vazio é o
+módulo, e a raiz não passa do passo. Lê o L4 inteiro (`steps/frontend20/wholeL4.ts`), guarda a resposta crua em
+`pool/l2/responses/frontend20/`, confere o plano inteiro com o `mls-102035` e devolve o problema ao modelo até duas
+vezes (sem lugar: uma vez, depois vira aviso). Aceito, grava `l4/<mod>/tobe_frontend.json` e, por último,
+`pool/l2/frontend20/round-<n>.json`, sempre com `removed: [{ id, why }]` (tela: `pageId`; ação: `pageId.actionId`).
+Falha não grava nenhum dos dois.
 
-O pedido do zero é `prompt.md` + `rules.md` (como decidir). A revisão de um plano, quando o L4 muda (`revision.ts`:
-`revise.md` + `rules.md`, `revision.schema.json`), está escrita e **ainda não ligada** ao passo: leva o L4 novo, o plano
-de antes, o que mudou e o que deixou de valer; volta só a tela que muda, página que não veio é a mesma, e ação só sai
-com motivo (`removeActs`). L4 sem mudança e plano sem erro: não há chamada.
+- **1ª volta sem `file`:** do zero (`prompt.md` + `rules.md`, como decidir). Recusada se já há `frontend.json`.
+- **1ª volta com `file` (`l2/frontend20/changes-1.json`, o que mudou no L4):** revisão (`revision.ts`: `revise.md` +
+  `rules.md`, `revision.schema.json`). Leva o L4 novo, o plano de antes, o que mudou e o que deixou de valer; volta só a
+  tela que muda, página que não veio é a mesma, e ação só sai com motivo (`removeActs`). L4 sem mudança e plano sem erro:
+  grava os dois arquivos sem chamar o modelo.
+- **2ª e 3ª:** `pool/l2/frontend20/open-<n>.json` e o plano que já existe (`rounds.ts`: troca só as páginas devolvidas).
+
+Falta, com `frontend.json` já pronto (New Release sobre telas prontas): marcar `change` na tela de plano igual cujo L4
+mudou (regra, campo, acesso). Depende do `touched.ts` do `mls-102035`.
 
 `/candidate` faz o mesmo numa cópia do L4 em mudança (New Release), sem tocar no canônico. Se o módulo ainda não tem
 telas, ele pode reaproveitar o menu aceito do módulo atual.

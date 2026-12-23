@@ -15,6 +15,7 @@ import type { IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
 import { createAgent } from '/_102020_/l2/agentPlannerL2/agentPlannerL2.js';
 import { hooksFor } from '/_102020_/l2/agentPlannerL2/helpers/p2Dispatch.js';
 import { loadWholeL4 } from '/_102020_/l2/agentPlannerL2/steps/frontend20/wholeL4.js';
+import { moduleFolder, setModuleRoot } from '/_102035_/l2/solution/fs.js';
 import { checkFrontendPlan } from '/_102035_/l2/solution/plan/check.js';
 import type {
   FrontendPlanDraft,
@@ -26,6 +27,7 @@ import type {
   TobeFrontendFile,
   TobePage,
 } from '/_102035_/l2/solution/plan/types.js';
+import type { L4DiffItem } from '/_102035_/l2/solution/poolPlan.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MODULE = 'manutencaoFrota';
@@ -34,6 +36,9 @@ const PROJECT = 102047;
 const TOBE = `4:${MODULE}/tobe_frontend.json`;
 const ROUND = (n: number): string => `4:${MODULE}/pool/l2/frontend20/round-${n}.json`;
 const RESPONSE = (attempt: string): string => `4:${MODULE}/pool/l2/responses/frontend20/frontend-${attempt}.json`;
+/** The root of a version, as the L4 planner sends it in `candidate`. */
+const VERSION = 'pipeline/changes/c1/revisions/r1/l4';
+const CANDIDATE = `${MODULE}/${VERSION}`;
 
 type Info = { project: number; level: number; folder: string; shortName: string; extension: string };
 type Stored = Info & {
@@ -97,7 +102,7 @@ function installHost(): Host {
     },
   };
   for (const relative of fixtureFiles()) seed(host, l4Info(relative), readFileSync(path.join(FIXTURE, relative), 'utf8'));
-  for (const name of ['prompt.md', 'rules.md', 'rounds.md', 'frontend.schema.json', 'rounds.schema.json']) {
+  for (const name of ['prompt.md', 'rules.md', 'rounds.md', 'revise.md', 'frontend.schema.json', 'rounds.schema.json', 'revision.schema.json']) {
     const at = name.lastIndexOf('.');
     seed(host, {
       project: 102020, level: 2, folder: 'agentPlannerL2/steps/frontend20', shortName: name.slice(0, at), extension: name.slice(at),
@@ -241,6 +246,22 @@ async function afterFirstRound(host: Host): Promise<FrontendPlanDraft> {
   return plan;
 }
 
+function changesFile(host: Host, items: L4DiffItem[]): void {
+  seed(host, l4Info('pool/l2/frontend20/changes-1.json'), JSON.stringify({ round: 1, items }));
+}
+
+/** `frontend.json` with these screens ready. */
+function seedReady(host: Host, pages: PlanPageDraft[], withoutScreen: FrontendPlanDraft['withoutScreen']): void {
+  seed(host, l4Info('frontend.json'), JSON.stringify({
+    schemaVersion: '2026-12-22-frontend-v1', moduleName: MODULE, frontend: 'web',
+    pages: pages.map(page => ({ ...page, contract: `l2/${MODULE}/web/contracts/${page.pageId}.defs.ts` })),
+    withoutScreen,
+  }));
+}
+
+const removedOf = (host: Host, round: number): unknown =>
+  read<{ removed: unknown }>(host, `pool/l2/frontend20/round-${round}.json`).removed;
+
 function openFile(host: Host, round: number, open: Partial<PlanOpenFile>): void {
   seed(host, l4Info(`pool/l2/frontend20/open-${round}.json`), JSON.stringify({ round, items: [], offers: [], ...open }));
 }
@@ -251,6 +272,13 @@ const cannot = (answerId: string): PlanAnswer => ({
 });
 
 const nothing = { pages: [], removePages: [], withoutScreen: [], replies: [] };
+const unchanged = { pages: [], removePages: [], removeActs: [], withoutScreen: [] };
+const revision = { ...first, file: 'l2/frontend20/changes-1.json' };
+const ruleChange: L4DiffItem = {
+  changeId: 'c1', kind: 'rule', op: 'changed', entity: 'Abastecimento', source: 'rules.defs.ts',
+  before: { ruleId: 'r', description: 'O km é opcional.' },
+  after: { ruleId: 'r', description: 'O km é obrigatório.' },
+};
 
 test('the first round asks with the whole L4 and writes the plan and, last, the round file', async () => {
   const host = installHost();
@@ -289,6 +317,7 @@ test('the first round asks with the whole L4 and writes the plan and, last, the 
     changed: ['web.vehicles.listVehicles', 'web.vehicles.createVehicle', 'web.fuelLogs.listFuelLogs', 'web.fuelLogs.registerFuelLog'],
     replies: [],
     warnings: [],
+    removed: [],
   });
 });
 
@@ -374,7 +403,7 @@ test('the second round changes only the page that came back', async () => {
   assert.equal(JSON.stringify(tobe.pages[0]), JSON.stringify(before.pages[0]));
   assert.deepEqual(tobe.pages[1], { ...before.pages[1], does: page.does });
   assert.deepEqual(read<PlanFrontendRound>(host, 'pool/l2/frontend20/round-2.json'), {
-    round: 2, changed: ['web.fuelLogs.registerFuelLog'], replies, warnings: [],
+    round: 2, changed: ['web.fuelLogs.registerFuelLog'], replies, warnings: [], removed: [],
   });
 });
 
@@ -386,7 +415,7 @@ test('a round with only offers and no change writes an empty changed and the sam
   const done = statusOf(await answerWith(frontendStep('frontend20-2', later(2)), flexible(nothing)));
   assert.equal(done.status, 'completed', done.trace);
   assert.equal(host.files[keyOf(l4Info('tobe_frontend.json'))].content, before);
-  assert.deepEqual(read<PlanFrontendRound>(host, 'pool/l2/frontend20/round-2.json'), { round: 2, changed: [], replies: [], warnings: [] });
+  assert.deepEqual(read<PlanFrontendRound>(host, 'pool/l2/frontend20/round-2.json'), { round: 2, changed: [], replies: [], warnings: [], removed: [] });
 });
 
 test('a round answer that loses a closed act goes back, with its own round and file', async () => {
@@ -440,23 +469,41 @@ test('a ready page taken out in a round keeps its reason in the next one', async
   assert.equal(two.status, 'completed', two.trace);
   const removed: TobePage = { pageId: 'fuelLogs', mark: 'remove', why: removal[0].why };
   assert.deepEqual(read<TobeFrontendFile>(host, 'tobe_frontend.json').pages, [removed]);
+  assert.deepEqual(removedOf(host, 2), [{ id: 'fuelLogs', why: removal[0].why }]);
 
   const three = statusOf(await answerWith(frontendStep('frontend20-3', later(3)), flexible(nothing)));
   assert.equal(three.status, 'completed', three.trace);
   assert.deepEqual(read<TobeFrontendFile>(host, 'tobe_frontend.json').pages, [removed]);
+  assert.deepEqual(removedOf(host, 3), [], 'each round says only what left in it');
 });
 
-/** The first round does not see the ready screens, so it has no reason to give for one it leaves out. */
-test('a first plan that leaves a ready page out stops, with nothing written', async () => {
+test('an open act that leaves a page in a round is in removed, with the reply to it', async () => {
+  const host = installHost();
+  const plan = await afterFirstRound(host);
+  openFile(host, 2, { items: [cannot('web.fuelLogs.registerFuelLog')] });
+  const left: PlanPageDraft = { ...fuelLogs, does: [fuelLogs.does[0]] };
+  const rows = (await complete([vehicles, left])).withoutScreen.filter(row => !plan.withoutScreen.some(old => old.from === row.from));
+  const reply = 'O L4 não diz onde guardar; tirei o lançamento.';
+  const done = statusOf(await answerWith(frontendStep('frontend20-2', later(2)), flexible({
+    ...nothing, pages: [left], withoutScreen: rows, replies: [{ answerId: 'web.fuelLogs.registerFuelLog', reply }],
+  })));
+  assert.equal(done.status, 'completed', done.trace);
+  assert.deepEqual(removedOf(host, 2), [{ id: 'fuelLogs.registerFuelLog', why: reply }]);
+});
+
+/** A plan from scratch does not see the ready screens, so it would give them as removed. */
+test('a first round with no file over ready screens is refused, before the call and after it', async () => {
   const host = installHost();
   const plan = await complete([vehicles, fuelLogs]);
-  seed(host, l4Info('frontend.json'), JSON.stringify({
-    schemaVersion: '2026-12-22-frontend-v1', moduleName: MODULE, frontend: 'web',
-    pages: [{ ...vehicles, pageId: 'fleet', contract: 'x' }], withoutScreen: [],
-  }));
-  const stopped = statusOf(await answerWith(frontendStep('frontend20', first), flexible(plan)));
-  assert.equal(stopped.status, 'failed');
-  assert.match(stopped.trace, /page 'fleet' left the plan and has no reason/u);
+  seedReady(host, [{ ...vehicles, pageId: 'fleet' }], []);
+  for (const intents of [
+    await ask(frontendStep('frontend20', first)),
+    await answerWith(frontendStep('frontend20', first), flexible(plan)),
+  ]) {
+    assert.equal(intents.length, 1);
+    assert.equal(statusOf(intents).status, 'failed');
+    assert.match(statusOf(intents).trace, /does not plan manutencaoFrota from scratch: l4\/manutencaoFrota\/frontend\.json has ready screens/u);
+  }
   assert.deepEqual(outputs(host), []);
 });
 
@@ -521,4 +568,224 @@ test('@@agentPlannerL2 <module> still builds the steps of the menu conversation 
     .filter((intent): intent is mls.msg.AgentIntentAddStep => intent.type === 'add-step')
     .map(intent => intent.step.planning?.planId);
   assert.deepEqual(planIds, ['entry10', 'menu20', 'needs30'], JSON.stringify(intents));
+});
+
+test('a revision with one screen changed keeps the others byte for byte, all new, and goes back on what no longer holds', async () => {
+  const host = installHost();
+  const plan = await afterFirstRound(host);
+  const before = read<TobeFrontendFile>(host, 'tobe_frontend.json');
+  changesFile(host, [ruleChange]);
+  const step = frontendStep('frontend20', revision);
+
+  const request = promptOf(await ask(step));
+  const part = (name: string): string => readFileSync(path.join(HERE, name), 'utf8');
+  assert.equal(request.systemPrompt, `${part('revise.md').trimEnd()}\n\n${part('rules.md')}`);
+  assert.equal(request.tools?.[0].function.name, 'submitP2FrontendRevision');
+  assert.ok(request.humanPrompt.includes(JSON.stringify(plan)), 'the plan from before, whole and without contract');
+  assert.ok(!request.humanPrompt.includes('"contract"'));
+  assert.ok(request.humanPrompt.includes(`# What changed in the L4\n\n${JSON.stringify(ruleChange)}`));
+  assert.ok(request.humanPrompt.includes('# What in your plan no longer holds\n\nNone.'));
+  assert.deepEqual(host.writes, []);
+
+  const changedPage: PlanPageDraft = { ...fuelLogs, does: [fuelLogs.does[0], { ...fuelLogs.does[1], expects: 'O km fica gravado.' }] };
+  const wrong: PlanPageDraft = { ...changedPage, does: [fuelLogs.does[0], { ...changedPage.does[1], from: ['Abastecimento.fly'] }] };
+  const repair = addedStep(await answerWith(step, flexible({ ...unchanged, pages: [wrong], notes: [{ subject: 'only in the raw answer' }] })));
+  assert.equal(repair.planning?.planId, 'frontend20-repair-1');
+  const prompt = JSON.parse(repair.prompt || '{}') as Record<string, unknown>;
+  assert.deepEqual([prompt.round, prompt.file, prompt.candidate], [1, 'l2/frontend20/changes-1.json', undefined]);
+  assert.match(String(prompt.gateFeedback), /L4PLAN_UNKNOWN_FROM/u, 'the applied plan is checked whole');
+  assert.deepEqual(outputs(host), []);
+  const asked = promptOf(await ask(repair));
+  assert.equal(asked.tools?.[0].function.name, 'submitP2FrontendRevision');
+  assert.ok(asked.humanPrompt.includes(`# Your last answer\n\n${JSON.stringify({ ...unchanged, pages: [wrong] })}`));
+  assert.ok(!asked.humanPrompt.includes('only in the raw answer'));
+
+  const done = statusOf(await answerWith(repair, flexible({ ...unchanged, pages: [changedPage], notes: [] })));
+  assert.equal(done.status, 'completed', done.trace);
+  assert.deepEqual(outputs(host), [TOBE, ROUND(1)]);
+  const tobe = read<TobeFrontendFile>(host, 'tobe_frontend.json');
+  assert.equal(JSON.stringify(tobe.pages[0]), JSON.stringify(before.pages[0]));
+  assert.deepEqual(tobe.pages[1], { ...before.pages[1], does: changedPage.does });
+  assert.deepEqual(tobe.pages.map(page => page.mark), ['new', 'new']);
+  assert.deepEqual(tobe.withoutScreen, before.withoutScreen);
+  assert.deepEqual(read<PlanFrontendRound>(host, 'pool/l2/frontend20/round-1.json'), {
+    round: 1, changed: ['web.fuelLogs.registerFuelLog'], replies: [], warnings: [], removed: [],
+  });
+});
+
+test('an empty list of changes and a plan with no error writes both files with no call', async () => {
+  const host = installHost();
+  await afterFirstRound(host);
+  const before = host.files[keyOf(l4Info('tobe_frontend.json'))].content;
+  delete host.files[keyOf(l4Info('pool/l2/frontend20/round-1.json'))];
+  changesFile(host, []);
+  const intents = await ask(frontendStep('frontend20', revision));
+  assert.equal(intents.length, 1, 'no prompt_ready');
+  const done = statusOf(intents);
+  assert.equal(done.status, 'completed', done.trace);
+  assert.equal(done.trace, `frontend20 approved with no call, the L4 did not change and the plan holds: l4/${MODULE}/pool/l2/frontend20/round-1.json`);
+  assert.deepEqual(outputs(host), [TOBE, ROUND(1)]);
+  assert.ok(!host.writes.some(item => item.includes('/responses/')));
+  assert.equal(host.files[keyOf(l4Info('tobe_frontend.json'))].content, before);
+  assert.deepEqual(read<PlanFrontendRound>(host, 'pool/l2/frontend20/round-1.json'), {
+    round: 1, changed: [], replies: [], warnings: [], removed: [],
+  });
+});
+
+test('a screen and an act taken out in a revision leave the file and are in removed, each with its reason', async () => {
+  const host = installHost();
+  const plan = await afterFirstRound(host);
+  changesFile(host, [ruleChange]);
+  const left: PlanPageDraft = { ...fuelLogs, does: [fuelLogs.does[0]] };
+  const rows = (await complete([left])).withoutScreen.filter(row => !plan.withoutScreen.some(old => old.from === row.from));
+  const removePages = [{ pageId: 'vehicles', why: 'Os veículos passam a vir de fora.' }];
+  const removeActs = [{ pageId: 'fuelLogs', actionId: 'registerFuelLog', why: 'O lançamento passou a vir de fora.' }];
+  const done = statusOf(await answerWith(frontendStep('frontend20', revision), flexible({
+    pages: [left], removePages, removeActs, withoutScreen: rows,
+  })));
+  assert.equal(done.status, 'completed', done.trace);
+  const tobe = read<TobeFrontendFile>(host, 'tobe_frontend.json');
+  assert.deepEqual(tobe.pages.map(page => [page.pageId, page.mark]), [['fuelLogs', 'new']]);
+  assert.deepEqual(removedOf(host, 1), [
+    { id: 'vehicles', why: removePages[0].why },
+    { id: 'fuelLogs.registerFuelLog', why: removeActs[0].why },
+  ]);
+});
+
+test('a ready screen taken out in a revision is marked remove with the reason of removePages', async () => {
+  const host = installHost();
+  const plan = await complete([vehicles, fuelLogs]);
+  seedReady(host, [vehicles, fuelLogs], plan.withoutScreen);
+  changesFile(host, [ruleChange]);
+  const rows = (await complete([fuelLogs])).withoutScreen.filter(row => !plan.withoutScreen.some(old => old.from === row.from));
+  const removePages = [{ pageId: 'vehicles', why: 'Os veículos passam a vir de fora.' }];
+  const done = statusOf(await answerWith(frontendStep('frontend20', revision), flexible({ ...unchanged, removePages, withoutScreen: rows })));
+  assert.equal(done.status, 'completed', done.trace);
+  assert.deepEqual(read<TobeFrontendFile>(host, 'tobe_frontend.json').pages, [{ pageId: 'vehicles', mark: 'remove', why: removePages[0].why }]);
+  assert.deepEqual(removedOf(host, 1), [{ id: 'vehicles', why: removePages[0].why }]);
+});
+
+test('with candidate every round reads and writes only in the root of the version, and the module stays as it was', async () => {
+  const host = installHost();
+  // The L4 of the version has one capability more: only who reads it there sees and may cite it.
+  for (const relative of fixtureFiles()) {
+    let content = readFileSync(path.join(FIXTURE, relative), 'utf8');
+    if (relative === 'ontology/Veiculo.defs.ts') {
+      const from = '"create": "O gestor cadastra o veículo';
+      assert.ok(content.includes(from), 'the fixture changed');
+      content = content.replace(from, `"comment": "O gestor anota o que viu no veículo.",\n    ${from}`);
+    }
+    seed(host, l4Info(`${VERSION}/${relative}`), content);
+  }
+  const plan = await complete([vehicles, fuelLogs]);
+  seed(host, l4Info(`${VERSION}/tobe_frontend.json`), JSON.stringify({
+    schemaVersion: '2026-12-22-frontend-v1', moduleName: MODULE, frontend: 'web',
+    pages: plan.pages.map(page => ({ ...page, contract: `l2/${MODULE}/web/contracts/${page.pageId}.defs.ts`, mark: 'new' })),
+    withoutScreen: plan.withoutScreen,
+  }));
+  // The module has its own plan, which is not the one to revise.
+  await afterFirstRound(host);
+  const inVersion = (key: string): boolean => key.includes(`_${CANDIDATE}`);
+  const moduleState = (): [string, string][] => Object.entries(host.files).filter(([key]) => !inVersion(key)).map(([key, file]) => [key, file.content]);
+  const before = moduleState();
+  const onlyVersion = (): void => {
+    assert.ok(host.writes.length);
+    assert.ok(host.writes.every(item => item.startsWith(`4:${CANDIDATE}/`)), host.writes.join(', '));
+    assert.equal(moduleFolder(MODULE), MODULE, 'the root does not outlive the step');
+  };
+
+  seed(host, l4Info(`${VERSION}/pool/l2/frontend20/changes-1.json`), JSON.stringify({
+    round: 1, items: [{ changeId: 'c2', kind: 'entity', op: 'changed', entity: 'Veiculo', source: 'ontology/Veiculo.defs.ts' }],
+  }));
+  const step = frontendStep('frontend20', { ...revision, candidate: CANDIDATE });
+  const request = promptOf(await ask(step));
+  assert.ok(request.humanPrompt.includes(`## l4/${CANDIDATE}/module.defs.ts`));
+  assert.ok(request.humanPrompt.includes("capability 'Veiculo.comment' has no place"));
+
+  const lost: PlanPageDraft = { ...vehicles, does: [vehicles.does[0]] };
+  const repair = addedStep(await answerWith(step, flexible({ ...unchanged, pages: [lost] })));
+  const prompt = JSON.parse(repair.prompt || '{}') as Record<string, unknown>;
+  assert.equal(prompt.candidate, CANDIDATE);
+  assert.match(String(prompt.gateFeedback), /P2_REVISION_ACT_LOST/u);
+  assert.ok(promptOf(await ask(repair)).humanPrompt.includes(String(prompt.gateFeedback)));
+  const transport = addedStep(await answerWith(repair, null));
+  assert.equal((JSON.parse(transport.prompt || '{}') as { candidate: string }).candidate, CANDIDATE);
+
+  const withComment: PlanPageDraft = {
+    ...vehicles, does: [...vehicles.does, act({ actionId: 'commentVehicle', kind: 'do', from: ['Veiculo.comment'] })],
+  };
+  const done = statusOf(await answerWith(repair, flexible({ ...unchanged, pages: [withComment] })));
+  assert.equal(done.status, 'completed', done.trace);
+  assert.equal(done.trace, `frontend20 approved: l4/${CANDIDATE}/pool/l2/frontend20/round-1.json`);
+  onlyVersion();
+  assert.deepEqual(read<TobeFrontendFile>(host, `${VERSION}/tobe_frontend.json`).pages[0].mark, 'new');
+  assert.deepEqual(read<PlanFrontendRound>(host, `${VERSION}/pool/l2/frontend20/round-1.json`).changed, ['web.vehicles.commentVehicle']);
+  assert.deepEqual(moduleState(), before);
+
+  // Round 2 reads its open file and the plan of the version too.
+  host.writes.length = 0;
+  seed(host, l4Info(`${VERSION}/pool/l2/frontend20/open-2.json`), JSON.stringify({ round: 2, items: [cannot('web.vehicles.commentVehicle')], offers: [] }));
+  const two = frontendStep('frontend20-2', { ...later(2), candidate: CANDIDATE });
+  assert.ok(promptOf(await ask(two)).humanPrompt.includes(`## web.vehicles.commentVehicle\nwhy it is open: cannot: O L4 não diz onde guardar.\nact: page vehicles, `));
+  const stillThere = [{ answerId: 'web.vehicles.commentVehicle', reply: 'O L4 tem a capacidade.' }];
+  const second = statusOf(await answerWith(two, flexible({ ...nothing, replies: stillThere })));
+  assert.equal(second.status, 'completed', second.trace);
+  onlyVersion();
+  assert.deepEqual(moduleState(), before);
+
+  // With no call too.
+  host.writes.length = 0;
+  seed(host, l4Info(`${VERSION}/pool/l2/frontend20/changes-1.json`), JSON.stringify({ round: 1, items: [] }));
+  const kept = statusOf(await ask(step));
+  assert.equal(kept.status, 'completed', kept.trace);
+  onlyVersion();
+  assert.deepEqual(moduleState(), before);
+});
+
+test('the next step with no candidate does not inherit the root of the one before', async () => {
+  const host = installHost();
+  for (const relative of fixtureFiles()) seed(host, l4Info(`${VERSION}/${relative}`), readFileSync(path.join(FIXTURE, relative), 'utf8'));
+  const plan = await complete([vehicles, fuelLogs]);
+  const one = statusOf(await answerWith(frontendStep('frontend20', { ...first, candidate: CANDIDATE }), flexible(plan)));
+  assert.equal(one.status, 'completed', one.trace);
+  assert.equal(host.files[keyOf(l4Info('tobe_frontend.json'))], undefined);
+  host.writes.length = 0;
+
+  try {
+    // Also when something else left a root behind: the step points at the module, and puts that root back.
+    for (const leftover of [null, CANDIDATE]) {
+      setModuleRoot(MODULE, leftover);
+      assert.ok(promptOf(await ask(frontendStep('frontend20', first))).humanPrompt.startsWith(`## l4/${MODULE}/module.defs.ts\n`));
+      const done = statusOf(await answerWith(frontendStep('frontend20', first), flexible(plan)));
+      assert.equal(done.trace, `frontend20 approved: l4/${MODULE}/pool/l2/frontend20/round-1.json`);
+      assert.equal(moduleFolder(MODULE), leftover || MODULE);
+    }
+  } finally {
+    setModuleRoot(MODULE, null);
+  }
+  assert.ok(host.writes.every(item => !item.includes(VERSION)), host.writes.join(', '));
+});
+
+test('the refusals: a changes file that cannot be read, a file with no plan before, another file and a bad candidate', async () => {
+  const host = installHost();
+  const refused = async (prompt: object, message: RegExp): Promise<void> => {
+    const intents = await ask(frontendStep('frontend20', prompt));
+    assert.equal(intents.length, 1);
+    assert.equal(statusOf(intents).status, 'failed');
+    assert.match(statusOf(intents).trace, message);
+  };
+
+  changesFile(host, []);
+  await refused(revision, /frontend20 round 1 has no plan to change: manutencaoFrota has no tobe_frontend\.json nor frontend\.json\./u);
+  await afterFirstRound(host);
+  const changes = l4Info('pool/l2/frontend20/changes-1.json');
+  delete host.files[keyOf(changes)];
+  await refused(revision, /cannot read l4\/manutencaoFrota\/pool\/l2\/frontend20\/changes-1\.json: /u);
+  for (const content of ['{ not json', '{"round":1}', '{"round":1,"items":"none"}', '{"round":1,"items":[1]}']) {
+    seed(host, changes, content);
+    await refused(revision, /cannot read l4\/manutencaoFrota\/pool\/l2\/frontend20\/changes-1\.json/u);
+  }
+  await refused({ ...first, file: 'l2/frontend20/open-2.json' }, /needs file 'l2\/frontend20\/changes-1\.json' or none; it got/u);
+  await refused({ ...first, candidate: '../x' }, /\.\./u);
+  assert.deepEqual(outputs(host), []);
 });
