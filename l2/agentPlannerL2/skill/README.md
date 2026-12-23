@@ -114,7 +114,8 @@ candidate }`, `planId` `frontend20`, `frontend20-2` ou `frontend20-3`; não usa 
 do planner. `candidate` é a raiz da versão, já resolvida: com ele tudo é lido e gravado lá (L4, plano, `pool/`); vazio é o
 módulo, e a raiz não passa do passo. Lê o L4 inteiro (`steps/frontend20/wholeL4.ts`), guarda a resposta crua em
 `pool/l2/responses/frontend20/`, confere o plano inteiro com o `mls-102035` e devolve o problema ao modelo até duas
-vezes (sem lugar: uma vez, depois vira aviso). Aceito, grava `l4/<mod>/tobe_frontend.json` e, por último,
+vezes (sem lugar: uma vez, depois vira aviso; na revisão, o que o pedido já mostrou como sem lugar conta como essa vez, e
+só o que a resposta deixou sem lugar volta). Aceito, grava `l4/<mod>/tobe_frontend.json` e, por último,
 `pool/l2/frontend20/round-<n>.json`, sempre com `removed: [{ id, why }]` (tela: `pageId`; ação: `pageId.actionId`).
 Falha não grava nenhum dos dois.
 
@@ -122,11 +123,12 @@ Falha não grava nenhum dos dois.
 - **1ª volta com `file` (`l2/frontend20/changes-1.json`, o que mudou no L4):** revisão (`revision.ts`: `revise.md` +
   `rules.md`, `revision.schema.json`). Leva o L4 novo, o plano de antes, o que mudou e o que deixou de valer; volta só a
   tela que muda, página que não veio é a mesma, e ação só sai com motivo (`removeActs`). L4 sem mudança e plano sem erro:
-  grava os dois arquivos sem chamar o modelo.
+  grava os dois arquivos sem chamar o modelo. Recusada se há `frontend.json`: falta a regra das telas prontas que a
+  mudança atinge (`l4_p4_418`).
 - **2ª e 3ª:** `pool/l2/frontend20/open-<n>.json` e o plano que já existe (`rounds.ts`: troca só as páginas devolvidas).
 
 Falta, com `frontend.json` já pronto (New Release sobre telas prontas): marcar `change` na tela de plano igual cujo L4
-mudou (regra, campo, acesso). Depende do `touched.ts` do `mls-102035`.
+mudou (regra, campo, acesso). Depende do `touched.ts` do `mls-102035`; até lá as duas formas da 1ª volta recusam.
 
 `/candidate` faz o mesmo numa cópia do L4 em mudança (New Release), sem tocar no canônico. Se o módulo ainda não tem
 telas, ele pode reaproveitar o menu aceito do módulo atual.

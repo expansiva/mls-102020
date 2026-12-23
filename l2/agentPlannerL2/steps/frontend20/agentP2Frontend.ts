@@ -5,7 +5,8 @@
  * `tobe_frontend.json` and, last, `pool/l2/frontend20/round-<n>.json`. Outside `flow.json`: no pool message
  * and no `pipeline.json` of the planner. A failure writes neither file.
  * The first round plans from scratch or, with `file`, revises the plan from before; a revision with nothing to
- * ask writes both files with no call. `candidate` is the root of a version: everything is read and written there.
+ * ask writes both files with no call. Neither runs over `frontend.json` yet. `candidate` is the root of a
+ * version: everything is read and written there.
  */
 
 import type { IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
@@ -110,6 +111,8 @@ interface FrontendArgs {
 /** What one answer makes of the plan: the problems that refuse it, or the plan to write. */
 interface Judged {
   problems: PlanWarning[];
+  /** What the request of a revision showed as no longer holding: for a warn code, that was its one return. */
+  said: readonly PlanWarning[];
   plan: FrontendPlanDraft;
   changed: string[];
   replies: PlanReply[];
@@ -208,7 +211,8 @@ async function runAfter(
 
     const judged = await judge(args, withoutImproveNotes(payload));
     // A code of the warn list goes back once and then stays as a warning; any other stops after the repairs.
-    const goesBack = judged.problems.some(problem => !isWarnCode(problem.code) || args.repairAttempt === 0);
+    const wasSaid = (problem: PlanWarning): boolean => judged.said.some(old => old.code === problem.code && old.where === problem.where);
+    const goesBack = judged.problems.some(problem => !isWarnCode(problem.code) || (args.repairAttempt === 0 && !wasSaid(problem)));
     if (goesBack) {
       const feedback = formatProblems(judged.problems);
       await verdict(feedback);
@@ -290,13 +294,19 @@ async function revisionRequest(args: FrontendArgs): Promise<Asked> {
   ]);
   const request = buildRevisionRequest(l4, plan, changes, broken, { revisePrompt, rules, frontendSchema, revisionSchema });
   if (request) return { request };
-  return { kept: { problems: broken, plan, changed: [], replies: [], reasons: removalReasons(tobe, []), removed: [] } };
+  return { kept: { problems: broken, said: broken, plan, changed: [], replies: [], reasons: removalReasons(tobe, []), removed: [] } };
 }
 
 /** A plan from scratch over ready screens would give the ones it does not repeat as removed. */
 async function refuseOverReadyPlan(moduleName: string): Promise<void> {
   if (!await readFrontendPlan(moduleName)) return;
-  throw new Error(`frontend20 does not plan ${moduleName} from scratch: ${displayPath(frontendPlanFile(moduleName))} has ready screens, and a new plan would give them as removed. The first round over them needs file '${CHANGES_FILE}'.`);
+  throw new Error(`frontend20 does not plan ${moduleName} from scratch: ${displayPath(frontendPlanFile(moduleName))} has ready screens, and a new plan would give them as removed. The first round over them is a revision, which waits for l4_p4_418.`);
+}
+
+/** A ready screen whose plan stays equal may still be reached by the change of the L4, and no rule says which yet. */
+async function refuseRevisionOverReadyPlan(moduleName: string): Promise<void> {
+  if (!await readFrontendPlan(moduleName)) return;
+  throw new Error(`frontend20 does not revise the plan of ${moduleName} yet: ${displayPath(frontendPlanFile(moduleName))} has ready screens, and the rule of which ready screens a change of the L4 reaches is missing (l4_p4_418). A revision now could leave one with no 'change'.`);
 }
 
 /** The L4 and the plan as it stands: ready and pending, without the address code gives. */
@@ -318,6 +328,7 @@ async function loadPlanBefore(args: FrontendArgs): Promise<{
 
 /** `broken` is what in the plan from before no longer holds against the L4 as it is now. */
 async function loadRevision(args: FrontendArgs): Promise<Awaited<ReturnType<typeof loadPlanBefore>> & { broken: L4PlanIssue[] }> {
+  await refuseRevisionOverReadyPlan(args.moduleName);
   const before = await loadPlanBefore(args);
   return { ...before, broken: checkFrontendPlan(before.plan, planSources(before.l4)) };
 }
@@ -382,7 +393,7 @@ async function repairSection(args: FrontendArgs): Promise<string> {
 }
 
 async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
-  const nothing: Judged = { problems: [], plan: { pages: [], withoutScreen: [] }, changed: [], replies: [], reasons: {}, removed: [] };
+  const nothing: Judged = { problems: [], said: [], plan: { pages: [], withoutScreen: [] }, changed: [], replies: [], reasons: {}, removed: [] };
   const frontendSchema = await readSchema('frontend.schema');
 
   if (args.round === 1 && !args.file) {
@@ -410,6 +421,7 @@ async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
     if (!applied.ok) return { ...nothing, problems: applied.issues };
     return {
       problems: checkFrontendPlan(applied.plan, planSources(l4)),
+      said: broken,
       plan: applied.plan,
       changed: applied.changed,
       replies: [],
@@ -427,6 +439,7 @@ async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
   if (!applied.ok) return { ...nothing, problems: applied.issues };
   return {
     problems: checkFrontendPlan(applied.plan, planSources(l4)),
+    said: [],
     plan: applied.plan,
     changed: applied.changed,
     replies: applied.replies,

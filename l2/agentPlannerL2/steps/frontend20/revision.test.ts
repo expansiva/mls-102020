@@ -21,6 +21,7 @@ import {
 } from '/_102020_/l2/agentPlannerL2/steps/frontend20/revision.js';
 import { loadWholeL4, wholeL4Text, type WholeL4 } from '/_102020_/l2/agentPlannerL2/steps/frontend20/wholeL4.js';
 import { checkFrontendPlan, type L4PlanIssue } from '/_102035_/l2/solution/plan/check.js';
+import { markFrontend } from '/_102035_/l2/solution/plan/marks.js';
 import type { FrontendPlanDraft, PlanAction, PlanPageDraft } from '/_102035_/l2/solution/plan/types.js';
 import type { L4DiffItem } from '/_102035_/l2/solution/poolPlan.js';
 
@@ -229,6 +230,18 @@ test('an entity taken out of the L4: the request says what no longer holds, the 
   assert.deepEqual(problemsOf(result.plan, l4), []);
 
   assert.deepEqual(codes(applyRevision(plan, { ...nothing, removePages: [{ pageId: 'workshops', why: ' ' }] }, problems, 'web')), ['P2_ROUND_NO_WHY']);
+});
+
+test('over ready screens, one the revision takes out is marked remove with the reason of removePages', async () => {
+  const { plan } = await basePlan();
+  const why = 'A oficina saiu do L4.';
+  const result = applied(applyRevision(plan, { ...nothing, removePages: [{ pageId: 'workshops', why }] }, [], 'web'));
+  const ready = {
+    schemaVersion: '2026-12-22-frontend-v1' as const, moduleName: MODULE, frontend: 'web',
+    pages: plan.pages.map(row => ({ ...row, contract: `l2/${MODULE}/web/contracts/${row.pageId}.defs.ts` })),
+    withoutScreen: plan.withoutScreen,
+  };
+  assert.deepEqual(markFrontend(MODULE, 'web', result.plan, ready, { workshops: why }).pages, [{ pageId: 'workshops', mark: 'remove', why }]);
 });
 
 test('an act that disappears with no removeActs row goes back to the model', async () => {

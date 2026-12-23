@@ -613,6 +613,20 @@ test('a revision with one screen changed keeps the others byte for byte, all new
   });
 });
 
+test('the revision asks for the plan as a whole in the rules and only for new rows in withoutScreen', async () => {
+  const host = installHost();
+  await afterFirstRound(host);
+  changesFile(host, [ruleChange]);
+  const { systemPrompt } = promptOf(await ask(frontendStep('frontend20', revision)));
+  assert.ok(systemPrompt.includes([
+    'Never rename a page id or an act id. What leaves goes in `removePages` or `removeActs`, with the reason.',
+    '',
+    'The rules below describe the plan as a whole, after your changes. Your plan already lists what has no screen, and those rows stay by themselves: in `withoutScreen`, return only a row that is new or has a new reason.',
+    '',
+    'How to decide:',
+  ].join('\n')), systemPrompt);
+});
+
 test('an empty list of changes and a plan with no error writes both files with no call', async () => {
   const host = installHost();
   await afterFirstRound(host);
@@ -652,17 +666,57 @@ test('a screen and an act taken out in a revision leave the file and are in remo
   ]);
 });
 
-test('a ready screen taken out in a revision is marked remove with the reason of removePages', async () => {
+test('a revision over ready screens is refused, with and without a call to make, before it and after it', async () => {
   const host = installHost();
   const plan = await complete([vehicles, fuelLogs]);
   seedReady(host, [vehicles, fuelLogs], plan.withoutScreen);
+  for (const items of [[ruleChange], []]) {
+    changesFile(host, items);
+    for (const intents of [
+      await ask(frontendStep('frontend20', revision)),
+      await answerWith(frontendStep('frontend20', revision), flexible(unchanged)),
+    ]) {
+      assert.equal(intents.length, 1, JSON.stringify(intents));
+      assert.equal(statusOf(intents).status, 'failed');
+      assert.match(statusOf(intents).trace, /does not revise the plan of manutencaoFrota yet: l4\/manutencaoFrota\/frontend\.json has ready screens, and the rule .* is missing \(l4_p4_418\)/u);
+    }
+  }
+  assert.deepEqual(outputs(host), []);
+});
+
+test('in a revision, what the request already said is a warning at once; what only the answer brings goes back once', async () => {
+  const host = installHost();
+  await afterFirstRound(host);
+  // One capability more, with no place in the plan from before: the request says so.
+  const vehicle = host.files[keyOf(l4Info('ontology/Veiculo.defs.ts'))];
+  const from = '"create": "O gestor cadastra o veículo';
+  assert.ok(vehicle.content.includes(from), 'the fixture changed');
+  vehicle.content = vehicle.content.replace(from, `"comment": "O gestor anota o que viu no veículo.",\n    ${from}`);
   changesFile(host, [ruleChange]);
-  const rows = (await complete([fuelLogs])).withoutScreen.filter(row => !plan.withoutScreen.some(old => old.from === row.from));
-  const removePages = [{ pageId: 'vehicles', why: 'Os veículos passam a vir de fora.' }];
-  const done = statusOf(await answerWith(frontendStep('frontend20', revision), flexible({ ...unchanged, removePages, withoutScreen: rows })));
+  const step = frontendStep('frontend20', revision);
+  const before = host.files[keyOf(l4Info('tobe_frontend.json'))].content;
+  assert.ok(promptOf(await ask(step)).humanPrompt.includes("capability 'Veiculo.comment' has no place"));
+  const warned = (): string[][] => read<PlanFrontendRound>(host, 'pool/l2/frontend20/round-1.json').warnings.map(row => [row.code, row.where]);
+
+  const done = statusOf(await answerWith(step, flexible(unchanged)));
   assert.equal(done.status, 'completed', done.trace);
-  assert.deepEqual(read<TobeFrontendFile>(host, 'tobe_frontend.json').pages, [{ pageId: 'vehicles', mark: 'remove', why: removePages[0].why }]);
-  assert.deepEqual(removedOf(host, 1), [{ id: 'vehicles', why: removePages[0].why }]);
+  assert.match(done.trace, /^frontend20 approved: .*\(1 warning\(s\)\)$/u);
+  assert.deepEqual(warned(), [['L4PLAN_NO_PLACE', 'Veiculo.comment']]);
+
+  // Same code in another place, left by this answer: it was not said.
+  seed(host, l4Info('tobe_frontend.json'), before);
+  host.writes.length = 0;
+  const dropped = flexible({
+    ...unchanged,
+    pages: [{ ...fuelLogs, does: [fuelLogs.does[0]] }],
+    removeActs: [{ pageId: 'fuelLogs', actionId: 'registerFuelLog', why: 'O lançamento passou a vir de fora.' }],
+  });
+  const repair = addedStep(await answerWith(step, dropped));
+  assert.equal(repair.planning?.planId, 'frontend20-repair-1');
+  assert.deepEqual(outputs(host), []);
+  const second = statusOf(await answerWith(repair, dropped));
+  assert.equal(second.status, 'completed', second.trace);
+  assert.deepEqual(warned(), [['L4PLAN_NO_PLACE', 'Veiculo.comment'], ['L4PLAN_NO_PLACE', 'Abastecimento.create']]);
 });
 
 test('with candidate every round reads and writes only in the root of the version, and the module stays as it was', async () => {

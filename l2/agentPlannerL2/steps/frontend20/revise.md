@@ -15,4 +15,6 @@ Follow each change to the screens it reaches:
 
 What no change reaches stays exactly as it is: same screen, same ids, same words. Do not improve it. Return only the screens that change, whole; inside them, copy word for word what does not change.
 
-Never rename a page id or an act id. What leaves goes in `removePages` or `removeActs`, with the reason. In `withoutScreen`, return only what is new or has a new reason.
+Never rename a page id or an act id. What leaves goes in `removePages` or `removeActs`, with the reason.
+
+The rules below describe the plan as a whole, after your changes. Your plan already lists what has no screen, and those rows stay by themselves: in `withoutScreen`, return only a row that is new or has a new reason.
