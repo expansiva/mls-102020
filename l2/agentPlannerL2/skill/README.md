@@ -7,6 +7,9 @@ em prompt nem em chave. O que o modelo lê fica em `../skills/menu.md`, `../skil
 Quem muda o agente, ou o código comum que ele usa (`l2/helpers/needs/`, `l2/helpers/defsInput/`), atualiza este
 arquivo no mesmo commit.
 
+`helpers/needs` também exporta `pushRead`, `pushWrite` e `finishPage` para `helpers/defsInput/fromPlan.ts`, que monta
+a entrada dos defs a partir do `frontend.json` (d2_393). O que o planner faz não mudou.
+
 ## 1. O que recebe e o que escreve
 
 **Recebe:**

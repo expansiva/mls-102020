@@ -5,6 +5,9 @@ prompt nem em chave. O que o modelo lê fica nos `prompt.md`/`promptRepair.md` d
 (`helpers/l4/context.ts`). Quem muda o agente, ou o código comum que ele usa (`l2/helpers/defsInput/`), atualiza
 este arquivo no mesmo commit.
 
+Desde a d2_393, `helpers/defsInput` lê `l4/<mod>/frontend.json` quando o módulo o tem, na entrada do agentDefsL2. O que
+este agente usa de lá (`filledBy`) não mudou.
+
 ## 1. O que recebe e o que escreve
 
 **Recebe**, por página aceita:
