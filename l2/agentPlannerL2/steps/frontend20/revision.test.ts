@@ -119,7 +119,8 @@ const listFuelLogs = act('listFuelLogs', 'see', 'consultarMeusAbastecimentos.lis
 const fuelLogs = page('fuelLogs', 'motorista', 'Abastecimento', 'Abastecimento.data', [listFuelLogs, registerFuelLog]);
 
 const workshops = page('workshops', 'gestor', 'Oficina', 'Oficina.details.identification.name', [
-  act('listWorkshops', 'see', 'cadastrarPlanoPreventiva.localizarVeiculoPlano', 'Oficina.locate.byName'),
+  { ...act('listWorkshops', 'see', 'cadastrarPlanoPreventiva.localizarVeiculoPlano', 'Oficina.locate.byName'),
+    informs: [{ field: null, what: 'O nome da oficina', required: false }] },
   act('registerWorkshop', 'do', 'cadastrarVeiculo.criarVeiculo', 'Oficina.register.createOrAttach'),
 ]);
 

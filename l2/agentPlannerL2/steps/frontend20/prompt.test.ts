@@ -151,6 +151,10 @@ const RULES_ADDED = [
 /** [now, before]. d2_392 first, so the later pairs still see the text of d2_387 and d2_388. */
 const RULES_REPLACED: Array<[string, string]> = [
   [
+    'a `see` may search by it. A `see` whose `from` searches by typed text (`locate.byText`, `locate.byName`) has a row for that text: `field` null, `what` saying what is typed, `required` false; without it the screen has no search box. When the person does not search by text, that capability stays out of `from`. A value the act always sets by itself, such as the state a record goes to, is not informed.',
+    'a `see` may search by it.',
+  ],
+  [
     '- An act exists because a journey step asks for it. A `do` cites in `steps` the one step it fulfils, or one step of each actor who does it. A `see` cites every step it serves, including the step of the act it prepares. When the work seems to need an act that no step asks for, leave it out and write a note saying who would need it and for what.\n- An act is done by the actors of the journeys it cites. The `actors` of a screen are the actors of its acts, no more and no less.',
     '- Whoever keeps a record needs to see all of it, correct it and take it out of use, when the L4 has a capability for that. Read the grant description: it says who keeps and who only consults.',
   ],
@@ -159,11 +163,11 @@ const RULES_REPLACED: Array<[string, string]> = [
     '- `steps` lists the journey steps (`journeyId.stepId`) that the act fulfils; empty when no journey speaks of it.\n- `shows` lists',
   ],
   [
-    '`field` is the L4 field (`Entity.path`), and then `what` is empty; when it is not a field, such as a period, `field` is null and `what` names it.',
+    '`field` is the L4 field (`Entity.path`), and then `what` is empty; when it is not a field, such as a search text or a period, `field` is null and `what` names it.',
     '`field` is the L4 field (`Entity.path`), or null when it is not a field, such as a search text or a period.',
   ],
   [
-    '- The text of an act is the text of its step: never write it again. `detail` is for what the screen does and neither the step, the fields, the search nor the order says, such as which records a list opens with, that it brings more or fewer records than the step says, or a condition the backend answered. It is empty in most acts.\n- `order` lists the L4 fields a list can be ordered by; the first one is how it opens. Empty in an act that brings one record or writes.\n- `explain` is read by someone who opens the screen for the first time. `short` is one sentence: what the screen is for. `more` says when the screen is used, what comes before and after it, and what happens with what is done there. A few sentences, with a blank line between paragraphs. It names no button and no position, because the screen is not drawn yet, and promises nothing the L4 does not say. Both are in the module\'s `userLanguage`.',
+    '- The text of an act is the text of its step: never write it again. `detail` is for what the screen does and neither the step, the fields, the search nor the order says, such as which records a list opens with, that it brings more or fewer records than the step says, or a condition the backend answered. It is empty in most acts, and in nearly every `do`: what the step, a rule or a transition already says is not repeated.\n- `order` lists the L4 fields a list can be ordered by; the first one is how it opens. Empty in an act that brings one record or writes.\n- `explain` is read by someone who opens the screen for the first time. `short` is one sentence: what the screen is for. `more` says when the screen is used, what comes before and after it, and what happens with what is done there. A few sentences, with a blank line between paragraphs. It names no button and no position, because the screen is not drawn yet, and promises nothing the L4 does not say. Both are in the module\'s `userLanguage`.',
     '- `expects` says what changes on the screen after the act. `act`, `what` and `expects` are said the way the person would say them, in the module\'s `userLanguage`.',
   ],
   [
@@ -171,7 +175,7 @@ const RULES_REPLACED: Array<[string, string]> = [
     'each `act` step of a business journey that no act uses',
   ],
   [
-    '- The journeys whose `group` is `settings` keep the base tables. All their steps, of every actor, go in one screen, `settings`, the last of the menu, and no other act goes there. Its label is the word people use for settings in the module\'s `userLanguage`. Each table has its own row in `shows`, with the fields to list and to edit, and its own acts, one for each step. The list of a table brings every record, also the ones taken out of use; when the step does not say it, `detail` does. The `explain` of the screen says what these tables are for and that each person sees the ones they keep.\n- The journey whose `group` is `about` is its own menu entry: no screen and no act for it.',
+    '- The journeys whose `group` is `settings` keep the base tables. All their steps, of every actor, go in one screen, `settings`, the last of the menu, and no other act goes there. Its label is the word people use for settings in the module\'s `userLanguage`. Each table has its own row in `shows`, with the fields to list and to edit, and its own acts, one for each step. The list of a table brings every record, also the ones taken out of use; when the step does not say it, `detail` does. The `explain` of the screen says what these tables are for; only when more than one actor keeps tables, it also says that each person sees the ones they keep.\n- The journey whose `group` is `about` is its own menu entry: no screen and no act for it.',
     '- The journeys `aboutModule` and `gettingStarted…` are help texts built elsewhere: no screen and no act for them. Each `gettingStarted…` goes in the `help` of exactly one screen its actor uses: the one where that record is kept or, when it speaks of no record of its own, the first screen of that actor. `aboutModule` goes nowhere: it is its own menu entry.',
   ],
   [

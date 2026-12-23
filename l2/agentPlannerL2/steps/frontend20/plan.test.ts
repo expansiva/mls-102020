@@ -15,7 +15,7 @@ const action = (change: Partial<Action> = {}): Action => ({
   kind: 'see',
   steps: ['keepTools.seeTools'],
   from: ['Tool.locate.byText'],
-  informs: [],
+  informs: [{ what: 'The name of the tool', field: null, required: false }],
   order: [],
   detail: '',
   ...change,

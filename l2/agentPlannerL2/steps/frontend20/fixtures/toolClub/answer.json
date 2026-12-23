@@ -37,8 +37,8 @@
      ],
      "informs": [
       {
-       "what": "",
-       "field": "Implement.nickname",
+       "what": "name of the implement",
+       "field": null,
        "required": false
       }
      ],
@@ -56,7 +56,13 @@
      "steps": [
       "lendImplement.findBorrower"
      ],
-     "informs": [],
+     "informs": [
+      {
+       "what": "name of the borrower",
+       "field": null,
+       "required": false
+      }
+     ],
      "order": [
       "Borrower.nickname"
      ],
@@ -203,7 +209,13 @@
      "steps": [
       "settingsKeeper.seeImplements"
      ],
-     "informs": [],
+     "informs": [
+      {
+       "what": "name of the implement",
+       "field": null,
+       "required": false
+      }
+     ],
      "order": [
       "Implement.nickname"
      ],
@@ -255,7 +267,13 @@
      "steps": [
       "settingsDesk.seeBorrowers"
      ],
-     "informs": [],
+     "informs": [
+      {
+       "what": "name of the borrower",
+       "field": null,
+       "required": false
+      }
+     ],
      "order": [
       "Borrower.nickname"
      ],
