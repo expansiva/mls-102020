@@ -1,0 +1,597 @@
+{
+ "module.defs.ts": {
+  "schemaVersion": "2026-09-10-ns5-module-v2",
+  "moduleName": "toolClub",
+  "title": "Tool club",
+  "userLanguage": "en",
+  "productLanguages": [
+   "en"
+  ],
+  "defaultLanguage": "en",
+  "sourcePrompt": "A club that lends tools."
+ },
+ "access.defs.ts": {
+  "schemaVersion": "2026-09-12-ns5-access-v3",
+  "moduleName": "toolClub",
+  "actors": [
+   {
+    "actorId": "desk",
+    "kind": "internal",
+    "origin": "named",
+    "title": "desk",
+    "description": "desk",
+    "personEntity": ""
+   },
+   {
+    "actorId": "keeper",
+    "kind": "internal",
+    "origin": "named",
+    "title": "keeper",
+    "description": "keeper",
+    "personEntity": ""
+   }
+  ],
+  "grants": [
+   {
+    "grantId": "deskImplement",
+    "actorRef": "desk",
+    "title": "Implement",
+    "description": "Implement",
+    "entityRefs": [
+     "Implement"
+    ],
+    "dataScope": {
+     "mode": "all",
+     "description": "All."
+    },
+    "disclosure": {
+     "mode": "fullRecord",
+     "description": "All of it.",
+     "deniedFields": [
+      "Implement.details.cost"
+     ]
+    }
+   },
+   {
+    "grantId": "deskBorrower",
+    "actorRef": "desk",
+    "title": "Borrower",
+    "description": "Borrower",
+    "entityRefs": [
+     "Borrower"
+    ],
+    "dataScope": {
+     "mode": "all",
+     "description": "All."
+    },
+    "disclosure": {
+     "mode": "fullRecord",
+     "description": "All of it."
+    }
+   },
+   {
+    "grantId": "deskBorrowing",
+    "actorRef": "desk",
+    "title": "Borrowing",
+    "description": "Borrowing",
+    "entityRefs": [
+     "Borrowing"
+    ],
+    "dataScope": {
+     "mode": "all",
+     "description": "All."
+    },
+    "disclosure": {
+     "mode": "fullRecord",
+     "description": "All of it."
+    }
+   },
+   {
+    "grantId": "keeperImplement",
+    "actorRef": "keeper",
+    "title": "Implement",
+    "description": "Implement",
+    "entityRefs": [
+     "Implement"
+    ],
+    "dataScope": {
+     "mode": "all",
+     "description": "All."
+    },
+    "disclosure": {
+     "mode": "fullRecord",
+     "description": "All of it."
+    }
+   },
+   {
+    "grantId": "keeperBorrowing",
+    "actorRef": "keeper",
+    "title": "Borrowing",
+    "description": "Borrowing",
+    "entityRefs": [
+     "Borrowing"
+    ],
+    "dataScope": {
+     "mode": "all",
+     "description": "All."
+    },
+    "disclosure": {
+     "mode": "fullRecord",
+     "description": "All of it."
+    }
+   }
+  ]
+ },
+ "rules.defs.ts": {
+  "schemaVersion": "2026-09-16-ns5-rules-v2",
+  "moduleName": "toolClub",
+  "rules": {}
+ },
+ "journeys/index.defs.ts": {
+  "schemaVersion": "2026-09-10-ns5-journey-v1",
+  "moduleName": "toolClub",
+  "journeys": [
+   {
+    "journeyId": "lendImplement",
+    "actorRef": "desk",
+    "title": "lendImplement"
+   },
+   {
+    "journeyId": "returnAtDesk",
+    "actorRef": "desk",
+    "title": "returnAtDesk"
+   },
+   {
+    "journeyId": "returnAtShed",
+    "actorRef": "keeper",
+    "title": "returnAtShed"
+   },
+   {
+    "journeyId": "settingsKeeper",
+    "actorRef": "keeper",
+    "title": "settingsKeeper"
+   },
+   {
+    "journeyId": "settingsDesk",
+    "actorRef": "desk",
+    "title": "settingsDesk"
+   },
+   {
+    "journeyId": "aboutClub",
+    "actorRef": "desk",
+    "title": "aboutClub"
+   }
+  ],
+  "systemDecisions": []
+ },
+ "journeys/lendImplement.defs.ts": {
+  "schemaVersion": "2026-09-10-ns5-journey-v1",
+  "journeyId": "lendImplement",
+  "business": {
+   "actorRef": "desk",
+   "title": "lendImplement",
+   "goal": "lendImplement",
+   "entry": {
+    "mode": "coldStart"
+   },
+   "steps": [
+    {
+     "stepId": "findImplement",
+     "kind": "locate",
+     "entity": "Implement",
+     "title": "findImplement",
+     "description": "findImplement."
+    },
+    {
+     "stepId": "findBorrower",
+     "kind": "locate",
+     "entity": "Borrower",
+     "title": "findBorrower",
+     "description": "findBorrower."
+    },
+    {
+     "stepId": "writeBorrowing",
+     "kind": "act",
+     "entity": "Borrowing",
+     "title": "writeBorrowing",
+     "description": "writeBorrowing.",
+     "effect": "create"
+    }
+   ],
+   "outcome": {
+    "statement": "lendImplement",
+    "evidence": []
+   }
+  }
+ },
+ "journeys/returnAtDesk.defs.ts": {
+  "schemaVersion": "2026-09-10-ns5-journey-v1",
+  "journeyId": "returnAtDesk",
+  "business": {
+   "actorRef": "desk",
+   "title": "returnAtDesk",
+   "goal": "returnAtDesk",
+   "entry": {
+    "mode": "coldStart"
+   },
+   "steps": [
+    {
+     "stepId": "takeBack",
+     "kind": "act",
+     "entity": "Borrowing",
+     "title": "takeBack",
+     "description": "takeBack.",
+     "effect": "update"
+    },
+    {
+     "stepId": "noteReturn",
+     "kind": "act",
+     "entity": "Borrowing",
+     "title": "noteReturn",
+     "description": "noteReturn.",
+     "effect": "update"
+    }
+   ],
+   "outcome": {
+    "statement": "returnAtDesk",
+    "evidence": []
+   }
+  }
+ },
+ "journeys/returnAtShed.defs.ts": {
+  "schemaVersion": "2026-09-10-ns5-journey-v1",
+  "journeyId": "returnAtShed",
+  "business": {
+   "actorRef": "keeper",
+   "title": "returnAtShed",
+   "goal": "returnAtShed",
+   "entry": {
+    "mode": "coldStart"
+   },
+   "steps": [
+    {
+     "stepId": "takeBack",
+     "kind": "act",
+     "entity": "Borrowing",
+     "title": "takeBack",
+     "description": "takeBack.",
+     "effect": "update"
+    }
+   ],
+   "outcome": {
+    "statement": "returnAtShed",
+    "evidence": []
+   }
+  }
+ },
+ "journeys/settingsKeeper.defs.ts": {
+  "schemaVersion": "2026-09-10-ns5-journey-v1",
+  "journeyId": "settingsKeeper",
+  "group": "settings",
+  "tables": [
+   {
+    "entity": "Implement",
+    "maintenance": "CRUD"
+   }
+  ],
+  "business": {
+   "actorRef": "keeper",
+   "title": "settingsKeeper",
+   "goal": "settingsKeeper",
+   "entry": {
+    "mode": "coldStart"
+   },
+   "steps": [
+    {
+     "stepId": "seeImplements",
+     "kind": "inspect",
+     "entity": "Implement",
+     "title": "seeImplements",
+     "description": "seeImplements."
+    },
+    {
+     "stepId": "addImplement",
+     "kind": "act",
+     "entity": "Implement",
+     "title": "addImplement",
+     "description": "addImplement.",
+     "effect": "create"
+    },
+    {
+     "stepId": "retireImplement",
+     "kind": "act",
+     "entity": "Implement",
+     "title": "retireImplement",
+     "description": "retireImplement.",
+     "effect": "update"
+    }
+   ],
+   "outcome": {
+    "statement": "settingsKeeper",
+    "evidence": []
+   }
+  }
+ },
+ "journeys/settingsDesk.defs.ts": {
+  "schemaVersion": "2026-09-10-ns5-journey-v1",
+  "journeyId": "settingsDesk",
+  "group": "settings",
+  "tables": [
+   {
+    "entity": "Borrower",
+    "maintenance": "CRUD"
+   }
+  ],
+  "business": {
+   "actorRef": "desk",
+   "title": "settingsDesk",
+   "goal": "settingsDesk",
+   "entry": {
+    "mode": "coldStart"
+   },
+   "steps": [
+    {
+     "stepId": "seeBorrowers",
+     "kind": "inspect",
+     "entity": "Borrower",
+     "title": "seeBorrowers",
+     "description": "seeBorrowers."
+    },
+    {
+     "stepId": "addBorrower",
+     "kind": "act",
+     "entity": "Borrower",
+     "title": "addBorrower",
+     "description": "addBorrower.",
+     "effect": "create"
+    }
+   ],
+   "outcome": {
+    "statement": "settingsDesk",
+    "evidence": []
+   }
+  }
+ },
+ "journeys/aboutClub.defs.ts": {
+  "schemaVersion": "2026-09-10-ns5-journey-v1",
+  "journeyId": "aboutClub",
+  "group": "about",
+  "business": {
+   "actorRef": "desk",
+   "title": "aboutClub",
+   "goal": "aboutClub",
+   "entry": {
+    "mode": "coldStart"
+   },
+   "steps": [
+    {
+     "stepId": "whatItIs",
+     "kind": "explain",
+     "entity": "Implement",
+     "title": "whatItIs",
+     "description": "whatItIs."
+    }
+   ],
+   "outcome": {
+    "statement": "aboutClub",
+    "evidence": []
+   }
+  }
+ },
+ "ontology/index.defs.ts": {
+  "schemaVersion": "2026-09-17-ns5-ontology-v3.1",
+  "moduleName": "toolClub",
+  "businessDomain": "A tool lending club.",
+  "entities": [
+   {
+    "entityId": "Implement",
+    "kind": "entity",
+    "class": "core"
+   },
+   {
+    "entityId": "Borrower",
+    "kind": "entity",
+    "class": "core"
+   },
+   {
+    "entityId": "Borrowing",
+    "kind": "entity",
+    "class": "core"
+   }
+  ],
+  "relationships": []
+ },
+ "ontology/Implement.defs.ts": {
+  "schemaVersion": "2026-09-17-ns5-ontology-v3.1",
+  "moduleName": "toolClub",
+  "entityId": "Implement",
+  "title": "Implement",
+  "description": "Implement of the club.",
+  "displayField": "id",
+  "relationships": {},
+  "capabilities": {
+   "create": "create of Implement",
+   "update": "update of Implement",
+   "locate.byText": "locate.byText of Implement"
+  },
+  "rules": [],
+  "kind": "entity",
+  "class": "core",
+  "storage": {
+   "target": "moduleDatabase",
+   "table": "club_implement",
+   "kind": "relational"
+  },
+  "record": {
+   "fields": {
+    "id": {
+     "type": "uuid",
+     "required": true,
+     "title": "Id",
+     "derived": true
+    },
+    "version": {
+     "type": "integer",
+     "required": true,
+     "derived": true
+    },
+    "nickname": {
+     "type": "string",
+     "required": true,
+     "title": "Nickname"
+    },
+    "retired": {
+     "type": "boolean",
+     "required": true,
+     "title": "Retired"
+    },
+    "details": {
+     "type": "object",
+     "required": true,
+     "title": "Details",
+     "fields": {
+      "cost": {
+       "type": "money",
+       "required": true,
+       "title": "Cost"
+      }
+     }
+    }
+   }
+  }
+ },
+ "ontology/Borrower.defs.ts": {
+  "schemaVersion": "2026-09-17-ns5-ontology-v3.1",
+  "moduleName": "toolClub",
+  "entityId": "Borrower",
+  "title": "Borrower",
+  "description": "Borrower of the club.",
+  "displayField": "id",
+  "relationships": {},
+  "capabilities": {
+   "create": "create of Borrower",
+   "update": "update of Borrower",
+   "locate.byText": "locate.byText of Borrower"
+  },
+  "rules": [],
+  "kind": "entity",
+  "class": "core",
+  "storage": {
+   "target": "moduleDatabase",
+   "table": "club_borrower",
+   "kind": "relational"
+  },
+  "record": {
+   "fields": {
+    "id": {
+     "type": "uuid",
+     "required": true,
+     "title": "Id",
+     "derived": true
+    },
+    "version": {
+     "type": "integer",
+     "required": true,
+     "derived": true
+    },
+    "nickname": {
+     "type": "string",
+     "required": true,
+     "title": "Nickname"
+    }
+   }
+  }
+ },
+ "ontology/Borrowing.defs.ts": {
+  "schemaVersion": "2026-09-17-ns5-ontology-v3.1",
+  "moduleName": "toolClub",
+  "entityId": "Borrowing",
+  "title": "Borrowing",
+  "description": "Borrowing of the club.",
+  "displayField": "id",
+  "relationships": {
+   "implement": {
+    "relationshipId": "implementId",
+    "to": "Implement",
+    "via": "Borrowing.implementId",
+    "cardinality": "N:1",
+    "title": "Implement",
+    "description": "Implement",
+    "mode": "fk",
+    "required": true
+   },
+   "borrower": {
+    "relationshipId": "borrowerId",
+    "to": "Borrower",
+    "via": "Borrowing.borrowerId",
+    "cardinality": "N:1",
+    "title": "Borrower",
+    "description": "Borrower",
+    "mode": "fk",
+    "required": true
+   }
+  },
+  "capabilities": {
+   "create": "create of Borrowing",
+   "update": "update of Borrowing",
+   "locate.byColumn": "locate.byColumn of Borrowing"
+  },
+  "rules": [],
+  "kind": "entity",
+  "class": "core",
+  "storage": {
+   "target": "moduleDatabase",
+   "table": "club_borrowing",
+   "kind": "relational"
+  },
+  "record": {
+   "fields": {
+    "id": {
+     "type": "uuid",
+     "required": true,
+     "title": "Id",
+     "derived": true
+    },
+    "version": {
+     "type": "integer",
+     "required": true,
+     "derived": true
+    },
+    "implementId": {
+     "type": "record",
+     "required": true,
+     "title": "Implement",
+     "to": [
+      "Implement"
+     ]
+    },
+    "borrowerId": {
+     "type": "record",
+     "required": true,
+     "title": "Borrower",
+     "to": [
+      "Borrower"
+     ]
+    },
+    "handedOn": {
+     "type": "date",
+     "required": true,
+     "title": "Handed on"
+    }
+   }
+  }
+ },
+ "workflows.defs.ts": {
+  "schemaVersion": "2026-09-17-ns5-workflows-v3",
+  "moduleName": "toolClub",
+  "processes": [],
+  "journeyDecisions": []
+ },
+ "integration.defs.ts": {
+  "schemaVersion": "2026-09-12-ns5-integration-v2",
+  "moduleName": "toolClub",
+  "inbound": [],
+  "outbound": [],
+  "plugins": []
+ }
+}

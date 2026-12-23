@@ -115,32 +115,39 @@ do planner. `candidate` é a raiz da versão, já resolvida: com ele tudo é lid
 módulo, e a raiz não passa do passo. Lê o L4 inteiro (`steps/frontend20/wholeL4.ts`), guarda a resposta crua em
 `pool/l2/responses/frontend20/`, confere o plano inteiro com o `mls-102035` e devolve o problema ao modelo até duas
 vezes (sem lugar: uma vez, depois vira aviso; na revisão, o que o pedido já mostrou como sem lugar conta como essa vez, e
-só o que a resposta deixou sem lugar volta). Aceito, grava `l4/<mod>/tobe_frontend.json` e, por último,
-`pool/l2/frontend20/round-<n>.json`, sempre com `removed: [{ id, why }]` (tela: `pageId`; ação: `pageId.actionId`).
-Falha não grava nenhum dos dois.
+só o que a resposta deixou sem lugar volta). Aceito, grava **só o arquivo da volta**, `pool/l2/frontend20/round-<n>.json`: `plan`
+(`frontend`, `pages`, `withoutScreen`), `notes`, `changed`, `replies`, `removed: [{ id, why }]` (tela: `pageId`; ação:
+`pageId.actionId`) e `warnings`. Nenhum dos quatro arquivos do plano é tocado: quem grava a definição e as tarefas é o
+`mls-102035`, no fim da conversa. A 2ª e a 3ª volta leem o plano do `round-<n-1>.json`; sem ele, param com o nome do arquivo.
+Falha não grava o arquivo da volta.
 
-As `notes` das respostas aceitas ficam em `notes` do `tobe_frontend.json`, somadas volta a volta (do zero começa vazia; sem
-anotação, sem o campo; o ponto de partida é o do `tobe_`, sem ele o do `frontend.json`). Não voltam ao modelo nas voltas
-seguintes nem vão ao `round-<n>.json`.
+**Forma do plano** (d2_392, l4_p4_444): a tela tem `explain: { short, more }` (sem `description` nem `help`); `shows` é
+`entity` + `fields`; a ação não tem texto nem ator, que vêm do passo citado em `steps`, e tem `order` (campos do L4) e
+`detail`; `informs[].what` só quando `field` é nulo. A ferramenta é estrita, então a resposta traz sempre todos os campos;
+`plan.ts` (`planFromAnswer`) tira os vazios antes da conferência, e um `what` ao lado de `field` sai com aviso.
+
+**Uma tela `settings`**, a última do menu: nela vão todos os passos das jornadas de `group: "settings"`, de todos os
+atores, e nenhum outro ato; cada pessoa vê as tabelas que cuida. A jornada de `group: "about"` não tem tela nem ação.
+
+As `notes` das respostas aceitas vão em `notes` do arquivo da volta, somadas volta a volta. A 2ª e a 3ª voltas as mostram
+em `# Notes already left`, para o modelo escrever só o que elas não dizem. O resultado do passo diz quantas há e o assunto.
 
 Acertos da primeira prova paga (d2_387, 23/12/2026): o pedido de correção leva as anotações (`notes`) da resposta
 recusada e pede para mantê-las, menos a que a correção resolver; o esquema diz o formato de `fields`, `field`, `from`,
 `steps` e `icon`; `rules.md` diz o que não entra em `withoutScreen`; ícone que o Lucide não tem é gravado vazio, com aviso `P2_FRONTEND_ICON` no round.
 
-- **1ª volta sem `file`:** do zero (`prompt.md` + `rules.md`, como decidir). Recusada se já há `frontend.json`.
+- **1ª volta sem `file`:** do zero (`prompt.md` + `rules.md`, como decidir). Quem diz se pode é o `planFromScratchRefusal` do
+  `mls-102035`: sem definição, ou com toda tela ainda por criar, pode; com item pronto, recusa.
 - **1ª volta com `file` (`l2/frontend20/changes-1.json`, o que mudou no L4):** revisão (`revision.ts`: `revise.md` +
   `rules.md`, `revision.schema.json`). Leva o L4 novo, o plano de antes, o que mudou e o que deixou de valer; volta só a
   tela que muda, página que não veio é a mesma, e ação só sai com motivo (`removeActs`). L4 sem mudança e plano sem erro:
-  grava os dois arquivos sem chamar o modelo. Recusada se há `frontend.json`: falta a regra das telas prontas que a
-  mudança atinge (`l4_p4_418`).
+  grava o arquivo da volta sem chamar o modelo. O plano de antes é o `frontend.json`. Recusada com item pronto na
+  definição (o mesmo `planFromScratchRefusal`): falta a regra das telas prontas que a mudança atinge (`l4_p4_418`).
 - **2ª e 3ª:** `pool/l2/frontend20/open-<n>.json` e o plano que já existe (`rounds.ts`: troca só as páginas devolvidas). A oferta
-  de busca ou filtro aceita vira linha de `informs` da ação, não só texto em `expects`; ordem e paginação ficam em `expects`.
+  de busca ou filtro aceita vira linha de `informs` da ação, não só texto em `detail`; a ordem vai em `order`.
 
-Ajuda na tela (d2_387 s4): a página tem `help` (obrigatório, vazio quando não há), os `journeyId` das jornadas
-`gettingStarted…` cujo texto aparece nela (os problemas de `help` voltam uma vez, como o sem lugar; o de ator sem tela
-nunca vai ao modelo, só fica nos avisos); `rules.md` diz em qual tela cada uma vai, e `shows` aceita a entidade para a
-qual um registro trazido aponta. Plano de antes sem `help` não é completado por código. O que entra em `changed` é o
-`changedPlanActions` do `mls-102035` (`solution/plan/changed.ts`), nas três formas, com o `planBroughtEntities`; mudar só `help` não entra.
+O que entra em `changed` é o `changedPlanActions` do `mls-102035` (`solution/plan/changed.ts`), nas três formas, com o
+`planBroughtEntities`.
 
 Falta, com `frontend.json` já pronto (New Release sobre telas prontas): marcar `change` na tela de plano igual cujo L4
 mudou (regra, campo, acesso). Depende do `touched.ts` do `mls-102035`; até lá as duas formas da 1ª volta recusam.

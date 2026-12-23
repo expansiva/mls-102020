@@ -1,0 +1,293 @@
+{
+ "pages": [
+  {
+   "pageId": "lend",
+   "label": "Lend",
+   "explain": {
+    "short": "Lend of the club.",
+    "more": "Used along the day."
+   },
+   "icon": "wrench",
+   "actors": [
+    "desk"
+   ],
+   "shows": [
+    {
+     "entity": "Implement",
+     "fields": [
+      "Implement.nickname"
+     ]
+    },
+    {
+     "entity": "Borrower",
+     "fields": [
+      "Borrower.nickname"
+     ]
+    }
+   ],
+   "does": [
+    {
+     "actionId": "listImplements",
+     "kind": "see",
+     "from": [
+      "Implement.locate.byText"
+     ],
+     "steps": [
+      "lendImplement.findImplement"
+     ],
+     "informs": [
+      {
+       "what": "",
+       "field": "Implement.nickname",
+       "required": false
+      }
+     ],
+     "order": [
+      "Implement.nickname"
+     ],
+     "detail": ""
+    },
+    {
+     "actionId": "listBorrowers",
+     "kind": "see",
+     "from": [
+      "Borrower.locate.byText"
+     ],
+     "steps": [
+      "lendImplement.findBorrower"
+     ],
+     "informs": [],
+     "order": [
+      "Borrower.nickname"
+     ],
+     "detail": ""
+    },
+    {
+     "actionId": "lend",
+     "kind": "do",
+     "from": [
+      "Borrowing.create"
+     ],
+     "steps": [
+      "lendImplement.writeBorrowing"
+     ],
+     "informs": [
+      {
+       "what": "",
+       "field": "Borrowing.implementId",
+       "required": true
+      },
+      {
+       "what": "",
+       "field": "Borrowing.borrowerId",
+       "required": true
+      },
+      {
+       "what": "",
+       "field": "Borrowing.handedOn",
+       "required": true
+      }
+     ],
+     "order": [],
+     "detail": ""
+    }
+   ]
+  },
+  {
+   "pageId": "returns",
+   "label": "Returns",
+   "explain": {
+    "short": "Returns of the club.",
+    "more": "Used along the day."
+   },
+   "icon": "wrench",
+   "actors": [
+    "desk",
+    "keeper"
+   ],
+   "shows": [
+    {
+     "entity": "Borrowing",
+     "fields": [
+      "Borrowing.handedOn"
+     ]
+    }
+   ],
+   "does": [
+    {
+     "actionId": "listBorrowings",
+     "kind": "see",
+     "from": [
+      "Borrowing.locate.byColumn"
+     ],
+     "steps": [
+      "returnAtDesk.takeBack",
+      "returnAtShed.takeBack"
+     ],
+     "informs": [
+      {
+       "what": "period",
+       "field": null,
+       "required": false
+      }
+     ],
+     "order": [
+      "Borrowing.handedOn"
+     ],
+     "detail": "Opens with what is still out."
+    },
+    {
+     "actionId": "takeBack",
+     "kind": "do",
+     "from": [
+      "Borrowing.update"
+     ],
+     "steps": [
+      "returnAtDesk.takeBack",
+      "returnAtShed.takeBack"
+     ],
+     "informs": [],
+     "order": [],
+     "detail": ""
+    },
+    {
+     "actionId": "noteReturn",
+     "kind": "do",
+     "from": [
+      "Borrowing.update"
+     ],
+     "steps": [
+      "returnAtDesk.noteReturn"
+     ],
+     "informs": [],
+     "order": [],
+     "detail": ""
+    }
+   ]
+  },
+  {
+   "pageId": "settings",
+   "label": "Settings",
+   "explain": {
+    "short": "Settings of the club.",
+    "more": "Used along the day."
+   },
+   "icon": "wrench",
+   "actors": [
+    "keeper",
+    "desk"
+   ],
+   "shows": [
+    {
+     "entity": "Implement",
+     "fields": [
+      "Implement.nickname",
+      "Implement.retired",
+      "Implement.details.cost"
+     ]
+    },
+    {
+     "entity": "Borrower",
+     "fields": [
+      "Borrower.nickname"
+     ]
+    }
+   ],
+   "does": [
+    {
+     "actionId": "listImplements",
+     "kind": "see",
+     "from": [
+      "Implement.locate.byText"
+     ],
+     "steps": [
+      "settingsKeeper.seeImplements"
+     ],
+     "informs": [],
+     "order": [
+      "Implement.nickname"
+     ],
+     "detail": "Brings also the retired ones."
+    },
+    {
+     "actionId": "addImplement",
+     "kind": "do",
+     "from": [
+      "Implement.create"
+     ],
+     "steps": [
+      "settingsKeeper.addImplement"
+     ],
+     "informs": [
+      {
+       "what": "",
+       "field": "Implement.nickname",
+       "required": true
+      },
+      {
+       "what": "",
+       "field": "Implement.details.cost",
+       "required": true
+      }
+     ],
+     "order": [],
+     "detail": ""
+    },
+    {
+     "actionId": "retireImplement",
+     "kind": "do",
+     "from": [
+      "Implement.update"
+     ],
+     "steps": [
+      "settingsKeeper.retireImplement"
+     ],
+     "informs": [],
+     "order": [],
+     "detail": ""
+    },
+    {
+     "actionId": "listBorrowers",
+     "kind": "see",
+     "from": [
+      "Borrower.locate.byText"
+     ],
+     "steps": [
+      "settingsDesk.seeBorrowers"
+     ],
+     "informs": [],
+     "order": [
+      "Borrower.nickname"
+     ],
+     "detail": ""
+    },
+    {
+     "actionId": "addBorrower",
+     "kind": "do",
+     "from": [
+      "Borrower.create"
+     ],
+     "steps": [
+      "settingsDesk.addBorrower"
+     ],
+     "informs": [
+      {
+       "what": "",
+       "field": "Borrower.nickname",
+       "required": true
+      }
+     ],
+     "order": [],
+     "detail": ""
+    }
+   ]
+  }
+ ],
+ "withoutScreen": [
+  {
+   "from": "Borrower.update",
+   "why": "No journey corrects a borrower."
+  }
+ ],
+ "notes": []
+}

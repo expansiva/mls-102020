@@ -60,13 +60,13 @@ describe('planner L2 level 1 and 2', () => {
     assert.equal(bad.join('\n'), '');
   });
 
-  // The one file the planner writes outside the pool: `l4/<mod>/tobe_frontend.json`, and only by frontend20.
-  it('only frontend20 writes a plan file, and only tobe_frontend.json', () => {
+  // The planner writes only in the pool: the plan files are written by `mls-102035`, at the end of the conversation.
+  it('writes no plan file', () => {
     const planWriters = /\b(?:write(?:Tobe)?(?:Frontend|Backend)Plan|movePlanItemToReady|blockPlanItem)\b/g;
     const found = sourceFiles(agentDir).flatMap(file => {
       const names = new Set(readFileSync(file, 'utf8').match(planWriters) ?? []);
       return [...names].map(name => `${path.relative(agentDir, file).replace(/\\/g, '/')}: ${name}`);
     });
-    assert.deepEqual(found, ['steps/frontend20/agentP2Frontend.ts: writeTobeFrontendPlan']);
+    assert.deepEqual(found, []);
   });
 });
