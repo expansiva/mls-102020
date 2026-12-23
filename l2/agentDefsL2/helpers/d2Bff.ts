@@ -1603,7 +1603,7 @@ export function d2BffAccess(design: D2BffDesign, need: D2NeedPage, grants: reado
       access = { ...accessOf(write.actors, onEntity, need), actors: write.actors };
     }
     const usable = write?.actors ? grants.filter(grant => grant.disclosure.mode !== 'aggregateOnly') : grants;
-    const scope = routeScope(endpoint, design, access.actors, usable);
+    const scope = routeScope(endpoint, design, access.actors, usable, access.scope);
     if (scope && scope !== access.scope) access = { ...access, scope };
     if (access !== page) byEndpoint.set(endpoint.id, access);
   }
@@ -1626,12 +1626,14 @@ function outputRoots(rows: readonly D2BffLeaf[], design: Pick<D2BffDesign, 'type
 
 /**
  * The scope of the access to what the route returns or writes, the most restrictive one: any mode other than
- * `organization` is more restrictive than it. A record only read to compose another is no root. Undefined: no grant reaches a root.
+ * `organization` is more restrictive than it. The scope the route already had (`current`), when among the modes found and
+ * not `organization`, is kept. A record only read to compose another is no root. Undefined: no grant reaches a root.
  */
-function routeScope(endpoint: D2BffEndpoint, design: D2BffDesign, actors: readonly string[], grants: readonly D2Grant[]): string | undefined {
+function routeScope(endpoint: D2BffEndpoint, design: D2BffDesign, actors: readonly string[], grants: readonly D2Grant[], current?: string): string | undefined {
   const roots = new Set([...outputRoots(endpoint.output, design), ...(endpoint.writes ? [entityOf(endpoint.writes)] : [])]);
   const modes = grants.filter(grant => actors.includes(grant.actorRef) && grant.entityRefs.some(id => roots.has(id)))
     .flatMap(grant => (grant.dataScope?.mode ? [grant.dataScope.mode] : []));
+  if (current && current !== 'organization' && modes.includes(current)) return current;
   return modes.find(mode => mode !== 'organization') ?? modes[0];
 }
 

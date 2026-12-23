@@ -60,3 +60,10 @@ void test('d2_393: a page with one access stays as before', () => {
   const same = { actors: ['member'], grants: ['all'], scope: 'organization' };
   assert.deepEqual(scopes(one), { shelves: same, loans: same, board: same, lend: same });
 });
+
+void test('d2_393: the scope the route already had is kept when it is among the modes found', () => {
+  const grant = (grantId: string, entity: string, mode: string): D2Grant => ({ grantId, actorRef: 'member', entityRefs: [entity], dataScope: { mode }, disclosure: { mode: 'fullRecord' } });
+  // The first grant gives the page `custom`; on the loan, `own` comes before `custom`.
+  const got = scopes([grant('seeShelves', 'Shelf', 'custom'), grant('seeOwnLoans', 'Loan', 'own'), grant('seeCustomLoans', 'Loan', 'custom')]);
+  assert.equal((got.loans as { scope: string }).scope, 'custom');
+});
