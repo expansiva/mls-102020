@@ -183,7 +183,7 @@ describe('d2_393: the plan reaches the model, only where there is one', () => {
     const sent = d2PagesPromptPage(context).plan as Record<string, unknown>;
     assert.deepEqual(Object.keys(sent), ['explain', 'shows', 'does', 'how']);
     assert.match(String(sent.how), /^What was decided for this page\. The organism/);
-    assert.match(bffPrompt(context).plan.how, /^What was decided for this page\. The `informs` of a `see`/);
+    assert.match(bffPrompt(context).plan.how, /^What was decided for this page\. The query of a `see`/);
     const other = await contextOf(club(value => { value.pages[0].explain.more = 'Other.'; }));
     assert.notEqual(await pageUnitInputHash(context), await pageUnitInputHash(other));
   });
