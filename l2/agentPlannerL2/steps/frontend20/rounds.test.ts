@@ -231,6 +231,40 @@ test('removing a page with a closed act goes back; with every act open it leaves
   assert.deepEqual(codes(applyRound(onlyOpen, bad, open, 'web')), ['P2_ROUND_PAGE_AND_REMOVAL', 'P2_ROUND_NO_WHY', 'P2_ROUND_UNKNOWN_PAGE']);
 });
 
+test('a returned page without a closed act goes back; without an open one it passes', () => {
+  const lost: PlanPageDraft = { ...fuelLogs, does: [listFuelLogs, registerFuelLog] };
+  const refused = applyRound(plan, { ...nothing, pages: [lost], replies: [reply] }, open, 'web');
+  assert.deepEqual(codes(refused), ['P2_ROUND_CLOSED_ACT_REMOVED']);
+  assert.equal(
+    refused.ok ? '' : refused.issues[0].message,
+    "page 'fuelLogs' holds acts the backend already accepted: listVehicles. Keep the page and change only the open acts.",
+  );
+  const openGone: PlanPageDraft = { ...fuelLogs, does: [listFuelLogs, listVehicles] };
+  applied(applyRound(plan, { ...nothing, pages: [openGone], replies: [reply] }, open, 'web'));
+  // A closed act changed with no offer stays valid: the backend answers it again.
+  const rewritten: PlanPageDraft = { ...fuelLogs, does: [listFuelLogs, { ...listVehicles, expects: 'Outra.' }, registerFuelLog] };
+  assert.deepEqual(applied(applyRound(plan, { ...nothing, pages: [rewritten], replies: [reply] }, open, 'web')).changed, ['web.fuelLogs.listVehicles']);
+});
+
+test('a withoutScreen row that an act now cites, in from or steps, leaves the plan', () => {
+  const start: FrontendPlanDraft = {
+    ...plan,
+    withoutScreen: [
+      ...plan.withoutScreen,
+      { from: 'registrarAbastecimento.lancarAbastecimento', why: 'x' },
+      { from: 'Veiculo.create', why: 'x' },
+    ],
+  };
+  const page: PlanPageDraft = {
+    ...fuelLogs,
+    does: [listFuelLogs, listVehicles, { ...registerFuelLog, steps: ['registrarAbastecimento.lancarAbastecimento'] },
+      act({ actionId: 'removeFuelLog', kind: 'do', from: ['Abastecimento.delete'] })],
+  };
+  const added = { from: 'Abastecimento.create', why: 'Contradiz a ação que fica.' };
+  const result = applied(applyRound(start, { ...nothing, pages: [page], withoutScreen: [added], replies: [reply] }, open, 'web'));
+  assert.deepEqual(result.plan.withoutScreen, [{ from: 'Veiculo.create', why: 'x' }]);
+});
+
 test('the request of the second round carries the L4, the plan and only the open items as open', async () => {
   const doubt = { answerId: concludeCan.answerId, first: concludeCan, second: concludeCannot };
   const { l4, request } = await requestOf({ ...open, items: [cannotRegister, doubt] });

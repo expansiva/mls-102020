@@ -108,12 +108,14 @@ O planejamento vive só no pool: nada é escrito em `l2/<mod>/web/`.
 | effort40 | junta telas e backend no esforço; manda a mensagem ao L4; fecha o pipeline | código |
 | workspaces20 | (fora do fluxo; o código fica no disco) | modelo |
 
-**`frontend20` (em construção, AINDA NÃO RODA):** passo novo ao lado dos de cima, fora do fluxo. Lê o L4 inteiro do
-módulo, um bloco por arquivo (`steps/frontend20/wholeL4.ts`; arquivo que não se lê para a leitura com o nome dele), e monta
-o pedido (`prompt.ts`): o `prompt.md`, o L4 e a ferramenta do `frontend.schema.json`, em que atores e entidades são lista
-fechada do L4. Nada no fluxo o chama: não envia ao modelo nem grava.
-As voltas com o L1 (`rounds.ts`, `rounds.md`, `rounds.schema.json`; também fora do fluxo) montam o pedido com os itens
-em aberto e as ofertas, trocam no plano só as páginas devolvidas e listam em `changed` as ações que o L1 responde de novo.
+**`frontend20` (ligado ao despacho; quem o cria é o `agentPlannerL4 /l4files`, que ainda não existe):** passo ao lado dos
+de cima, fora do `flow.json`; `@@agentPlannerL2 <mod>` não o monta. Recebe `{ moduleName, l4Files: true, round, file }`,
+`planId` `frontend20`, `frontend20-2` ou `frontend20-3`; não usa a mensagem do pool nem o `pipeline.json` do planner.
+Lê o L4 inteiro (`steps/frontend20/wholeL4.ts`) e, da 2ª volta em diante, `pool/l2/frontend20/open-<n>.json` e o plano
+que já existe (`rounds.ts`: troca só as páginas devolvidas). Guarda a resposta crua em `pool/l2/responses/frontend20/`,
+confere o plano inteiro com o `mls-102035` e devolve o problema ao modelo até duas vezes (sem lugar: uma vez, depois
+vira aviso). Aceito, grava `l4/<mod>/tobe_frontend.json` e, por último, `pool/l2/frontend20/round-<n>.json`. Falha não
+grava nenhum dos dois.
 
 `/candidate` faz o mesmo numa cópia do L4 em mudança (New Release), sem tocar no canônico. Se o módulo ainda não tem
 telas, ele pode reaproveitar o menu aceito do módulo atual.

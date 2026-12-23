@@ -1,7 +1,7 @@
 /// <mls fileReference="_102020_/l2/agentPlannerL2/steps/frontend20/wholeL4.ts" enhancement="_blank"/>
 
 /**
- * The whole L4 of one module, as the frontend planner reads it. Not wired into the flow yet.
+ * The whole L4 of one module, as the frontend planner reads it.
  * `improve.defs.ts`, `pool/` and `pipeline/` are not L4 and are never read.
  * Every path follows `moduleFolder`, so a `/candidate` root is respected.
  */

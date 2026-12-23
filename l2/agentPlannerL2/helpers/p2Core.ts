@@ -46,7 +46,10 @@ export const P2_PARKED_STEP_IDS = [
   'workspaces20',
 ] as const;
 
-export const P2_STEP_IDS = [...P2_FLOW_STEP_IDS, ...P2_PARKED_STEP_IDS] as const;
+/** Created by `agentPlannerL4 /l4files`, by planId; no flow table lists them and `@@agentPlannerL2` never does. */
+export const P2_L4FILES_STEP_IDS = ['frontend20'] as const;
+
+export const P2_STEP_IDS = [...P2_FLOW_STEP_IDS, ...P2_PARKED_STEP_IDS, ...P2_L4FILES_STEP_IDS] as const;
 
 export type P2FlowStepId = typeof P2_FLOW_STEP_IDS[number];
 export type P2StepId = typeof P2_STEP_IDS[number];
@@ -68,6 +71,7 @@ export const P2_STEP_TITLES: Record<P2StepId, string> = {
   needs30: 'Needs',
   effort40: 'Effort',
   workspaces20: 'Workspaces',
+  frontend20: 'Frontend',
 };
 
 export const P2_STEP_DEPENDS_ON: Record<P2StepId, readonly string[]> = {
@@ -76,6 +80,7 @@ export const P2_STEP_DEPENDS_ON: Record<P2StepId, readonly string[]> = {
   needs30: ['menu20-done'],
   effort40: ['entry10-done'],
   workspaces20: ['entry10-done'],
+  frontend20: [],
 };
 
 /** Pool message file: `<stamp>_<thread>_<round>`. `menu.json` does not match. */

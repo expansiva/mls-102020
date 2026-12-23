@@ -2,7 +2,7 @@
 
 /**
  * The second and third rounds with the backend planner: the request and how the answer changes the plan.
- * PURE: the L4, the prompt, the two schemas, the plan and the open file all come in. Not wired into the flow yet.
+ * PURE: the L4, the prompt, the two schemas, the plan and the open file all come in; `agentP2Frontend` reads them.
  * The check of the whole plan lives in `mls-102035`; here is only what a round alone can get wrong.
  */
 
@@ -155,7 +155,14 @@ export function applyRound(
       ...answer.withoutScreen.filter(row => !listed.has(row.from)),
     ],
   };
+  next.withoutScreen = stillWithoutScreen(next);
   return { ok: true, plan: next, changed: changedActions(plan, next, frontend), replies: answer.replies };
+}
+
+/** A row that an act now cites leaves: the screen covers it, and the two together contradict each other. */
+function stillWithoutScreen(plan: FrontendPlanDraft): PlanWithoutScreen[] {
+  const cited = new Set(plan.pages.flatMap(page => page.does.flatMap(action => [...action.from, ...action.steps])));
+  return plan.withoutScreen.filter(row => !cited.has(row.from));
 }
 
 function roundIssues(
@@ -190,6 +197,14 @@ function roundIssues(
     sent.add(pageId);
   }
 
+  /** Acts of a page of the plan that the backend already accepted: the ones that are not open. */
+  const closedActs = (page: PlanPageDraft | undefined): PlanAction[] =>
+    (page?.does ?? []).filter(action => !openIds.has(planAnswerId(frontend, page?.pageId ?? '', action.actionId)));
+  const lostActs = (where: string, pageId: string, lost: PlanAction[]): void => {
+    if (!lost.length) return;
+    add('P2_ROUND_CLOSED_ACT_REMOVED', where, `page '${pageId}' holds acts the backend already accepted: ${lost.map(action => action.actionId).join(', ')}. Keep the page and change only the open acts.`);
+  };
+
   const removed = new Set<string>();
   for (const { pageId, why } of answer.removePages) {
     const at = `removePages[${pageId}]`;
@@ -199,10 +214,14 @@ function roundIssues(
     if (sent.has(pageId)) add('P2_ROUND_PAGE_AND_REMOVAL', at, `page '${pageId}' is both returned and removed. Choose one.`);
     if (!why.trim()) add('P2_ROUND_NO_WHY', at, `page '${pageId}' is removed with no reason. Say why.`);
     removed.add(pageId);
-    const closed = (page?.does ?? []).filter(action => !openIds.has(planAnswerId(frontend, pageId, action.actionId)));
-    if (closed.length) {
-      add('P2_ROUND_CLOSED_ACT_REMOVED', at, `page '${pageId}' holds acts the backend already accepted: ${closed.map(action => action.actionId).join(', ')}. Keep the page and change only the open acts.`);
-    }
+    lostActs(at, pageId, closedActs(page));
+  }
+
+  for (const page of answer.pages) {
+    if (removed.has(page.pageId)) continue;
+    const kept = new Set(page.does.map(action => action.actionId));
+    const had = closedActs(plan.pages.find(row => row.pageId === page.pageId));
+    lostActs(`pages[${page.pageId}]`, page.pageId, had.filter(action => !kept.has(action.actionId)));
   }
 
   const reasons = new Set<string>();
@@ -218,7 +237,7 @@ function roundIssues(
  * of its keys is, or who does it; a `see` act also when what its page shows of an entity of its `from` is.
  * A removed act is not listed: the backend sees it in the plan file.
  */
-function changedActions(before: FrontendPlanDraft, after: FrontendPlanDraft, frontend: string): string[] {
+export function changedActions(before: FrontendPlanDraft, after: FrontendPlanDraft, frontend: string): string[] {
   const old = actionsById(before, frontend);
   return [...actionsById(after, frontend)]
     .filter(([answerId, placed]) => {

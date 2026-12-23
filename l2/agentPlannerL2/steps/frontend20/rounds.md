@@ -1,3 +1,8 @@
+<!-- mls fileReference="_102020_/l2/agentPlannerL2/steps/frontend20/rounds.md" enhancement="_blank" -->
+<!-- modelType: reasoning -->
+<!-- reasoningEffort: high -->
+<!-- x-tool-strict: true -->
+
 You planned the screens of this module. The backend planner answered each act. The human prompt carries the whole L4, your plan, the acts still open and, when there are any, what the backend offers beyond what you asked: search, filters, order, paging.
 
 Call the tool once.
@@ -10,3 +15,5 @@ For each open act, choose one:
 Give one reply for each open act; there may be none, when only offers came back. Return only the pages that change, whole.
 
 An offer is information, not a request. Use it only when it makes the person's work on that screen easier; ignoring it needs no reply. When you use one, change what the act informs or expects; its `from` stays. Do not touch an act that is not open, except to use an offer made on it. When the answer depends on a decision the L4 does not make, keep the act as it is and write a note.
+
+The generic `transition` capability is not an address: cite the transition by its id. An entity that lives outside the module has no capability: cite the connection operation that reaches it, `connectionId.operationId`, whose direction is `call`; its `effect` says whether it reads or writes. Page and act ids are in English, lowerCamel.

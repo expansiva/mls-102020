@@ -24,6 +24,11 @@ const ALLOWED_102035 = new Set([
   '/_102035_/l2/solution/lucideIcons.js',
   // d2_311: the one reader of workflows.defs.ts. Pure, no node: and no fs.
   '/_102035_/l2/solution/workflowTasks.js',
+  // d2_384: the types, check, marks and files of the four plan files (frontend20). No node:.
+  '/_102035_/l2/solution/plan/types.js',
+  '/_102035_/l2/solution/plan/check.js',
+  '/_102035_/l2/solution/plan/marks.js',
+  '/_102035_/l2/solution/plan/files.js',
 ]);
 
 type Offence = { file: string; reason: string };

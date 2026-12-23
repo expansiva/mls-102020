@@ -1,7 +1,7 @@
 /// <mls fileReference="_102020_/l2/agentPlannerL2/steps/frontend20/prompt.ts" enhancement="_blank"/>
 
 /**
- * The request of the frontend planner: `prompt.md`, the whole L4 and the tool. Not wired into the flow yet.
+ * The request of the frontend planner: `prompt.md`, the whole L4 and the tool.
  * The types of the answer and its check live in `mls-102035`.
  */
 
