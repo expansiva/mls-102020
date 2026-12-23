@@ -145,12 +145,25 @@ test('the request is prompt.md and rules.md, the whole L4 and one tool with the 
   assert.deepEqual(parameters.properties.result.properties.notes, IMPROVE_NOTES_SCHEMA_PROPERTY);
 });
 
+/** What d2_387 changed since 3e29f64c, and nothing else: one sentence of `rules.md` and five descriptions of the schema. */
+const RULES_ADDED = [
+  ' Nothing else goes there: no event, no help journey, no generic `transition`, no capability that only reads or numbers.',
+];
+const PATH_FORMAT = '`Entity.path`, with the entity in front, such as `Entity.details.name`';
+const DESCRIBED: Array<[string, string, string, string | undefined]> = [
+  ['page', 'icon', 'Lucide icon name in kebab-case, such as `credit-card`; empty when none fits', 'A Lucide icon name.'],
+  ['shows', 'fields', PATH_FORMAT, undefined],
+  ['inform', 'field', PATH_FORMAT, undefined],
+  ['action', 'from', '`Entity.capability`, `Entity.transitionId` or `connectionId.operationId`', undefined],
+  ['action', 'steps', '`journeyId.stepId`', undefined],
+];
+
 /**
  * `firstRound_3e29f64c.json` was written by the code of 3e29f64c, before `rules.md` left `prompt.md`: the system
  * prompt whole (the same as `git show 3e29f64c:<prompt.md>`), the human prompt and the tool by their hash.
- * A change of `prompt.md`, `rules.md`, the schema or the fixture on purpose writes it again.
+ * A change of `prompt.md`, `rules.md`, the schema or the fixture on purpose is listed above and undone here.
  */
-test('the request from zero is the same as the one of 3e29f64c', async () => {
+test('the request from zero differs from the one of 3e29f64c only by what d2_387 says', async () => {
   installHost();
   const request = await buildFrontendRequest(MODULE);
   const reference = JSON.parse(readFileSync(path.join(HERE, 'fixtures/firstRound_3e29f64c.json'), 'utf8')) as {
@@ -159,9 +172,21 @@ test('the request from zero is the same as the one of 3e29f64c', async () => {
     toolSha256: string;
   };
   const sha = (value: string): string => createHash('sha256').update(value).digest('hex');
-  assert.equal(request.systemPrompt, reference.systemPrompt);
+  const before = RULES_ADDED.reduce((prompt, sentence) => {
+    assert.equal(prompt.split(sentence).length, 2, sentence);
+    return prompt.replace(sentence, '');
+  }, request.systemPrompt);
+  assert.equal(before, reference.systemPrompt);
+  const tool = structuredClone(request.tool);
+  const defs = (tool.function.parameters as unknown as { $defs: Record<string, { properties: Record<string, { description?: string }> }> }).$defs;
+  for (const [def, key, now, old] of DESCRIBED) {
+    const property = defs[def].properties[key];
+    assert.equal(property.description, now, `${def}.${key}`);
+    if (old === undefined) delete property.description;
+    else property.description = old;
+  }
   assert.equal(sha(request.humanPrompt), reference.humanPromptSha256);
-  assert.equal(sha(JSON.stringify(request.tool)), reference.toolSha256);
+  assert.equal(sha(JSON.stringify(tool)), reference.toolSha256);
 });
 
 test('the request carries step descriptions, rule texts, field limits and capability sentences', async () => {

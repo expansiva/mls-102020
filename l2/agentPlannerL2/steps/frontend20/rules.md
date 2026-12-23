@@ -7,7 +7,7 @@ How to decide:
 - `informs` lists only what the person types or chooses. What the L4 says is derived, or filled by the platform or the module, is not informed. `field` is the L4 field (`Entity.path`), or null when it is not a field, such as a search text or a period.
 - `expects` says what changes on the screen after the act. `act`, `what` and `expects` are said the way the person would say them, in the module's `userLanguage`.
 - Never show or ask an actor for a field their grant denies, and never promise it in a text.
-- `withoutScreen` lists each writing capability, each transition and each `act` step of a business journey that no act uses, with the reason. A reason says who or what does it instead, or why nobody needs it.
+- `withoutScreen` lists each writing capability, each transition and each `act` step of a business journey that no act uses, with the reason. A reason says who or what does it instead, or why nobody needs it. Nothing else goes there: no event, no help journey, no generic `transition`, no capability that only reads or numbers.
 - The journeys `aboutModule` and `gettingStarted…` are help texts built elsewhere: no screen for them. A record they create still needs the screen where it is kept.
 - When two passages of the L4 disagree, follow the access and write a note naming both passages. Never settle it in silence.
 - Each screen stands on its own: when the person acts on one record, the screen starts with the list where they find it.

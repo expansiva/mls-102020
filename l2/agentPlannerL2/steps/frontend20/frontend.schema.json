@@ -19,7 +19,7 @@
         "pageId": { "type": "string" },
         "label": { "type": "string", "description": "Name of the screen in the menu." },
         "description": { "type": "string", "description": "What the screen is for." },
-        "icon": { "type": "string", "description": "A Lucide icon name." },
+        "icon": { "type": "string", "description": "Lucide icon name in kebab-case, such as `credit-card`; empty when none fits" },
         "actors": { "type": "array", "items": { "$ref": "#/$defs/actorId" } },
         "shows": { "type": "array", "items": { "$ref": "#/$defs/shows" } },
         "does": { "type": "array", "items": { "$ref": "#/$defs/action" } }
@@ -32,7 +32,7 @@
       "properties": {
         "what": { "type": "string" },
         "entity": { "$ref": "#/$defs/entityId" },
-        "fields": { "type": "array", "items": { "type": "string" } }
+        "fields": { "type": "array", "items": { "type": "string" }, "description": "`Entity.path`, with the entity in front, such as `Entity.details.name`" }
       }
     },
     "action": {
@@ -44,8 +44,8 @@
         "kind": { "type": "string", "enum": ["see", "do"] },
         "act": { "type": "string" },
         "actors": { "type": "array", "items": { "$ref": "#/$defs/actorId" } },
-        "from": { "type": "array", "items": { "type": "string" } },
-        "steps": { "type": "array", "items": { "type": "string" } },
+        "from": { "type": "array", "items": { "type": "string" }, "description": "`Entity.capability`, `Entity.transitionId` or `connectionId.operationId`" },
+        "steps": { "type": "array", "items": { "type": "string" }, "description": "`journeyId.stepId`" },
         "informs": { "type": "array", "items": { "$ref": "#/$defs/inform" } },
         "expects": { "type": "string" }
       }
@@ -56,7 +56,7 @@
       "required": ["what", "field", "required"],
       "properties": {
         "what": { "type": "string" },
-        "field": { "type": ["string", "null"] },
+        "field": { "type": ["string", "null"], "description": "`Entity.path`, with the entity in front, such as `Entity.details.name`" },
         "required": { "type": "boolean", "description": "True when the act cannot be done without it." }
       }
     },

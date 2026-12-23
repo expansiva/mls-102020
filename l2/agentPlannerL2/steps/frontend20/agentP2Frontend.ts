@@ -10,7 +10,7 @@
  */
 
 import type { IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
-import { withoutImproveNotes } from '/_102020_/l2/helpers/improveNotes.js';
+import { keepingImproveNotes, withoutImproveNotes } from '/_102020_/l2/helpers/improveNotes.js';
 import {
   d2LlmModelOf,
   d2LlmResponseInfo,
@@ -28,6 +28,7 @@ import {
   writeJson,
   type Ns5FileInfo,
 } from '/_102035_/l2/solution/fs.js';
+import { isLucideIcon } from '/_102035_/l2/solution/lucideIcons.js';
 import {
   checkFrontendPlan,
   L4_PLAN_WARN_AFTER_ONE_RETURN,
@@ -111,6 +112,8 @@ interface FrontendArgs {
 /** What one answer makes of the plan: the problems that refuse it, or the plan to write. */
 interface Judged {
   problems: PlanWarning[];
+  /** Icons the answer named that do not exist: warnings only, they send nothing back. */
+  dropped: PlanWarning[];
   /** What the request of a revision showed as no longer holding: for a warn code, that was its one return. */
   said: readonly PlanWarning[];
   plan: FrontendPlanDraft;
@@ -294,7 +297,7 @@ async function revisionRequest(args: FrontendArgs): Promise<Asked> {
   ]);
   const request = buildRevisionRequest(l4, plan, changes, broken, { revisePrompt, rules, frontendSchema, revisionSchema });
   if (request) return { request };
-  return { kept: { problems: broken, said: broken, plan, changed: [], replies: [], reasons: removalReasons(tobe, []), removed: [] } };
+  return { kept: { problems: broken, dropped: [], said: broken, plan, changed: [], replies: [], reasons: removalReasons(tobe, []), removed: [] } };
 }
 
 /** A plan from scratch over ready screens would give the ones it does not repeat as removed. */
@@ -379,13 +382,15 @@ async function repairSection(args: FrontendArgs): Promise<string> {
   const info = responseFile(args.moduleName, args.previousAttempt);
   const stored = await readJson<D2LlmResponseRecord>(info);
   if (!stored) throw new Error(`frontend20 cannot read ${displayPath(info)}.`);
-  const previous = withoutImproveNotes(unwrapP2ArtifactPayload(stored.raw));
+  const answered = unwrapP2ArtifactPayload(stored.raw);
+  const previous = keepingImproveNotes(withoutImproveNotes(answered), answered);
   const fromScratch = args.round === 1 && !args.file;
   return [
     '# Problems in your last answer',
     fromScratch
       ? 'Return the whole plan again. Change only what is pointed out here.'
       : 'Your plan above did not change. Answer the round again, whole: your last answer, changed only where pointed out here.',
+    'Keep your notes, except one that the correction resolves.',
     args.gateFeedback,
     fromScratch ? '# The plan you proposed' : '# Your last answer',
     JSON.stringify(previous),
@@ -393,18 +398,19 @@ async function repairSection(args: FrontendArgs): Promise<string> {
 }
 
 async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
-  const nothing: Judged = { problems: [], said: [], plan: { pages: [], withoutScreen: [] }, changed: [], replies: [], reasons: {}, removed: [] };
+  const nothing: Judged = { problems: [], dropped: [], said: [], plan: { pages: [], withoutScreen: [] }, changed: [], replies: [], reasons: {}, removed: [] };
   const frontendSchema = await readSchema('frontend.schema');
 
   if (args.round === 1 && !args.file) {
     const problems = shapeProblems(answer, frontendSchema, frontendSchema.$defs ?? {}, 'answer');
     if (problems.length) return { ...nothing, problems };
-    const plan = answer as FrontendPlanDraft;
+    const { answer: plan, dropped } = dropUnknownIcons(answer as FrontendPlanDraft);
     await refuseOverReadyPlan(args.moduleName);
     const l4 = await loadWholeL4(args.moduleName);
     return {
       ...nothing,
       problems: checkFrontendPlan(plan, planSources(l4)),
+      dropped,
       plan,
       changed: changedActions(nothing.plan, plan, P2_MENU_DEVICE),
     };
@@ -415,12 +421,13 @@ async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
   if (problems.length) return { ...nothing, problems };
 
   if (args.round === 1) {
-    const revision = answer as FrontendRevisionAnswer;
+    const { answer: revision, dropped } = dropUnknownIcons(answer as FrontendRevisionAnswer);
     const { l4, tobe, plan, broken } = await loadRevision(args);
     const applied = applyRevision(plan, revision, broken, P2_MENU_DEVICE);
     if (!applied.ok) return { ...nothing, problems: applied.issues };
     return {
       problems: checkFrontendPlan(applied.plan, planSources(l4)),
+      dropped,
       said: broken,
       plan: applied.plan,
       changed: applied.changed,
@@ -433,12 +440,13 @@ async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
     };
   }
 
-  const round = answer as FrontendRoundAnswer;
+  const { answer: round, dropped } = dropUnknownIcons(answer as FrontendRoundAnswer);
   const { l4, tobe, plan, open } = await loadRound(args);
   const applied = applyRound(plan, round, open, P2_MENU_DEVICE);
   if (!applied.ok) return { ...nothing, problems: applied.issues };
   return {
     problems: checkFrontendPlan(applied.plan, planSources(l4)),
+    dropped,
     said: [],
     plan: applied.plan,
     changed: applied.changed,
@@ -446,6 +454,17 @@ async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
     reasons: removalReasons(tobe, round.removePages),
     removed: [...removedPages(round.removePages), ...actsGone(plan, applied.plan, applied.replies)],
   };
+}
+
+/** Unknown Lucide names become `''`, as in menu20; only the pages the answer brought are read. */
+function dropUnknownIcons<T extends { pages: PlanPageDraft[] }>(answer: T): { answer: T; dropped: PlanWarning[] } {
+  const dropped: PlanWarning[] = [];
+  const pages = answer.pages.map(page => {
+    if (!page.icon || isLucideIcon(page.icon)) return page;
+    dropped.push({ code: 'P2_FRONTEND_ICON', where: `pages[${page.pageId}].icon`, message: `icon dropped: ${page.pageId} ${page.icon}` });
+    return { ...page, icon: '' };
+  });
+  return { answer: { ...answer, pages }, dropped };
 }
 
 function removedPages(removePages: FrontendRoundAnswer['removePages']): RemovedItem[] {
@@ -483,7 +502,7 @@ async function writeRound(args: FrontendArgs, judged: Judged): Promise<string> {
     round: args.round,
     changed: judged.changed,
     replies: judged.replies,
-    warnings: judged.problems.map(({ code, where, message }) => ({ code, where, message })),
+    warnings: [...judged.problems, ...judged.dropped].map(({ code, where, message }) => ({ code, where, message })),
     removed: judged.removed,
   };
   await writeTobeFrontendPlan(tobe);
@@ -579,7 +598,8 @@ function retryStep(
 }
 
 function warningNote(judged: Judged): string {
-  return judged.problems.length ? ` (${judged.problems.length} warning(s))` : '';
+  const count = judged.problems.length + judged.dropped.length;
+  return count ? ` (${count} warning(s))` : '';
 }
 
 function isWarnCode(code: string): boolean {

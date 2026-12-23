@@ -328,7 +328,7 @@ test('a refused answer goes back with the messages of the check and, the third t
     ...plan,
     pages: [{ ...vehicles, does: [vehicles.does[0], { ...vehicles.does[1], from: ['Veiculo.fly'] }] }, fuelLogs],
   };
-  const raw = flexible({ ...wrong, notes: [{ subject: 'only in the raw answer' }] });
+  const raw = flexible({ ...wrong, notes: [{ subject: 'kept through the repair' }] });
 
   const one = await answerWith(frontendStep('frontend20', first), raw);
   assert.equal(statusOf(one).status, 'completed');
@@ -344,8 +344,8 @@ test('a refused answer goes back with the messages of the check and, the third t
   const asked = promptOf(await ask(repair));
   assert.ok(asked.humanPrompt.startsWith(`## l4/${MODULE}/module.defs.ts\n`));
   assert.ok(asked.humanPrompt.includes(feedback));
-  assert.ok(asked.humanPrompt.includes(`# The plan you proposed\n\n${JSON.stringify(wrong)}`));
-  assert.ok(!asked.humanPrompt.includes('only in the raw answer'));
+  assert.ok(asked.humanPrompt.includes(`# The plan you proposed\n\n${JSON.stringify({ ...wrong, notes: [{ subject: 'kept through the repair' }] })}`));
+  assert.ok(asked.humanPrompt.includes('Keep your notes, except one that the correction resolves.'));
 
   const two = await answerWith(repair, raw);
   const second = addedStep(two);
@@ -358,6 +358,18 @@ test('a refused answer goes back with the messages of the check and, the third t
   assert.match(stopped.trace, /^frontend20 round 1 refused:\n- \[L4PLAN_UNKNOWN_FROM\]/u);
   assert.deepEqual(outputs(host), []);
   assert.ok(host.files[keyOf(l4Info('pool/l2/responses/frontend20/frontend-1-3.json'))]);
+});
+
+test('an icon that Lucide does not have is written empty, with a warning and no repair', async () => {
+  const host = installHost();
+  const plan = await complete([{ ...vehicles, icon: 'Truck' }, fuelLogs]);
+  const done = statusOf(await answerWith(frontendStep('frontend20', first), flexible({ ...plan, notes: [] })));
+  assert.equal(done.status, 'completed', done.trace);
+  assert.match(done.trace, /\(1 warning\(s\)\)$/u);
+  assert.deepEqual(read<TobeFrontendFile>(host, 'tobe_frontend.json').pages.map(page => page.icon), ['', 'fuel']);
+  assert.deepEqual(read<PlanFrontendRound>(host, 'pool/l2/frontend20/round-1.json').warnings, [
+    { code: 'P2_FRONTEND_ICON', where: 'pages[vehicles].icon', message: 'icon dropped: vehicles Truck' },
+  ]);
 });
 
 test('only "no place" left after one return is written, with the warning', async () => {
@@ -589,7 +601,7 @@ test('a revision with one screen changed keeps the others byte for byte, all new
 
   const changedPage: PlanPageDraft = { ...fuelLogs, does: [fuelLogs.does[0], { ...fuelLogs.does[1], expects: 'O km fica gravado.' }] };
   const wrong: PlanPageDraft = { ...changedPage, does: [fuelLogs.does[0], { ...changedPage.does[1], from: ['Abastecimento.fly'] }] };
-  const repair = addedStep(await answerWith(step, flexible({ ...unchanged, pages: [wrong], notes: [{ subject: 'only in the raw answer' }] })));
+  const repair = addedStep(await answerWith(step, flexible({ ...unchanged, pages: [wrong], notes: [{ subject: 'kept through the repair' }] })));
   assert.equal(repair.planning?.planId, 'frontend20-repair-1');
   const prompt = JSON.parse(repair.prompt || '{}') as Record<string, unknown>;
   assert.deepEqual([prompt.round, prompt.file, prompt.candidate], [1, 'l2/frontend20/changes-1.json', undefined]);
@@ -597,8 +609,7 @@ test('a revision with one screen changed keeps the others byte for byte, all new
   assert.deepEqual(outputs(host), []);
   const asked = promptOf(await ask(repair));
   assert.equal(asked.tools?.[0].function.name, 'submitP2FrontendRevision');
-  assert.ok(asked.humanPrompt.includes(`# Your last answer\n\n${JSON.stringify({ ...unchanged, pages: [wrong] })}`));
-  assert.ok(!asked.humanPrompt.includes('only in the raw answer'));
+  assert.ok(asked.humanPrompt.includes(`# Your last answer\n\n${JSON.stringify({ ...unchanged, pages: [wrong], notes: [{ subject: 'kept through the repair' }] })}`));
 
   const done = statusOf(await answerWith(repair, flexible({ ...unchanged, pages: [changedPage], notes: [] })));
   assert.equal(done.status, 'completed', done.trace);
