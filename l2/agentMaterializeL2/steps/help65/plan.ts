@@ -309,6 +309,22 @@ export function help65SkipsCall(
   return translated.receiptFactsHash === translated.factsHash && translated.helpHasLanguages;
 }
 
+/**
+ * d2_395: with no receipt, the copied steps (`onboarding`) must still hold today's L4 text in the user language.
+ * Steps the model writes are not compared: a changed intent there needs `web/help.json` removed.
+ */
+export function help65CopiedTextIsToday(
+  file: { pages?: Record<string, ReadonlyArray<{ stepId: string; title: Record<string, string>; text: Record<string, string> }>> } | null,
+  userLanguage: string,
+  linked: HelpPlan['pages'],
+): boolean {
+  return linked.every(page => page.steps.every(step => {
+    if (!step.onboarding) return true;
+    const written = file?.pages?.[page.pageId]?.find(item => item.stepId === step.stepId);
+    return written?.title?.[userLanguage] === step.title && written.text?.[userLanguage] === step.intent;
+  }));
+}
+
 export function helpPageFacts(menu: unknown, pageIds: readonly string[]): HelpPageFacts[] {
   const labels = new Map<string, string>();
   const walk = (list: MenuNode[]) => {

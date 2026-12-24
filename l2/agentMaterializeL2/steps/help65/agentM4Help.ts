@@ -8,7 +8,7 @@ import { studioInputPort } from '/_102020_/l2/agentMaterializeL2/steps/input20/i
 import { readM4Plan } from '/_102020_/l2/agentMaterializeL2/helpers/planMenu.js';
 import { studioPagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
 import { helpInfo } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
-import { collectExplainSteps, help65DataHash, help65FactsHash, help65SkipsCall, type HelpModelInput, type HelpPlan } from '/_102020_/l2/agentMaterializeL2/steps/help65/plan.js';
+import { collectExplainSteps, help65CopiedTextIsToday, help65DataHash, help65FactsHash, help65SkipsCall, type HelpModelInput, type HelpPlan } from '/_102020_/l2/agentMaterializeL2/steps/help65/plan.js';
 import { help65Link, help65ModelInput, promptInfo, readJourneys } from '/_102020_/l2/agentMaterializeL2/steps/help65/input.js';
 import {
   HELP_TOOL, gateHelp, help65AfterGate, help65Failure, help65NeedsModel, help65HumanPrompt, help65RepairHuman, help65Usage, help65AttemptRecord, helpFileCoversLanguages, helpFileFromAnswer, helpToolSchema, parseHelpTool, type HelpFile,
@@ -101,11 +101,12 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
     const factsHash = await help65FactsHash(input);
     const receipt = await studioPagePort.readJson<{ dataHash?: string; dataHashWithoutLanguages?: string }>(m4OwnedFile(identity, 'help65'));
     const help = studioPagePort.exists(helpInfo(identity)) ? await studioPagePort.readJson<HelpFile>(helpInfo(identity)) : null;
-    if (!repair && help65SkipsCall(receipt?.dataHash, dataHash, {
-      receiptFactsHash: receipt?.dataHashWithoutLanguages,
-      factsHash,
-      helpHasLanguages: helpFileCoversLanguages(help, input.languages, plan.pages),
-    })) {
+    // d2_395: the receipt goes with the run folder; without it, help.json itself says whether there is work.
+    const covered = helpFileCoversLanguages(help, input.languages, plan.pages);
+    const reused = receipt
+      ? help65SkipsCall(receipt.dataHash, dataHash, { receiptFactsHash: receipt.dataHashWithoutLanguages, factsHash, helpHasLanguages: covered })
+      : covered && help65CopiedTextIsToday(help, input.userLanguage ?? '', plan.pages);
+    if (!repair && reused) {
       await markM4Step(identity, 'help65', { status: 'approved' });
       const report = 'Help reused. No call and no rewrite.';
       return [

@@ -12,7 +12,8 @@ import { parseL2Page11 } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page
 import { parseL2Shared } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
 import { m4MenuFromPlan, readM4Menu, readM4Plan } from '/_102020_/l2/agentMaterializeL2/helpers/planMenu.js';
 import { m4DefsInfo } from '/_102020_/l2/agentMaterializeL2/steps/input20/io.js';
-import { readM4Snapshot } from '/_102020_/l2/agentMaterializeL2/steps/shared40/run.js';
+import { readM4Snapshot, sharedReceiptInfo, undoGeneratedWrite, type M4SharedReceipt } from '/_102020_/l2/agentMaterializeL2/steps/shared40/run.js';
+import { reviewReceiptInfo, type M4ReviewReceipt } from '/_102020_/l2/agentMaterializeL2/steps/review55/run.js';
 import { pageSourceInfo, productLocales, studioPagePort, type M4PagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
 import { extractExportedObject } from '/_102020_/l2/helpers/assistantCatalog/asSource.js';
 import { composeM4ModuleEntry, M4_EXTERNAL_SYSTEMS_NAV_ID, m4HumanizeId, m4MenuPages, m4PageNeedsRecord, type M4FinalizePage } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/compose.js';
@@ -24,7 +25,7 @@ import { designSystemNames } from '/_102020_/l2/aura/plugins/helpers/dsConfigLis
 
 export const M4_FINALIZE_VERSION = '2026-10-16-materialize-l2-finalize-v1' as const;
 
-export type M4FinalizePort = Pick<M4PagePort, 'read' | 'exists' | 'readJson' | 'writeText' | 'writeJson'> & Partial<Pick<M4PagePort, 'compile'>>;
+export type M4FinalizePort = Pick<M4PagePort, 'read' | 'exists' | 'readJson' | 'writeText' | 'writeJson'> & Partial<Pick<M4PagePort, 'compile' | 'deleteText'>>;
 
 export interface M4FinalizeReceipt {
   schemaVersion: typeof M4_FINALIZE_VERSION;
@@ -254,10 +255,18 @@ export async function runM4Finalize(identity: M4RunIdentity, port: M4FinalizePor
   const written = changes.length > 0 && pages.length > 0;
   // The page files go first: l5 never names a page that was not written.
   for (const file of pages.length > 0 ? loaded.aboutFiles : []) {
-    if (port.exists(file.info) && await port.read(file.info) === file.source) continue;
+    const previous = port.exists(file.info) ? await port.read(file.info) : null;
+    if (previous === file.source) continue;
     await port.writeText(file.info, file.source);
-    const compiled = await port.compile?.(file.info, file.source);
-    if (compiled?.errors.length) problems.push(`M4_ABOUT_COMPILE: ${displayPath(file.info)}: ${compiled.errors.join(' ')}`);
+    // d2_395: a file that does not compile is undone, so the next run tries and says it again.
+    try {
+      const compiled = await port.compile?.(file.info, file.source);
+      if (compiled?.errors.length) throw new Error(compiled.errors.join(' '));
+    } catch (error) {
+      await undoGeneratedWrite(port, file.info, previous, error).catch((cause: unknown) => {
+        problems.push(`M4_ABOUT_COMPILE: ${displayPath(file.info)}: ${cause instanceof Error ? cause.message : String(cause)}`);
+      });
+    }
   }
   if (written) await port.writeText(info, `${JSON.stringify(config, null, 2)}\n`.replace(/\n/gu, eol));
   const receipt: M4FinalizeReceipt = {
@@ -267,6 +276,26 @@ export async function runM4Finalize(identity: M4RunIdentity, port: M4FinalizePor
   const path = m4OwnedFile(identity, 'finalize70');
   await port.writeJson(path, { ...receipt, sourcesHash: await sha256Text(JSON.stringify({ pages, menu, languages, externalSystemIds, actorTitles, ...(help !== undefined ? { help } : {}), ...(navigationText !== undefined ? { navigationText } : {}), ...(loaded.aboutFiles.length ? { about: loaded.aboutFiles.map(file => file.source) } : {}) })) });
   return { receipt, path: displayPath(path) };
+}
+
+/**
+ * d2_395: what only the run folder holds (input20 warnings, shared40 findings, review55 findings), one line each.
+ * It goes to the result step before the folder is deleted. finalize70 problems are already in its report.
+ */
+export async function m4RunNotes(identity: M4RunIdentity, port: M4FinalizePort = studioPagePort): Promise<string[]> {
+  const snapshot = await readM4Snapshot(identity, port);
+  const lines = [...snapshot.moduleProblems ?? [], ...(snapshot.pages ?? []).flatMap(page => page.problems)]
+    .filter(item => item.severity === 'warning').map(item => `${item.code} [${item.page}] ${item.message}`);
+  for (const pageId of snapshot.accepted) {
+    const shared = await port.readJson<M4SharedReceipt>(sharedReceiptInfo(identity, pageId));
+    for (const item of shared?.findings ?? []) lines.push(`${item.code} [${pageId}] ${item.message}`);
+    for (const device of ABOUT_DEVICES) {
+      const review = await port.readJson<M4ReviewReceipt>(reviewReceiptInfo(identity, pageId, device));
+      if (review?.failed) lines.push(`M4_REVIEW_FAILED [${pageId} ${device}] ${review.failed}`);
+      for (const item of review?.findings ?? []) lines.push(`M4_REVIEW_${item.severity.toUpperCase()} [${pageId} ${device}] ${item.area}: ${item.message}`);
+    }
+  }
+  return lines;
 }
 
 /**

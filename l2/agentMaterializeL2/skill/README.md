@@ -32,8 +32,15 @@ este agente usa de lá (`filledBy`) não mudou.
 | `l2/<mod>/web/<device>/page11/<page>.ts` | a tela, por dispositivo (Tailwind, sem `.less`) | o runtime (shell) |
 | `l2/<mod>/web/help.json` | o texto de ajuda por página, nas línguas do módulo | finalize70 |
 | `l2/<mod>/web/<device>/page11/about.ts` | a página "Sobre", só com `aboutModule` no L4 (finalize70, sem modelo) | o runtime (shell) |
-| recibos em `l2/<mod>/pipeline/agentMaterializeL2/` | o que cada unidade gerou, achados, custo | este agente |
+| recibos em `l2/<mod>/pipeline/agentMaterializeL2/` (somem quando o módulo fica inteiro) | o que cada unidade gerou, achados, custo | este agente |
 | `l5/config.json` (só a parte do frontend do módulo) | navegação, entradas, `frontend.pages` (com `help`), línguas | o runtime (shell e servidor) |
+
+**A pasta da rodada** (`l2/<mod>/pipeline/agentMaterializeL2/`) — quem decide é o arquivo do módulo, nunca o recibo.
+O finalize70 a apaga, só a dele, quando o módulo inteiro está no lugar (vale também para rodada com `--page`):
+nenhuma página recusada pelo input20; toda página aceita com shared, desktop e mobile gerados, e as variantes
+aceitas também; help65 e nav67 sem falha; nenhum problema `M4_ABOUT_*`. Pasta presente é rodada que não terminou.
+Antes de apagar, o que só ela guarda sai no passo `result` do finalize70: avisos do input20, `findings` do shared40,
+achados do review55 e, no relatório, os problemas do finalize70 (que não seguram a pasta, salvo os `M4_ABOUT_*`).
 
 ## 2. Conceitos (o que é, o que não é, quem escreve, quem lê)
 
@@ -74,6 +81,10 @@ este agente usa de lá (`filledBy`) não mudou.
   A resposta do modelo é lida por página + `stepId`. Uma chamada do modelo escreve os textos. Não há chamada se os
   dados são os mesmos, ou se só mudaram as línguas e o `help.json` já tem todas; quando há, ela reescreve também a
   língua já aprovada.
+  Sem recibo (a pasta foi apagada), o `help.json` é reaproveitado quando cobre as páginas e línguas do plano e, nos
+  passos copiados do L4 (apresentação e explicação de tela), o texto na `userLanguage` é o de hoje. Os passos de
+  jornada de negócio não se comparam: mudar no L4 a intenção de um deles não refaz o texto; o remédio é apagar o
+  `web/help.json`, como se apaga um `.ts`.
 - **Explicação da tela na ajuda** — só com `frontend.json`: cada página com `explain` ganha, no começo da lista do
   `help.json`, o passo `page` (título `explain.short`, texto `explain.more`), texto final como o do onboarding:
   copiado por código na língua do módulo; o modelo só traduz.
@@ -85,7 +96,8 @@ este agente usa de lá (`filledBy`) não mudou.
   nele), com o `business.title` de `aboutModule`, `actors: []` (todos veem), sem `help`, sem ser entrada de
   ninguém e marcada `onboarding: "about"` (o planner a ignora). Sem `aboutModule`, o item e a página saem do `l5`. Com `aboutModule` e sem o texto, o que já
   estava fica e o relatório diz `M4_ABOUT_TEXT_MISSING`. Se o módulo já tem uma página `about`, o passo para
-  (`M4_ABOUT_PAGE_CONFLICT`), sem sobrescrever.
+  (`M4_ABOUT_PAGE_CONFLICT`), sem sobrescrever. Um `about.ts` que não compila tem a gravação desfeita
+  (`M4_ABOUT_COMPILE`), e a execução seguinte tenta de novo.
 - **Tradução da navegação (nav67)** — rótulos e títulos nas línguas que faltam; o texto da língua do usuário é
   copiado por código. Sem língua faltando, não chama o modelo.
 - **Prova** — compilação no Studio. O agente roda no navegador (o collabmsg simula); CLI node não prova.
