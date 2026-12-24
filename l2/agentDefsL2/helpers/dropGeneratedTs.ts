@@ -26,7 +26,7 @@ export const dropGeneratedTs: D2DropTs = async (identity, pageId, changed) => {
 export async function dropRemovedPage(identity: { project: number; module: string }, pageId: string): Promise<void> {
   await deleteWebFiles(identity, 'D2_DROP_PAGE_FAILED', (folder, shortName, extension) =>
     (folder === 'contracts' || folder === 'shared' || SCREEN_FOLDER.test(folder))
-    && ((shortName === pageId && (extension === '.ts' || extension === '.defs.ts')) || (shortName === `${pageId}Dts` && extension === '.txt')));
+    && ((shortName === pageId && (extension === '.ts' || extension === '.defs.ts' || extension === '.test.ts')) || (shortName === `${pageId}Dts` && extension === '.txt')));
 }
 
 const SCREEN_FOLDER = /^(?:desktop|mobile)\/page\d+$/u;

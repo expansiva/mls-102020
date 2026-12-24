@@ -140,13 +140,13 @@ O contrato é o ponto de troca com o L1: muda só com decisão do Wagner.
   tinha na lista continua com ela.
 - **`/force` refaz tudo** (só o módulo, sem `/pages` nem `/rederive`): apaga os defs e o que a rodada gravou.
 - **Tela que o plano tira (`remove`)** sai inteira no finalize80 `complete` do fluxo completo, antes de a pasta do agente
-  ser limpa: `.defs.ts`, `.ts` e `Dts.txt` dela em `web/contracts`, `web/shared` e `web/<aparelho>/pageNN`. `blocked`,
+  ser limpa: `.defs.ts`, `.ts`, `.test.ts` e `Dts.txt` dela em `web/contracts`, `web/shared` e `web/<aparelho>/pageNN`. `blocked`,
   `/pages` e `/rederive` não apagam; o que não está no disco não é erro; uma falha ao apagar falha o passo, com o
   caminho, e a pasta fica. Uma tela pronta cujo page11 navega para a que sai é refeita (`toUpdate`, motivo
-  `a tela <id> saiu`, em `why` na página do retrato): o input20 lê os dois page11 dela para saber.
+  `the page <id> was removed; drop the navigation to it`, em `why` na página do retrato): o input20 lê os dois page11 dela para saber.
 - **Tela que muda conserva os nomes**, também com a pasta do agente já limpa. Só para página que a rodada toma como
   mudança (`toUpdate`); `create` e `/force` não levam nada de antes. No pages50, sem os rascunhos de necessidades, o
-  `approved` são os dois page11 do disco, sem `needs`; o `why` da tarefa `change` (ou `a tela <id> saiu`) é o primeiro
+  `approved` são os dois page11 do disco, sem `needs`; o `why` da tarefa `change` (ou o da tela retirada) é o primeiro
   motivo, e as gravações de antes saem de `requests` do `web/shared/<p>.defs.ts`. No bff55, sem desenho aprovado, o
   pedido leva `previousContract` (o `web/contracts/<p>.defs.ts` do disco) e a frase que manda manter os nomes; fica
   fora da chave de reuso.

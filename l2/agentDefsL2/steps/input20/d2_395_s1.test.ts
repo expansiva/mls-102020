@@ -101,7 +101,7 @@ function club(tasks?: (rows: PlanTask[]) => PlanTask[]) {
   const l2 = (file: string, content = '{}') => {
     const slash = file.lastIndexOf('/');
     const name = file.slice(slash + 1);
-    const extension = name.endsWith('.defs.ts') ? '.defs.ts' : name.slice(name.lastIndexOf('.'));
+    const extension = name.endsWith('.defs.ts') ? '.defs.ts' : name.endsWith('.test.ts') ? '.test.ts' : name.slice(name.lastIndexOf('.'));
     add({ project: PROJECT, level: 2, folder: slash < 0 ? 'toolClub' : `toolClub/${file.slice(0, slash)}`, shortName: name.slice(0, -extension.length), extension: extension as Ns5FileInfo['extension'] }, content);
   };
   return {
@@ -329,6 +329,7 @@ const page11 = (pageId: string, device: 'desktop' | 'mobile', to: string): strin
 const pageFiles = (pageId: string): string[] => [
   `web/contracts/${pageId}.defs.ts`, `web/contracts/${pageId}.ts`,
   `web/shared/${pageId}.defs.ts`, `web/shared/${pageId}.ts`, `web/shared/${pageId}Dts.txt`,
+  `web/shared/${pageId}.test.ts`, `web/desktop/page11/${pageId}.test.ts`,
   ...['desktop', 'mobile'].flatMap(device => [`web/${device}/page11/${pageId}.defs.ts`, `web/${device}/page11/${pageId}.ts`, `web/${device}/page21/${pageId}.ts`]),
 ];
 
@@ -375,7 +376,7 @@ void test('d2_397 s2: a ready page that navigates to the removed one is changed,
   assert.deepEqual(selection.writePageIds, ['lend']);
   assert.deepEqual(selection.preservePageIds, ['returns', 'settings']);
   assert.deepEqual(selection.pages.map(page => [page.pageId, page.status, page.why]), [
-    ['lend', 'toUpdate', 'a tela gone saiu'], ['returns', 'done', undefined], ['settings', 'done', undefined],
+    ['lend', 'toUpdate', 'the page gone was removed; drop the navigation to it'], ['returns', 'done', undefined], ['settings', 'done', undefined],
   ]);
   // The open run rewrites the page11 without the link: the page stays a change, same snapshot.
   stor.l2('web/mobile/page11/lend.defs.ts', page11('lend', 'mobile', ''));
@@ -614,4 +615,10 @@ void test('d2_397 s4: with the whole module in the round the shared on disk is n
   const whole = await fromNothing();
   assert.equal(await fromNothing(true, withParam(whole, 'borrowerId', 'select:body')), whole);
   assert.equal(await fromNothing(true, 'not a shared'), whole);
+});
+
+void test('d2_397 s4: a shared touched by the Studio, with history and CRLF, is still read', async () => {
+  const whole = await fromNothing();
+  const touched = `${whole}\nexport const history = [] as const;\n`.replace(/\n/gu, '\r\n');
+  assert.equal(await alone(touched), whole);
 });

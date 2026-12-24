@@ -185,7 +185,8 @@ async function readOpenedParams(identity: D2RunIdentity, pageId: string, readyPa
     if (!fileExists(info)) continue;
     const { organisms } = parseD2Page11Definition(d2Page11Base(await readSourceText(info))).definition;
     if (!Object.values(organisms).some(organism => organism.intents.some(intent => d2IntentOpensPage(intent, pageId)))) continue;
-    return parseD2SharedV2(await readSourceText(shared)).definition.entry.params;
+    // Read as pages50 reads it: the Studio may have added its history and CRLF.
+    return parseD2SharedV2(`${d2Page11Base(await readSourceText(shared)).replace(/\r\n/gu, '\n').replace(/\n*$/u, '')}\n`).definition.entry.params;
   }
   return undefined;
 }
