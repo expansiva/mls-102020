@@ -16,7 +16,7 @@ import { buildD2Page11Needs, type D2Page11Needs } from '/_102020_/l2/agentDefsL2
 import { d2BffL4Slice, type D2NeedPage } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
 import type { PathGrant } from '/_102020_/l2/helpers/defsInput/grantDisclosure.js';
 import { systemFilledPath } from '/_102020_/l2/agentDefsL2/helpers/d2SystemFilled.js';
-import type { D2MoleculeInventory, D2MoleculeGroup } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeContext.js';
+import { d2MoleculeTemplateBrief, type D2MoleculeInventory, type D2MoleculeGroup } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeContext.js';
 import { gateD2MoleculeRoles, moleculeDecisionContext } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeSelection.js';
 import type { D2PageSelectedTemplate, D2PageTemplateContext } from '/_102020_/l2/agentDefsL2/steps/pages50/templateContext.js';
 import { dropGeneratedTs, type D2DropTs } from '/_102020_/l2/agentDefsL2/helpers/dropGeneratedTs.js';
@@ -344,7 +344,8 @@ export function buildD2PagesDecisionPrompt(context: D2PagesContext, repair?: { d
       return { categoryId: row.categoryId, name: row.name, description: row.description, typicalEntities: row.typicalEntities };
     }),
     navigation: context.template.navigation,
-    moleculeResearch: JSON.parse(moleculeDecisionContext(context.selectedGroups, context.groups)),
+    moleculeResearch: JSON.parse(moleculeDecisionContext(context.selectedGroups, context.groups, Boolean(context.knownTemplate))),
+    ...(context.knownTemplate ? { template: d2MoleculeTemplateBrief(context.knownTemplate) } : {}),
     // d2_71: a regeneration starts from the approved page11 and changes only what the reason asks.
     approved: approved ? { desktop: { definition: approved.definitions.desktop, needs: approved.needs?.desktop }, mobile: { definition: approved.definitions.mobile, needs: approved.needs?.mobile } } : null,
     regeneration: approved ? { reason: d2RegenerationReason(context, approved) } : null,

@@ -31,10 +31,21 @@ export function parseD2MoleculeGroupJudgment(value: unknown, organismIds: string
   return { selected, assessments };
 }
 
-export function moleculeDecisionContext(selected: Record<string, string[]>, groups: D2MoleculeGroup[]): string {
+/** Each tag with the description its group index gives it (`- **tag** · layout — description`); a tag without one goes alone. */
+function describedMolecules(group: D2MoleculeGroup): Array<{ tag: string; description?: string }> {
+  const descriptions = new Map([...group.indexText.matchAll(/^- \*\*([^*\s]+)\*\*[^\n]*? — ([^\n]+)$/gmu)].map(match => [match[1], match[2].trim()]));
+  return group.tags.map(tag => {
+    const description = descriptions.get(tag);
+    return description ? { tag, description } : { tag };
+  });
+}
+
+/** `describe`: the page has a known template, so each molecule goes with what it does. */
+export function moleculeDecisionContext(selected: Record<string, string[]>, groups: D2MoleculeGroup[], describe?: boolean): string {
   const used = new Set(Object.values(selected).flat());
   return JSON.stringify({ organisms: selected, groups: groups.filter(group => used.has(group.groupId)).map(group => ({
     groupId: group.groupId, purpose: group.purpose, tags: group.tags, scenarios: group.scenarios,
+    ...(describe ? { molecules: describedMolecules(group) } : {}),
   })) });
 }
 

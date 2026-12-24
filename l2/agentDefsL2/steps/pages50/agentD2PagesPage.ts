@@ -257,7 +257,7 @@ export async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.Exec
       return [promptReady(context, parentStep, step, hookSequential, D2_FIELD_ORIGINS_SYSTEM_PROMPT, humanPrompt, D2_FIELD_ORIGINS_TOOL, 'Say where each required create field the form does not edit comes from', d2FieldOriginsSchema(ask.asked, ask.groups))];
     }
     const decision = isGroups ? null : buildD2PagesDecisionPrompt(data, args.diagnostic ? { diagnostic: args.diagnostic, previous: args.previous } : undefined, approved);
-    const humanPrompt = isGroups ? `${moleculeGroupPrompt(data.inventory, organismSources(data.page))}${args.diagnostic ? `\nRepair: ${JSON.stringify({ diagnostic: args.diagnostic, previous: args.previous })}` : ''}` : decision!.prompt;
+    const humanPrompt = isGroups ? `${moleculeGroupPrompt(data.inventory, organismSources(data.page), data.knownTemplate)}${args.diagnostic ? `\nRepair: ${JSON.stringify({ diagnostic: args.diagnostic, previous: args.previous })}` : ''}` : decision!.prompt;
     const systemPrompt = isGroups ? GROUPS_SYSTEM_PROMPT : `${data.prompt}\n${data.skill}`;
     if (systemPrompt.length + humanPrompt.length > D2_PAGES_PROMPT_LIMIT_CHARS) throw new Error(`D2_PAGE11_PROMPT_LIMIT: ${systemPrompt.length + humanPrompt.length}`);
     const name = isGroups ? 'submitD2MoleculeGroups' : 'submitD2Pages';
@@ -326,7 +326,7 @@ export async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.Execu
       const selectedGroups = result.selected;
       await readD2MoleculeShortlist(d2MoleculeCatalogPort, data.inventory, selectedGroups);
       await recordD2LlmVerdict(recorded.info, recorded.record, 'accepted', ports.llmWriter);
-      const repairPromptChars = args.diagnostic ? GROUPS_SYSTEM_PROMPT.length + moleculeGroupPrompt(data.inventory, organismSources(data.page)).length + JSON.stringify({ diagnostic: args.diagnostic, previous: args.previous }).length + '\nRepair: '.length : 0;
+      const repairPromptChars = args.diagnostic ? GROUPS_SYSTEM_PROMPT.length + moleculeGroupPrompt(data.inventory, organismSources(data.page), data.knownTemplate).length + JSON.stringify({ diagnostic: args.diagnostic, previous: args.previous }).length + '\nRepair: '.length : 0;
       return [next(context, parentStep, { ...args, stage: 'decision', selectedGroups, groupAssessments: result.assessments, diagnostic: undefined, previous: undefined, repairPromptChars }),
         updateD2Status(context, parentStep, step, hookSequential, 'completed', `Molecule shortlist ready for ${args.pageId}.`)];
     }

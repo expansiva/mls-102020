@@ -1,13 +1,16 @@
 /// <mls fileReference="_102020_/l2/agentDefsL2/steps/pages50/d2_400.test.ts" enhancement="_blank"/>
 
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { PLAN_SETTINGS_PAGE_ID, type PlanPage } from '/_102035_/l2/solution/plan/types.js';
 import { parseD2Page11Definition } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
+import { d2SkillText } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeCatalog.js';
+import { moleculeGroupPrompt, type D2MoleculeGroup, type D2MoleculeInventory } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeContext.js';
+import { moleculeDecisionContext } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeSelection.js';
 import { d2KnownPageTemplate, loadD2PageTemplateContext, D2_SETTINGS_TEMPLATE, type D2PageTemplateContext } from '/_102020_/l2/agentDefsL2/steps/pages50/templateContext.js';
-import { d2PageChoiceEnums, d2PageIssues, d2PagesDraft, isD2DraftPage, type D2PagesContext, type D2PagesResponse, type D2PreviousPage11 } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
+import { buildD2PagesDecisionPrompt, d2PageChoiceEnums, d2PageIssues, d2PagesDraft, isD2DraftPage, type D2PagesContext, type D2PagesResponse, type D2PreviousPage11 } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
 
 // d2_400: the plan's settings page takes its template before the question. The module below is invented.
 
@@ -139,4 +142,69 @@ void test('d2_400 s1: an index without the template keeps the default and says w
   assert.equal(lines.length, 1);
   assert.match(lines[0], new RegExp(`${category}/${experience}`, 'u'));
   assert.equal((await d2PagesDraft(context, decision(category))).definitions.desktop.template.category, defaultReference);
+});
+
+const group: D2MoleculeGroup = { groupId: 'groupa', purpose: 'Lists', indexReference: '/a/index', usageReference: '/a/usage',
+  tags: ['groupa--ml-first', 'groupa--ml-second', 'groupa--ml-silent'], scenarios: [{ scenario: 'a scenario', recommended: ['groupa--ml-first'] }], indexSource: '',
+  indexText: ['## Molecules (3)', '', '- **groupa--ml-first** — Edits a record on its row.', "  Import: `import '/a.js';`",
+    '- **groupa--ml-second** \u00b7 density: compact \u2014 Opens a form in place of the list.', "  Import: `import '/b.js';`", '- **groupa--ml-silent**'].join('\n'),
+  usageSource: '', usageText: 'usage' };
+const inventory: D2MoleculeInventory = { catalogProject: null, selectedBy: null, directDependencies: [], sourceHash: 'sha256:inventory',
+  groups: [{ groupId: 'groupa', purpose: 'Lists', indexReference: '/a/index', count: 3 }] };
+const asked = [{ id: 'organism1', kind: 'list', text: 'Places.' }];
+const selected = { organism1: ['groupa'] };
+// The two questions exactly as HEAD before d2_400 wrote them.
+const headGroups = JSON.stringify({ organisms: asked, groups: inventory.groups, instruction: 'For each organism, return only the relevant catalog group ids. Omit the organism or return an empty list when none apply. Do not return a reason. Do not infer from group name. No match is valid.' });
+const headDecision = JSON.stringify({ organisms: selected, groups: [{ groupId: group.groupId, purpose: group.purpose, tags: group.tags, scenarios: group.scenarios }] });
+const described = [{ tag: 'groupa--ml-first', description: 'Edits a record on its row.' }, { tag: 'groupa--ml-second', description: 'Opens a form in place of the list.' }, { tag: 'groupa--ml-silent' }];
+
+interface Brief { experience: string; text: string; how: string }
+function assertBrief(brief: Brief | undefined): void {
+  assert.equal(brief?.experience, experience);
+  assert.equal(brief?.text, readFileSync(collabux(modelFile), 'utf8'));
+  assert.equal(brief?.how, 'This page follows this template: choose the groups and the molecules that let it work as the text says, reading what each molecule does. A list and its form may be one molecule when the template edits the record in the list or in its place. When a molecule outside what the template asks serves this page better, choose it and say why in the `role` of that choice.');
+}
+
+void test('d2_400 s2: the group question carries the known template, and without it is the same string as before', async () => {
+  const context = await settingsContext(await templates());
+  assert.equal(moleculeGroupPrompt(inventory, asked), headGroups);
+  assert.equal(moleculeGroupPrompt(inventory, asked, undefined), headGroups);
+  const { template, ...rest } = JSON.parse(moleculeGroupPrompt(inventory, asked, context.knownTemplate)) as { template: Brief };
+  assertBrief(template);
+  assert.equal(JSON.stringify(rest), headGroups);
+});
+
+void test('d2_400 s2: the decision question says what each molecule does only when the template is known', async () => {
+  assert.equal(moleculeDecisionContext(selected, [group]), headDecision);
+  assert.equal(moleculeDecisionContext(selected, [group], false), headDecision);
+  assert.deepEqual((JSON.parse(moleculeDecisionContext(selected, [group], true)) as { groups: Array<{ molecules: unknown }> }).groups[0].molecules, described);
+  const template = await templates();
+  const withGroups = async (status: Status) => ({ ...await settingsContext(template, { status }), selectedGroups: selected, groups: [group] });
+  type Payload = { template?: Brief; moleculeResearch: { groups: Array<{ molecules?: unknown }> } };
+  const known = await withGroups('toCreate');
+  const sent = buildD2PagesDecisionPrompt(known);
+  const payload = JSON.parse(sent.prompt) as Payload;
+  assertBrief(payload.template);
+  assert.deepEqual(payload.moleculeResearch.groups[0].molecules, described);
+  assert.equal(sent.chars, sent.prompt.length);
+  const plain = JSON.parse(buildD2PagesDecisionPrompt(await withGroups('toUpdate')).prompt) as Payload;
+  assert.equal(Object.hasOwn(plain, 'template'), false);
+  assert.equal(JSON.stringify(plain.moleculeResearch), headDecision);
+});
+
+void test('d2_400 s2: every molecule of the catalog on disk has a description in its group index', async () => {
+  const root = new URL('../../../../../mls-102040/l2/molecules/', import.meta.url);
+  const folders = readdirSync(root, { withFileTypes: true }).filter(entry => entry.isDirectory() && existsSync(new URL(`${entry.name}/index.defs.ts`, root))).map(entry => entry.name);
+  let molecules = 0;
+  for (const folder of folders) {
+    const source = readFileSync(new URL(`${folder}/index.defs.ts`, root), 'utf8');
+    const indexText = d2SkillText(source);
+    const groupId = /export const group = '([^']+)'/u.exec(source)?.[1] ?? '';
+    const tags = [...source.matchAll(/\{ tag: '([^']+)'/gu)].map(match => match[1]);
+    const read = { ...group, groupId, tags, indexText };
+    const described = (JSON.parse(moleculeDecisionContext({ organism1: [groupId] }, [read], true)) as { groups: Array<{ molecules: Array<{ tag: string; description?: string }> }> }).groups[0].molecules;
+    assert.deepEqual(described.filter(item => !item.description).map(item => item.tag), [], folder);
+    molecules += described.length;
+  }
+  assert.ok(molecules > 100, String(molecules));
 });

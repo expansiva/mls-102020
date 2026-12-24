@@ -1,6 +1,7 @@
 /// <mls fileReference="_102020_/l2/agentDefsL2/steps/pages50/moleculeContext.ts" enhancement="_blank"/>
 
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
+import type { D2PageSelectedTemplate } from '/_102020_/l2/agentDefsL2/steps/pages50/templateContext.js';
 
 export interface D2MoleculeGroupSummary { groupId: string; purpose: string; indexReference: string; count: number }
 export interface D2MoleculeGroup {
@@ -35,8 +36,19 @@ export async function buildD2MoleculeInventory(port: D2MoleculeCatalogPort, proj
     groups: found.groups, sourceHash: await sha256Text(found.source) };
 }
 
-export function moleculeGroupPrompt(inventory: D2MoleculeInventory, organisms: Array<{ id: string; kind: string; text: string }>): string {
-  return JSON.stringify({ organisms, groups: inventory.groups, instruction: 'For each organism, return only the relevant catalog group ids. Omit the organism or return an empty list when none apply. Do not return a reason. Do not infer from group name. No match is valid.' });
+/** A template known before the answer, as both molecule questions carry it. */
+export interface D2MoleculeTemplateBrief { experience: string; text: string; how: string }
+export type D2KnownMoleculeTemplate = Pick<D2PageSelectedTemplate, 'experience' | 'content'>;
+
+const TEMPLATE_HOW = 'This page follows this template: choose the groups and the molecules that let it work as the text says, reading what each molecule does. A list and its form may be one molecule when the template edits the record in the list or in its place. When a molecule outside what the template asks serves this page better, choose it and say why in the `role` of that choice.';
+
+export function d2MoleculeTemplateBrief(template: D2KnownMoleculeTemplate): D2MoleculeTemplateBrief {
+  return { experience: template.experience, text: template.content, how: TEMPLATE_HOW };
+}
+
+export function moleculeGroupPrompt(inventory: D2MoleculeInventory, organisms: Array<{ id: string; kind: string; text: string }>, template?: D2KnownMoleculeTemplate): string {
+  return JSON.stringify({ organisms, groups: inventory.groups, instruction: 'For each organism, return only the relevant catalog group ids. Omit the organism or return an empty list when none apply. Do not return a reason. Do not infer from group name. No match is valid.',
+    ...(template ? { template: d2MoleculeTemplateBrief(template) } : {}) });
 }
 
 /** Phase two reads only selected indexes and usage contracts. */
