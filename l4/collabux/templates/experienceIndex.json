@@ -1467,6 +1467,22 @@
           "pt": "listas pequenas, como unidades ou tipos de imposto",
           "en": "small lists like units or tax types"
         }
+      },
+      {
+        "experience": "baseTablesWorkspace",
+        "file": "masterDataManagement/baseTablesWorkspace.md",
+        "label": {
+          "pt": "Tabelas em abas",
+          "en": "Tables in tabs"
+        },
+        "description": {
+          "pt": "Cada tabela base tem a sua aba, com a lista e o botão de novo. Cadastro curto é corrigido na própria linha; cadastro longo abre uma ficha.",
+          "en": "Each base table has its own tab, with its list and its new button. A short record is corrected on its own row; a long one opens a form."
+        },
+        "bestFor": {
+          "pt": "configurações com várias tabelas pequenas",
+          "en": "settings with several small tables"
+        }
       }
     ],
     "operationsQueue": [
