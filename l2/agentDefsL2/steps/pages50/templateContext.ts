@@ -2,6 +2,7 @@
 
 import { readSourceText } from '/_102035_/l2/solution/fs.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
+import { PLAN_SETTINGS_PAGE_ID } from '/_102035_/l2/solution/plan/types.js';
 import { deriveD2Page11CategoryReference, deriveD2Page11Experience, d2Page11TemplateOptions, type D2Page11Category, type D2Page11TemplateOption } from '/_102020_/l2/agentDefsL2/helpers/page11Gate.js';
 
 export interface D2PageSelectedTemplate { experience: string; reason: string; reference: string | null; content: string; hash: string }
@@ -16,6 +17,25 @@ export interface D2PageTemplateContext {
   navigation?: string;
   /** The category default, or `reference` when it is an allowed template of that category (a kept user choice). */
   select(category: string, reference?: string | null): Promise<D2PageSelectedTemplate>;
+}
+
+/** The template the plan's settings page takes: the plan puts every settings journey on that one page. */
+export const D2_SETTINGS_TEMPLATE = { category: 'masterDataManagement', experience: 'baseTablesWorkspace' } as const;
+
+/**
+ * The template the code knows before any question: the plan's settings page still to create (`draft`). Undefined for
+ * every other page, and when experienceIndex.json does not list the template (the page keeps the derived default).
+ */
+export async function d2KnownPageTemplate(template: D2PageTemplateContext, pageId: string, draft: boolean): Promise<D2PageSelectedTemplate | undefined> {
+  if (!draft || pageId !== PLAN_SETTINGS_PAGE_ID) return undefined;
+  const { category, experience } = D2_SETTINGS_TEMPLATE;
+  const option = template.templateOptions?.get(category)?.find(item => item.experience === experience);
+  if (!option) {
+    console.info(`pages50 ${pageId}: template ${category}/${experience} is not in experienceIndex.json; the category default is used`);
+    return undefined;
+  }
+  const selected = await template.select(category, option.reference);
+  return { ...selected, reason: `The ${PLAN_SETTINGS_PAGE_ID} page of the plan takes ${experience} (${category}/${option.shortName}.md).` };
 }
 
 export async function loadD2PageTemplateContext(): Promise<D2PageTemplateContext> {

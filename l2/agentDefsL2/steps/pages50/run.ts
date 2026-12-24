@@ -18,7 +18,7 @@ import type { PathGrant } from '/_102020_/l2/helpers/defsInput/grantDisclosure.j
 import { systemFilledPath } from '/_102020_/l2/agentDefsL2/helpers/d2SystemFilled.js';
 import type { D2MoleculeInventory, D2MoleculeGroup } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeContext.js';
 import { gateD2MoleculeRoles, moleculeDecisionContext } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeSelection.js';
-import type { D2PageTemplateContext } from '/_102020_/l2/agentDefsL2/steps/pages50/templateContext.js';
+import type { D2PageSelectedTemplate, D2PageTemplateContext } from '/_102020_/l2/agentDefsL2/steps/pages50/templateContext.js';
 import { dropGeneratedTs, type D2DropTs } from '/_102020_/l2/agentDefsL2/helpers/dropGeneratedTs.js';
 import { completeFormField, d2PageReadEntities, findUncoveredCreateFields, type D2UncoveredCreateField } from '/_102020_/l2/agentDefsL2/helpers/d2FieldOrigins.js';
 import { d2FieldOriginInputHash, type D2FieldOriginAnswers, type D2FieldOriginGroup, type D2FieldOriginRecord } from '/_102020_/l2/agentDefsL2/steps/pages50/fieldOrigins.js';
@@ -61,6 +61,8 @@ export interface D2PagesContext {
   artifacts: D2InputArtifacts;
   page: D2SelectedPage;
   template: D2PageTemplateContext;
+  /** The template known before the answer (`d2KnownPageTemplate`). Absent: the answer chooses the category. */
+  knownTemplate?: D2PageSelectedTemplate;
   inventory: D2MoleculeInventory;
   selectedGroups: Record<string, string[]>;
   groupAssessments?: Array<{ organismId: string; groups: Array<{ groupId: string; relevant: boolean; reason?: string }> }>;
@@ -215,6 +217,15 @@ function canonicalValue(value: unknown): unknown {
   return value;
 }
 
+/** Category and template pair of `knownTemplate`, as the definitions record them. */
+function knownChoice(context: D2PagesContext): { category: string; pair: { category: string; experience: string } } | null {
+  const known = context.knownTemplate;
+  if (!known) return null;
+  const parsed = parseD2Page11TemplateReference(known.reference ?? '');
+  if (!known.reference || !parsed) throw new Error(`D2_PAGE11_TEMPLATE_MISSING: ${known.reference}`);
+  return { category: parsed.categoryId, pair: { category: known.reference, experience: known.experience } };
+}
+
 /** Lists the code already knows for the page decision; each becomes an enum of the tool schema (d2_67). */
 export interface D2PageChoiceEnums { writeKeys: string[]; categories: string[]; kinds: string[]; targets: string[]; tags: string[] }
 export function d2PageChoiceEnums(context: D2PagesContext): D2PageChoiceEnums {
@@ -225,9 +236,10 @@ export function d2PageChoiceEnums(context: D2PagesContext): D2PageChoiceEnums {
     walk(Array.isArray(node.children) ? node.children : []);
   } };
   walk(Array.isArray(record(context.artifacts.menu).tree) ? record(context.artifacts.menu).tree as unknown[] : []);
+  const known = knownChoice(context);
   return {
     writeKeys: d2PageWriteKeys(context.page),
-    categories: [...context.template.categories.filter(item => item.experiences?.page11 || item.experiences?.page21).map(item => item.categoryId), 'bespoke'],
+    categories: known ? [known.category] : [...context.template.categories.filter(item => item.experiences?.page11 || item.experiences?.page21).map(item => item.categoryId), 'bespoke'],
     kinds: [...new Set(context.page.organisms.map(raw => text(record(raw).kind)).filter(Boolean))],
     // A submit has no target: '' is the value for it.
     targets: ['', ...new Set(pageIds)],
@@ -469,15 +481,19 @@ export function d2KeptPage11Template(context: D2PagesContext, approved: D2Previo
 export interface D2PagesDraft { category: string; selectedTemplate: Awaited<ReturnType<D2PagesContext['template']['select']>>; definitions: Record<D2Page11Device, D2Page11Definition>; needs: Record<D2Page11Device, D2Page11Needs> }
 
 export async function d2PagesDraft(context: D2PagesContext, raw: D2PagesResponse, approved: D2PreviousPage11 | null = null): Promise<D2PagesDraft> {
-  const category = text(record(record(raw.desktop).definition).template && record(record(record(raw.desktop).definition).template).category);
-  if (!category || category !== text(record(record(record(raw.mobile).definition).template).category)) throw new Error('D2_PAGE11_DEVICE_CATEGORY');
+  const known = knownChoice(context);
+  const category = known ? known.category : text(record(record(raw.desktop).definition).template && record(record(record(raw.desktop).definition).template).category);
+  if (!known && (!category || category !== text(record(record(record(raw.mobile).definition).template).category))) throw new Error('D2_PAGE11_DEVICE_CATEGORY');
   if (!text(raw.categoryReason)) throw new Error('D2_PAGE11_CATEGORY_REASON');
   // The LLM answers the category; the code derives the template, or keeps the approved alternative (d2KeptPage11Template).
-  const kept = d2KeptPage11Template(context, approved, category);
-  const selectedTemplate = await context.template.select(category, kept?.category);
+  // A template known before the answer wins over whatever the answer says.
+  const kept = known ? known.pair : d2KeptPage11Template(context, approved, category);
+  const selectedTemplate = context.knownTemplate ?? await context.template.select(category, kept?.category);
+  const answered = (definition: unknown): unknown => known && definition && typeof definition === 'object' && !Array.isArray(definition)
+    ? { ...definition, template: { category: known.category } } : definition;
   const definitions: Record<D2Page11Device, D2Page11Definition> = {
-    desktop: buildD2Page11WithExperience(raw.desktop.definition, context.template.categories, kept),
-    mobile: buildD2Page11WithExperience(raw.mobile.definition, context.template.categories, kept),
+    desktop: buildD2Page11WithExperience(answered(raw.desktop.definition), context.template.categories, kept),
+    mobile: buildD2Page11WithExperience(answered(raw.mobile.definition), context.template.categories, kept),
   };
   const writes = pageWrites(context.page);
   const grants = ((record(context.artifacts.access).grants as unknown[] | undefined) ?? []).filter(raw => context.page.actors.includes(text(record(raw).actorRef)));

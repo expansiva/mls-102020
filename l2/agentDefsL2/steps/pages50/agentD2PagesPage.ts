@@ -8,7 +8,7 @@ import { addD2Step, d2Result, updateD2Status } from '/_102020_/l2/agentDefsL2/he
 import { buildD2MoleculeInventory, moleculeGroupPrompt, readD2MoleculeShortlist } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeContext.js';
 import { d2MoleculeCatalogPort } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeCatalog.js';
 import { parseD2MoleculeGroupJudgment } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeSelection.js';
-import { loadD2PageTemplateContext } from '/_102020_/l2/agentDefsL2/steps/pages50/templateContext.js';
+import { d2KnownPageTemplate, loadD2PageTemplateContext } from '/_102020_/l2/agentDefsL2/steps/pages50/templateContext.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
 import { IMPROVE_NOTES_SCHEMA_PROPERTY, keepingImproveNotes, withoutImproveNotes } from '/_102020_/l2/helpers/improveNotes.js';
 import { d2Page11WriteDuplicates } from '/_102020_/l2/agentDefsL2/helpers/page11Gate.js';
@@ -71,7 +71,8 @@ export async function contextFor(args: Args): Promise<D2PagesContext> {
   const shortlist = await readD2MoleculeShortlist(d2MoleculeCatalogPort, inventory, selectedGroups);
   const recordOpenFacts = await recordOpenFactsFor(identity, bundle.artifacts, snapshot.selection.pages.map(item => item.pageId));
   const l4AddedFields = await readL4AddedFields(args.project, args.module);
-  return { identity, snapshot, artifacts: bundle.artifacts, page, template, inventory, selectedGroups, groupAssessments: args.groupAssessments,
+  const knownTemplate = await d2KnownPageTemplate(template, page.pageId, isD2DraftPage(page));
+  return { identity, snapshot, artifacts: bundle.artifacts, page, template, ...(knownTemplate ? { knownTemplate } : {}), inventory, selectedGroups, groupAssessments: args.groupAssessments,
     groups: shortlist.groups, moleculeHashes: shortlist.hashes, skill, prompt, recordOpenFacts, l4AddedFields };
 }
 

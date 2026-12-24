@@ -1,0 +1,142 @@
+/// <mls fileReference="_102020_/l2/agentDefsL2/steps/pages50/d2_400.test.ts" enhancement="_blank"/>
+
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import test from 'node:test';
+
+import { PLAN_SETTINGS_PAGE_ID, type PlanPage } from '/_102035_/l2/solution/plan/types.js';
+import { parseD2Page11Definition } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
+import { d2KnownPageTemplate, loadD2PageTemplateContext, D2_SETTINGS_TEMPLATE, type D2PageTemplateContext } from '/_102020_/l2/agentDefsL2/steps/pages50/templateContext.js';
+import { d2PageChoiceEnums, d2PageIssues, d2PagesDraft, isD2DraftPage, type D2PagesContext, type D2PagesResponse, type D2PreviousPage11 } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
+
+// d2_400: the plan's settings page takes its template before the question. The module below is invented.
+
+const collabux = (path: string): URL => new URL(`../../../../l4/collabux/${path}`, import.meta.url);
+const { category, experience } = D2_SETTINGS_TEMPLATE;
+const modelFile = `templates/${category}/${experience}.md`;
+const modelReference = `_102020_/l4/collabux/${modelFile}`;
+const defaultReference = `_102020_/l4/collabux/templates/${category}/page21.md`;
+
+/** The real template context, read from l4/collabux through the studio store; `index` replaces experienceIndex.json. */
+async function templates(index?: string): Promise<D2PageTemplateContext> {
+  const stor = mls.stor as unknown as { files: unknown; getKeyToFile: (info: { folder: string; shortName: string; extension: string }) => string };
+  const previousFiles = stor.files;
+  const previousKey = stor.getKeyToFile;
+  const paths = ['templates/categoryList.json', 'templates/experienceIndex.json', 'navigation.md', modelFile, `templates/${category}/page21.md`];
+  stor.getKeyToFile = info => `${info.folder}/${info.shortName}${info.extension}`;
+  stor.files = Object.fromEntries(paths.map(path => [`collabux/${path}`, { status: 'active',
+    getContent: async () => index !== undefined && path === 'templates/experienceIndex.json' ? index : readFileSync(collabux(path), 'utf8') }]));
+  try {
+    const context = await loadD2PageTemplateContext();
+    // `select` reads the store when it is called: the texts it needs are read here, while the store is in place.
+    const selected = new Map<string, Awaited<ReturnType<D2PageTemplateContext['select']>>>();
+    for (const reference of [undefined, ...(context.templateOptions?.get(category) ?? []).map(option => option.reference).filter(item => item === modelReference)]) {
+      selected.set(reference ?? '', await context.select(category, reference));
+    }
+    return { ...context, select: async (_category, reference) => selected.get(reference ?? '') ?? selected.get('')! };
+  } finally {
+    stor.files = previousFiles;
+    stor.getKeyToFile = previousKey;
+  }
+}
+
+const organisms = [{ kind: 'list', text: 'Places.' }, { kind: 'form', text: 'Keep a place.' }];
+type Status = 'toCreate' | 'toUpdate';
+
+async function settingsContext(template: D2PageTemplateContext, options: { pageId?: string; status?: Status; planned?: boolean } = {}): Promise<D2PagesContext> {
+  const pageId = options.pageId ?? PLAN_SETTINGS_PAGE_ID;
+  const writes = [{ entity: 'Place', operation: 'create', transitionRef: '', from: [] }];
+  const reads = [{ entity: 'Place' }];
+  const plan = { id: pageId, explain: 'Keep the places.', shows: [], does: [] } as unknown as PlanPage;
+  const page = { pageId, label: 'Settings', actors: ['clerk'], authorityRefs: [], ancestors: [], journeyRefs: [], organisms, reads, writes,
+    endpoints: [], usecases: [], destinations: [], status: options.status ?? 'toCreate' as const, ...(options.planned === false ? {} : { plan }) };
+  const menu = { tree: [{ id: pageId, kind: 'page', organisms }], authorities: { clerk: [pageId] } };
+  const needs = { pages: [{ pageId, actors: ['clerk'], reads, writes }] };
+  const entities = { Place: { schemaVersion: '2026-09-17-ns5-ontology-v3.1', entityId: 'Place', displayField: 'name',
+    record: { fields: { id: { type: 'string', required: true, derived: true }, name: { type: 'string', required: true } } } } };
+  const access = { grants: [{ grantId: 'clerkGrant', actorRef: 'clerk', entityRefs: ['Place'], disclosure: { mode: 'fullRecord' } }] };
+  const known = await d2KnownPageTemplate(template, pageId, isD2DraftPage(page));
+  return { identity: { project: 102047, module: 'fixtureDesk' }, snapshot: { snapshotHash: 'sha256:fixture' } as D2PagesContext['snapshot'],
+    artifacts: { menu, needs, entities, access, journeys: {}, module: {} } as unknown as D2PagesContext['artifacts'], page, template,
+    ...(known ? { knownTemplate: known } : {}),
+    inventory: { catalogProject: null, selectedBy: null, directDependencies: [], groups: [], sourceHash: 'sha256:inventory' },
+    selectedGroups: { organism1: [], organism2: [] }, groups: [], moleculeHashes: {}, skill: 'skill', prompt: 'prompt' };
+}
+
+function decision(answered: string): D2PagesResponse {
+  const definition = { template: { category: answered }, intent: 'Keep the places.',
+    sections: [{ id: 'main', priority: 'main', purpose: 'Keep the places.', organisms: ['placeList', 'placeForm'] }],
+    organisms: { placeList: { kind: 'list', text: 'Places.', intents: [] }, placeForm: { kind: 'form', text: 'Keep a place.', intents: [{ id: 'createPlace', kind: 'submit', to: '' }] } },
+    molecules: {} };
+  const needs = { organisms: { placeList: { reads: ['Place.name'], edits: [], selects: '', submits: [] },
+    placeForm: { reads: ['Place.name'], edits: ['Place.name'], selects: '', submits: [{ intentId: 'createPlace', write: 'Place.create' }] } } };
+  return { desktop: { definition, needs }, mobile: { definition: structuredClone(definition), needs: structuredClone(needs) }, categoryReason: 'Places.' };
+}
+
+const templateOf = (draft: Awaited<ReturnType<typeof d2PagesDraft>>) => [draft.definitions.desktop.template, draft.definitions.mobile.template];
+
+void test('d2_400 s1: experienceIndex.json registers the settings template and its file exists', async () => {
+  assert.equal(existsSync(collabux(modelFile)), true);
+  const option = (await templates()).templateOptions?.get(category)?.find(item => item.experience === experience);
+  assert.equal(option?.reference, modelReference);
+});
+
+void test('d2_400 s1: a planned settings page to create takes the template on both devices, whatever the answer says', async () => {
+  const context = await settingsContext(await templates());
+  assert.equal(context.knownTemplate?.reference, modelReference);
+  assert.deepEqual(d2PageChoiceEnums(context).categories, [category]);
+  for (const answered of [category, 'inventoryControl', 'bespoke', 'notACategory']) {
+    const draft = await d2PagesDraft(context, decision(answered));
+    assert.equal(draft.category, category, answered);
+    assert.deepEqual(templateOf(draft), [{ category: modelReference, experience }, { category: modelReference, experience }], answered);
+    assert.equal(draft.selectedTemplate.reference, modelReference);
+    assert.deepEqual(d2PageIssues(context, draft.definitions, draft.needs, 0, draft.category), [], answered);
+  }
+  // Devices that answer different categories are one template too.
+  const mixed = decision(category);
+  (mixed.mobile.definition as { template: { category: string } }).template.category = 'inventoryControl';
+  assert.equal((await d2PagesDraft(context, mixed)).category, category);
+});
+
+/** The approved pair of a page whose template is `reference`. */
+async function approvedWith(context: D2PagesContext, reference: string, name: string): Promise<D2PreviousPage11> {
+  const draft = await d2PagesDraft(context, decision(category));
+  const definitions = {} as D2PreviousPage11['definitions'];
+  for (const device of ['desktop', 'mobile'] as const) definitions[device] = { ...draft.definitions[device], template: { category: reference, experience: name } } as ReturnType<typeof parseD2Page11Definition>['definition'];
+  return { definitions };
+}
+
+void test('d2_400 s1: a settings page to change keeps the template it was approved with', async () => {
+  const template = await templates();
+  const context = await settingsContext(template, { status: 'toUpdate' });
+  assert.equal(context.knownTemplate, undefined);
+  const defaultExperience = (await template.select(category)).experience;
+  for (const [reference, name] of [[defaultReference, defaultExperience], [modelReference, experience]]) {
+    const draft = await d2PagesDraft(context, decision(category), await approvedWith(context, reference, name));
+    assert.deepEqual(templateOf(draft), [{ category: reference, experience: name }, { category: reference, experience: name }]);
+  }
+});
+
+void test('d2_400 s1: settings without a plan and any other page are as before', async () => {
+  const template = await templates();
+  for (const options of [{ planned: false }, { pageId: 'places' }]) {
+    const context = await settingsContext(template, options);
+    assert.equal(context.knownTemplate, undefined);
+    assert.equal(Object.hasOwn(context, 'knownTemplate'), false);
+    assert.ok(d2PageChoiceEnums(context).categories.includes('bespoke'));
+    assert.equal((await d2PagesDraft(context, decision(category))).definitions.desktop.template.category, defaultReference);
+  }
+});
+
+void test('d2_400 s1: an index without the template keeps the default and says which one is missing', async () => {
+  const template = await templates('{"categories":{}}');
+  const lines: string[] = [];
+  const info = console.info;
+  console.info = (...args: unknown[]) => { lines.push(args.map(String).join(' ')); };
+  let context: D2PagesContext;
+  try { context = await settingsContext(template); } finally { console.info = info; }
+  assert.equal(context.knownTemplate, undefined);
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], new RegExp(`${category}/${experience}`, 'u'));
+  assert.equal((await d2PagesDraft(context, decision(category))).definitions.desktop.template.category, defaultReference);
+});
