@@ -691,6 +691,8 @@ export function m4FormFieldsSection(target: M4FormFieldSource): string[] {
     const typed = list.filter(field => !selected.some(item => item.member === field.path));
     if (typed.length) lines.push(`- ${head.command} (${head.organism}): ${typed.map(formFieldPhrase).join('; ')}`);
     for (const item of selected) lines.push(`- ${head.command} (${head.organism}): ${item.member} comes from the page's selection (${item.state}), never from a text field`);
+    // What the route's comment says it takes: the only place that names the parts of a platform type and the values they accept.
+    if (route.jsdoc?.input) lines.push(`  what it takes: ${route.jsdoc.input}`);
   }
   lines.push('In a client.requiredMissing error, details.stateKeys holds full state keys: each one ends with the path of its field, or with the name of the selection. Match the ending.');
   lines.push('');

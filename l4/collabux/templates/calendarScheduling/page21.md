@@ -19,7 +19,7 @@ on. Detail never steals the stage: it opens in a panel over the grid and leaves.
 - **The grid comes from the schedule query**: each returned item renders as a block at its
   time position, labeled with its business identity (who/what, as the contract names it).
   The visible range (week or month) is the page's one big mode switch, in the header next
-  to today's anchor ("Hoje") and range paging.
+  to today's anchor ("Hoje") and range paging. Several items can start at the same time, or minutes apart (two people of a team are booked at once). They sit side by side, or one below the other in a slot that grows to hold them. A block never covers another: each one stays readable and selectable.
 - **Creating starts on the grid**: selecting a free slot opens the creation panel with the
   slot's date/time already filled from the gesture — the user never re-types what they
   just pointed at. Remaining fields follow the command's inputs: participants and
@@ -94,6 +94,7 @@ differ, this section wins on mobile.
   edge, the blocks at their time positions, now anchored. Free space still looks free; a day with
   nothing scheduled still shows its full hours. A three-day grid is allowed only when block
   identities stay readable.
+  Items at the same time or minutes apart sit side by side or stack in a slot that grows; a block never covers another.
 - **A strip of the week's days sits at the top**: seven short day cells (weekday and date) that
   fit the width, today anchored, the chosen day marked, each with a small mark when it has items.
   Tapping a day shows it; earlier / later controls page the week. The strip never scrolls

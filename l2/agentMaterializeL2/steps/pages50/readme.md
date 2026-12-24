@@ -4,6 +4,7 @@
 - the shared40 receipt (the page waits until the shared is reusable) and its declaration `web/shared/<pageId>Dts.txt`;
 - the page11 of the device, the Row types of the contract and the journeys;
 - the L4 slice of the page;
+- per form command, the fields of the contract and what its route comment says it takes;
 - the collabux template, the design tokens, the molecule usage contracts and the scene host contract.
 
 **Output per page and device:**

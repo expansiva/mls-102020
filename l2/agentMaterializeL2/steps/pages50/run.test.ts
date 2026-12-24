@@ -654,6 +654,13 @@ test('form fields are the contract leaves a person types; a page without a form 
   const bare = { ...source, page11: { ...page11, organisms: { board: page11.organisms.board } } };
   assert.deepEqual(m4FormFields(bare), []);
   assert.deepEqual(m4FormFieldsSection(bare), []);
+  // d2_399 s3: after the lines of a command, what its route comment says it takes; a route without comment adds nothing.
+  const taken = 'the item id; kind: one or two.';
+  const commented = structuredClone(contract);
+  commented.routes[0].jsdoc = { raw: `Input: ${taken}`, input: taken };
+  assert.deepEqual(m4FormFieldsSection({ ...source, contract: commented }), [...section.slice(0, 2), `  what it takes: ${taken}`, ...section.slice(2)]);
+  commented.routes[0].jsdoc = { raw: 'a free comment' };
+  assert.deepEqual(m4FormFieldsSection({ ...source, contract: commented }), section);
   const signed = m4FormFieldSignatures(fields);
   assert.deepEqual(signed, [
     "saveItem:details.value:number:true",
