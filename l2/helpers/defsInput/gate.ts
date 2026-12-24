@@ -197,7 +197,7 @@ export async function buildD2InputSnapshot(
       usecases: usecaseRows,
       operationBindings,
       destinations,
-      ...(artifacts.plan?.[pageId] ? { plan: artifacts.plan[pageId] } : {}),
+      ...(artifacts.plan?.[pageId] ? { plan: artifacts.plan[pageId], blockActions: artifacts.blockActions?.[pageId] ?? [] } : {}),
     });
     if (endpointRows.length === 0 && arr(page.node.organisms).length > 0) {
       review(state, 'PAGE_WITHOUT_ENDPOINTS', 'pool/l2/web/backend.json', 'Page has declared organisms but no endpoint; static content may be valid and requires review.', pageId);

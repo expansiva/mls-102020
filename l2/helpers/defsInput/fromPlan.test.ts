@@ -75,6 +75,37 @@ const lines = (needs: PoolNeedsFile['pages'], pageId: string) => writesOf(needs,
   .map(write => [write.entity, write.operation, write.transitionRef, write.from.join(' '), write.actors.join(' ')]);
 const snapshotOf = async (value: Club) => buildD2InputSnapshot(identity, (await read(value)).bundle.artifacts);
 
+describe('d2_401: each menu block names the actions it came from', () => {
+  it('keeps action ids beside the plan, in menu order, and off the menu block', async () => {
+    const value = club(item => {
+      const settings = item.pages.find(page => page.pageId === 'settings')!;
+      const add = settings.does.find(action => action.actionId === 'addImplement')!;
+      settings.does.push({ ...structuredClone(add), actionId: 'renameImplement', from: ['Implement.update'], informs: add.informs });
+    });
+    const { bundle } = await read(value);
+    const tree = (bundle.artifacts.menu as any).tree as Array<{ id: string; organisms: Array<Record<string, unknown>> }>;
+    const settings = tree.find(node => node.id === 'settings')!;
+    const returns = tree.find(node => node.id === 'returns')!;
+    assert.deepEqual(settings.organisms.map(organism => Object.keys(organism).sort()), [['kind', 'text'], ['kind', 'text'], ['kind', 'text'], ['kind', 'text']]);
+    assert.deepEqual((bundle.artifacts as any).blockActions.settings, [
+      ['listImplements', 'retireImplement'],
+      ['listBorrowers'],
+      ['addImplement', 'renameImplement'],
+      ['addBorrower'],
+    ]);
+    assert.deepEqual((bundle.artifacts as any).blockActions.returns, [['listBorrowings'], ['takeBack', 'noteReturn']]);
+    const snapshot = await buildD2InputSnapshot(identity, bundle.artifacts);
+    const selected = snapshot.selection.pages.find(page => page.pageId === 'settings')!;
+    assert.deepEqual(selected.blockActions, (bundle.artifacts as any).blockActions.settings);
+    const without = { ...bundle.artifacts, plan: { ...bundle.artifacts.plan } };
+    delete without.plan!.settings;
+    const bare = await buildD2InputSnapshot(identity, without);
+    const dropped = bare.selection.pages.find(page => page.pageId === 'settings')!;
+    assert.equal('plan' in dropped, false);
+    assert.equal('blockActions' in dropped, false);
+  });
+});
+
 describe('d2_393: the input read from frontend.json', () => {
   it('reads the two plan files and nothing of the pool, and the gate accepts it', async () => {
     const value = club();

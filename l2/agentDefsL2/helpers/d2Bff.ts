@@ -11,6 +11,7 @@ import { d2ExternalCallAsk, explainD2ExternalCall, type D2ExternalCallGap, type 
 import { externalConnectionId } from '/_102020_/l2/helpers/connections/catalogPath.js';
 import { d2WriteBaseKey, d2WriteByKey, d2WriteKey } from '/_102020_/l2/helpers/defsInput/writeKey.js';
 import { systemFilledPath } from '/_102020_/l2/agentDefsL2/helpers/d2SystemFilled.js';
+export { systemFilledPath };
 import { filledOutsideForm, type FilledBy } from '/_102020_/l2/helpers/defsInput/filledBy.js';
 import { d2CreateRequiredInput, d2RequiredRelationTargets, d2TransitionPayload } from '/_102020_/l2/agentDefsL2/helpers/d2WriteInput.js';
 import { createRegistersPerson, requiredRecordFieldsTo } from '/_102020_/l2/helpers/createRegistersPerson.js';
@@ -1185,7 +1186,7 @@ function commandWriteInput(rows: D2BffLeaf[], writes: string, entitiesOf: Record
 export interface D2SliceShapePart { name: string; type: string; required?: boolean; values?: string[]; description?: string; collection?: boolean; shape?: D2SliceShapePart[] }
 
 /** The parts of the platform type `of`. A type already open above is not opened again. */
-function mdmShape(of: string, open: ReadonlySet<string> = new Set()): D2SliceShapePart[] {
+export function mdmShape(of: string, open: ReadonlySet<string> = new Set()): D2SliceShapePart[] {
   const table = mdmTypeTable();
   return Object.entries(table[of] ?? {}).map(([name, field]) => {
     const nested = field.type === 'object' && field.of && field.of in table && field.of !== of && !open.has(field.of) ? mdmShape(field.of, new Set([...open, of])) : undefined;
@@ -1850,7 +1851,7 @@ function l4OutputFieldOptional(entitiesOf: Record<string, Ns5OntologyAnyEntity>,
   return optional;
 }
 
-function fieldAt(entity: Ns5OntologyAnyEntity | undefined, path: string): SliceField | undefined {
+export function fieldAt(entity: Ns5OntologyAnyEntity | undefined, path: string): SliceField | undefined {
   let fields = (entity as { record?: { fields?: Record<string, SliceField> } } | undefined)?.record?.fields;
   const parts = path.split('.').slice(1);
   let field: SliceField | undefined;

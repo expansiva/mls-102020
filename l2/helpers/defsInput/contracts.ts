@@ -61,6 +61,8 @@ export interface D2SelectedPage {
   destinations: D2Destination[];
   /** The page of `frontend.json`. Absent on a module planned in the pool. */
   plan?: PlanPage;
+  /** Action ids of each menu block, same order as `organisms`. Present only with `plan`. */
+  blockActions?: string[][];
 }
 
 export interface D2OperationBinding {
@@ -154,6 +156,8 @@ export interface D2InputArtifacts {
   effort: unknown;
   /** `frontend.json` pages by `pageId`. Absent on a module planned in the pool. */
   plan?: Record<string, PlanPage>;
+  /** Action ids of each menu block, by page. Absent on a module planned in the pool. */
+  blockActions?: Record<string, string[][]>;
   /** d2_397: the `why` of each `change` task of a page, by `pageId`. Absent on a module planned in the pool. */
   changeWhy?: Record<string, string>;
   /** `backend.json` operations by `pageId`. Absent on a module planned in the pool, or with no `backend.json`. */

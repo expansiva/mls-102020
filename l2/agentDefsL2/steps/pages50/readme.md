@@ -11,3 +11,5 @@ and context hashes, menu origins, category reason and the measured repair-prompt
 
 This step does not read shared or contract definitions. `/pages`, reuse, compilation and
 finalization belong to d2_46.
+
+The group question adds, on a page that has a plan, what each block shows and what the person gives to look or to record.

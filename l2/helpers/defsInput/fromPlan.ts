@@ -60,6 +60,8 @@ export interface D2FromPlan {
   effort: PoolEffortFile;
   backend: PoolBackendFile;
   plan: Record<string, PlanPage>;
+  /** Action ids of each menu block, by page, in the same order as `menu.tree[].organisms`. */
+  blockActions: Record<string, string[][]>;
   changeWhy: Record<string, string>;
 }
 
@@ -154,7 +156,7 @@ export function d2InputFromPlan(input: D2FromPlanInput): D2FromPlan {
   const organismText = (actions: readonly PlanAction[]): string => unique(actions
     .flatMap(action => [...action.steps.flatMap(stepText), text(action.detail)])).join('\n');
 
-  const organismsOf = (page: PlanPage): MenuOrganism[] => {
+  const organismsOf = (page: PlanPage): { organisms: MenuOrganism[]; blockActions: string[][] } => {
     const lists: Array<{ kind: 'list' | 'detail'; entity: string; actions: PlanAction[] }> = [];
     const forms = new Map<string, PlanAction[]>();
     const others = new Map<string, PlanAction[]>();
@@ -179,11 +181,15 @@ export function d2InputFromPlan(input: D2FromPlanInput): D2FromPlan {
         else push(others, target.entity, action);
       }
     }
-    return [
-      ...lists.map(row => ({ kind: row.kind, text: organismText(row.actions) })),
-      ...[...forms.values()].map(actions => ({ kind: 'form' as const, text: organismText(actions) })),
-      ...[...others.values()].map(actions => ({ kind: 'actions' as const, text: organismText(actions) })),
+    const blocks = [
+      ...lists.map(row => ({ kind: row.kind, actions: row.actions })),
+      ...[...forms.values()].map(actions => ({ kind: 'form' as const, actions })),
+      ...[...others.values()].map(actions => ({ kind: 'actions' as const, actions })),
     ];
+    return {
+      organisms: blocks.map(block => ({ kind: block.kind, text: organismText(block.actions) })),
+      blockActions: blocks.map(block => unique(block.actions.map(action => action.actionId))),
+    };
   };
 
   const needsOf = (page: PlanPage): PoolNeedsPage => {
@@ -236,12 +242,13 @@ export function d2InputFromPlan(input: D2FromPlanInput): D2FromPlan {
       if (journeys[journeyId]) journeyPages[journeyId] = unique([...(journeyPages[journeyId] ?? []), page.pageId]);
     }
   }
+  const blocksOf = new Map(live.map(page => [page.pageId, organismsOf(page)]));
   const menu = {
     schemaVersion: MENU_SCHEMA_VERSION,
     moduleName: frontend.moduleName,
     userLanguage: text(module.userLanguage),
     device: 'web',
-    tree: live.map(page => ({ id: page.pageId, kind: 'page', label: page.label, icon: page.icon, organisms: organismsOf(page) })),
+    tree: live.map(page => ({ id: page.pageId, kind: 'page', label: page.label, icon: page.icon, organisms: blocksOf.get(page.pageId)!.organisms })),
     authorities,
     meta: {
       journeys: journeyPages,
@@ -288,7 +295,12 @@ export function d2InputFromPlan(input: D2FromPlanInput): D2FromPlan {
   };
   const changeWhy = Object.fromEntries(tobe.tasks.filter(task => task.do === 'change' && task.item.startsWith(planPageItem('')))
     .map(task => [task.item.slice(planPageItem('').length), task.why]));
-  return { menu, needs, effort, backend, plan: Object.fromEntries(live.map(page => [page.pageId, page])), changeWhy };
+  return {
+    menu, needs, effort, backend,
+    plan: Object.fromEntries(live.map(page => [page.pageId, page])),
+    blockActions: Object.fromEntries(live.map(page => [page.pageId, blocksOf.get(page.pageId)!.blockActions])),
+    changeWhy,
+  };
 }
 
 /** What the plan takes as a write: whatever does not only read. It makes a record, removes it, or changes it. */
