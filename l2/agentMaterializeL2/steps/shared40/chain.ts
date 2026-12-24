@@ -7,17 +7,17 @@
 // on as soon as its own previous unit is approved. `shared40-done` is emitted only when every chain in scope
 // is settled; pages50 and review55 stay in the plan as sweepers: they usually find everything done, and only
 // dispatch what a chain left behind (a resumed run). `--force` deletes the generated files in scope here, once.
-// Without `--force`, a file already on disk is checked against the current contract: it compiles and is kept,
-// or it comes back as one repair that starts from that file. A missing file is still generated.
+// Without `--force`, the files decide (d2_395): a generated file on disk is done, a missing one is generated.
+// No receipt is read and nothing on disk is checked again; a def that changes deletes its `.ts` (agentDefsL2).
 
 import { displayPath } from '/_102035_/l2/solution/fs.js';
 import { m4DoneId, m4ScopeDevices, m4ScopeLabel, m4ScopePages, markM4Step, type M4RunIdentity, type M4RunScope } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { addAgentStep, agentResult } from '/_102020_/l2/agentMaterializeL2/helpers/intents.js';
 import { L2_PRIMARY_GENOME, type L2Page11Device } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
 import type { M4InputSnapshot } from '/_102020_/l2/agentMaterializeL2/steps/input20/run.js';
-import { deleteGeneratedFile, m4CheckExistingShared, m4SharedCurrent, readM4Prior, readM4Snapshot, reusableM4Shared, sharedDeclarationInfo, sharedReceiptInfo, sharedSourceInfo } from '/_102020_/l2/agentMaterializeL2/steps/shared40/run.js';
+import { deleteGeneratedFile, readM4Snapshot, reusableM4Shared, sharedDeclarationInfo, sharedReceiptInfo, sharedSourceInfo } from '/_102020_/l2/agentMaterializeL2/steps/shared40/run.js';
 import { sharedWorkerStep } from '/_102020_/l2/agentMaterializeL2/steps/shared40/agentM4Shared.js';
-import { m4CheckExistingPage, m4PageCurrent, pageSourceInfo, reusableM4Page, studioPagePort, type M4PagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
+import { pageSourceInfo, reusableM4Page, studioPagePort, type M4PagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
 import { m4PageSlots, pageWorkerStep } from '/_102020_/l2/agentMaterializeL2/steps/pages50/agentM4Pages.js';
 import { dropFailedM4Review, m4ReviewState } from '/_102020_/l2/agentMaterializeL2/steps/review55/run.js';
 import { reviewWorkerStep } from '/_102020_/l2/agentMaterializeL2/steps/review55/agentM4Review.js';
@@ -40,8 +40,8 @@ export async function m4ChainForce(identity: M4RunIdentity, scope: M4RunScope, p
   }
 }
 
-/** What this dispatch did with one unit. `generated` is a missing file; the other three come from the disk check. */
-export type M4ChainVerdict = 'kept' | 'repaired' | 'generated' | 'reused';
+/** What this dispatch did with one unit: `generated` is a missing file, `reused` is a file on disk. */
+export type M4ChainVerdict = 'generated' | 'reused';
 
 export interface M4ChainDeviceVerdict { device: L2Page11Device; genome: string; verdict: M4ChainVerdict }
 
@@ -58,12 +58,11 @@ async function reviewStep(identity: M4RunIdentity, pageId: string, device: L2Pag
   return reviewWorkerStep({ ...identity, pageId, device, scope, chain: true });
 }
 
-/** Page units of one page after its shared is settled: missing files are generated; a file on disk is checked. */
-async function m4ChainPages(identity: M4RunIdentity, pageId: string, scope: M4RunScope, snapshot: M4InputSnapshot | undefined, port: M4PagePort, prior?: Awaited<ReturnType<typeof readM4Prior>>): Promise<{ steps: mls.msg.AIAgentStep[]; devices: M4ChainDeviceVerdict[] }> {
+/** Page units of one page after its shared is settled: missing files are generated; a file on disk is done. */
+async function m4ChainPages(identity: M4RunIdentity, pageId: string, scope: M4RunScope, snapshot: M4InputSnapshot | undefined, port: M4PagePort): Promise<{ steps: mls.msg.AIAgentStep[]; devices: M4ChainDeviceVerdict[] }> {
   const steps: mls.msg.AIAgentStep[] = [];
   const devices: M4ChainDeviceVerdict[] = [];
   const snap = snapshot ?? await readM4Snapshot(identity, port);
-  const basis = prior ?? await readM4Prior(identity, port);
   for (const slot of m4PageSlots(snap, [pageId], m4ScopeDevices(scope), scope)) {
     const variant = slot.genome === L2_PRIMARY_GENOME ? {} : { genome: slot.genome };
     const base = { ...identity, pageId, device: slot.device, ...variant, scope, chain: true as const };
@@ -72,13 +71,7 @@ async function m4ChainPages(identity: M4RunIdentity, pageId: string, scope: M4Ru
       steps.push(pageWorkerStep({ ...base, attempt: 1 }));
       continue;
     }
-    const check = await m4CheckExistingPage(identity, pageId, slot.device, slot.genome, port, snap, basis);
-    if (check.verdict === 'repair') {
-      devices.push({ device: slot.device, genome: slot.genome, verdict: 'repaired' });
-      steps.push(pageWorkerStep({ ...base, attempt: 2, diagnostic: check.diagnostic, previous: check.previous, design: check.design }));
-      continue;
-    }
-    devices.push({ device: slot.device, genome: slot.genome, verdict: check.verdict });
+    devices.push({ device: slot.device, genome: slot.genome, verdict: 'reused' });
     if (slot.genome === L2_PRIMARY_GENOME) {
       // review55 reads the primary page11 only.
       const review = await reviewStep(identity, pageId, slot.device, scope, snap, port);
@@ -107,7 +100,6 @@ export async function m4ChainAfterPage(identity: M4RunIdentity, pageId: string, 
  */
 export async function m4ChainStart(identity: M4RunIdentity, scope: M4RunScope, port: M4PagePort = studioPagePort): Promise<{ steps: mls.msg.AIAgentStep[]; pages: string[]; lines: string[]; chains: Array<{ pageId: string; steps: mls.msg.AIAgentStep[]; line: string }> }> {
   const snapshot = await readM4Snapshot(identity, port);
-  const prior = await readM4Prior(identity, port);
   const pages = m4ScopePages(snapshot.accepted, scope);
   await m4ChainForce(identity, scope, pages, port);
   const reports: Array<{ pageId: string; steps: mls.msg.AIAgentStep[]; line: string }> = [];
@@ -119,16 +111,10 @@ export async function m4ChainStart(identity: M4RunIdentity, scope: M4RunScope, p
       shared = 'generated';
       steps = [sharedWorkerStep({ ...identity, pageId, attempt: 1, scope })];
     } else {
-      const check = await m4CheckExistingShared(identity, pageId, port, snapshot, prior);
-      if (check.verdict === 'repair') {
-        shared = 'repaired';
-        steps = [sharedWorkerStep({ ...identity, pageId, attempt: 2, diagnostic: check.diagnostic, previous: check.previous, scope })];
-      } else {
-        shared = check.verdict;
-        const pagesOfChain = await m4ChainPages(identity, pageId, scope, snapshot, port, prior);
-        steps = pagesOfChain.steps;
-        devices = pagesOfChain.devices;
-      }
+      shared = 'reused';
+      const pagesOfChain = await m4ChainPages(identity, pageId, scope, snapshot, port);
+      steps = pagesOfChain.steps;
+      devices = pagesOfChain.devices;
     }
     const line = m4ChainStatusLine(pageId, shared, devices);
     reports.push({ pageId, steps, line });
@@ -137,16 +123,15 @@ export async function m4ChainStart(identity: M4RunIdentity, scope: M4RunScope, p
   return { steps: chains.flatMap(chain => chain.steps), pages, lines: reports.map(chain => chain.line), chains };
 }
 
-/** Whether every chain in scope is settled: shared and pages reusable; reviews settled (done or failed). */
+/** Whether every chain in scope is settled: shared and page files on disk; reviews settled (done or failed). */
 export async function m4ChainSettled(identity: M4RunIdentity, scope: M4RunScope = {}, port: M4PagePort = studioPagePort): Promise<{ settled: boolean; pages: string[]; snapshotHash: string }> {
   const snapshot = await readM4Snapshot(identity, port);
   const pages = m4ScopePages(snapshot.accepted, scope);
   const result = (settled: boolean) => ({ settled, pages, snapshotHash: snapshot.snapshotHash });
   for (const pageId of pages) {
-    // Existence is not enough: a receipt that is not current still has a repair (or a keep) pending.
-    if (!await reusableM4Shared(identity, pageId, port, snapshot) || !await m4SharedCurrent(identity, pageId, port, snapshot)) return result(false);
+    if (!await reusableM4Shared(identity, pageId, port, snapshot)) return result(false);
     for (const slot of m4PageSlots(snapshot, [pageId], m4ScopeDevices(scope), scope)) {
-      if (!await reusableM4Page(identity, pageId, slot.device, port, snapshot, slot.genome) || !await m4PageCurrent(identity, pageId, slot.device, slot.genome, port, snapshot)) return result(false);
+      if (!await reusableM4Page(identity, pageId, slot.device, port, snapshot, slot.genome)) return result(false);
       if (scope.review && slot.genome === L2_PRIMARY_GENOME && !(await m4ReviewState(identity, pageId, slot.device, port, snapshot)).settled) return result(false);
     }
   }

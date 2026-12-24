@@ -162,7 +162,7 @@ test('a failed review receipt is deleted before --review dispatches, and the cha
   assert.equal((await m4ChainSettled(identity, scope, port)).settled, false);
 });
 
-test('without --force a shared that still compiles is kept and spawns no shared worker', async () => {
+test('without --force a shared on disk is done whatever its receipt says (d2_395)', async () => {
   const port = await studio();
   await approveM4Shared(await buildM4SharedContext(identity, 'produtos', port), reference, 1, port);
   const disk = port.files.get('102047/l2/controleEstoque/web/shared/produtos.ts');
@@ -170,56 +170,7 @@ test('without --force a shared that still compiles is kept and spawns no shared 
   const started = await m4ChainStart(identity, { pages: ['produtos'] }, port);
   assert.equal(started.steps.some(step => step.stepTitle.startsWith('Shared')), false);
   assert.equal(port.files.get('102047/l2/controleEstoque/web/shared/produtos.ts'), disk);
-  assert.ok(started.lines.includes('produtos: shared kept; desktop generated; mobile generated'));
-});
-
-test('without --force a shared that does not compile becomes one repair from the file on disk', async () => {
-  const port = await studio();
-  await approveM4Shared(await buildM4SharedContext(identity, 'produtos', port), reference, 1, port);
-  const disk = `${reference}\n// on disk\n`;
-  port.files.set('102047/l2/controleEstoque/web/shared/produtos.ts', disk);
-  staleJson(port, sharedReceiptInfo(identity, 'produtos'), { unitInputHash: 'sha256:stale' });
-  port.compile = async () => ({ errors: ["line 3:5 - TS2339 - Property 'x' does not exist."], declaration: null });
-  const started = await m4ChainStart(identity, { pages: ['produtos'] }, port);
-  assert.deepEqual(titles(started.steps), ['Shared (repair 1)']);
-  const body = JSON.parse(started.steps[0].prompt ?? '{}') as { attempt: number; previous?: string; diagnostic?: string };
-  assert.equal(body.attempt, 2);
-  assert.equal(body.previous, disk);
-  assert.match(body.diagnostic ?? '', /TS2339/u);
-  assert.equal(port.files.get('102047/l2/controleEstoque/web/shared/produtos.ts'), disk);
-  assert.deepEqual(started.lines, ['produtos: shared repaired']);
-  assert.equal((await m4ChainSettled(identity, { pages: ['produtos'] }, port)).settled, false);
-});
-
-test('without --force a page that still compiles is kept; one that does not compile is repaired from disk', async () => {
-  const keptPort = await pageStudio();
-  await approveM4Page(await buildM4PageContext(identity, 'produtos', 'desktop', keptPort), pageRef.source, 1, keptPort);
-  const pageKey = '102047/l2/controleEstoque/web/desktop/page11/produtos.ts';
-  const disk = `${keptPort.files.get(pageKey)}\n// still the page\n`;
-  keptPort.files.set(pageKey, disk);
-  staleJson(keptPort, pageReceiptInfo(identity, 'produtos', 'desktop'), { dataHash: 'sha256:stale' });
-  const scope = { pages: ['produtos'], device: 'desktop' as const };
-  const kept = await m4ChainStart(identity, scope, keptPort);
-  assert.deepEqual(titles(kept.steps), []);
-  assert.deepEqual(kept.lines, ['produtos: shared reused; desktop kept']);
-  assert.equal(keptPort.files.get(pageKey), disk);
-  assert.equal((await m4ChainSettled(identity, scope, keptPort)).settled, true);
-
-  const failing = await pageStudio(["line 4:1 - TS2339 - Property 'x' does not exist."]);
-  const broken = `${pageRef.source}\n// on disk\n`;
-  failing.files.set(pageKey, broken);
-  const failingContext = await buildM4PageContext(identity, 'produtos', 'desktop', failing);
-  await failing.writeJson(pageReceiptInfo(identity, 'produtos', 'desktop'), { fingerprint: 'data-v1', dataHash: 'sha256:old', defsHash: failingContext.defsHash, attempt: 3, design: { concept: 'from the receipt', views: [], decisions: '' } });
-  const repaired = await m4ChainStart(identity, scope, failing);
-  assert.deepEqual(titles(repaired.steps), ['Page desktop (repair 1)']);
-  const body = JSON.parse(repaired.steps[0].prompt ?? '{}') as { attempt: number; previous?: string; diagnostic?: string; design?: { concept?: string } };
-  assert.equal(body.attempt, 2);
-  assert.equal(body.previous, broken);
-  assert.match(body.diagnostic ?? '', /TS2339/u);
-  assert.equal(body.design?.concept, 'from the receipt');
-  assert.equal(failing.files.get(pageKey), broken);
-  assert.deepEqual(repaired.lines, ['produtos: shared reused; desktop repaired']);
-  assert.equal((await m4ChainSettled(identity, scope, failing)).settled, false);
+  assert.deepEqual(started.lines, ['produtos: shared reused; desktop generated; mobile generated']);
 });
 
 test('--force still deletes the generated files and starts from scratch', async () => {

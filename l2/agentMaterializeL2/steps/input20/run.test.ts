@@ -52,7 +52,6 @@ test('discovers every page, accepts them, and persists input.json once', async (
   assert.deepEqual(first.snapshot.accepted, ['despesas_aprovadas', 'despesas_da_equipe', 'inicio', 'minhas_despesas']);
   assert.equal(first.path, 'l2/reembolsoDespesas/pipeline/agentMaterializeL2/input.json');
   assert.deepEqual(port.writes, [
-    `${identity.project}/l2/reembolsoDespesas/pipeline/agentMaterializeL2/prior.json`,
     `${identity.project}/l2/reembolsoDespesas/pipeline/agentMaterializeL2/input.json`,
   ]);
   assert.ok(first.snapshot.pages.every(page => page.units.length === 4), 'every accepted page has four units');

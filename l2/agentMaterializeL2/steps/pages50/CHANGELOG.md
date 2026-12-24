@@ -1,5 +1,7 @@
 # pages50 — CHANGELOG
 
+- 2026-12-24: **the files decide, never the receipt** (d2_395). Without `--force` a page file on disk is done and a missing one is generated; nothing on disk is compiled or repaired again. Undoes the d2_371 check.
+
 - 2026-12-23: in the form fields section, `x.id` of a `x: { id }` input fed by the selection entry param `xId` gets its own line (never a text field), d2_394. `m4FormFields` and the receipt signatures are unchanged.
 
 - 2026-12-07: **`M4_PAGE_SELECT_VALUE_BINDING`** (d2_299, always enforced): a `<select` whose opening tag binds `.value=` (one line or several) is refused. The message names the line and the fix (`?selected=${…}` on each `<option>`). `.value` on `<input>` or `<textarea>`, `@change` / `@input`, `?selected` and a static `value=` pass. It runs where the pages50 gate already runs: generation, repair, and `m4CheckExistingPage` when the receipt is old and the `.ts` is on disk. A page whose receipt is current is `reused` and is not gated. The prompt is not in `dataHash`, so nothing regenerates on its own.

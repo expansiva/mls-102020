@@ -35,7 +35,7 @@
     "options": {
       "--page": "shared40 and pages50 work only on these pages (input20 always gates the whole module; an unknown or refused page fails input20 with the accepted list)",
       "--device": "pages50 generates only this device; the shared is common to both and stays in scope only for its reuse",
-      "--force": "the receipts of the units in scope are invalidated, so they regenerate even when nothing changed; with --device, only that device pages are forced (not the shared)",
+      "--force": "the generated files in scope are deleted, so they are generated again even when nothing changed; with --device, only that device pages are forced (not the shared)",
       "--review": "adds review55: a second LLM reviews each page in scope against its template and intent (report only; off by default)"
     },
     "scope": "travels as { pages?, device?, force? } in every step args and is recorded in pipeline.json; the done-anchors wait only for the units in scope"

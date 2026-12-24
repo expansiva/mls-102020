@@ -47,13 +47,11 @@ este agente usa de lá (`filledBy`) não mudou.
 - **Esvaziar um campo ao alterar** — num comando de alterar, a tela manda `null` só no campo opcional que tinha valor
   e que a pessoa limpou; o que ela não mexeu não vira `null`.
 - **Unidade e reaproveitamento** — as unidades são o shared e cada página por dispositivo (e a variante de
-  UX, `page21`…). **Não existe o `.ts`: gera.** Existe:
-  - nada mudou desde o recibo: fica, sem conferir de novo (`reused`), mesmo que alguém o tenha editado;
-  - os defs da própria unidade mudaram (contrato, shared e, na tela, o page11 dela): volta ao modelo como um reparo
-    que parte do arquivo (`M4_DEFS_CHANGED`), mesmo que ele compile;
-  - só o resto mudou (por exemplo, o recorte do L4): passa pelo gate e pela compilação; se passa, fica (`kept`), se
-    não, vira reparo.
-  - Mudança de prompt, template ou molécula não refaz nada; `--force` apaga os gerados do escopo e refaz.
+  UX, `page21`…). **Quem decide é o arquivo, nunca o recibo.** Não existe o `.ts` (no shared, o `.ts` ou o
+  `Dts.txt`): gera. Existe: fica (`reused`), sem modelo, sem compilar e sem conferir, mesmo que alguém o tenha editado.
+  - Quem pede trabalho novo é o DefsL2: def que muda apaga o `.ts` correspondente. O recibo é só registro.
+  - Arquivo que não compila é apagado, então a próxima execução o gera.
+  - Mudança de prompt, template, molécula ou L4 não refaz nada; `--force` apaga os gerados do escopo e refaz.
   - Cada unidade tem até quatro tentativas (a primeira e três reparos).
 - **Cor** — só pelos tokens do design system do projeto, e a cor reserva (a que vale se o token faltar) **não supõe
   tema claro nem escuro**: `transparent` no fundo, `currentColor` no texto e na borda. O claro e o escuro moram nos
