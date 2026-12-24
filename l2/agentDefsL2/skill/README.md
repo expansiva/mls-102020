@@ -145,6 +145,7 @@ O contrato é o ponto de troca com o L1: muda só com decisão do Wagner.
   `pipeline/agentDefsL2/`, e `pipeline/` se ficar vazia. Pasta presente é rodada que não terminou, e a retomada usa
   os recibos. `/pages`, relatório `blocked` e caderno que falhou deixam a pasta. O que não der para apagar sai na
   mensagem do passo. `/rederive` sem pasta recusa.
+  Os `warnings` do relatório saem antes num passo `result` (`Definition warnings`), que fica gravado na tarefa.
 
 ## 3. Passos
 

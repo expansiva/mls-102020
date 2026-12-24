@@ -62,7 +62,7 @@ async function store(withNotebook: boolean) {
   return { files, contents, removed, failing, folder };
 }
 
-async function finalize(scope: 'all' | 'pages' = 'all', port: D2PagesFinalizePort = {}): Promise<mls.msg.AgentIntentUpdateStatus> {
+async function finalize(scope: 'all' | 'pages' = 'all', port: D2PagesFinalizePort = {}, results: mls.msg.AIResultStep[] = []): Promise<mls.msg.AgentIntentUpdateStatus> {
   const snapshot = { ...identity, snapshotHash: 'sha256:input', selection: { writePageIds: [] as string[] } } as unknown as D2InputSnapshot;
   const approved = { status: 'approved', snapshotHash: snapshot.snapshotHash };
   const pipeline = { ...identity, steps: { entry10: approved, input20: approved, pages50: approved, bff55: approved, shared60: approved, contracts70: approved } } as unknown as D2PipelineState;
@@ -78,11 +78,17 @@ async function finalize(scope: 'all' | 'pages' = 'all', port: D2PagesFinalizePor
   const context = { message: { orderAt: 'm', threadId: 't' }, task: { PK: 'task' }, isTest: true } as unknown as mls.msg.ExecutionContext;
   const step = { type: 'agent', stepId: 1, prompt: '' } as unknown as mls.msg.AIAgentStep;
   const intents = await agent.beforePromptStep!(agent as never, context, step, step, 1, JSON.stringify({ ...identity, scope }));
+  for (const intent of intents) if (intent.type === 'add-step') results.push(intent.step as mls.msg.AIResultStep);
   return intents.find(intent => intent.type === 'update-status') as mls.msg.AgentIntentUpdateStatus;
 }
 
 void test('d2_395 s3: a complete run removes the agent folder and keeps the Improve notebook', async () => {
   const stor = await store(true);
+  const none: mls.msg.AIResultStep[] = [];
+  await finalize('all', {}, none);
+  assert.deepEqual(none, [], 'nothing to say: no new step');
+  await writeJson(at('pipeline/agentDefsL2', 'pipeline'), { status: 'complete' });
+  stor.removed.length = 0;
   const before = stor.contents.get(notebook);
   const notes = await readImproveNotes(project, moduleName, 2);
   assert.ok(before && notes);
@@ -127,8 +133,12 @@ void test('d2_395 s3: the step text keeps the warnings of the report that goes w
   await writeJson({ project, level: 4, folder: menu, shortName: 'input', extension: '.json' }, { attempt: '1' });
   await writeJson(d2LlmResponseInfo(project, menu, 'menu', '1', 4), { attempt: '1', verdict: 'accepted',
     raw: { type: 'flexible', result: { toolName: 'submitD2Menu', arguments: { notes: [{ subject: '', decided: 'd', importance: 'should' }] } } } });
-  const status = await finalize();
+  const results: mls.msg.AIResultStep[] = [];
+  const status = await finalize('all', {}, results);
   assert.equal(status.status, 'completed', status.traceMsg);
+  assert.equal(results.length, 1);
+  assert.equal(results[0].type, 'result');
+  assert.match(results[0].result, /^D2_FINALIZE_NOTE_REFUSED: Improve note of .*\(missing subject\): d$/u);
   assert.ok(status.traceMsg!.includes('D2_FINALIZE_NOTE_REFUSED: Improve note of '), status.traceMsg);
   assert.ok(status.traceMsg!.includes('(missing subject): d'), status.traceMsg);
   assert.deepEqual(stor.folder(), []);
