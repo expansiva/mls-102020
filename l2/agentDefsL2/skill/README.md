@@ -22,6 +22,9 @@ atualiza este arquivo no mesmo commit.
     sozinho mantém a chave sem sufixo. `tobe_`:
     `create`, `change`, `remove`; sem tarefa, a página está pronta se os quatro defs dela existem. A página do plano vai no pedido do pages50 e do bff55
     (chave `plan`);
+  - com o `frontend.json`, o `l4/<mod>/backend.json`, quando existe ao lado, é lido para o pages50 e o bff55: a página leva em
+    `plan.answers` as operações dela (`web.<página>.<ação>`: `actionId`, `does`, `refuses`). Ele não entra no retrato
+    da entrada (`input.json`); entra na chave do pages50 e do bff55, dentro do pedido;
   - **sem ele**: `l4/<mod>/pool/l2/web/menu.json` (páginas, árvore do menu, `meta.journeys`, `meta.records`,
     `meta.processes`), `needs.json`, `backend.json` e `effort.json`;
 - numa mudança do L4 planejada no pool, `l4/<mod>/pool/l2/web/l4diff.json`: os campos que o L4 ganhou (só para dizer ao
@@ -98,6 +101,12 @@ O contrato é o ponto de troca com o L1: muda só com decisão do Wagner.
     da conexão. O que mais o formulário edita tem de ir em algum comando dele: campo que nenhum botão leva é recusado
     (`D2_BFF_FORM_FIELD_UNSENT`).
   - **Quem chama** vem no contexto do `execBff`; a página não o pede como entrada.
+  - **O que o pages50 e o bff55 veem além dos campos** (o mesmo recorte do L4): um campo que é objeto da plataforma (`of` em `mdm.types`) leva `shape`
+    (as partes, com `required`, `values`, descrição e `collection`); a entidade com `link.contact` leva `contactChannel`
+    (o que se digita: `contactType`, `value`); o id de `rules` que é regra da plataforma leva o texto em
+    `platformRules` da entidade (fora de `rules`: rota não cita). Só no bff55, o ator da página com `personEntity` vai em
+    `actorPersons`, e o grant leva `anchorEntity`; essa entidade não entra em `entities`. Tudo isto entra no
+    `unitInputHash` dos dois passos: página aprovada antes, que tenha algum deles, é refeita.
   - **Código completa o desenho:** uma lista que só traria `id` e campos calculados ganha o campo com que a pessoa
     reconhece o registro (`displayField`), se todos os atores da página o veem.
 - **Shared e contrato** — derivados **por código** do desenho aprovado (shared60, contracts70). O contrato diz

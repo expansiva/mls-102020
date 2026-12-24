@@ -35,7 +35,7 @@ export interface D2Grant {
   grantId: string;
   actorRef: string;
   entityRefs: string[];
-  dataScope?: { mode: string };
+  dataScope?: { mode: string; anchorEntity?: string };
   disclosure: { mode: string; allowedFields?: string[]; deniedFields?: string[] };
 }
 
@@ -961,7 +961,7 @@ export function paginateD2BffDesign(design: D2BffDesign): D2BffDesign {
   return { ...design, types, endpoints };
 }
 
-interface MdmTypeField { type?: string; required?: boolean; derived?: boolean; filledBy?: FilledBy; values?: ReadonlyArray<string | { value: string }>; of?: string; collection?: boolean }
+interface MdmTypeField { type?: string; required?: boolean; derived?: boolean; filledBy?: FilledBy; values?: ReadonlyArray<string | { value: string }>; of?: string; collection?: boolean; description?: string }
 
 function mdmTypeTable(): Record<string, Record<string, MdmTypeField>> {
   return mdm.types as unknown as Record<string, Record<string, MdmTypeField>>;
@@ -1132,6 +1132,30 @@ function commandWriteInput(rows: D2BffLeaf[], writes: string, entitiesOf: Record
   if (writes.includes('+') && !rows.some(leaf => leaf.origin?.kind === 'field' && leaf.origin.paths.includes(contactOrigin(entityId).paths[0]))) return next;
   contactInput.on = true;
   return putContacts(next, entityId, notes, true);
+}
+
+/** One part of a platform object, as the prompt of A reads it (d2_398). */
+export interface D2SliceShapePart { name: string; type: string; required?: boolean; values?: string[]; description?: string; collection?: boolean; shape?: D2SliceShapePart[] }
+
+/** The parts of the platform type `of`. A type already open above is not opened again. */
+function mdmShape(of: string, open: ReadonlySet<string> = new Set()): D2SliceShapePart[] {
+  const table = mdmTypeTable();
+  return Object.entries(table[of] ?? {}).map(([name, field]) => {
+    const nested = field.type === 'object' && field.of && field.of in table && field.of !== of && !open.has(field.of) ? mdmShape(field.of, new Set([...open, of])) : undefined;
+    return {
+      name, type: field.type ?? '', ...(field.required ? { required: true } : {}),
+      ...(field.values?.length ? { values: field.values.map(d2EnumValue) } : {}),
+      ...(field.description ? { description: field.description } : {}),
+      ...(field.collection ? { collection: true } : {}),
+      ...(nested ? { shape: nested } : {}),
+    };
+  });
+}
+
+/** The platform text of each rule id the entity cites. Not rules of the request: no route can cite them. */
+function platformRulesOf(ids: readonly string[]): Record<string, string> {
+  const table = (mdm as unknown as { rules?: Record<string, string> }).rules ?? {};
+  return Object.fromEntries(ids.filter(id => Object.prototype.hasOwnProperty.call(table, id)).map(id => [id, table[id]]));
 }
 
 /** `contactType` and `value` of the platform ContactChannel. `isVerified` and `verifiedAt` stay out. */
@@ -1683,17 +1707,22 @@ export function d2BffL4Slice(entities: Record<string, Ns5OntologyAnyEntity>, rul
           ...(filledOutsideForm(field.filledBy) ? { filledBy: field.filledBy } : {}),
           ...(field.values?.length ? { values: field.values.map(d2EnumValue) } : {}),
           ...(field.title ? { title: field.title } : {}), ...(field.description ? { description: field.description } : {}),
+          ...(field.type === 'object' && field.of && field.of in mdmTypeTable()
+            ? { shape: mdmShape(field.of), ...(field.collection ? { collection: true } : {}) } : {}),
         });
       }
     };
     if (view.record?.fields) walk(view.record.fields, entityId);
     else for (const path of resolvableFieldPaths(entity).slice(1)) fields.push({ path });
+    const platformRules = platformRulesOf(view.rules ?? []);
     out[entityId] = {
       title: view.title ?? '', description: view.description ?? '', displayField: view.displayField ?? '', fields,
       transitions: (view.transitions ?? []).map(item => ({ transitionId: item.transitionId, from: item.from, to: item.to, by: item.by, payload: item.payload ?? [], ruleRefs: item.ruleRefs ?? [], description: item.description ?? '' })),
       relationships: Object.values(view.relationships ?? {}).map(rel => ({ to: rel.to, via: rel.via, cardinality: rel.cardinality, required: Boolean(rel.required) })),
       capabilities: view.capabilities ?? {},
       rules: view.rules ?? [],
+      ...(Object.keys(platformRules).length ? { platformRules } : {}),
+      ...(declaresLinkContact(entity) ? { contactChannel: contactChannelInputFields() } : {}),
     };
   }
   // A rule no entity links (a calculation, a registration rule) still binds what the page shows or writes.

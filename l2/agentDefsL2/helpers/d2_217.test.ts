@@ -181,7 +181,8 @@ test('d2_217 the separate-step gate applies only on the page that sends', async 
     const context = await contextFor(AGENTS_ROOT, 'agents', agents, pageId);
     const design = jsonAt(AGENTS_ROOT, `l2/agents/pipeline/agentDefsL2/bff/${pageId}.json`);
     assert.equal(await sha256Text(PROMPT), receipt.promptHash, pageId);
-    assert.equal(await bffUnitInputHash(context), receipt.unitInputHash, pageId);
+    // d2_398: these pages have a grant anchor and an actor who is a record, now in the request, so the unit key moved.
+    assert.notEqual(await bffUnitInputHash(context), receipt.unitInputHash, pageId);
     assert.equal(await sha256Text(JSON.stringify(design)), receipt.designHash, pageId);
   }
 });

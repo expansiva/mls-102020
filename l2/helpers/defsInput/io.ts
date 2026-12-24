@@ -12,7 +12,7 @@ import {
 import { externalCatalogTexts } from '/_102020_/l2/helpers/defsInput/externalCatalog.js';
 import { journeyForPlanning } from '/_102020_/l2/helpers/onboardingJourneys.js';
 import { d2ArtifactsWithCurrentNeeds } from '/_102020_/l2/helpers/needs/fromBundle.js';
-import { d2InputFromPlan } from '/_102020_/l2/helpers/defsInput/fromPlan.js';
+import { d2InputFromPlan, d2PlanAnswers } from '/_102020_/l2/helpers/defsInput/fromPlan.js';
 import {
   D2_INPUT_REPORT_VERSION,
   type D2InputArtifacts,
@@ -103,6 +103,10 @@ export async function readD2InputBundle(identity: D2RunIdentity): Promise<D2Read
   const all = [...fixed, ...dynamic];
   const byPath = new Map(all.map(source => [displayPath(source.info), source]));
   const get = (path: string): unknown => byPath.get(path)?.parsed ?? null;
+  // d2_398: read beside `frontend.json`, when there. Checked for stability, but out of `sources`: the input snapshot
+  // does not change, and the unit hash of bff55 carries the answers.
+  const backendPlanInfo = jsonInfo(identity, identity.module, 'backend');
+  const backendPlan = planned && await fileExists(backendPlanInfo) ? await readOne(backendPlanInfo) : null;
   const journeys: Record<string, unknown> = {};
   const entities: Record<string, unknown> = {};
   // An explain step is intent for the help text (help65), not an operation. What the defs read, and what their reuse
@@ -153,12 +157,13 @@ export async function readD2InputBundle(identity: D2RunIdentity): Promise<D2Read
         frontend: get(`l4/${identity.module}/frontend.json`),
         tobe: get(`l4/${identity.module}/tobe_frontend.json`),
       }),
+      ...(backendPlan ? { answers: d2PlanAnswers(backendPlan.parsed, identity.module) } : {}),
     },
     changedPageIds: [],
   } : d2ArtifactsWithCurrentNeeds(artifacts);
   return {
     artifacts: current.artifacts,
-    files: all.map(source => ({ info: source.info, digest: source.digest })),
+    files: [...all, ...(backendPlan ? [backendPlan] : [])].map(source => ({ info: source.info, digest: source.digest })),
     changedPageIds: current.changedPageIds,
   };
 }

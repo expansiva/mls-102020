@@ -8,7 +8,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { checkD2Bff, type D2BffCheckContext, type D2BffDesign } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
+import { checkD2Bff, d2BffL4Slice, type D2BffCheckContext, type D2BffDesign, type D2NeedPage } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
 import { buildD2ContractFromBff } from '/_102020_/l2/agentDefsL2/helpers/d2ContractV2.js';
 import { gateD2Page11, type D2Page11GateSources } from '/_102020_/l2/agentDefsL2/helpers/page11Gate.js';
 import { d2WriteKey } from '/_102020_/l2/helpers/defsInput/writeKey.js';
@@ -16,7 +16,7 @@ import { planFromAnswer, type FrontendAnswerPage } from '/_102020_/l2/agentPlann
 import { buildD2InputSnapshot } from '/_102020_/l2/helpers/defsInput/gate.js';
 import { readD2InputBundle } from '/_102020_/l2/helpers/defsInput/io.js';
 import { d2PagesPromptPage, pageUnitInputHash, type D2PagesContext } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
-import { buildD2BffPrompt, type D2BffContext } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
+import { bffUnitInputHash, buildD2BffPrompt, d2BffContextFrom, type D2BffContext } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
 import type { PlanPage, PlanTask } from '/_102035_/l2/solution/plan/types.js';
 import type { PoolNeedsFile } from '/_102035_/l2/solution/poolPlan.js';
 
@@ -308,5 +308,114 @@ describe('d2_393: the plan reaches the model, only where there is one', () => {
     assert.deepEqual(context.snapshot.sources.map(source => source.path).filter(item => item.endsWith('.json')), [
       'l4/toolClub/pool/l1/web/needs.json', 'l4/toolClub/pool/l2/web/backend.json', 'l4/toolClub/pool/l2/web/effort.json', 'l4/toolClub/pool/l2/web/menu.json',
     ]);
+  });
+});
+
+describe('d2_398: the model reads the parts, the platform rules, the person of the actor and the answers of the plan', () => {
+  const backend = (does: string, moduleName = 'toolClub') => JSON.stringify({ schemaVersion: '2026-12-23-backend-v2', moduleName, tables: [], operations: [
+    { operationId: 'web.lend.lend', kind: 'do', basis: [], does, refuses: [{ when: 'Out.', says: 'Not here.' }], reads: [], writes: [] },
+    { operationId: 'web.returns.takeBack', kind: 'do', basis: [], does: 'Takes it back.', refuses: [], reads: [], writes: [] },
+    { operationId: 'job.nightly', kind: 'do', basis: [], does: 'Not of a page.', refuses: [], reads: [], writes: [] },
+  ] });
+  const planFiles = (value: Club): Record<string, string> => ({
+    ...l4Files(value.l4),
+    'frontend.json': JSON.stringify({ schemaVersion: '2026-12-23-frontend-v2', moduleName: 'toolClub', frontend: 'web', pages: value.pages, withoutScreen: [] }),
+    'tobe_frontend.json': JSON.stringify({ schemaVersion: '2026-12-23-tobe-v1', moduleName: 'toolClub', tasks: value.tasks, notes: [] }),
+  });
+  const contextsOf = async (files: Record<string, string>) => {
+    install(files);
+    const bundle = await readD2InputBundle(identity);
+    const artifacts = bundle.artifacts;
+    const snapshot = await buildD2InputSnapshot(identity, artifacts);
+    const page = snapshot.selection.pages.find(item => item.pageId === 'lend')!;
+    const pages = { identity, snapshot, artifacts, page } as unknown as D2PagesContext;
+    const definition = { template: { category: 'list', experience: 'see' }, intent: 'see', sections: [{ id: 'main', priority: 'main', purpose: 'see', organisms: ['organism1'] }],
+      organisms: { organism1: { kind: 'list', text: 'see', intents: [] } }, molecules: {} };
+    const screen = (device: string) => `/// <mls fileReference="_900001_/l2/toolClub/web/${device}/page11/lend.defs.ts" enhancement="_blank"/>\n\nexport const definition = ${JSON.stringify(definition)} as const;\n`;
+    const bff = {
+      ...d2BffContextFrom({
+        pageId: 'lend', page11Text: { desktop: screen('desktop'), mobile: screen('mobile') }, drafts: { desktop: { organisms: {} }, mobile: { organisms: {} } },
+        need: (artifacts.needs as any).pages.find((item: any) => item.pageId === 'lend'), menu: artifacts.menu as any, module: artifacts.module,
+        entities: artifacts.entities as any, access: artifacts.access, rules: artifacts.rules, journeys: artifacts.journeys,
+        plan: artifacts.plan?.lend, answers: artifacts.answers?.lend,
+      }),
+      identity, inputHash: snapshot.snapshotHash, prompt: '', approved: null,
+    } as D2BffContext;
+    return { bundle, snapshot, pages, bff, sent: JSON.parse(buildD2BffPrompt(bff).humanPrompt) };
+  };
+  const SHAPE_TEXT = 'A field with "shape" is an object: the organism that edits it asks for each required part';
+  const ANSWERS_TEXT = '"answers" is what the plan already approved for the server side of each act';
+
+  it('takes the operations of the page from backend.json, in pages50 and bff55, out of the input snapshot', async () => {
+    const value = club();
+    const without = await contextsOf(planFiles(value));
+    const withPlan = await contextsOf({ ...planFiles(value), 'backend.json': backend('Lends it.') });
+    const answers = [{ actionId: 'lend', does: 'Lends it.', refuses: [{ when: 'Out.', says: 'Not here.' }] }];
+    assert.deepEqual(withPlan.sent.plan.answers, answers);
+    assert.deepEqual((d2PagesPromptPage(withPlan.pages).plan as any).answers, answers);
+    assert.ok(withPlan.sent.plan.how.includes(ANSWERS_TEXT) && withPlan.sent.plan.how.includes('"actorPersons" says'));
+    assert.ok(String((d2PagesPromptPage(withPlan.pages).plan as any).how).endsWith('The texts of the screen say the same.'));
+    assert.equal('answers' in without.sent.plan, false);
+    assert.equal('answers' in (d2PagesPromptPage(without.pages).plan as object), false);
+    assert.equal(withPlan.snapshot.snapshotHash, without.snapshot.snapshotHash);
+    assert.ok(withPlan.bundle.files.some(file => file.digest.path === 'l4/toolClub/backend.json'));
+    const other = await contextsOf({ ...planFiles(value), 'backend.json': backend('Lends it for a week.') });
+    assert.notEqual(await bffUnitInputHash(other.bff), await bffUnitInputHash(withPlan.bff));
+    assert.notEqual(await pageUnitInputHash(other.pages), await pageUnitInputHash(withPlan.pages));
+    await assert.rejects(contextsOf({ ...planFiles(value), 'backend.json': backend('x', 'otherClub') }), /D2_PLAN_MODULE: backend\.json/);
+  });
+
+  it('gives a module of the pool no answers and none of the new texts', async () => {
+    const planned = (await read(club())).bundle.artifacts;
+    const pooled = await contextsOf({
+      ...l4Files(club().l4), 'backend.json': backend('Lends it.'),
+      'pool/l2/web/menu.json': JSON.stringify(planned.menu), 'pool/l1/web/needs.json': JSON.stringify(planned.needs),
+      'pool/l2/web/backend.json': JSON.stringify(planned.backend), 'pool/l2/web/effort.json': JSON.stringify(planned.effort),
+    });
+    assert.equal(pooled.bundle.artifacts.answers, undefined);
+    assert.equal('plan' in pooled.sent, false);
+    assert.equal('plan' in d2PagesPromptPage(pooled.pages), false);
+    for (const text of [SHAPE_TEXT, ANSWERS_TEXT]) assert.equal(JSON.stringify([pooled.sent, d2PagesPromptPage(pooled.pages)]).includes(JSON.stringify(text).slice(1, -1)), false);
+  });
+
+  it('says which record the actor is and the anchor of the grant, without adding the entity', async () => {
+    const value = club(item => {
+      const access = item.l4['access.defs.ts'];
+      access.actors.find((actor: any) => actor.actorId === 'desk').personEntity = 'Borrower';
+      access.grants.find((grant: any) => grant.actorRef === 'desk').dataScope = { mode: 'assigned', anchorEntity: 'Borrower' };
+      item.l4['ontology/Borrower.defs.ts'].description = 'A member of the club.';
+    });
+    const { sent } = await contextsOf(planFiles(value));
+    assert.deepEqual(sent.actorPersons, [{ actor: 'desk', entity: 'Borrower', description: 'A member of the club.' }]);
+    assert.equal(sent.grants.find((grant: any) => grant.anchorEntity)?.anchorEntity, 'Borrower');
+    const plain = await contextsOf(planFiles(club()));
+    assert.equal('actorPersons' in plain.sent, false);
+  });
+
+  const need = { pageId: 'p', actors: [], reads: [{ entity: 'Member' }], writes: [] } as unknown as D2NeedPage;
+  const slice = (entity: Record<string, unknown>) => d2BffL4Slice({ Member: entity } as any, { 'rule-own': 'Own.' }, need, []);
+
+  it('opens the platform objects, gives the text of the platform rules and the channel a person types', () => {
+    const { entities, rules } = slice({
+      capabilities: { 'link.contact': 'A number.' }, rules: ['rule-own', 'rule-person-privacy-consent-required-br-eu'],
+      record: { fields: { consent: { type: 'object', of: 'PrivacyConsent' }, homes: { type: 'object', of: 'Address', collection: true } } },
+    });
+    const member = entities.Member as any;
+    const [consent, homes] = member.fields;
+    assert.deepEqual(consent.shape.filter((part: any) => part.required).map((part: any) => part.name), ['consentedAt', 'consentVersion', 'channel']);
+    assert.equal(homes.collection, true);
+    const address = homes.shape as Array<{ name: string; values?: string[]; shape?: Array<{ name: string }> }>;
+    assert.ok(address.find(part => part.name === 'type')!.values!.includes('Residential'));
+    assert.deepEqual(address.find(part => part.shape)!.shape!.map(part => part.name), ['lat', 'lng']);
+    assert.deepEqual(member.contactChannel.map((part: any) => part.name), ['contactType', 'value']);
+    assert.deepEqual(Object.keys(member.platformRules), ['rule-person-privacy-consent-required-br-eu']);
+    assert.match(member.platformRules['rule-person-privacy-consent-required-br-eu'], /privacy consent/);
+    assert.deepEqual(rules, { 'rule-own': 'Own.' });
+  });
+
+  it('adds nothing to an entity without a platform object, rule or contact', () => {
+    const member = slice({ rules: ['rule-own'], record: { fields: { name: { type: 'string' }, note: { type: 'object' } } } }).entities.Member as any;
+    assert.deepEqual(Object.keys(member), ['title', 'description', 'displayField', 'fields', 'transitions', 'relationships', 'capabilities', 'rules']);
+    assert.deepEqual(member.fields, [{ path: 'Member.name', type: 'string' }, { path: 'Member.note', type: 'object' }]);
   });
 });
