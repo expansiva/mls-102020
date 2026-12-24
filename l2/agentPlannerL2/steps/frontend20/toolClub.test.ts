@@ -16,7 +16,14 @@ import { createAgent } from '/_102020_/l2/agentPlannerL2/agentPlannerL2.js';
 import { planFromAnswer, type FrontendAnswerPage } from '/_102020_/l2/agentPlannerL2/steps/frontend20/plan.js';
 import { planActionActors } from '/_102035_/l2/solution/plan/actors.js';
 import { checkFrontendPlan, type L4PlanSources } from '/_102035_/l2/solution/plan/check.js';
-import type { FrontendPlanDraft, PlanFrontendRound, PlanWithoutScreen } from '/_102035_/l2/solution/plan/types.js';
+import {
+  FRONTEND_PLAN_SCHEMA_VERSION,
+  TOBE_PLAN_SCHEMA_VERSION,
+  type FrontendPlanDraft,
+  type PlanFrontendRound,
+  type PlanWithoutScreen,
+} from '/_102035_/l2/solution/plan/types.js';
+import type { L4DiffItem } from '/_102035_/l2/solution/poolPlan.js';
 import type {
   Ns5AccessArtifact,
   Ns5IntegrationArtifact,
@@ -155,7 +162,8 @@ interface Stored extends Info {
   getContent: () => Promise<string>;
 }
 
-function installHost(): { files: Record<string, Stored>; writes: string[] } {
+/** `root` is where the L4 of the club is under the module folder: '' or the root of a version. */
+function installHost(root = ''): { files: Record<string, Stored>; writes: string[] } {
   const files: Record<string, Stored> = {};
   const writes: string[] = [];
   const keyOf = (info: Info): string => `${info.project}_${info.level}_${info.folder}/${info.shortName}${info.extension}`;
@@ -185,12 +193,12 @@ function installHost(): { files: Record<string, Stored>; writes: string[] } {
     },
   };
   for (const [relative, content] of Object.entries(L4)) {
-    const full = `toolClub/${relative}`;
+    const full = `toolClub/${root}${relative}`;
     const slash = full.lastIndexOf('/');
     seed({ project: PROJECT, level: 4, folder: full.slice(0, slash), shortName: full.slice(slash + 1, -'.defs.ts'.length), extension: '.defs.ts' },
       `export const data = ${JSON.stringify(content)} as const;\n`);
   }
-  for (const name of ['prompt.md', 'rules.md', 'frontend.schema.json']) {
+  for (const name of ['prompt.md', 'rules.md', 'frontend.schema.json', 'revise.md', 'revision.schema.json']) {
     const at = name.lastIndexOf('.');
     seed({ project: 102020, level: 2, folder: 'agentPlannerL2/steps/frontend20', shortName: name.slice(0, at), extension: name.slice(at) },
       readFileSync(path.join(HERE, name), 'utf8'));
@@ -244,5 +252,124 @@ describe('tool club: the round through the step', () => {
     assert.equal(args.repairAttempt, 1);
     assert.match(args.gateFeedback, /L4PLAN_NO_STEP.*noteReturn/);
     assert.deepEqual(host.writes.filter(file => file.includes('/round-')), []);
+  });
+});
+
+/* The revision over ready screens (d2_397 s1). */
+
+const VERSION = 'pipeline/changes/c1/revisions/r1/l4';
+const REVISION = 'l2/frontend20/changes-1.json';
+const ruleChange: L4DiffItem = { changeId: 'c1', kind: 'rule', op: 'changed', entity: 'Borrowing', source: 'rules.defs.ts' };
+const READY = planFromAnswer(ANSWER.pages).pages;
+const NOTHING = { pages: [], removePages: [], removeActs: [], withoutScreen: [], notes: [] };
+
+/** The club with its three screens ready (no open `create` task), an old note and what changed in the L4. */
+function readyClub(changes: L4DiffItem[], root = ''): ReturnType<typeof installHost> {
+  const host = installHost(root);
+  const put = (relative: string, value: object): void => {
+    const full = `toolClub/${root}${relative}`;
+    const slash = full.lastIndexOf('/');
+    const info: Info = { project: PROJECT, level: 4, folder: full.slice(0, slash), shortName: full.slice(slash + 1, -'.json'.length), extension: '.json' };
+    const content = JSON.stringify(value);
+    host.files[`${info.project}_${info.level}_${info.folder}/${info.shortName}${info.extension}`] = {
+      ...info, content, status: 'changed', versionRef: '1', getValueInfo: async () => ({ content }), getContent: async () => content,
+    };
+  };
+  put('frontend.json', {
+    schemaVersion: FRONTEND_PLAN_SCHEMA_VERSION, moduleName: 'toolClub', frontend: 'web',
+    pages: READY.map(page => ({ ...page, contract: `l2/toolClub/web/contracts/${page.pageId}.defs.ts` })),
+    withoutScreen: ANSWER.withoutScreen,
+  });
+  put('tobe_frontend.json', {
+    schemaVersion: TOBE_PLAN_SCHEMA_VERSION, moduleName: 'toolClub', tasks: [],
+    notes: [{ subject: 'noteFromBefore', item: 'page:lend' }],
+  });
+  put('pool/l2/frontend20/changes-1.json', { round: 1, items: changes });
+  return host;
+}
+
+/** The request of the first round, or with `value` its answer. `file` '' is the round from scratch. */
+async function revise(file: string, value?: object, candidate = ''): Promise<mls.msg.AgentIntent[]> {
+  const prompt = { moduleName: 'toolClub', l4Files: true, round: 1, ...(file ? { file } : {}), ...(candidate ? { candidate } : {}) };
+  const step: mls.msg.AIAgentStep = {
+    type: 'agent', stepId: 20, interaction: value ? { payload: [{ type: 'flexible', result: value }] } as unknown as mls.msg.AIInteraction : null,
+    stepTitle: 'frontend20', status: 'waiting_human_input', nextSteps: [], agentName: 'agentPlannerL2', prompt: JSON.stringify(prompt), rags: [],
+    planning: { planId: 'frontend20', dependsOn: [], executionMode: 'sequential', executionHost: 'client' },
+  };
+  const root: mls.msg.AIAgentStep = { ...step, stepId: 1, interaction: null, agentName: 'agentPlannerL4', prompt: '', nextSteps: [step] };
+  const context = {
+    message: { orderAt: 'msg-1', threadId: 'thread-1', content: '', senderId: 'u' },
+    task: { PK: 'task-1', iaCompressed: { nextSteps: [root], longMemory: {} } },
+  } as unknown as mls.msg.ExecutionContext;
+  const meta: IAgentMeta = { agentName: 'agentPlannerL2', agentProject: 102020, agentFolder: 'agentPlannerL2', agentDescription: 'test', visibility: 'public' };
+  const agent = createAgent();
+  return value ? agent.afterPromptStep!(meta, context, root, step, 1) : agent.beforePromptStep!(meta, context, root, step, 1);
+}
+
+function roundIn(host: ReturnType<typeof installHost>, intents: mls.msg.AgentIntent[], root = ''): PlanFrontendRound {
+  const round = Object.values(host.files).find(file => file.folder === `toolClub/${root}pool/l2/frontend20` && file.shortName === 'round-1');
+  assert.ok(round, JSON.stringify(intents));
+  return JSON.parse(round.content) as PlanFrontendRound;
+}
+
+const bytes = (pages: readonly object[]): string[] => pages.map(page => JSON.stringify(page));
+
+describe('tool club: the revision over ready screens', () => {
+  it('changes one screen: the others stay byte for byte, changed has only its acts and the notes are of this conversation', async () => {
+    const host = readyClub([ruleChange]);
+    const asked = await revise(REVISION);
+    assert.equal(asked[0].type, 'prompt_ready', JSON.stringify(asked));
+    const lend = structuredClone(ANSWER.pages[0]);
+    lend.does[2].detail = 'The borrower is told the day of the return.';
+    const note = { subject: 'noteOfNow' };
+    const done = await revise(REVISION, { ...NOTHING, pages: [lend], notes: [note] });
+    const round = roundIn(host, done);
+    assert.deepEqual(round.changed, ['web.lend.lend']);
+    assert.deepEqual(bytes(round.plan.pages.slice(1)), bytes(READY.slice(1)));
+    assert.equal(round.plan.pages[0].does[2].detail, lend.does[2].detail);
+    assert.deepEqual(round.removed, []);
+    assert.deepEqual(round.notes, [note]);
+    assert.deepEqual(host.writes.filter(file => PLAN_FILES.test(file)), []);
+  });
+
+  it('with an empty list makes no call and keeps the plan', async () => {
+    const host = readyClub([]);
+    const intents = await revise(REVISION);
+    assert.ok(intents.every(intent => intent.type === 'update-status'), JSON.stringify(intents));
+    const round = roundIn(host, intents);
+    assert.deepEqual(bytes(round.plan.pages), bytes(READY));
+    assert.deepEqual(round.plan.withoutScreen, ANSWER.withoutScreen);
+    assert.deepEqual([round.changed, round.removed, round.notes], [[], [], []]);
+    assert.deepEqual(host.writes.filter(file => file.includes('/responses/')), []);
+  });
+
+  it('takes a screen out, with the reason in removed', async () => {
+    const host = readyClub([ruleChange]);
+    const kept = [READY[0], READY[2]];
+    const withoutScreen = checkFrontendPlan({ pages: kept, withoutScreen: ANSWER.withoutScreen }, sources)
+      .map(issue => ({ from: issue.where, why: 'Returns are no longer noted here.' }));
+    const why = 'The club no longer takes returns at a screen.';
+    const done = await revise(REVISION, { ...NOTHING, removePages: [{ pageId: 'returns', why }], withoutScreen });
+    const round = roundIn(host, done);
+    assert.deepEqual(round.removed, [{ id: 'returns', why }]);
+    assert.deepEqual(bytes(round.plan.pages), bytes(kept));
+    assert.deepEqual(round.changed, []);
+  });
+
+  it('with candidate reads and writes at the root of the version', async () => {
+    const root = `${VERSION}/`;
+    const host = readyClub([], root);
+    const round = roundIn(host, await revise(REVISION, undefined, VERSION), root);
+    assert.deepEqual(bytes(round.plan.pages), bytes(READY));
+    assert.ok(host.writes.length && host.writes.every(file => file.startsWith(`toolClub/${root}`)), host.writes.join(', '));
+  });
+
+  it('without file still refuses to plan from scratch over ready screens', async () => {
+    const host = readyClub([ruleChange]);
+    const intents = await revise('');
+    const [status] = intents as mls.msg.AgentIntentUpdateStatus[];
+    assert.equal(status.status, 'failed');
+    assert.match(status.traceMsg || '', /does not plan toolClub from scratch: .*has ready screens/u);
+    assert.deepEqual(host.writes, []);
   });
 });

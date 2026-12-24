@@ -752,24 +752,6 @@ test('a screen and an act taken out in a revision leave the plan and are in remo
   ]);
 });
 
-test('a revision over ready screens is refused, with and without a call to make, before it and after it', async () => {
-  const host = installHost();
-  const plan = await complete([vehicles, fuelLogs]);
-  seedDefinition(host, [vehicles, fuelLogs], plan.withoutScreen);
-  for (const items of [[ruleChange], []]) {
-    changesFile(host, items);
-    for (const intents of [
-      await ask(frontendStep('frontend20', revision)),
-      await answerWith(frontendStep('frontend20', revision), flexible(unchanged)),
-    ]) {
-      assert.equal(intents.length, 1, JSON.stringify(intents));
-      assert.equal(statusOf(intents).status, 'failed');
-      assert.match(statusOf(intents).trace, /does not revise the plan of manutencaoFrota yet: l4\/manutencaoFrota\/frontend\.json has ready screens/u);
-    }
-  }
-  assert.deepEqual(outputs(host), []);
-});
-
 test('in a revision, what the request already said is a warning at once; what only the answer brings goes back once', async () => {
   const host = installHost();
   seedPlanBefore(host, await complete([vehicles, fuelLogs]));
@@ -1015,17 +997,17 @@ test('what the answer brings empty is not in the plan; a what beside a field is 
   assert.deepEqual(round.warnings.map(warning => warning.code), ['P2_FRONTEND_WHAT']);
 });
 
-test('a revision keeps the notes of tobe_frontend.json, with no call, and adds the ones of an answer', async () => {
+test('a revision starts with no note: those of tobe_frontend.json stay out, with no call and with an answer', async () => {
   const host = installHost();
   seedPlanBefore(host, await complete([vehicles, fuelLogs]), [noteOf('noteFromBefore')]);
   changesFile(host, []);
-  assert.match(statusOf(await ask(frontendStep('frontend20', revision))).trace, /; 1 note\(s\): noteFromBefore$/u);
-  assert.deepEqual(roundOf(host, 1).notes, [noteOf('noteFromBefore')]);
+  assert.doesNotMatch(statusOf(await ask(frontendStep('frontend20', revision))).trace, /note/u);
+  assert.deepEqual(roundOf(host, 1).notes, []);
   changesFile(host, [ruleChange]);
   assert.ok(!promptOf(await ask(frontendStep('frontend20', revision))).humanPrompt.includes('noteFromBefore'));
   const done = statusOf(await answerWith(frontendStep('frontend20', revision), flexible({ ...unchanged, notes: [noteOf('revised')] })));
   assert.equal(done.status, 'completed', done.trace);
-  assert.deepEqual(roundOf(host, 1).notes, [noteOf('noteFromBefore'), noteOf('revised')]);
+  assert.deepEqual(roundOf(host, 1).notes, [noteOf('revised')]);
 });
 
 test('a refused answer leaves no note; only those of the accepted one are written', async () => {

@@ -40,7 +40,7 @@ import {
   type L4PlanSources,
 } from '/_102035_/l2/solution/plan/check.js';
 import { changedPlanActions } from '/_102035_/l2/solution/plan/changed.js';
-import { planFromScratchRefusal, readFrontendPlan, readTobeFrontendPlan } from '/_102035_/l2/solution/plan/files.js';
+import { planFromScratchRefusal, readFrontendPlan } from '/_102035_/l2/solution/plan/files.js';
 import { planAnswerId } from '/_102035_/l2/solution/plan/types.js';
 import type {
   FrontendPlanDraft,
@@ -309,15 +309,12 @@ interface PlanBefore {
   notes: ImproveNoteDraft[];
 }
 
-/** A revision starts from the definition, without the address code gives; `broken` is what no longer holds in it. */
+/**
+ * A revision starts from the definition, ready screens included, without the address code gives; `broken` is what
+ * no longer holds in it. The notes are only those of this conversation, so it starts with none.
+ */
 async function loadRevision(args: FrontendArgs): Promise<PlanBefore & { broken: L4PlanIssue[] }> {
-  const refusal = await planFromScratchRefusal(args.moduleName);
-  if (refusal) throw new Error(`frontend20 does not revise the plan of ${args.moduleName} yet: ${refusal}`);
-  const [l4, ready, tobe] = await Promise.all([
-    loadWholeL4(args.moduleName),
-    readFrontendPlan(args.moduleName),
-    readTobeFrontendPlan(args.moduleName),
-  ]);
+  const [l4, ready] = await Promise.all([loadWholeL4(args.moduleName), readFrontendPlan(args.moduleName)]);
   if (!ready) {
     throw new Error(`frontend20 round ${args.round} has no plan to change: ${moduleFolder(args.moduleName)} has no frontend.json.`);
   }
@@ -325,7 +322,7 @@ async function loadRevision(args: FrontendArgs): Promise<PlanBefore & { broken: 
     pages: ready.pages.map(({ contract: _contract, ...page }): PlanPageDraft => page),
     withoutScreen: ready.withoutScreen,
   };
-  return { l4, plan, notes: tobe?.notes ?? [], broken: checkFrontendPlan(plan, planSources(l4)) };
+  return { l4, plan, notes: [], broken: checkFrontendPlan(plan, planSources(l4)) };
 }
 
 async function loadRound(args: FrontendArgs): Promise<PlanBefore & { open: PlanOpenFile }> {
