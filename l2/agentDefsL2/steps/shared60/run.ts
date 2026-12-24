@@ -8,8 +8,8 @@ import { readD2Input, readD2InputBundle, assertD2InputSourcesStable } from '/_10
 import { d2Page11Base, parseD2Page11Definition, type D2Page11Definition, type D2Page11Device } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
 import { buildD2Page11Needs, type D2Page11Needs } from '/_102020_/l2/agentDefsL2/helpers/page11Needs.js';
 import { d2BffAccess, type D2Grant, type D2Menu, type D2NeedPage } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
-import { renderD2SharedV2 } from '/_102020_/l2/helpers/sharedV2/format.js';
-import { d2SharedDeriveIssues, deriveD2Shared, type D2SharedDeriveInput } from '/_102020_/l2/agentDefsL2/helpers/d2SharedDerive.js';
+import { parseD2SharedV2, renderD2SharedV2 } from '/_102020_/l2/helpers/sharedV2/format.js';
+import { d2IntentOpensPage, d2SharedDeriveIssues, deriveD2Shared, type D2SharedDeriveInput } from '/_102020_/l2/agentDefsL2/helpers/d2SharedDerive.js';
 import { ns5RuleRecord } from '/_102035_/l2/solution/rulesView.js';
 import type { Ns5RulesAny } from '/_102035_/l2/solution/types.js';
 import { dropGeneratedTs, type D2DropTs } from '/_102020_/l2/agentDefsL2/helpers/dropGeneratedTs.js';
@@ -144,6 +144,7 @@ export function d2SharedPageFrom(input: {
   entities: Record<string, Ns5OntologyAnyEntity>;
   design: D2SharedDeriveInput['design'];
   siblings: D2SharedDeriveInput['siblings'];
+  openedParams?: D2SharedDeriveInput['openedParams'];
   /** d2_330: product languages of the module. Absent: the shared omits `requiredLabels` and `ruleLabels`. */
   productLanguages?: readonly string[];
   userLanguage?: string;
@@ -159,6 +160,7 @@ export function d2SharedPageFrom(input: {
     derive: {
       pageId: input.pageId, page11, drafts, need: input.need, menu: input.menu, design: input.design,
       access: { actors: access.actors, grants: access.grants }, entities: input.entities, siblings: input.siblings,
+      ...(input.openedParams ? { openedParams: input.openedParams } : {}),
       ...(input.productLanguages?.length ? { labels: { module: input.identity.module, languages: input.productLanguages, language: input.userLanguage || input.productLanguages[0] } } : {}),
       ...(input.rules ? { rules: input.rules } : {}),
     },
@@ -172,6 +174,20 @@ async function readPair(identity: D2RunIdentity, pageId: string): Promise<{ text
   const drafts = await Promise.all(devices.map(device => readJson<unknown>(draftFile(identity, pageId, device))));
   if (texts.some(text => !text) || drafts.some(draft => !draft)) throw new Error(`D2_SHARED_PAGE11_MISSING: ${pageId}`);
   return { texts: { desktop: texts[0], mobile: texts[1] }, drafts: { desktop: drafts[0], mobile: drafts[1] } };
+}
+
+/** d2_397: the params on disk, only when a ready page outside the round navigates here (its desktop, as for siblings). */
+async function readOpenedParams(identity: D2RunIdentity, pageId: string, readyPageIds: readonly string[]): Promise<D2SharedDeriveInput['openedParams']> {
+  const shared = sharedInfo(identity, pageId);
+  if (!fileExists(shared)) return undefined;
+  for (const id of readyPageIds) {
+    const info = page11File(identity, id, 'desktop');
+    if (!fileExists(info)) continue;
+    const { organisms } = parseD2Page11Definition(d2Page11Base(await readSourceText(info))).definition;
+    if (!Object.values(organisms).some(organism => organism.intents.some(intent => d2IntentOpensPage(intent, pageId)))) continue;
+    return parseD2SharedV2(await readSourceText(shared)).definition.entry.params;
+  }
+  return undefined;
 }
 
 export async function productionSharedPort(identity: D2RunIdentity): Promise<D2SharedPort> {
@@ -201,6 +217,7 @@ export async function productionSharedPort(identity: D2RunIdentity): Promise<D2S
       return d2SharedPageFrom({
         identity, inputHash: snapshot.snapshotHash, pageId, page11Text: own.texts, drafts: own.drafts, need, menu: bundle.artifacts.menu as D2Menu,
         grants: (bundle.artifacts.access as { grants?: D2Grant[] } | null)?.grants ?? [], entities, design, siblings,
+        openedParams: await readOpenedParams(identity, pageId, snapshot.selection.preservePageIds),
         productLanguages: moduleArtifact?.productLanguages, userLanguage: moduleArtifact?.userLanguage,
         rules: ruleCatalog(bundle.artifacts.rules),
       });

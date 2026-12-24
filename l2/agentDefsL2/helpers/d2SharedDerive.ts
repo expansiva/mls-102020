@@ -26,6 +26,11 @@ export interface D2SharedDeriveInput {
   /** The other selected pages, for the navigations that open this one with an id. */
   siblings: Array<{ pageId: string; page11: D2Page11Definition; drafts: D2Page11Needs[] }>;
   /**
+   * d2_397: the entry params of the shared on disk, given when a ready page outside the round navigates here.
+   * That page is not among the siblings, so its `select:` params continue while their organism exists.
+   */
+  openedParams?: D2SharedV2Definition['entry']['params'];
+  /**
    * d2_330: module id, its product languages, and the module language (`userLanguage`).
    * Absent on callers that only check other facts: then `requiredLabels` and `ruleLabels` are omitted.
    */
@@ -103,7 +108,9 @@ export function deriveD2Shared(input: D2SharedDeriveInput): D2SharedV2Definition
   // Precedence of entry params (d2_78): a filter, then a navigation, and a selection's select: wins over both.
   // A param is required when its name is a non-optional onLoad input, or when that input originates at this entity's id (d2_319).
   const requiredByLoad = onLoadRequiredNames(design);
-  const params: D2SharedV2Definition['entry']['params'] = { ...filterParams(input), ...navigationParams(input, requiredByLoad) };
+  // d2_397: a kept param takes the place a navigation has; what this round derives wins over it.
+  const filters = filterParams(input);
+  const params: D2SharedV2Definition['entry']['params'] = { ...filters, ...openedParams(input, organisms, requiredByLoad, filters), ...navigationParams(input, requiredByLoad) };
   const selected = new Set<string>();
   // d2_320: the id chosen inside the form, of a list whose entity is a record fk that organism edits alone, is the draft.
   const draftFields = new Set<string>();
@@ -229,6 +236,20 @@ function entityIdRead(reads: string[] | undefined): string {
   return path?.split('.')[0] ?? '';
 }
 
+/** A `navigate` to this page. A return to the list (`backTo…`) does not open the list with the record id (d2_193). */
+export function d2IntentOpensPage(intent: { id: string; kind: string; to?: string }, pageId: string): boolean {
+  return intent.kind === 'navigate' && intent.to === pageId && !intent.id.startsWith('backTo');
+}
+
+function openedParams(input: D2SharedDeriveInput, organisms: Map<string, OrganismRow>, requiredByLoad: Set<string>, filters: D2SharedV2Definition['entry']['params']): D2SharedV2Definition['entry']['params'] {
+  const params: D2SharedV2Definition['entry']['params'] = {};
+  for (const [name, param] of Object.entries(input.openedParams ?? {})) {
+    const target = param.effect.startsWith('select:') ? param.effect.slice('select:'.length) : '';
+    if (organisms.has(target) && !filters[name]) params[name] = selectParam(target, requiredByLoad.has(name));
+  }
+  return params;
+}
+
 /** A sibling page that navigates here opens this page with the record's id (rule 8). The effect names the organism here that reads that entity. */
 function navigationParams(input: D2SharedDeriveInput, requiredByLoad: Set<string>): D2SharedV2Definition['entry']['params'] {
   const params: D2SharedV2Definition['entry']['params'] = {};
@@ -242,8 +263,7 @@ function navigationParams(input: D2SharedDeriveInput, requiredByLoad: Set<string
     const draft = (id: string) => sibling.drafts.map(row => row.organisms[id]).find(Boolean);
     for (const [id, organism] of Object.entries(sibling.page11.organisms)) {
       for (const intent of organism.intents) {
-        // A return to the list (`backTo…`) does not open the list with the record id (d2_193).
-        if (intent.kind !== 'navigate' || intent.to !== input.pageId || intent.id.startsWith('backTo')) continue;
+        if (!d2IntentOpensPage(intent, input.pageId)) continue;
         const source = draft(id);
         const selected = source?.selects ? draft(source.selects) : undefined;
         const target = selected ?? source;

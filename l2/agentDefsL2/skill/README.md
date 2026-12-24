@@ -152,6 +152,10 @@ O contrato é o ponto de troca com o L1: muda só com decisão do Wagner.
   fora da chave de reuso.
 - **Def que muda apaga o `.ts`** gerado dele, antes de o def ser gravado: o page11 apaga a tela daquele aparelho;
   shared ou contrato apagam o shared, o `Dts.txt` e todas as telas da página. Texto igual não apaga nada.
+- **Tela refeita sozinha não perde quem a abre** (shared60): quando uma tela pronta, fora da rodada, tem `navigate`
+  (não `backTo…`) para ela no page11 desktop, os parâmetros `select:` do `web/shared/<p>.defs.ts` do disco continuam,
+  se o organismo deles ainda existe. O que a rodada deriva vence, e um filtro dela com o mesmo nome também. Sem tela
+  pronta que a abra, o shared do disco não é lido.
 - **Ao terminar inteiro** (fluxo completo, finalize80 `complete`, caderno gravado) o agente apaga a própria pasta
   `pipeline/agentDefsL2/`, e `pipeline/` se ficar vazia. Pasta presente é rodada que não terminou, e a retomada usa
   os recibos. `/pages`, relatório `blocked` e caderno que falhou deixam a pasta. O que não der para apagar sai na

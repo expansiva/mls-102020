@@ -17,8 +17,10 @@ import { destinationsFor } from '/_102020_/l2/helpers/defsInput/gate.js';
 import { D2_HELP, buildD2PlannedSteps, parseD2MessageInvocation, parseD2StepInvocation } from '/_102020_/l2/agentDefsL2/helpers/d2Core.js';
 import { readApprovedPage11, readPreviousPage11 } from '/_102020_/l2/agentDefsL2/steps/pages50/agentD2PagesPage.js';
 import { buildD2PagesDecisionPrompt, type D2PagesContext } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
-import { renderD2SharedV2 } from '/_102020_/l2/helpers/sharedV2/format.js';
+import { parseD2SharedV2, renderD2SharedV2 } from '/_102020_/l2/helpers/sharedV2/format.js';
 import { readD2InputBundle } from '/_102020_/l2/helpers/defsInput/io.js';
+import { executeD2Shared, productionSharedPort } from '/_102020_/l2/agentDefsL2/steps/shared60/run.js';
+import { sha256Text } from '/_102020_/l2/helpers/hash.js';
 import { D2_BFF_VERSION, buildD2BffPrompt, loadD2BffContext, readApprovedD2Bff } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
 import { cleanAgentPipeline } from '/_102020_/l2/helpers/cleanAgentPipeline.js';
 import { createAgent as finalizeAgent } from '/_102020_/l2/agentDefsL2/steps/finalize80/agentD2Finalize.js';
@@ -521,4 +523,95 @@ void test('d2_397 s3: /force takes nothing of before', async () => {
   assert.equal(await pagesQuestion('lend'), await pagesQuestion('lend', async () => null));
   pagesDone(stor, 'lend');
   assert.ok(!('previousContract' in await bffQuestion('lend')));
+});
+
+/** d2_397 s4: a page redone alone keeps the param a ready page opens it with. */
+
+const jsdoc = { purpose: 'p', input: 'i', processing: 'c', output: 'o' };
+/** One route that takes the implement the page was opened with and shows its nickname. */
+const DESIGN = {
+  types: [],
+  endpoints: [{
+    id: 'findImplement', kind: 'qry', when: 'onLoad', rules: [], jsdoc,
+    input: [{ name: 'id', type: 'string', origin: { kind: 'field', paths: ['Implement.id'] } }],
+    output: [{ name: 'id', type: 'string', origin: { kind: 'field', paths: ['Implement.id'] } }],
+  }],
+  bindings: { organisms: [{ organism: 'body', reads: 'findImplement.id' }], commands: [], selections: [], updates: [],
+    journeys: ['findBorrower', 'writeBorrowing', 'findImplement'].map(step => ({ step: `lendImplement/${step}`, organisms: ['body'] })),
+  },
+};
+
+/** What pages50 and bff55 leave for every page before shared60; `returns` opens `lend` when asked. */
+async function designed(stor: ReturnType<typeof club>, opened: boolean): Promise<void> {
+  for (const pageId of PAGES) {
+    for (const device of ['desktop', 'mobile'] as const) {
+      stor.l2(`web/${device}/page11/${pageId}.defs.ts`, page11(pageId, device, pageId === 'returns' && opened ? 'lend' : ''));
+      stor.l2(`pipeline/agentDefsL2/page11Needs/${pageId}${device === 'desktop' ? 'Desktop' : 'Mobile'}.json`, JSON.stringify({ organisms: { body: { reads: ['Implement.id'], edits: [], selects: '', submits: [] } } }));
+    }
+    stor.l2(`pipeline/agentDefsL2/bff/${pageId}.json`, JSON.stringify(DESIGN));
+    stor.l2(`pipeline/agentDefsL2/bff55/${pageId}.json`, JSON.stringify({ schemaVersion: D2_BFF_VERSION, ...identity, pageId, designHash: await sha256Text(JSON.stringify(DESIGN)) }));
+  }
+}
+
+const SHARED_LEND = at('web/shared/lend.defs.ts');
+
+async function shared60(stor: ReturnType<typeof club>): Promise<string> {
+  const result = await executeD2Shared(await productionSharedPort(identity), identity);
+  assert.ok([...result.wrote, ...result.reused].includes('lend'), JSON.stringify(result.refused));
+  return stor.content(SHARED_LEND)!;
+}
+
+/** The whole module in the round, as generated from nothing. */
+async function fromNothing(opened = true, disk?: string): Promise<string> {
+  const stor = club();
+  if (disk) stor.l2('web/shared/lend.defs.ts', disk);
+  await input();
+  await designed(stor, opened);
+  assert.deepEqual(stor.snapshot().selection.writePageIds, PAGES);
+  return shared60(stor);
+}
+
+/** Only `lend` in the round, over the shared that is on disk. */
+async function alone(disk: string, opened = true): Promise<string> {
+  const stor = ready();
+  stor.l2('web/shared/lend.defs.ts', disk);
+  await input();
+  await designed(stor, opened);
+  assert.deepEqual(stor.snapshot().selection.writePageIds, ['lend']);
+  return shared60(stor);
+}
+
+const paramsOf = (source: string) => parseD2SharedV2(source).definition.entry.params;
+
+/** The shared on disk with one more param of an organism. */
+function withParam(source: string, name: string, effect: string): string {
+  const { definition } = parseD2SharedV2(source);
+  definition.entry.params[name] = { type: 'string', sources: ['url'], effect, persist: false, required: false };
+  return renderD2SharedV2({ ...identity, pageId: 'lend' }, definition);
+}
+
+void test('d2_397 s4: a page redone alone has the same shared as from nothing, the opening param included', async () => {
+  const whole = await fromNothing();
+  assert.equal(paramsOf(whole).implementId?.effect, 'select:body');
+  assert.equal(paramsOf(whole).implementId?.required, true);
+  assert.equal(await alone(whole), whole);
+});
+
+void test('d2_397 s4: the param of an organism that left goes with it, and a filter of the disk is not copied', async () => {
+  const whole = await fromNothing();
+  const disk = withParam(withParam(whole, 'borrowerId', 'select:gone'), 'term', 'filter:body');
+  assert.equal(await alone(disk), whole);
+});
+
+void test('d2_397 s4: with no page that opens it, the page comes out as before', async () => {
+  const whole = await fromNothing();
+  const unopened = await fromNothing(false);
+  assert.equal(paramsOf(unopened).implementId, undefined);
+  assert.equal(await alone(whole, false), unopened);
+});
+
+void test('d2_397 s4: with the whole module in the round the shared on disk is not read', async () => {
+  const whole = await fromNothing();
+  assert.equal(await fromNothing(true, withParam(whole, 'borrowerId', 'select:body')), whole);
+  assert.equal(await fromNothing(true, 'not a shared'), whole);
 });
