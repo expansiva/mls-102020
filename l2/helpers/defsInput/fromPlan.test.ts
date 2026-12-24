@@ -8,6 +8,10 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { checkD2Bff, type D2BffCheckContext, type D2BffDesign } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
+import { buildD2ContractFromBff } from '/_102020_/l2/agentDefsL2/helpers/d2ContractV2.js';
+import { gateD2Page11, type D2Page11GateSources } from '/_102020_/l2/agentDefsL2/helpers/page11Gate.js';
+import { d2WriteKey } from '/_102020_/l2/helpers/defsInput/writeKey.js';
 import { planFromAnswer, type FrontendAnswerPage } from '/_102020_/l2/agentPlannerL2/steps/frontend20/plan.js';
 import { buildD2InputSnapshot } from '/_102020_/l2/helpers/defsInput/gate.js';
 import { readD2InputBundle } from '/_102020_/l2/helpers/defsInput/io.js';
@@ -148,6 +152,113 @@ describe('d2_393: the input read from frontend.json', () => {
   it('refuses a from that names nothing, with page, action and address', async () => {
     await assert.rejects(read(club(value => { value.pages[0].does[2].from = ['Borrowing.vanish']; })),
       /D2_PLAN_FROM_UNRESOLVED: page lend action lend from 'Borrowing\.vanish'/);
+  });
+});
+
+describe('d2_396: every write of the plan has an operation', () => {
+  const acting = (capability: string) => club(value => {
+    value.l4['ontology/Implement.defs.ts'].capabilities[capability] = `${capability} of Implement`;
+    value.pages.find(page => page.pageId === 'settings')!.does.find(action => action.actionId === 'retireImplement')!.from = [`Implement.${capability}`];
+  });
+
+  it('takes a link, an unlink and a capability the catalog does not have as a change of the record', async () => {
+    for (const capability of ['link.contact', 'unlink', 'stamp.seal']) {
+      const { needs } = await read(acting(capability));
+      assert.deepEqual(lines(needs, 'settings')[2], ['Implement', 'update', '', 'journey:settingsKeeper/retireImplement', 'keeper'], capability);
+    }
+  });
+
+  it('keeps refusing a read capability in a do', async () => {
+    for (const capability of ['locate.byText', 'sequence.next']) {
+      await assert.rejects(read(acting(capability)), /D2_PLAN_FROM_UNRESOLVED: page settings action retireImplement/, capability);
+    }
+  });
+});
+
+describe('d2_396: two acts with the same write are two writes', () => {
+  /** `retireImplement` writes what `froms` says; `renameImplement`, when given, is one more act of the settings. */
+  const acts = (froms: string[], rename?: string, change: (value: Club) => void = () => {}) => club(value => {
+    value.l4['ontology/Implement.defs.ts'].capabilities.unlink = 'unlink of Implement';
+    const does = value.pages.find(page => page.pageId === 'settings')!.does;
+    const retire = does.find(action => action.actionId === 'retireImplement')!;
+    retire.from = froms;
+    if (rename) does.push({ ...structuredClone(retire), actionId: 'renameImplement', from: [rename] });
+    change(value);
+  });
+  const calling = (value: Club) => {
+    value.l4['integration.defs.ts'] = { connections: [{ direction: 'call', connectionId: 'shed', operationId: 'closeShelf', usedBy: ['settingsKeeper.retireImplement'] }] };
+  };
+  const keysOf = async (value: Club) => writesOf((await read(value)).needs, 'settings').map(write => d2WriteKey(write));
+
+  it('names the act in the key of each of the two', async () => {
+    assert.deepEqual(await keysOf(acts(['Implement.unlink'], 'Implement.update')),
+      ['Borrower.create', 'Implement.create', 'Implement.update+renameImplement', 'Implement.update+retireImplement']);
+  });
+
+  it('keeps the bare key of an act alone, even with two from of the same write', async () => {
+    assert.deepEqual(await keysOf(acts(['Implement.unlink'])), ['Borrower.create', 'Implement.create', 'Implement.update']);
+    assert.deepEqual(await keysOf(acts(['Implement.unlink', 'Implement.update'])), ['Borrower.create', 'Implement.create', 'Implement.update']);
+  });
+
+  it('leaves a transition as it was', async () => {
+    assert.deepEqual(await keysOf(acts(['Implement.retire'], 'Implement.retire')), ['Borrower.create', 'Implement.create', 'Implement.retire']);
+  });
+
+  it('puts only the act in the key of a divided line that also calls a connection', async () => {
+    assert.deepEqual(await keysOf(acts(['Implement.unlink'], 'Implement.update', calling)),
+      ['Borrower.create', 'Implement.create', 'Implement.update+renameImplement', 'Implement.update+retireImplement']);
+  });
+
+  it('passes the gates with one button per key, one route each, and refuses the screen that forgets one', async () => {
+    const value = acts(['Implement.unlink'], 'Implement.update');
+    const { bundle, needs } = await read(value);
+    const need = needs.find(page => page.pageId === 'settings')! as unknown as D2BffCheckContext['need'];
+    const buttons = need.writes.map((write, index) => ({ id: `send${index}`, write: d2WriteKey(write) }));
+    const entities = bundle.artifacts.entities as D2BffCheckContext['entities'];
+    const grants = (bundle.artifacts.access as any).grants;
+    const screen = (rows: typeof buttons) => ({
+      definition: {
+        template: { category: 'bespoke', experience: 'none' }, intent: 'i', molecules: {},
+        sections: [{ id: 'main', priority: 'main' as const, purpose: 'p', organisms: ['acts'] }],
+        organisms: { acts: { kind: 'actions', text: 't', intents: rows.map(row => ({ id: row.id, kind: 'submit' as const })) } },
+      },
+      draft: { organisms: { acts: { reads: [], selects: '', edits: ['Borrower.nickname', 'Implement.nickname', 'Implement.details.cost'], submits: rows.map(row => ({ intentId: row.id, write: row.write })) } } },
+    });
+    const page11 = (rows: typeof buttons) => {
+      const { definition, draft } = screen(rows);
+      return gateD2Page11(definition, draft, {
+        pageId: 'settings', actor: 'keeper', pageActors: need.actors, menu: bundle.artifacts.menu as D2Page11GateSources['menu'],
+        needsPages: needs as unknown as D2Page11GateSources['needsPages'], entities, access: { grants },
+        categories: [], templatePaths: new Set(), moleculeTags: new Set(),
+      }).map(issue => issue.code).filter(code => /^D2_PAGE11_(WRITE|SUBMIT|INPUT)_/.test(code));
+    };
+    assert.deepEqual(page11(buttons), []);
+    assert.deepEqual(page11(buttons.slice(0, -1)), ['D2_PAGE11_WRITE_UNCOVERED']);
+
+    const jsdoc = { purpose: 'p', input: 'i', processing: 'c', output: 'o' };
+    const designOf = (rows: typeof buttons): D2BffDesign => ({
+      types: [],
+      endpoints: rows.map(row => ({ id: `${row.id}Route`, kind: 'cmd' as const, when: row.id, writes: row.write, input: [], output: [], rules: [], jsdoc })),
+      bindings: {
+        organisms: [], selections: [], updates: [],
+        commands: rows.map(row => ({ endpoint: `${row.id}Route`, refreshes: ['acts'] })),
+        journeys: [{ step: 'settingsKeeper/retireImplement', organisms: ['acts'], endpoints: rows.map(row => `${row.id}Route`) }],
+      },
+    });
+    const { definition, draft } = screen(buttons);
+    const context = {
+      need, menu: bundle.artifacts.menu, entities, grants, rules: {},
+      page11: { desktop: definition, mobile: definition }, drafts: { desktop: draft, mobile: draft },
+    } as unknown as D2BffCheckContext;
+    const bff = (design: D2BffDesign) => checkD2Bff(design, context).map(issue => issue.code)
+      .filter(code => /^D2_BFF_(SUBMIT|WRITE|COMMAND_TRIGGER|BINDING_STEP)/.test(code));
+    assert.deepEqual(bff(designOf(buttons)), []);
+    assert.deepEqual(bff(designOf(buttons.slice(0, -1))), ['D2_BFF_SUBMIT_COMMAND', 'D2_BFF_BINDING_STEP']);
+    const routes = buildD2ContractFromBff({
+      module: 'toolClub', pageId: 'settings', design: designOf(buttons), access: { actors: need.actors, scope: 'organization' } as any, entities, userLanguage: 'en',
+    }).routes;
+    assert.equal(new Set(routes.map(route => route.route)).size, buttons.length);
+    assert.deepEqual(routes.map(route => route.writes), buttons.map(button => button.write));
   });
 });
 

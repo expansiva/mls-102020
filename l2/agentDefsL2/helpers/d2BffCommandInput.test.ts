@@ -848,3 +848,21 @@ test('d2_239: a create alone asks the required field its edits cover; an optiona
   assert.doesNotMatch(found[0], /D2_BFF_COMMAND_INPUT/);
   assert.deepEqual(commandAndForm(sharedOrganism(false), design([registerCommand(['Bot.details.name', 'Bot.details.pause.reason'])])), []);
 });
+
+test('d2_396 s3: a key split by its act is read as its operation', () => {
+  const entitiesOf = {
+    Member: {
+      capabilities: { 'link.contact': 'adds a channel' },
+      record: { fields: {
+        id: { type: 'uuid', required: true, filledBy: 'system' },
+        version: { type: 'integer', required: true, filledBy: 'system' },
+        label: { type: 'string' },
+        contacts: { type: 'string', filledBy: 'platform' },
+      } },
+    } as unknown as Ns5OntologyAnyEntity,
+  };
+  const base = ['Member.id', 'Member.version'];
+  assert.deepEqual(inputNames('Member.update+addMemberContact', [...base, 'Member.details.base.contacts'], entitiesOf), ['id', 'version', 'contacts']);
+  assert.deepEqual(inputNames('Member.update+retireMember', base, entitiesOf), ['id', 'version']);
+  assert.deepEqual(inputNames('Member.create+registerMember', [...base, 'Member.label'], entitiesOf), ['label']);
+});

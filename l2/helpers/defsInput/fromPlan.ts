@@ -11,6 +11,7 @@ import { parseP2L4Sources } from '/_102020_/l2/agentPlannerL2/steps/workspaces20
 import { finishPage, pushRead, pushWrite, type P2NeedsOperation, type P2NeedsWrite } from '/_102020_/l2/helpers/needs/build.js';
 import { d2CallSetsByStep, d2CallsForFrom, type D2CallConnection } from '/_102020_/l2/helpers/defsInput/writeCalls.js';
 import { planActionActors } from '/_102035_/l2/solution/plan/actors.js';
+import { isReadOnlyCapability } from '/_102035_/l2/solution/plan/capabilities.js';
 import {
   FRONTEND_PLAN_SCHEMA_VERSION,
   TOBE_PLAN_SCHEMA_VERSION,
@@ -172,6 +173,11 @@ export function d2InputFromPlan(input: D2FromPlanInput): D2FromPlan {
     const reads = new Map<string, PoolNeedsRead>();
     const writes = new Map<string, P2NeedsWrite>();
     const addRead = (entityId: string, from: string) => pushRead(reads, entityId, from, entityById, grants, actors, sources);
+    // Two acts that write the same record in the same way are two commands: the line carries the act.
+    const lineOf = (target: FromTarget) => `${target.entity}\0${target.operation}`;
+    const lines = page.does.filter(action => action.kind === 'do').flatMap(action =>
+      unique(action.from.map(from => resolve(page, action, from)).filter(target => target.operation !== 'transition').map(lineOf)));
+    const shared = (target: FromTarget) => target.operation !== 'transition' && lines.filter(line => line === lineOf(target)).length > 1;
     for (const action of page.does) {
       // Only the steps this action cites: a journey on two pages gives neither the writes of the other.
       const steps = action.steps.filter(ref => stepText(ref).length);
@@ -181,7 +187,7 @@ export function d2InputFromPlan(input: D2FromPlanInput): D2FromPlan {
         for (const from of froms) {
           addRead(target.entity, from);
           if (action.kind === 'do' && target.operation) {
-            pushWrite(writes, target.entity, target.operation, target.transitionRef, from, d2CallsForFrom(from, callSets), actionActors);
+            pushWrite(writes, target.entity, target.operation, target.transitionRef, from, shared(target) ? [action.actionId] : d2CallsForFrom(from, callSets), actionActors);
           }
         }
       }
@@ -192,7 +198,7 @@ export function d2InputFromPlan(input: D2FromPlanInput): D2FromPlan {
     }
     for (const shown of page.shows) addRead(shown.entity, '');
 
-    // Same settling as needs30: calls only tell apart two lines, and a write keeps the actors on the page.
+    // Same settling as needs30: the suffix (calls, or the act) only tells apart two lines, and a write keeps the actors on the page.
     const rowsOfPage = [...writes.values()];
     const key = (write: P2NeedsWrite) => `${write.entity}\0${write.operation}\0${write.transitionRef}`;
     for (const write of rowsOfPage) {
@@ -265,11 +271,11 @@ export function d2InputFromPlan(input: D2FromPlanInput): D2FromPlan {
   return { menu, needs, effort, backend, plan: Object.fromEntries(live.map(page => [page.pageId, page])) };
 }
 
-/** Registry writes of the catalog: `register.*` makes a record; `edit.*` and `inactivate` change one. */
+/** What the plan takes as a write: whatever does not only read. It makes a record, removes it, or changes it. */
 function capabilityOperation(capability: string): P2NeedsOperation | '' {
   if (capability === 'create' || capability.startsWith('register.')) return 'create';
-  if (capability === 'update' || capability.startsWith('edit.') || capability === 'inactivate') return 'update';
-  return capability === 'delete' ? 'delete' : '';
+  if (capability === 'delete') return 'delete';
+  return isReadOnlyCapability(capability) ? '' : 'update';
 }
 
 /** The records `Entity.path` points to; empty when the field is not a link. */

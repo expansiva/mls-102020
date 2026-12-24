@@ -8,7 +8,7 @@ import type { D2Page11Needs, D2Page11OrganismNeeds } from '/_102020_/l2/agentDef
 import { derivedPathStays, isIdentity, isMdmPlatformPath, pageActorsSeePath, type PathGrant } from '/_102020_/l2/helpers/defsInput/grantDisclosure.js';
 import { d2ExternalCallAsk, explainD2ExternalCall, type D2ExternalCallGap, type D2ExternalCallSources } from '/_102020_/l2/helpers/defsInput/operationSemantics.js';
 import { externalConnectionId } from '/_102020_/l2/helpers/connections/catalogPath.js';
-import { d2WriteByKey, d2WriteKey } from '/_102020_/l2/helpers/defsInput/writeKey.js';
+import { d2WriteBaseKey, d2WriteByKey, d2WriteKey } from '/_102020_/l2/helpers/defsInput/writeKey.js';
 import { systemFilledPath } from '/_102020_/l2/agentDefsL2/helpers/d2SystemFilled.js';
 import { filledOutsideForm, type FilledBy } from '/_102020_/l2/helpers/defsInput/filledBy.js';
 import { d2CreateRequiredInput, d2RequiredRelationTargets, d2TransitionPayload } from '/_102020_/l2/agentDefsL2/helpers/d2WriteInput.js';
@@ -841,7 +841,7 @@ function addD2FormChoiceLists(design: D2BffDesign, entitiesOf: Record<string, Ns
       const carries = endpoint.input.some(leaf => leaf.origin?.kind === 'field' && leaf.origin.paths.includes(fk.path));
       if (!carries || covered(fk.to)) continue;
       // The form is the organism that submits the command. Its edits list can omit the fk the command already carries.
-      const organisms = formRows.filter(form => form.writes.some(write => write.split('+').includes(endpoint.writes!))).map(form => form.organism);
+      const organisms = formRows.filter(form => form.writes.some(write => write === endpoint.writes || write.split('+').includes(endpoint.writes!))).map(form => form.organism);
       if (!organisms.length) continue;
       const role = entitiesOf[fk.to] as { displayField?: string } | undefined;
       const display = role?.displayField ?? '';
@@ -975,9 +975,14 @@ function declaresLinkContact(entity: Ns5OntologyAnyEntity | undefined): boolean 
   return Boolean(caps && Object.prototype.hasOwnProperty.call(caps, 'link.contact'));
 }
 
+/** The operation of a write key, without the suffix of a split line. A key with no `Entity.name` shape has none. */
+function writeOperation(writes: string): string {
+  try { return d2WriteBaseKey(writes).slice(entityOf(writes).length + 1); } catch { return ''; }
+}
+
 /** `Entity.create` / `Entity.update`. A transition key (`Entity.<name>`) is neither. */
 function createOrUpdate(writes: string): boolean {
-  const op = writes.slice(entityOf(writes).length + 1);
+  const op = writeOperation(writes);
   return op === 'create' || op === 'update';
 }
 
@@ -1081,7 +1086,7 @@ function putContacts(rows: D2BffLeaf[], entityId: string, notes: string[], repla
  */
 function commandWriteInput(rows: D2BffLeaf[], writes: string, entitiesOf: Record<string, Ns5OntologyAnyEntity>, contactInput: { on: boolean }, registration: D2ModuleRegistration | undefined, notes: string[]): D2BffLeaf[] {
   const writtenId = entityOf(writes);
-  const creating = writes.slice(writtenId.length + 1) === 'create';
+  const creating = writeOperation(writes) === 'create';
   const dropsSystemFilled = (path: string): boolean => {
     if (!systemFilledPath(entitiesOf, path)) return false;
     if (!isIdentity(path)) return true;
@@ -1090,7 +1095,7 @@ function commandWriteInput(rows: D2BffLeaf[], writes: string, entitiesOf: Record
   const kept = rows.filter(leaf => !(leaf.origin?.kind === 'field' && leaf.origin.paths.some(dropsSystemFilled)));
   let next = kept.length === rows.length ? rows : kept;
   const entityId = entityOf(writes);
-  const op = writes.slice(entityId.length + 1);
+  const op = writeOperation(writes);
   if (op === 'create') {
     for (const { roleId, role, fkNames } of personsRegisteredOnCreate(entitiesOf[entityId], entitiesOf, registration, (roleId, fkNames) => next.some(leaf => roleLeaf(leaf, entityId, roleId, fkNames)))) {
       next = next.filter(leaf => !roleLeaf(leaf, entityId, roleId, fkNames));
@@ -1123,6 +1128,8 @@ function commandWriteInput(rows: D2BffLeaf[], writes: string, entitiesOf: Record
     }
   }
   if (!writes || !createOrUpdate(writes) || !declaresLinkContact(entitiesOf[entityId])) return next;
+  // A line split by its act: only the command that asked for the contacts carries them.
+  if (writes.includes('+') && !rows.some(leaf => leaf.origin?.kind === 'field' && leaf.origin.paths.includes(contactOrigin(entityId).paths[0]))) return next;
   contactInput.on = true;
   return putContacts(next, entityId, notes, true);
 }

@@ -193,3 +193,17 @@ void test('a display field the page actor cannot read is recorded and adds no qu
   const present = normalizeD2BffDesign(parentDesign([leaf('Parent.choiceId')], [leaf('Choice.id'), leaf('Choice.label')]), entities, '', formFacts(open));
   assert.equal(present.endpoints.some(endpoint => endpoint.id === 'listChoice'), false);
 });
+
+void test('d2_396 s3: a key split by its act keeps the choice list of the bare key', () => {
+  const open: D2Grant[] = [{ grantId: 'g', actorRef: 'actor', entityRefs: ['Choice'], disclosure: { mode: 'fullRecord' } }];
+  const listed = (writes: string) => {
+    const design = parentDesign([leaf('Parent.choiceId')]);
+    const out = normalizeD2BffDesign({ ...design, endpoints: design.endpoints.map(endpoint => ({ ...endpoint, writes })) }, entities, '', {
+      ...formFacts(open), forms: [{ organism: 'editor', edits: ['Parent.choiceId'], writes: [writes] }],
+    });
+    return { list: out.endpoints.find(endpoint => endpoint.id === 'listChoice'), organisms: out.bindings.organisms };
+  };
+  const bare = listed('Parent.update');
+  assert.ok(bare.list);
+  assert.deepEqual(listed('Parent.update+reassignParent'), bare);
+});

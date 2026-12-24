@@ -14,7 +14,12 @@ atualiza este arquivo no mesmo commit.
   - **com `l4/<mod>/frontend.json`**: ele e o `tobe_frontend.json`, e nada do `pool/`. O `helpers/defsInput/fromPlan.ts`
     monta em memória o menu, as necessidades, o esforço e o backend (vazio) nas formas do pool. Organismos: um por ato
     `see`, um `form` por entidade que cria ou altera informando algo, um `actions` por entidade com os outros atos (na
-    tabela `CRUD`, eles ficam na lista). Gravação: a que o `from` do ato cita, nunca o `effect` do passo. `tobe_`:
+    tabela `CRUD`, eles ficam na lista). Gravação: a que o `from` do ato cita, nunca o `effect` do passo;
+    grava toda capacidade que não é só de leitura (a mesma regra do plano): `create` e `register.*` criam, `delete`
+    apaga, o resto (`link.contact`, `unlink`, o que o catálogo ganhar) altera o registro. Dois ou mais atos `do` da
+    tela que gravam o mesmo registro do mesmo jeito (fora transição) são gravações separadas, `Entidade.update+<actionId>`:
+    um botão, um comando e uma rota por ato. Essa chave leva só o `actionId`, no lugar dos nomes das conexões. Um ato
+    sozinho mantém a chave sem sufixo. `tobe_`:
     `create`, `change`, `remove`; sem tarefa, a página está pronta se os quatro defs dela existem. A página do plano vai no pedido do pages50 e do bff55
     (chave `plan`);
   - **sem ele**: `l4/<mod>/pool/l2/web/menu.json` (páginas, árvore do menu, `meta.journeys`, `meta.records`,
