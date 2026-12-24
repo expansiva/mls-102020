@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { gateM4Input, m4ContextInputs, m4NestedContextInputs, m4RequiredParams, type M4GateInput, type M4InputProblem, type M4PageSources } from '/_102020_/l2/agentMaterializeL2/steps/input20/gate.js';
+import { m4SharedRules } from '/_102020_/l2/agentMaterializeL2/steps/shared40/run.js';
 
 // Real defs of mls-102047/l2/reembolsoDespesas as agentDefsL2 (d2_95) wrote them on 13/10/2026, in the frozen shared
 // structure (no forms, no functions). The earlier fixture (controleEstoque, 30/09) had the old structure.
@@ -252,6 +253,8 @@ test('a nested input member x.id with the selection entry param xId is noted, an
   const notes = find(result.problems, 'despesas_da_equipe', 'M4_INPUT_CONTEXT_INPUT');
   assert.equal(notes.length, 1);
   assert.match(notes[0].message, /aprovarDespesa fills item\.id from this\.selectedDespesa/u);
+  assert.equal(notes[0].path, 'shared:requests.aprovarDespesa.input');
+  assert.ok(m4SharedRules(result.problems).includes(notes[0]), 'the note reaches the shared request');
 });
 
 // 14/10/2026: a UX variant (web/<device>/page21/) is the same page with another page11; it reuses the page's shared.

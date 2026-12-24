@@ -321,8 +321,10 @@ function checkPage(page: M4ParsedPage, all: Record<string, M4ParsedPage>, knownP
     note('M4_INPUT_CONTEXT_INPUT', `page11:organisms.${item.organism}`, contextInputMessage(item));
   }
   // The nested member is only a note: it stays out of contextInputs, so M4_SHARED_CONTEXT_INPUT refuses nothing new.
+  // Its path is the shared request, not the page11: the shared fills the command, and m4SharedRules drops page11 notes.
   for (const item of m4NestedContextInputs(page)) {
-    note('M4_INPUT_CONTEXT_INPUT', `page11:organisms.${item.organism}`, contextInputMessage(item));
+    const requestId = contract.routes.find(route => route.route === item.route)!.requestId;
+    note('M4_INPUT_CONTEXT_INPUT', `shared:requests.${requestId}.input`, contextInputMessage(item));
   }
   for (const device of ['desktop', 'mobile'] as const) {
     const def = page.page11[device];
