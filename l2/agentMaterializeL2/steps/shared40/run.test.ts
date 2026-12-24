@@ -499,3 +499,12 @@ test('an existing shared is reused, kept, or sent to repair from the file on dis
   bare.files.delete(SOURCE_KEY);
   await assert.rejects(m4CheckExistingShared(identity, 'produtos', bare, bareSnapshot), /M4_SHARED_CHECK_MISSING/u);
 });
+
+test('d2_394 s5: a selected row a later search, filter or load leaves out is not an error', () => {
+  assert.ok(promptText.includes('in the error of the list request. Only an id the page was opened with is reported like that. When a later search, filter or load leaves the selected row out of the list, it is not an error: keep the selection when a query fetches that record, and clear it when only the list resolves it.'));
+});
+
+test('d2_394 s5: the newest query call waits for the current one, it is not ignored', () => {
+  assert.ok(promptText.includes("Before the first `await`, set `<requestId>Status = 'loading'` and clear the error. A call that arrives while the request is loading is not lost: keep its arguments and run it when the current one ends; only the newest one waits, and the answer to older arguments never stays on the screen."));
+  assert.ok(!promptText.includes('ignore a call while it is loading'));
+});

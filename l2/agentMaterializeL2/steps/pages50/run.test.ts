@@ -10,7 +10,7 @@ import { approveM4Shared, buildM4SharedContext } from '/_102020_/l2/agentMateria
 import { M4_REUSE_FINGERPRINT } from '/_102020_/l2/agentMaterializeL2/steps/shared40/run.js';
 import { reviewReceiptInfo } from '/_102020_/l2/agentMaterializeL2/steps/review55/run.js';
 import {
-  M4_CONNECTION_REFUSED_LINE, M4_PAGE_GATE_ENFORCED, approveM4Page, buildM4PageContext, buildM4PagePrompt, buildM4PageRepairPrompt, designTokenNames, m4CheckExistingPage, m4ConnectionCallsSection, m4FormFields, m4FormFieldSignatures, m4FormFieldsDrift, m4FormFieldsSection, m4MoveI18nBeforeClass, m4PageCurrent, m4PlatformTypes, m4PageDesign, m4PageEnvironmentFailure, m4PageToolAnswer, m4RouteOutputs, m4ServedJourneySteps, pageReceiptInfo, pageSourceInfo, productLocales, reusableM4Page, studioPagePort, type M4PagePort, type M4PageReceipt,
+  M4_CONNECTION_REFUSED_LINE, M4_PAGE_GATE_ENFORCED, approveM4Page, buildM4PageContext, buildM4PagePrompt, buildM4PageRepairPrompt, designTokenNames, m4CheckExistingPage, m4ConnectionCallsSection, m4FormFields, m4FormFieldSignatures, m4FormFieldsDrift, m4FormFieldsSection, m4MoveI18nBeforeClass, m4PageCurrent, m4PlatformTypes, m4RowTypes, m4PageDesign, m4PageEnvironmentFailure, m4PageToolAnswer, m4RouteOutputs, m4ServedJourneySteps, pageReceiptInfo, pageSourceInfo, productLocales, reusableM4Page, studioPagePort, type M4PagePort, type M4PageReceipt,
 } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
 import { createAgent as createPageAgent } from '/_102020_/l2/agentMaterializeL2/steps/pages50/agentM4PagesPage.js';
 import { gateM4PageSource, m4MoleculeSurfaceLine } from '/_102020_/l2/agentMaterializeL2/steps/pages50/gate.js';
@@ -688,6 +688,8 @@ test('form fields are the contract leaves a person types; a page without a form 
   assert.deepEqual(section, [
     '# Form fields (from the contract): every one needs a control in its form',
     '- saveItem (editor): name — text, required ("Name"; molecule groupentertext--ml-enter-text); kind — one of one|two, required; note — text, optional (molecule groupentertext--ml-multiline-text); details.value — number, required',
+    // d2_394 s5: how to read the keys of a requiredMissing error.
+    'In a client.requiredMissing error, details.stateKeys holds full state keys: each one ends with the path of its field, or with the name of the selection. Match the ending.',
     '',
   ]);
   // d2_394: `details: { id }` with the selection entry param detailsId is not a field to type; the signature keeps it.
@@ -817,4 +819,28 @@ test('with no copy in the project, every molecule comes from the library, as bef
   const context = await buildM4PageContext(identity, 'produtos', 'desktop', port);
   assert.equal(context.target.moleculeProjects, undefined);
   assert.ok(!buildM4PagePrompt(context).humanPrompt.includes('/_102047_/l2/molecules/'));
+});
+
+test('d2_394 s5: the row types bring the simple aliases they use, how to read Money and that ids are not shown', () => {
+  const source = [
+    '/// <mls fileReference="_102047_/l2/demo/web/contracts/board.defs.ts" enhancement="_blank"/>', '',
+    'export type Money = string;', 'export type Code = string;', 'export type Unused = number;', '',
+    'export interface ItemRow {', '  id: string;', '  price: Money;', '  code: Code;', '}', '',
+    'export interface BoardContracts {', '}', '',
+  ].join('\n');
+  const lines = m4RowTypes(source).split('\n');
+  assert.deepEqual(lines.slice(0, 6), [
+    '// A field that holds the id of a record is for calls and for the selection; it is never shown to the person. Show the name that comes with it; when none comes, leave it out.',
+    "// a decimal written as text, like '12.50': use Number(value) to format it or to give it to a molecule that takes a number; a number that comes from a molecule goes back as String(value)",
+    'export type Money = string;',
+    'export type Code = string;',
+    '',
+    'export interface ItemRow {',
+  ]);
+  assert.equal(lines.some(line => line.includes('Unused')), false);
+});
+
+test('d2_394 s5: unsaved changes keep the concluding action disabled', () => {
+  const prompt = readFileSync(new URL('./prompt.md', import.meta.url), 'utf8');
+  assert.ok(prompt.includes('Commands show progress, and success shows where the person is looking. While a form of the page holds changes to the record that were not saved, the action that concludes that record or changes its state stays disabled, and a short text says to save them first. Compare a money value as a number.'));
 });

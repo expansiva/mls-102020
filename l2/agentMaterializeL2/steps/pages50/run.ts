@@ -586,10 +586,23 @@ function m4PlatformTypesSection(platformTypes: string): string[] {
   return platformTypes ? [`# Platform types — meaning of each field (${displayPath(M4_PLATFORM_ONTOLOGY)})`, '```ts', platformTypes, '```', ''] : [];
 }
 
-/** The projection interfaces of the contract (no route map): the exact shape of every row the shared exposes. */
+const M4_MONEY_LINE = "// a decimal written as text, like '12.50': use Number(value) to format it or to give it to a molecule that takes a number; a number that comes from a molecule goes back as String(value)";
+const M4_RECORD_ID_LINE = '// A field that holds the id of a record is for calls and for the selection; it is never shown to the person. Show the name that comes with it; when none comes, leave it out.';
+
+/**
+ * The projection interfaces of the contract (no route map): the exact shape of every row the shared exposes.
+ * On top, the simple type aliases of the contract those rows use, as written (d2_394: `Money` reached the page
+ * by name only).
+ */
 export function m4RowTypes(contractSource: string): string {
   const { definition } = parseL2Contract(contractSource);
-  return definition.projections.map(item => `export interface ${item.name} {\n${item.body.replace(/\n$/u, '')}\n}`).join('\n\n') || '(the contract declares no row type)';
+  const rows = definition.projections.map(item => `export interface ${item.name} {\n${item.body.replace(/\n$/u, '')}\n}`).join('\n\n');
+  if (!rows) return '(the contract declares no row type)';
+  const bodies = definition.projections.map(item => item.body.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/gu, '')).join('\n');
+  const aliases = [...contractSource.replace(/\r\n/gu, '\n').matchAll(/^export type (\w+) = [^\n{}]+;$/gmu)]
+    .filter(match => new RegExp(`\\b${match[1]}\\b`, 'u').test(bodies))
+    .map(match => (match[1] === 'Money' ? `${M4_MONEY_LINE}\n${match[0]}` : match[0]));
+  return [M4_RECORD_ID_LINE, ...aliases, '', rows].join('\n');
 }
 
 /** One block per route: a comment naming `Output<'route'>` and the output type as written in the contract. '' when there is no route. */
@@ -710,6 +723,7 @@ export function m4FormFieldsSection(target: M4FormFieldSource): string[] {
     if (typed.length) lines.push(`- ${head.command} (${head.organism}): ${typed.map(formFieldPhrase).join('; ')}`);
     for (const item of selected) lines.push(`- ${head.command} (${head.organism}): ${item.member} comes from the page's selection (${item.state}), never from a text field`);
   }
+  lines.push('In a client.requiredMissing error, details.stateKeys holds full state keys: each one ends with the path of its field, or with the name of the selection. Match the ending.');
   lines.push('');
   return lines;
 }
