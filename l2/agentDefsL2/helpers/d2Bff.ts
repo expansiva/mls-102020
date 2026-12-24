@@ -1755,7 +1755,8 @@ export function d2BffL4Slice(entities: Record<string, Ns5OntologyAnyEntity>, rul
           ...(field.values?.length ? { values: field.values.map(d2EnumValue) } : {}),
           ...(field.title ? { title: field.title } : {}), ...(field.description ? { description: field.description } : {}),
           ...(field.type === 'object' && field.of && field.of in mdmTypeTable()
-            ? { shape: mdmShape(field.of), ...(field.collection ? { collection: true } : {}) } : {}),
+            // A field the platform fills is read, never typed: its parts stay out.
+            ? { ...(systemFilledPath(entities, path) ? {} : { shape: mdmShape(field.of) }), ...(field.collection ? { collection: true } : {}) } : {}),
         });
       }
     };

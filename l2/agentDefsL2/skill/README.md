@@ -102,7 +102,7 @@ O contrato é o ponto de troca com o L1: muda só com decisão do Wagner.
     (`D2_BFF_FORM_FIELD_UNSENT`).
   - **Quem chama** vem no contexto do `execBff`; a página não o pede como entrada.
   - **O que o pages50 e o bff55 veem além dos campos** (o mesmo recorte do L4): um campo que é objeto da plataforma (`of` em `mdm.types`) leva `shape`
-    (as partes, com `required`, `values`, descrição e `collection`); a entidade com `link.contact` leva `contactChannel`
+    (as partes, com `required`, `values`, descrição e `collection`; campo que a plataforma preenche fica sem `shape`); a entidade com `link.contact` leva `contactChannel`
     (o que se digita: `contactType`, `value`); o id de `rules` que é regra da plataforma leva o texto em
     `platformRules` da entidade (fora de `rules`: rota não cita). Só no bff55, o ator da página com `personEntity` vai em
     `actorPersons`, e o grant leva `anchorEntity`; essa entidade não entra em `entities`. Tudo isto entra no

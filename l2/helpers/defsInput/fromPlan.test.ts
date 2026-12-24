@@ -354,7 +354,7 @@ describe('d2_398: the model reads the parts, the platform rules, the person of t
     assert.deepEqual(withPlan.sent.plan.answers, answers);
     assert.deepEqual((d2PagesPromptPage(withPlan.pages).plan as any).answers, answers);
     assert.ok(withPlan.sent.plan.how.includes(ANSWERS_TEXT) && withPlan.sent.plan.how.includes('"actorPersons" says'));
-    assert.ok(String((d2PagesPromptPage(withPlan.pages).plan as any).how).endsWith('The texts of the screen say the same.'));
+    assert.ok(String((d2PagesPromptPage(withPlan.pages).plan as any).how).endsWith('where it and the answer differ, follow the answer.'));
     assert.equal('answers' in without.sent.plan, false);
     assert.equal('answers' in (d2PagesPromptPage(without.pages).plan as object), false);
     assert.equal(withPlan.snapshot.snapshotHash, without.snapshot.snapshotHash);
