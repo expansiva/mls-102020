@@ -208,6 +208,24 @@ export async function runM4Input(identity: M4RunIdentity, port: M4InputRunPort =
   return { snapshot, written, path: displayPath(info) };
 }
 
+type M4PeekPort = Pick<M4InputPort, 'exists' | 'read' | 'readJson'> & Partial<Pick<M4InputPort, 'listDefs'>>;
+
+/** The input port of a page port. Its `listDefs` may require the level, and input20 leaves it out for level 2. */
+export function m4InputPortOf(port: M4PeekPort): M4InputPort {
+  const list = port.listDefs ?? studioInputPort.listDefs;
+  return { exists: port.exists, read: port.read, readJson: port.readJson, listDefs: (project, folder, level = 2) => list(project, folder, level) };
+}
+
+/**
+ * d2_395: the run snapshot; with no input.json (the run folder is gone), the one input20 would write today, built
+ * now and not stored. For readers of a materialized module; the generation steps still ask for input.json.
+ */
+export async function peekM4Snapshot(identity: M4RunIdentity, port: M4PeekPort): Promise<M4InputSnapshot> {
+  const stored = await port.readJson<M4InputSnapshot>(m4OwnedFile(identity, 'input'));
+  if (stored) return stored;
+  return (await runM4Input(identity, { ...m4InputPortOf(port), write: async () => undefined })).snapshot;
+}
+
 /** Facts about the L4 (never a refusal): the generators work from the L2 defs alone when it is missing. */
 function l4Notes(l4: L4ModuleContext): M4InputProblem[] {
   const notes: M4InputProblem[] = [];

@@ -184,9 +184,11 @@ test('with screens the opening stays the screen intent', () => {
   assert.throws(() => removeOpeningIntents([], false, status, screens, removeContext), /No find files to remove language/);
 });
 
-test('without the Materialize receipt the maps change and l5 does not', async () => {
+test('with no screen .ts the maps change and l5 does not', async () => {
   const port = await memory();
   port.files.delete(key(m4OwnedFile(identity, 'input')));
+  for (const device of ['desktop', 'mobile'] as const) port.files.delete(key(pageSourceInfo(identity, pageId, device)));
+  port.listDefs = () => [pageId];
   const before = port.files.get(key(configInfo(102047)));
   const result = await removeMenuHelpThenFinalize(identity, ['es-ES'], port);
   assert.equal(result.ran, false);

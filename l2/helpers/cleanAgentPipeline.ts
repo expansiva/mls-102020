@@ -4,6 +4,17 @@
 
 import { displayPath, hostRemoveDir } from '/_102035_/l2/solution/fs.js';
 
+/** Whether `l2/<module>/pipeline/<agentName>/` holds any file. */
+export function hasAgentPipeline(identity: { project: number; module: string }, agentName: 'agentDefsL2' | 'agentMaterializeL2'): boolean {
+  return agentPipelineFiles(identity, agentName).length > 0;
+}
+
+function agentPipelineFiles(identity: { project: number; module: string }, agentName: string): mls.stor.IFileInfo[] {
+  const folder = `${identity.module}/pipeline/${agentName}`;
+  return Object.values(mls.stor.files).filter(file => !!file && file.project === identity.project && file.level === 2
+    && file.status !== 'deleted' && (file.folder === folder || String(file.folder || '').startsWith(`${folder}/`)));
+}
+
 /**
  * Deletes the files of `l2/<module>/pipeline/<agentName>/`, `pipeline.json` last, then the agent folder and
  * `pipeline/` where the program can remove folders (another file of `pipeline/` keeps it). `keepState` leaves
@@ -17,9 +28,7 @@ export async function cleanAgentPipeline(
   const root = `${identity.module}/pipeline`;
   const folder = `${root}/${agentName}`;
   const isState = (file: mls.stor.IFileInfo) => file.folder === folder && file.shortName === 'pipeline' && file.extension === '.json';
-  const files = Object.values(mls.stor.files).filter(file => !!file && file.project === identity.project && file.level === 2
-    && file.status !== 'deleted' && (file.folder === folder || String(file.folder || '').startsWith(`${folder}/`))
-    && !(options.keepState && isState(file)));
+  const files = agentPipelineFiles(identity, agentName).filter(file => !(options.keepState && isState(file)));
   files.sort((left, right) => Number(isState(left)) - Number(isState(right)));
   let current = `l2/${folder}/`;
   try {

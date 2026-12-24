@@ -310,18 +310,22 @@ export function help65SkipsCall(
 }
 
 /**
- * d2_395: with no receipt, the copied steps (`onboarding`) must still hold today's L4 text in the user language.
- * Steps the model writes are not compared: a changed intent there needs `web/help.json` removed.
+ * d2_395: with no receipt, help.json must hold exactly the steps of the plan (a step that left would stay forever), and
+ * the copied ones (`onboarding`) today's L4 text in the user language. Steps the model writes are not compared: a
+ * changed intent there needs `web/help.json` removed.
  */
-export function help65CopiedTextIsToday(
+export function help65FileIsToday(
   file: { pages?: Record<string, ReadonlyArray<{ stepId: string; title: Record<string, string>; text: Record<string, string> }>> } | null,
   userLanguage: string,
   linked: HelpPlan['pages'],
 ): boolean {
+  const written = Object.entries(file?.pages ?? {}).flatMap(([pageId, steps]) => steps.map(step => `${pageId}/${step.stepId}`));
+  const planned = linked.flatMap(page => page.steps.map(step => `${page.pageId}/${step.stepId}`));
+  if (stableJson(written.sort()) !== stableJson(planned.sort())) return false;
   return linked.every(page => page.steps.every(step => {
     if (!step.onboarding) return true;
-    const written = file?.pages?.[page.pageId]?.find(item => item.stepId === step.stepId);
-    return written?.title?.[userLanguage] === step.title && written.text?.[userLanguage] === step.intent;
+    const stored = file?.pages?.[page.pageId]?.find(item => item.stepId === step.stepId);
+    return stored?.title?.[userLanguage] === step.title && stored.text?.[userLanguage] === step.intent;
   }));
 }
 

@@ -20,7 +20,7 @@ import { studioInputPort } from '/_102020_/l2/agentMaterializeL2/steps/input20/i
 import { identityFromPageReference, recomposeAfterAddLanguage } from '/_102020_/l2/aura/agentManageLanguages/helpers/addLanguageFinalize.js';
 import { addAgentStep } from '/_102020_/l2/agentMaterializeL2/helpers/intents.js';
 import type { HelpFile } from '/_102020_/l2/agentMaterializeL2/steps/help65/text.js';
-import { helpInfo, loadM4Finalize, m4ModuleLanguages, moduleDefsInfo } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
+import { helpInfo, loadM4Finalize, m4Materialized, m4ModuleLanguages, moduleDefsInfo } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
 import { navigationInfo, nav67ListFromEntry } from '/_102020_/l2/agentMaterializeL2/steps/nav67/list.js';
 import type { NavFile } from '/_102020_/l2/agentMaterializeL2/steps/nav67/text.js';
 import { studioPagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
@@ -195,7 +195,7 @@ async function getPaths(
     const scan = collectPending(pages, requested, force);
     const facts = await menuHelpFacts({ project, module: moduleName });
     const menu = menuQueueItem({
-        project, module: moduleName, requested, hasMaterializeReceipt: facts.hasMaterializeReceipt,
+        project, module: moduleName, requested, materialized: facts.materialized,
         list: facts.list, navigation: facts.navigation,
     });
     const help = helpQueueItem({ project, module: moduleName, requested, help: facts.help });
@@ -206,7 +206,7 @@ async function getPaths(
 }
 
 interface MenuHelpFacts {
-    hasMaterializeReceipt: boolean;
+    materialized: boolean;
     list: ReturnType<typeof nav67ListFromEntry> | null;
     navigation: NavFile | null;
     help: HelpFile | null;
@@ -227,15 +227,18 @@ async function readJsonStrict<T>(info: Ns5FileInfo, label: string): Promise<T | 
 }
 
 async function menuHelpFacts(identity: M4RunIdentity): Promise<MenuHelpFacts> {
-    const hasMaterializeReceipt = studioPagePort.exists(m4OwnedFile(identity, 'input'));
+    const materialized = m4Materialized(identity, studioPagePort);
     const help = await readJsonStrict<HelpFile>(helpInfo(identity), 'help.json');
-    if (!hasMaterializeReceipt) {
-        return { hasMaterializeReceipt, list: null, navigation: null, help, userLanguage: '', productLanguages: [] };
+    if (!materialized) {
+        // help.json can outlive the screens (a def that changed removes the `.ts`): its item still needs the language.
+        const defs = moduleDefsInfo(identity);
+        const { userLanguage } = m4ModuleLanguages(studioPagePort.exists(defs) ? await studioPagePort.read(defs) : '');
+        return { materialized, list: null, navigation: null, help, userLanguage, productLanguages: [] };
     }
     const loaded = await loadM4Finalize(identity, studioPagePort);
     const navigation = await readJsonStrict<NavFile>(navigationInfo(identity), 'navigation.json');
     return {
-        hasMaterializeReceipt,
+        materialized,
         list: nav67ListFromEntry(loaded.entry),
         navigation,
         help,
@@ -396,7 +399,7 @@ async function joinFinalize(
     const facts = await menuHelpFacts(identity);
     const result = await recomposeAfterAddLanguage({
         identity, requested, pages, stepFailed,
-        hasMaterializeReceipt: facts.hasMaterializeReceipt,
+        materialized: facts.materialized,
         list: facts.list, navigation: facts.navigation, help: facts.help,
         port: studioPagePort,
     });

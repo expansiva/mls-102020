@@ -68,18 +68,18 @@ export function missingHelpLanguages(file: HelpFile, requested: readonly string[
 }
 
 /**
- * The menu item, or null. No Materialize receipt: null (the pages still translate).
+ * The menu item, or null. Module not materialized: null (the pages still translate).
  * An empty list, or a file that already has every requested language: null.
  */
 export function menuQueueItem(input: {
   project: number;
   module: string;
   requested: readonly string[];
-  hasMaterializeReceipt: boolean;
+  materialized: boolean;
   list: Nav67List | null;
   navigation: NavFile | null;
 }): MenuQueueItem | null {
-  if (!input.hasMaterializeReceipt || !input.list) return null;
+  if (!input.materialized || !input.list) return null;
   if (input.list.items.length === 0 && input.list.pages.length === 0) return null;
   const languages = missingMenuLanguages(input.navigation, input.list, input.requested);
   if (languages.length === 0) return null;

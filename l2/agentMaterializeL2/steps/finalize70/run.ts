@@ -11,7 +11,8 @@ import { m4OwnedFile, type M4PipelineState, type M4RunIdentity } from '/_102020_
 import { parseL2Page11 } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
 import { parseL2Shared } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
 import { m4MenuFromPlan, readM4Menu, readM4Plan } from '/_102020_/l2/agentMaterializeL2/helpers/planMenu.js';
-import { m4DefsInfo } from '/_102020_/l2/agentMaterializeL2/steps/input20/io.js';
+import { discoverM4Pages, m4DefsInfo, type M4InputPort } from '/_102020_/l2/agentMaterializeL2/steps/input20/io.js';
+import { m4InputPortOf, peekM4Snapshot } from '/_102020_/l2/agentMaterializeL2/steps/input20/run.js';
 import { readM4Snapshot, sharedReceiptInfo, undoGeneratedWrite, type M4SharedReceipt } from '/_102020_/l2/agentMaterializeL2/steps/shared40/run.js';
 import { reviewReceiptInfo, type M4ReviewReceipt } from '/_102020_/l2/agentMaterializeL2/steps/review55/run.js';
 import { pageSourceInfo, productLocales, studioPagePort, type M4PagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
@@ -25,7 +26,7 @@ import { designSystemNames } from '/_102020_/l2/aura/plugins/helpers/dsConfigLis
 
 export const M4_FINALIZE_VERSION = '2026-10-16-materialize-l2-finalize-v1' as const;
 
-export type M4FinalizePort = Pick<M4PagePort, 'read' | 'exists' | 'readJson' | 'writeText' | 'writeJson'> & Partial<Pick<M4PagePort, 'compile' | 'deleteText'>>;
+export type M4FinalizePort = Pick<M4PagePort, 'read' | 'exists' | 'readJson' | 'writeText' | 'writeJson'> & Partial<Pick<M4PagePort, 'compile' | 'deleteText'>> & Partial<Pick<M4InputPort, 'listDefs'>>;
 
 export interface M4FinalizeReceipt {
   schemaVersion: typeof M4_FINALIZE_VERSION;
@@ -144,6 +145,13 @@ async function desktopApproved(identity: M4RunIdentity, pageId: string, port: M4
   return port.exists(pageSourceInfo(identity, pageId, 'desktop'));
 }
 
+/** d2_395: the module is materialized when a screen `.ts` is on disk. input.json still counts (a run that has not cleaned up). */
+export function m4Materialized(identity: M4RunIdentity, port: M4FinalizePort = studioPagePort): boolean {
+  if (port.exists(m4OwnedFile(identity, 'input'))) return true;
+  return discoverM4Pages(identity, m4InputPortOf(port))
+    .some(pageId => ABOUT_DEVICES.some(device => port.exists(pageSourceInfo(identity, pageId, device))));
+}
+
 export interface M4ConfigFile {
   projects?: Record<string, { modules?: Array<Record<string, unknown>> }>;
 }
@@ -181,7 +189,7 @@ export interface M4FinalizeLoaded {
  * nav67 reads the same entry (l2_d2_297 s1).
  */
 export async function loadM4Finalize(identity: M4RunIdentity, port: M4FinalizePort = studioPagePort): Promise<M4FinalizeLoaded> {
-  const snapshot = await readM4Snapshot(identity, port);
+  const snapshot = await peekM4Snapshot(identity, port);
   const pages: M4FinalizePage[] = [];
   const notApproved: string[] = [];
   const plan = await readM4Plan(identity, port);

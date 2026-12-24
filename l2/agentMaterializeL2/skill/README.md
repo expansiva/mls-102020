@@ -41,6 +41,8 @@ nenhuma página recusada pelo input20; toda página aceita com shared, desktop e
 aceitas também; help65 e nav67 sem falha; nenhum problema `M4_ABOUT_*`. Pasta presente é rodada que não terminou.
 Antes de apagar, o que só ela guarda sai no passo `result` do finalize70: avisos do input20, `findings` do shared40,
 achados do review55 e, no relatório, os problemas do finalize70 (que não seguram a pasta, salvo os `M4_ABOUT_*`).
+Sem a pasta, "materializado" é haver `.ts` de tela. Pôr ou tirar uma língua (agente de línguas) recompõe o menu e o
+`l5` mesmo assim: o retrato que o input20 faria é montado na hora, sem gravar, e a pasta não fica.
 
 ## 2. Conceitos (o que é, o que não é, quem escreve, quem lê)
 
@@ -81,8 +83,8 @@ achados do review55 e, no relatório, os problemas do finalize70 (que não segur
   A resposta do modelo é lida por página + `stepId`. Uma chamada do modelo escreve os textos. Não há chamada se os
   dados são os mesmos, ou se só mudaram as línguas e o `help.json` já tem todas; quando há, ela reescreve também a
   língua já aprovada.
-  Sem recibo (a pasta foi apagada), o `help.json` é reaproveitado quando cobre as páginas e línguas do plano e, nos
-  passos copiados do L4 (apresentação e explicação de tela), o texto na `userLanguage` é o de hoje. Os passos de
+  Sem recibo (a pasta foi apagada), o `help.json` é reaproveitado quando cada tela do plano tem nele os mesmos passos,
+  nem menos nem mais, em todas as línguas, e, nos passos copiados do L4 (apresentação e explicação de tela), o texto na `userLanguage` é o de hoje. Os passos de
   jornada de negócio não se comparam: mudar no L4 a intenção de um deles não refaz o texto; o remédio é apagar o
   `web/help.json`, como se apaga um `.ts`.
 - **Explicação da tela na ajuda** — só com `frontend.json`: cada página com `explain` ganha, no começo da lista do

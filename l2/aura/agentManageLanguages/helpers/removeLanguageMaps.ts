@@ -3,17 +3,17 @@
 // l2_d2_305 s4. Remove a language from navigation.json and help.json without a model.
 // The source language stays. runM4Finalize runs after both maps are written.
 
-import { m4OwnedFile, type M4RunIdentity } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
+import type { M4RunIdentity } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import type { HelpFile, HelpStepText } from '/_102020_/l2/agentMaterializeL2/steps/help65/text.js';
 import {
-  helpInfo, m4ModuleLanguages, moduleDefsInfo, runM4Finalize, type M4FinalizePort,
+  helpInfo, m4Materialized, m4ModuleLanguages, moduleDefsInfo, type M4FinalizePort,
 } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
 import { navigationInfo } from '/_102020_/l2/agentMaterializeL2/steps/nav67/list.js';
 import type { NavFile, NavItemText, NavLangMap } from '/_102020_/l2/agentMaterializeL2/steps/nav67/text.js';
 import { studioPagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
 import type { Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 import { addAgentStep, agentResult } from '/_102020_/l2/agentMaterializeL2/helpers/intents.js';
-import { L5_NOT_RECOMPOSED } from '/_102020_/l2/aura/agentManageLanguages/helpers/addLanguageFinalize.js';
+import { finalizeForLanguage, L5_NOT_RECOMPOSED } from '/_102020_/l2/aura/agentManageLanguages/helpers/addLanguageFinalize.js';
 
 export function refuseSourceLanguage(userLanguage: string, requested: readonly string[]): string | null {
   if (!userLanguage) return 'refused: the module has no source language';
@@ -80,7 +80,7 @@ async function readJsonStrict<T>(port: M4FinalizePort, info: Ns5FileInfo, label:
 
 /**
  * Strip the languages from both maps, then recompose l5.
- * Refuses the source language before any write. Without the Materialize receipt, l5 stays as it is.
+ * Refuses the source language before any write. A module that is not materialized (no screen `.ts`) keeps its l5.
  */
 export async function removeMenuHelpThenFinalize(
   identity: M4RunIdentity,
@@ -108,9 +108,9 @@ export async function removeMenuHelpThenFinalize(
     help = true;
   }
   const wrote = navigation || help;
-  if (!port.exists(m4OwnedFile(identity, 'input'))) return { ran: false, wrote, navigation, help, report: L5_NOT_RECOMPOSED };
-  await runM4Finalize(identity, port);
-  return { ran: true, wrote, navigation, help };
+  if (!m4Materialized(identity, port)) return { ran: false, wrote, navigation, help, report: L5_NOT_RECOMPOSED };
+  const report = await finalizeForLanguage(identity, port);
+  return { ran: true, wrote, navigation, help, ...(report ? { report } : {}) };
 }
 
 /** What the status intent says: which maps lost the languages, and whether l5 was recomposed. */

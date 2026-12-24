@@ -14,6 +14,8 @@ import { pageSourceInfo, studioPagePort } from '/_102020_/l2/agentMaterializeL2/
 import { createAgent as helpAgent } from '/_102020_/l2/agentMaterializeL2/steps/help65/agentM4Help.js';
 import { createAgent as navAgent } from '/_102020_/l2/agentMaterializeL2/steps/nav67/agentM4Nav.js';
 import { createAgent as finalizeAgent } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/agentM4Finalize.js';
+import { L5_NOT_RECOMPOSED } from '/_102020_/l2/aura/agentManageLanguages/helpers/addLanguageFinalize.js';
+import { removeMenuHelpThenFinalize } from '/_102020_/l2/aura/agentManageLanguages/helpers/removeLanguageMaps.js';
 
 interface Fixture { project: number; module: string; knownMolecules: string[]; pages: Record<string, { contract: string; shared: string; desktop: string; mobile: string }> }
 
@@ -59,6 +61,7 @@ async function studio() {
     stor: {
       files,
       getKeyToFile: keyOf,
+      convertFileToFileReference: (info: Ns5FileInfo) => `_${info.project}_/l${info.level}/${info.folder}/${info.shortName}${info.extension}`,
       addOrUpdateFile: async (info: Ns5FileInfo) => add(info, ''),
       localStor: {
         setContent: async (file: Ns5FileInfo, value: { content: string }) => { contents.set(keyOf(file), value.content); },
@@ -154,4 +157,78 @@ void test('d2_395 s5: an About page that does not compile is undone, keeps the f
     assert.equal(stor.read(ABOUT), undefined);
     assert.ok(stor.folder().length > 0);
   }
+}));
+
+/** The model answer of a menu or help item: every value of the source block again, under the new language. */
+function translated(prompt: string): string {
+  const source = prompt.slice(prompt.indexOf('/// **collab_i18n_start**'), prompt.indexOf('/// **collab_i18n_end**') + '/// **collab_i18n_end**'.length);
+  const body = /const pageMessage_pt_br = \{\n([\s\S]*?)\n\};/u.exec(source)![1].replace(/: "/gu, ': "ES ');
+  return source
+    .replace('/// **collab_i18n_end**', `const pageMessage_es_es = {\n${body}\n};\n/// **collab_i18n_end**`)
+    .replace("'pt-br': pageMessage_pt_br", "'pt-br': pageMessage_pt_br, 'es-es': pageMessage_es_es");
+}
+
+/** The product languages of the module: the screen that asks for a language writes them in the L4, not the agents. */
+const speaks = (stor: Awaited<ReturnType<typeof studio>>, productLanguages: string[]) => stor.add(at(4, identity.module, 'module', '.defs.ts'), literal('moduleDefs', { title: 'Loja', userLanguage: 'pt-BR', productLanguages }));
+
+/** agentAddLanguage over its production functions; the model is the translation above. */
+async function addSpanish() {
+  const agent = (await import('/_102020_/l2/aura/agentManageLanguages/agentAddLanguage.js')).createAgent();
+  const ctx = { message: { orderAt: 'm', threadId: 't', content: 'c' }, task: { PK: 'task' }, isTest: false } as unknown as mls.msg.ExecutionContext;
+  const [start] = await agent.beforePromptImplicit!(agent as never, ctx, JSON.stringify([{ languages: [{ code: 'es-ES', name: 'es' }], projectId: identity.project, moduleName: identity.module }])) as mls.msg.AgentIntentAddMessageAI[];
+  const queued = start.executionMode!.args as string[];
+  const reports: string[] = [];
+  for (const raw of queued) {
+    const [ready] = await agent.beforePromptStep!(agent as never, ctx, step, step, 1, raw) as mls.msg.AgentIntentPromptReady[];
+    const answered = { ...step, prompt: raw, interaction: { payload: [{ type: 'flexible', result: { i18n: translated(ready.humanPrompt!), fileReference: '' } }] } } as unknown as mls.msg.AIAgentStep;
+    const done = (await agent.afterPromptStep!(agent as never, ctx, step, answered, 1)).at(-1) as mls.msg.AgentIntentUpdateStatus;
+    assert.equal(done.status, 'completed');
+    if (done.traceMsg) reports.push(done.traceMsg);
+  }
+  return { kinds: queued.map(raw => (JSON.parse(raw) as { kind: string }).kind), reports };
+}
+
+const entryOf = (stor: Awaited<ReturnType<typeof studio>>) => (JSON.parse(stor.read(CONFIG)!) as { projects: Record<string, { modules: Array<{ languages: string[] }> }> }).projects[identity.project].modules[0];
+const anyRunFile = (stor: Awaited<ReturnType<typeof studio>>) => Object.keys(stor.files).filter(key => key.includes('/pipeline/agentMaterializeL2/'));
+
+void test('d2_395 s5b: a language added to and removed from a clean module reaches menu and l5, and leaves no run folder', () => withStudio([], async stor => {
+  await run(stor);
+  assert.deepEqual(anyRunFile(stor), []);
+  speaks(stor, ['pt-BR', 'es-ES']);
+  const added = await addSpanish();
+  assert.deepEqual(added, { kinds: ['menu', 'help'], reports: [] });
+  assert.ok(entryOf(stor).languages.includes('es-ES'), stor.read(CONFIG));
+  assert.deepEqual(anyRunFile(stor), []);
+
+  speaks(stor, ['pt-BR']);
+  const removed = await removeMenuHelpThenFinalize(identity, ['es-ES']);
+  assert.deepEqual(removed, { ran: true, wrote: true, navigation: true, help: true });
+  assert.ok(!entryOf(stor).languages.includes('es-ES'), stor.read(CONFIG));
+  assert.deepEqual(anyRunFile(stor), []);
+}));
+
+void test('d2_395 s5b: a module with no screen .ts keeps l5 and says so', () => withStudio([], async stor => {
+  for (const pageId of pageIds) for (const device of ['desktop', 'mobile'] as const) delete stor.files[keyOf(pageSourceInfo(identity, pageId, device))];
+  const before = stor.read(CONFIG);
+  assert.deepEqual(await addSpanish(), { kinds: ['help'], reports: [L5_NOT_RECOMPOSED] });
+  assert.equal((await removeMenuHelpThenFinalize(identity, ['es-ES'])).report, L5_NOT_RECOMPOSED);
+  assert.equal(stor.read(CONFIG), before);
+  assert.deepEqual(anyRunFile(stor), []);
+}));
+
+void test('d2_395 s5b: a run folder that was there stays', () => withStudio([], async stor => {
+  await initializeM4Pipeline(identity);
+  await runM4Input(identity);
+  const before = stor.folder();
+  assert.equal((await removeMenuHelpThenFinalize(identity, ['es-ES'])).ran, true);
+  assert.deepEqual(stor.folder(), [...before, `${identity.project}_2_${identity.module}/pipeline/agentMaterializeL2/finalize70.json`].sort());
+}));
+
+void test('d2_395 s5b: without a receipt, a help step that left the plan makes help65 work again', () => withStudio([], async stor => {
+  await run(stor);
+  assert.equal((await run(stor)).sends, 0, 'the same steps');
+  const file = JSON.parse(stor.read(HELP)!) as { pages: Record<string, Array<{ stepId: string }>> };
+  file.pages[pageIds[0]].push({ ...file.pages[pageIds[0]][0], stepId: 'gone' });
+  stor.add(HELP, JSON.stringify(file));
+  assert.equal((await run(stor)).sends, 1);
 }));

@@ -42,7 +42,7 @@ function esBlock(sourceKey: string, lines: string[]): string {
 }
 
 test('the queue gains a menu when the module has the Materialize receipt, and help when help.json exists', () => {
-  const menu = menuQueueItem({ ...base, hasMaterializeReceipt: true, list, navigation });
+  const menu = menuQueueItem({ ...base, materialized: true, list, navigation });
   const helpItem = helpQueueItem({ ...base, help });
   assert.equal(menu?.kind, 'menu');
   assert.deepEqual(menu?.languages, ['es']);
@@ -53,7 +53,7 @@ test('the queue gains a menu when the module has the Materialize receipt, and he
 });
 
 test('without the receipt and without help.json the queue gains neither', () => {
-  assert.equal(menuQueueItem({ ...base, hasMaterializeReceipt: false, list, navigation: null }), null);
+  assert.equal(menuQueueItem({ ...base, materialized: false, list, navigation: null }), null);
   assert.equal(helpQueueItem({ ...base, help: null }), null);
 });
 
@@ -68,7 +68,7 @@ test('a menu already in es, and a help already in es, stay out of the queue', ()
     ...help,
     pages: { home: [{ stepId: 'open', title: { en: 'Open', es: 'Abrir' }, text: { en: 'Open the page.', es: 'Abra a página.' } }] },
   };
-  assert.equal(menuQueueItem({ ...base, hasMaterializeReceipt: true, list, navigation: doneNav }), null);
+  assert.equal(menuQueueItem({ ...base, materialized: true, list, navigation: doneNav }), null);
   assert.equal(helpQueueItem({ ...base, help: doneHelp }), null);
 });
 

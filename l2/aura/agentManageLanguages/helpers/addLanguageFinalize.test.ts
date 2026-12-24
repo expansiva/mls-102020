@@ -65,7 +65,7 @@ const ready = {
   identity,
   requested: ['es-ES'] as const,
   pages: [],
-  hasMaterializeReceipt: true,
+  materialized: true,
   list,
   help: null,
 };
@@ -96,7 +96,7 @@ test('without the Materialize receipt the join reports and does not write l5', a
   const port = await memory(navigation(true));
   const before = port.files.get(key(configInfo(102047)));
   const result = await recomposeAfterAddLanguage({
-    ...ready, navigation: navigation(true), hasMaterializeReceipt: false, list: null, stepFailed: false, port,
+    ...ready, navigation: navigation(true), materialized: false, list: null, stepFailed: false, port,
   });
   assert.equal(result.ran, false);
   assert.equal(result.report, L5_NOT_RECOMPOSED);

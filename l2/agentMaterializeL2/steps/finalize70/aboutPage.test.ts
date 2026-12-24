@@ -238,7 +238,7 @@ test('adding and removing a language rewrites the page from help.json', async ()
   port.files.set(key(moduleDefsInfo(identity)), literal('moduleDefs', { userLanguage: 'pt-BR', productLanguages: ['pt-BR', 'en-US'] }));
   const after = await recomposeAfterAddLanguage({
     identity, requested: ['en-US'], pages: [{ fileReference: '_102047_/l2/reembolsoDespesas/web/desktop/page11/about.ts', source: port.files.get(DESKTOP)! }],
-    hasMaterializeReceipt: true, list: nav67ListFromEntry(entryOf(port)), navigation: menu.action === 'write' ? menu.file as never : null,
+    materialized: true, list: nav67ListFromEntry(entryOf(port)), navigation: menu.action === 'write' ? menu.file as never : null,
     help: translated as never, stepFailed: false, port,
   });
   assert.equal(after.ran, true);
