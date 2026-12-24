@@ -7,6 +7,7 @@
 // the hash of the whole prompt context: any change in the declaration, page11, template, tokens, molecule
 // contracts, locales or prompt regenerates the page; an unchanged context reuses it with no LLM call.
 
+import { readM4Plan } from '/_102020_/l2/agentMaterializeL2/helpers/planMenu.js';
 import { displayPath, type Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 import { sha256Text } from '/_102020_/l2/agentMaterializeL2/helpers/hash.js';
 import { readL4Module, renderL4Slice, resolveL4Refs } from '/_102020_/l2/agentMaterializeL2/helpers/l4/context.js';
@@ -172,15 +173,18 @@ function asText(value: unknown): string {
 }
 
 /**
+ * With `frontend.json` (`sees`: the `from` of every `see` of the page, not null), the pairs come from it: a
+ * `connection.operation` names the connection; an `Entity.capability` counts as a `list` and a `read` of the entity.
+ *
  * Systems this page reads from outside the module, or [] when it reads none.
  * `endpoints[].page` → `usecaseRef` → `usecases[]` (`entity` + `operation` `list`/`read`) matched to
  * `connections[]` of `direction: 'call'` (`entityRefs`, `effect`). Titles come from `externalSystems`, never from route text.
  * A missing plan or integration file is no system and no error. A plan that exists but is not JSON is an error.
  */
-export function m4OutsideSystemsSection(moduleId: string, pageId: string, backendText: string | null, integrationText: string | null): string[] {
-  if (backendText === null || integrationText === null) return [];
+export function m4OutsideSystemsSection(moduleId: string, pageId: string, backendText: string | null, integrationText: string | null, sees: readonly string[] | null = null): string[] {
+  if ((backendText === null && !sees) || integrationText === null) return [];
   let backend: unknown;
-  try { backend = JSON.parse(backendText) as unknown; }
+  try { backend = sees ? {} : JSON.parse(backendText!) as unknown; }
   catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(`M4_PAGE_BACKEND_UNREADABLE: l4/${moduleId}/pool/l2/web/backend.json: ${message}`);
@@ -203,7 +207,15 @@ export function m4OutsideSystemsSection(moduleId: string, pageId: string, backen
     const usecase = usecases.get(asText(row?.usecaseRef));
     if (usecase && !pairs.some(pair => pair.entity === usecase.entity && pair.operation === usecase.operation)) pairs.push(usecase);
   }
-  if (!pairs.length) return [];
+  const connections = (Array.isArray(integration.connections) ? integration.connections : []).map(asRecord);
+  const named = new Set<string>();
+  for (const from of sees ?? []) {
+    const call = connections.find(row => asText(row?.direction) === 'call' && `${asText(row?.connectionId)}.${asText(row?.operationId)}` === from);
+    if (call) { named.add(asText(call.connectionId)); continue; }
+    const entity = from.split('.')[0];
+    for (const operation of ['list', 'read']) pairs.push({ entity, operation });
+  }
+  if (!pairs.length && !named.size) return [];
   const systems = new Map<string, { title: string; settings: Array<{ id: string; title: string }> }>();
   for (const item of Array.isArray(integration.externalSystems) ? integration.externalSystems : []) {
     const row = asRecord(item);
@@ -220,13 +232,12 @@ export function m4OutsideSystemsSection(moduleId: string, pageId: string, backen
     systems.set(id, { title, settings });
   }
   const chosen: string[] = [];
-  for (const item of Array.isArray(integration.connections) ? integration.connections : []) {
-    const row = asRecord(item);
+  for (const row of connections) {
     if (asText(row?.direction) !== 'call') continue;
     const effect = asText(row?.effect);
     const refs = Array.isArray(row?.entityRefs) ? row.entityRefs.map(asText) : [];
-    const hit = pairs.some(pair => pair.operation === effect && refs.includes(pair.entity));
     const connectionId = asText(row?.connectionId);
+    const hit = named.has(connectionId) || pairs.some(pair => pair.operation === effect && refs.includes(pair.entity));
     if (hit && systems.has(connectionId) && !chosen.includes(connectionId)) chosen.push(connectionId);
   }
   if (!chosen.length) return [];
@@ -398,7 +409,9 @@ export async function buildM4PageContext(identity: M4RunIdentity, pageId: string
     : [];
   const integrationText = await readOptional(port, integrationDefsInfo(identity));
   const journeySteps = m4ServedJourneySteps(shared.journeys);
-  const outsideSystems = m4OutsideSystemsSection(identity.module, pageId, await readOptional(port, backendPlanInfo(identity)), integrationText);
+  const frontendPlan = await readM4Plan(identity, port);
+  const sees = frontendPlan ? (frontendPlan.pages.find(item => item.pageId === pageId)?.does ?? []).filter(action => action.kind === 'see').flatMap(action => action.from) : null;
+  const outsideSystems = m4OutsideSystemsSection(identity.module, pageId, frontendPlan ? null : await readOptional(port, backendPlanInfo(identity)), integrationText, sees);
   const connectionCatalogs = await m4ConnectionCatalogs(port, integrationText, journeySteps);
   const connectionCalls = m4ConnectionCalls(identity.module, journeySteps, integrationText, connectionCatalogs);
   const refusingConnections = m4RefusingConnections(connectionCalls);

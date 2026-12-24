@@ -1,7 +1,7 @@
 /// <mls fileReference="_102020_/l2/agentMaterializeL2/steps/finalize70/run.ts" enhancement="_blank"/>
 
 // finalize70: register the approved pages of the module in mls-<client>/l5/config.json (TASK-102020-materialize-l2-finalize70).
-// Reads the run (input.json + pages50 receipts), the planning (menu.json), the page defs and the L4 module, composes the
+// Reads the run (input.json + pages50 receipts), the planning (frontend.json or menu.json), the page defs and the L4 module, composes the
 // frontend part of the module entry (compose.ts) and writes the file only when something changed, keeping its line ends.
 // Runs in the Studio, like every step; the publish composer (nodejsSaveConfigJson.ts) leaves these modules alone.
 
@@ -10,6 +10,7 @@ import { sha256Text } from '/_102020_/l2/agentMaterializeL2/helpers/hash.js';
 import { m4OwnedFile, type M4PipelineState, type M4RunIdentity } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { parseL2Page11 } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
 import { parseL2Shared } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
+import { m4MenuFromPlan, readM4Menu, readM4Plan } from '/_102020_/l2/agentMaterializeL2/helpers/planMenu.js';
 import { m4DefsInfo } from '/_102020_/l2/agentMaterializeL2/steps/input20/io.js';
 import { readM4Snapshot } from '/_102020_/l2/agentMaterializeL2/steps/shared40/run.js';
 import { pageSourceInfo, productLocales, studioPagePort, type M4PagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
@@ -182,14 +183,16 @@ export async function loadM4Finalize(identity: M4RunIdentity, port: M4FinalizePo
   const snapshot = await readM4Snapshot(identity, port);
   const pages: M4FinalizePage[] = [];
   const notApproved: string[] = [];
+  const plan = await readM4Plan(identity, port);
   // The whole module, whatever the scope of this run: a --page run must not drop the pages it did not touch.
   for (const pageId of snapshot.accepted) {
     if (!await desktopApproved(identity, pageId, port)) { notApproved.push(pageId); continue; }
     const page11 = parseL2Page11(await port.read(m4DefsInfo(identity, 'desktop', pageId))).definition;
     const shared = parseL2Shared(await port.read(m4DefsInfo(identity, 'shared', pageId))).definition;
-    pages.push({ pageId, intent: page11.intent, sharedActors: shared.access.actors, needsRecord: m4PageNeedsRecord(shared.entry.params) });
+    const description = plan?.pages.find(page => page.pageId === pageId)?.explain?.short.trim();
+    pages.push({ pageId, intent: page11.intent, sharedActors: shared.access.actors, needsRecord: m4PageNeedsRecord(shared.entry.params), ...(description ? { description } : {}) });
   }
-  const menu = port.exists(menuInfo(identity)) ? await port.readJson<unknown>(menuInfo(identity)) : null;
+  const menu = plan ? m4MenuFromPlan(plan) : await readM4Menu(identity, port);
   const languages = port.exists(moduleDefsInfo(identity)) ? m4ModuleLanguages(await port.read(moduleDefsInfo(identity))) : { productLanguages: [], userLanguage: '' };
   const externalSystemIds = port.exists(integrationDefsInfo(identity)) ? m4ExternalSystemIds(await port.read(integrationDefsInfo(identity))) : [];
   const actorTitles = port.exists(accessDefsInfo(identity)) ? m4ActorTitles(await port.read(accessDefsInfo(identity))) : {};
@@ -234,6 +237,7 @@ export async function loadM4Finalize(identity: M4RunIdentity, port: M4FinalizePo
     if (messages) aboutFiles = ABOUT_DEVICES.map(device => ({ info: pageSourceInfo(identity, HELP_ABOUT_PAGE_ID, device), source: m4AboutPageSource(identity.project, identity.module, device, messages) }));
   }
   const composed = composeM4ModuleEntry({ ...identity, pages, keepPageIds: kept, menu, ...languages, designSystems, externalSystemIds, actorTitles, ...(help !== undefined ? { help } : {}), ...(navigationText !== undefined ? { navigationText } : {}), ...(about ? { about } : {}) }, current);
+  if (menu === null) composed.problems.push('M4_MENU_MISSING');
   // help65 failed or did not run yet: the module is registered without the text, and the report says it.
   if (about && about.label === undefined) composed.problems.push('M4_ABOUT_TEXT_MISSING');
   return { aboutFiles, pages, notApproved, kept, menu, languages, externalSystemIds, actorTitles, ...(help !== undefined ? { help } : {}), ...(navigationText !== undefined ? { navigationText } : {}), designSystems, info, raw, eol, config, modules, index, ...composed };

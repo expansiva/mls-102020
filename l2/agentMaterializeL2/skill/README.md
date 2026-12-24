@@ -17,7 +17,10 @@ este agente usa de lá (`filledBy`) não mudou.
 - o page11 `l2/<mod>/web/<desktop|mobile>/page11/<page>.defs.ts` (intenção, organismos, moléculas,
   template), do agentDefsL2;
 - o L4 do módulo como contexto, recortado por página (títulos, textos de regra, passos de jornada, atores);
-- o `menu.json` do planner (para o `l5`) e as jornadas com passo `explain` (para a ajuda).
+- menu, papéis e explicação das telas: do `l4/<mod>/frontend.json` quando o módulo o tem (ordem de `pages`, `label`,
+  `icon`, `actors`, `explain`); sem ele, do `menu.json` do planner, sem explicação de tela. Os sistemas de fora de
+  cada tela saem das ações `see` do plano; sem plano, do `pool/l2/web/backend.json`;
+- as jornadas com passo `explain` (para a ajuda).
 
 **Escreve:**
 
@@ -71,6 +74,9 @@ este agente usa de lá (`filledBy`) não mudou.
   A resposta do modelo é lida por página + `stepId`. Uma chamada do modelo escreve os textos. Não há chamada se os
   dados são os mesmos, ou se só mudaram as línguas e o `help.json` já tem todas; quando há, ela reescreve também a
   língua já aprovada.
+- **Explicação da tela na ajuda** — só com `frontend.json`: cada página com `explain` ganha, no começo da lista do
+  `help.json`, o passo `page` (título `explain.short`, texto `explain.more`), texto final como o do onboarding:
+  copiado por código na língua do módulo; o modelo só traduz.
 - **Página "Sobre"** — com `aboutModule` no L4, o finalize70 escreve `about.ts` (desktop e mobile) a partir da
   entrada `about` do `help.json`: o título e, por passo, subtítulo e texto, nas línguas que ela tem completas. Não há
   shared, defs, rota própria nem marcadores `collab_i18n`: o agente de idiomas não a traduz; quando ele muda o

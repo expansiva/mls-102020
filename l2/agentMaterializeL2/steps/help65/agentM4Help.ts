@@ -5,10 +5,11 @@ import type { IAgentAsync, IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
 import { M4_HELP_AGENT_NAME, m4DoneId, m4OwnedFile, markM4Step, parseM4StepInvocation, type M4RunIdentity } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { addAgentStep, agentResult, updateAgentStatus } from '/_102020_/l2/agentMaterializeL2/helpers/intents.js';
 import { studioInputPort } from '/_102020_/l2/agentMaterializeL2/steps/input20/io.js';
+import { readM4Plan } from '/_102020_/l2/agentMaterializeL2/helpers/planMenu.js';
 import { studioPagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
-import { helpInfo, menuInfo } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
-import { collectExplainSteps, help65DataHash, help65FactsHash, help65SkipsCall, linkExplainSteps, type HelpModelInput, type HelpPlan } from '/_102020_/l2/agentMaterializeL2/steps/help65/plan.js';
-import { help65ModelInput, promptInfo, readJourneys } from '/_102020_/l2/agentMaterializeL2/steps/help65/input.js';
+import { helpInfo } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
+import { collectExplainSteps, help65DataHash, help65FactsHash, help65SkipsCall, type HelpModelInput, type HelpPlan } from '/_102020_/l2/agentMaterializeL2/steps/help65/plan.js';
+import { help65Link, help65ModelInput, promptInfo, readJourneys } from '/_102020_/l2/agentMaterializeL2/steps/help65/input.js';
 import {
   HELP_TOOL, gateHelp, help65AfterGate, help65Failure, help65NeedsModel, help65HumanPrompt, help65RepairHuman, help65Usage, help65AttemptRecord, helpFileCoversLanguages, helpFileFromAnswer, helpToolSchema, parseHelpTool, type HelpFile,
 } from '/_102020_/l2/agentMaterializeL2/steps/help65/text.js';
@@ -75,7 +76,7 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
   const identity = { project: invocation.project, module: invocation.module };
   try {
     const journeys = await readJourneys(identity);
-    if (collectExplainSteps(journeys).length === 0) {
+    if (collectExplainSteps(journeys).length === 0 && !(await readM4Plan(identity, studioInputPort))?.pages.some(page => page.explain)) {
       await markM4Step(identity, 'help65', { status: 'approved' });
       const report = 'No explain step. Nothing to write.';
       return [
@@ -83,8 +84,7 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
         updateAgentStatus(context, parentStep, step, hookSequential, 'completed', report),
       ];
     }
-    const menu = studioInputPort.exists(menuInfo(identity)) ? await studioInputPort.readJson(menuInfo(identity)) : null;
-    const plan = linkExplainSteps(journeys, menu);
+    const plan = await help65Link(identity, journeys);
     if (!plan.pages.length) {
       await markM4Step(identity, 'help65', { status: 'approved' });
       const report = `No linked page. ${plan.findings.length} step(s) without a page. Nothing to write.`;
@@ -136,8 +136,7 @@ async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCon
   const attempt = repair?.attempt ?? 1;
   try {
     const journeys = await readJourneys(identity);
-    const menu = studioInputPort.exists(menuInfo(identity)) ? await studioInputPort.readJson(menuInfo(identity)) : null;
-    const plan = linkExplainSteps(journeys, menu);
+    const plan = await help65Link(identity, journeys);
     // The reuse hash always sees the main prompt, also after a repair, so the next run finds the same dataHash.
     const promptText = await studioPagePort.read(promptInfo);
     const input = await help65ModelInput(identity, plan, promptText);

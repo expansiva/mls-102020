@@ -237,6 +237,30 @@ export function linkExplainSteps(journeys: readonly HelpJourney[], menu: unknown
   return { pages, findings };
 }
 
+/** The stepId of the step that carries a page's `explain` of `frontend.json`. */
+export const HELP_PAGE_STEP_ID = 'page' as const;
+
+export interface HelpPlanPage { pageId: string; actors: readonly string[]; explain?: { short: string; more: string } }
+
+/**
+ * Put the approved explanation of each screen first in its list, marked as final text (`onboarding`): the code copies
+ * it in the module language and the model only translates it. Pages stay in the plan order; `about` stays after them.
+ */
+export function addPageExplainSteps(plan: HelpPlan, planPages: readonly HelpPlanPage[]): HelpPlan {
+  const lists = new Map(plan.pages.map(page => [page.pageId, page.steps]));
+  for (const page of planPages) {
+    const title = str(page.explain?.short);
+    const intent = str(page.explain?.more);
+    if (!title && !intent) continue;
+    const step: HelpLinkedStep = { journeyId: '', stepId: HELP_PAGE_STEP_ID, title, intent, entity: page.pageId, actorRef: page.actors[0] ?? '', order: 0, onboarding: true };
+    lists.set(page.pageId, [step, ...(lists.get(page.pageId) ?? [])]);
+  }
+  const ids = planPages.map(page => page.pageId).filter(pageId => lists.has(pageId));
+  for (const pageId of lists.keys()) if (!ids.includes(pageId)) ids.push(pageId);
+  let order = 0;
+  return { pages: ids.map(pageId => ({ pageId, steps: lists.get(pageId)!.map(step => ({ ...step, order: ++order })) })), findings: plan.findings };
+}
+
 /** What the model will see. s5 fills the page facts; the hash already has their shape. */
 export interface HelpModelInput {
   moduleTitle: string;

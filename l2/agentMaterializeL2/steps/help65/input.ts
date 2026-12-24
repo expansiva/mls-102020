@@ -5,10 +5,11 @@ import { parseL4Literal } from '/_102020_/l2/agentMaterializeL2/helpers/l4/conte
 import { parseL2Page11 } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
 import { parseL2Shared } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
 import type { M4RunIdentity } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
+import { readM4Menu, readM4Plan } from '/_102020_/l2/agentMaterializeL2/helpers/planMenu.js';
 import { m4DefsInfo, studioInputPort } from '/_102020_/l2/agentMaterializeL2/steps/input20/io.js';
 import { studioPagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
-import { m4ModuleLanguages, menuInfo, moduleDefsInfo } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
-import { helpPageFacts, linkExplainSteps, type HelpJourney, type HelpJourneyStep, type HelpModelInput, type HelpPlan } from '/_102020_/l2/agentMaterializeL2/steps/help65/plan.js';
+import { m4ModuleLanguages, moduleDefsInfo } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
+import { addPageExplainSteps, helpPageFacts, linkExplainSteps, type HelpJourney, type HelpJourneyStep, type HelpModelInput, type HelpPlan } from '/_102020_/l2/agentMaterializeL2/steps/help65/plan.js';
 import { helpFactsFromDefs } from '/_102020_/l2/agentMaterializeL2/steps/help65/text.js';
 import { onboardingKind } from '/_102020_/l2/helpers/onboardingJourneys.js';
 
@@ -99,7 +100,7 @@ export async function help65ModelInput(identity: M4RunIdentity, plan: HelpPlan, 
     }
     pages.push(helpFactsFromDefs(page.pageId, label, page11, shared));
   }
-  const menu = studioInputPort.exists(menuInfo(identity)) ? await studioInputPort.readJson(menuInfo(identity)) : null;
+  const menu = await readM4Menu(identity, studioInputPort);
   const withLabels = helpPageFacts(menu, plan.pages.map(page => page.pageId));
   return {
     moduleTitle,
@@ -111,11 +112,17 @@ export async function help65ModelInput(identity: M4RunIdentity, plan: HelpPlan, 
   };
 }
 
+/** The explain steps bound to their pages, and, with `frontend.json`, the explanation of each screen. */
+export async function help65Link(identity: M4RunIdentity, journeys: readonly HelpJourney[]): Promise<HelpPlan> {
+  const linked = linkExplainSteps(journeys, await readM4Menu(identity, studioInputPort));
+  const frontend = await readM4Plan(identity, studioInputPort);
+  return frontend ? addPageExplainSteps(linked, frontend.pages) : linked;
+}
+
 /** Facts of today, with `prompt.md`, for a caller that only needs the hash. */
 export async function help65FactsInput(identity: M4RunIdentity, languages?: readonly string[]): Promise<HelpModelInput> {
   const journeys = await readJourneys(identity);
-  const menu = studioInputPort.exists(menuInfo(identity)) ? await studioInputPort.readJson(menuInfo(identity)) : null;
-  const plan = linkExplainSteps(journeys, menu);
+  const plan = await help65Link(identity, journeys);
   const promptText = await studioPagePort.read(promptInfo);
   return help65ModelInput(identity, plan, promptText, languages);
 }
