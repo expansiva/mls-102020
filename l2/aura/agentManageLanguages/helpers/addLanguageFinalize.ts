@@ -14,7 +14,7 @@ import type { NavFile } from '/_102020_/l2/agentMaterializeL2/steps/nav67/text.j
 import { collectPending, type PageSource } from '/_102020_/l2/aura/agentManageLanguages/helpers/addLanguageCore.js';
 import { helpQueueItem, menuQueueItem } from '/_102020_/l2/aura/agentManageLanguages/helpers/addLanguageMenuHelp.js';
 
-export const L5_NOT_RECOMPOSED = 'l5 not recomposed: the module has no Materialize receipt; the menu and titles stay as they are';
+export const L5_NOT_RECOMPOSED = 'l5 not recomposed: the module has no screen .ts yet; the menu and titles stay as they are';
 
 /**
  * d2_395: recompose l5 for a language change. A module with no run folder ends with none: what finalize70 wrote there
