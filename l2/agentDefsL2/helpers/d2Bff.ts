@@ -1,6 +1,7 @@
 /// <mls fileReference="_102020_/l2/agentDefsL2/helpers/d2Bff.ts" enhancement="_blank"/>
 
 import { resolvableFieldPaths } from '/_102035_/l2/solution/ontologyPaths.js';
+import type { PlanPage } from '/_102035_/l2/solution/plan/types.js';
 import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 import mdm from '/_102034_/l4/ontology/mdm.defs.js';
 import type { D2Page11Definition, D2Page11Device } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
@@ -340,6 +341,8 @@ export interface D2BffNormalizeFacts {
   forms?: readonly { organism: string; edits: readonly string[]; writes: readonly string[] }[];
   actors?: readonly string[];
   grants?: readonly D2Grant[];
+  /** d2_398: the page of the plan. With it, a command receives contacts only when its act cites `link.contact`. */
+  plan?: Pick<PlanPage, 'does'>;
 }
 
 /** A choice list that was not added because the page actors cannot read the role's display field (d2_328). */
@@ -580,9 +583,10 @@ export function normalizeD2BffDesign(raw: D2BffDesign, entitiesOf: Record<string
     outputs.set(endpoint.id, output.renamed);
     const written = endpoint.writes ? entityOf(endpoint.writes) : '';
     const keepCallNames = endpoint.kind === 'cmd' && (entitiesOf[written] as { kind?: string } | undefined)?.kind === 'external';
-    const input = fix(endpoint.input, `endpoints.${endpoint.id}.input`, written, true, endpoint.kind === 'qry', [], false, keepCallNames, endpoint.kind === 'cmd' && !keepCallNames);
+    const cited = facts?.plan && endpoint.kind === 'cmd' && endpoint.writes && createOrUpdate(endpoint.writes) ? contactCitedBy(facts.plan, endpoint.writes) : undefined;
+    const input = fix(cited ? withoutUncitedContactOrigin(endpoint.input, entitiesOf, cited) : endpoint.input, `endpoints.${endpoint.id}.input`, written, true, endpoint.kind === 'qry', [], false, keepCallNames, endpoint.kind === 'cmd' && !keepCallNames);
     const notes: string[] = [];
-    const writtenInput = endpoint.kind === 'cmd' ? commandWriteInput(input.rows, endpoint.writes ?? '', entitiesOf, contactInput, facts?.registration, notes) : input.rows;
+    const writtenInput = endpoint.kind === 'cmd' ? commandWriteInput(input.rows, endpoint.writes ?? '', entitiesOf, contactInput, facts?.registration, notes, cited) : input.rows;
     const pageWrite = facts?.writes && endpoint.writes ? d2WriteByKey(facts.writes, endpoint.writes) : undefined;
     const versionAsk = pageWrite && keepCallNames && facts?.external && !input.rows.some(row => row.name === 'expectVersion')
       ? externalAsk(pageWrite, entitiesOf, facts.external) : undefined;
@@ -1030,7 +1034,7 @@ function personIdentificationInput(): D2BffLeaf[] {
   }));
 }
 
-const GENERATED_CONTACT_NOTE = / ?contacts \(optional\): the \S+'s contact channels as ContactChannelInput \(contactType, value\), stored by the platform; not the ContactSummary of a read\.?/gu;
+const GENERATED_CONTACT_NOTE = / ?contacts(?: \(optional\))?: the \S+'s contact channels as ContactChannelInput \(contactType, value\), stored by the platform; not the ContactSummary of a read\.?/gu;
 const GENERATED_IDENTIFICATION_NOTE = / ?\S+ is given by its identification \([^)]*\), not by its id; the server creates or links the person\.?/gu;
 
 /** Drops the lines this file appends, so a second normalize does not rename or repeat them. */
@@ -1049,8 +1053,44 @@ function contactOrigin(entityId: string): D2BffOrigin {
   return { kind: 'field', paths: [`${entityId}.details.base.contacts`] };
 }
 
-function contactNote(entityId: string): string {
-  return `contacts (optional): the ${entityId}'s contact channels as ContactChannelInput (contactType, value), stored by the platform; not the ContactSummary of a read.`;
+function contactNote(entityId: string, optional: boolean): string {
+  return `contacts${optional ? ' (optional)' : ''}: the ${entityId}'s contact channels as ContactChannelInput (contactType, value), stored by the platform; not the ContactSummary of a read.`;
+}
+
+function carriesContactOrigin(leaf: D2BffLeaf, entityId: string): boolean {
+  return leaf.origin?.kind === 'field' && leaf.origin.paths.includes(contactOrigin(entityId).paths[0]);
+}
+
+/**
+ * d2_398: whether the act of a command cites `<Entity>.link.contact`. The act is the suffix of the write key; without one,
+ * a create is the act that creates or registers that record, and an update the act that writes it by `link.contact`.
+ */
+function contactCitedBy(plan: Pick<PlanPage, 'does'>, writes: string): (entityId: string) => boolean {
+  const written = entityOf(writes);
+  const base = d2WriteBaseKey(writes);
+  const suffix = writes.slice(base.length + 1);
+  const acts = plan.does.filter(action => action.kind === 'do');
+  const named = acts.filter(action => action.actionId === suffix);
+  const own = named.length ? named : acts.filter(action => action.from.some(from => (writeOperation(writes) === 'create'
+    ? from === `${written}.create` || from.startsWith(`${written}.register.`)
+    : from === `${written}.link.contact`)));
+  return entityId => own.some(action => action.from.includes(`${entityId}.link.contact`));
+}
+
+/**
+ * d2_398: a text leaf that points at the contacts of a record, in a command whose act does not link a contact (the number
+ * to close), is not a contact to store. It keeps the name and type of the answer and loses the origin.
+ */
+function withoutUncitedContactOrigin(rows: D2BffLeaf[], entitiesOf: Record<string, Ns5OntologyAnyEntity>, cited: (entityId: string) => boolean): D2BffLeaf[] {
+  return rows.map(leaf => {
+    const type = parseD2BffType(leaf.type);
+    if (type?.base !== 'string' || type.ref || leaf.origin?.kind !== 'field') return leaf;
+    const entityId = entityOf(leaf.origin.paths[0] ?? '');
+    if (!declaresLinkContact(entitiesOf[entityId]) || !carriesContactOrigin(leaf, entityId) || cited(entityId)) return leaf;
+    const next = { ...leaf };
+    delete next.origin;
+    return next;
+  });
 }
 
 function identificationNote(roleId: string): string {
@@ -1065,15 +1105,15 @@ function codeAskedIdentification(rows: readonly D2BffLeaf[]): boolean {
 }
 
 /** `contacts` for `entityId`. A leaf that already names that contact group is replaced, not kept beside it. */
-function putContacts(rows: D2BffLeaf[], entityId: string, notes: string[], replaceNote: boolean): D2BffLeaf[] {
+function putContacts(rows: D2BffLeaf[], entityId: string, notes: string[], replaceNote: boolean, optional: boolean): D2BffLeaf[] {
   if (replaceNote) {
-    for (let index = notes.length - 1; index >= 0; index -= 1) if (notes[index].startsWith('contacts (optional):')) notes.splice(index, 1);
+    for (let index = notes.length - 1; index >= 0; index -= 1) if (/^contacts(?: \(optional\))?:/u.test(notes[index])) notes.splice(index, 1);
   }
-  const note = contactNote(entityId);
+  const note = contactNote(entityId, optional);
   if (!notes.includes(note)) notes.push(note);
   const path = contactOrigin(entityId).paths[0];
   const without = rows.filter(leaf => leaf.name !== 'contacts' && !(leaf.origin?.kind === 'field' && leaf.origin.paths.includes(path)));
-  return [...without, { name: 'contacts', type: `${CONTACT_CHANNEL_INPUT}[]`, optional: true, origin: contactOrigin(entityId) }];
+  return [...without, { name: 'contacts', type: `${CONTACT_CHANNEL_INPUT}[]`, ...(optional ? { optional: true } : {}), origin: contactOrigin(entityId) }];
 }
 
 /**
@@ -1082,9 +1122,11 @@ function putContacts(rows: D2BffLeaf[], entityId: string, notes: string[], repla
  * Create/update of an entity with `link.contact` gains `contacts`,
  * carrying the origin of that entity's contact group. A leaf that already carries the same origin is replaced.
  * A create that registers a person drops that person's fk and asks for the identification fields (d2_317).
+ * d2_398: on a page of the plan (`cited`), `contacts` goes only to a command whose act cites `link.contact`, only in place
+ * of a leaf the answer gave that origin, and it is optional only when the answer's leaf was.
  * Each entry added or replaced here appends one English line to `notes`, for the command's input jsdoc.
  */
-function commandWriteInput(rows: D2BffLeaf[], writes: string, entitiesOf: Record<string, Ns5OntologyAnyEntity>, contactInput: { on: boolean }, registration: D2ModuleRegistration | undefined, notes: string[]): D2BffLeaf[] {
+function commandWriteInput(rows: D2BffLeaf[], writes: string, entitiesOf: Record<string, Ns5OntologyAnyEntity>, contactInput: { on: boolean }, registration: D2ModuleRegistration | undefined, notes: string[], cited?: (entityId: string) => boolean): D2BffLeaf[] {
   const writtenId = entityOf(writes);
   const creating = writeOperation(writes) === 'create';
   const dropsSystemFilled = (path: string): boolean => {
@@ -1096,6 +1138,17 @@ function commandWriteInput(rows: D2BffLeaf[], writes: string, entitiesOf: Record
   let next = kept.length === rows.length ? rows : kept;
   const entityId = entityOf(writes);
   const op = writeOperation(writes);
+  const giveContacts = (target: string, replaceNote: boolean): void => {
+    let optional = true;
+    if (cited) {
+      // `rows`: the leaf of the answer is already out of `next`, as a field the platform fills.
+      const asked = rows.filter(leaf => carriesContactOrigin(leaf, target));
+      if (!asked.length || !cited(target)) return;
+      optional = asked.every(leaf => leaf.optional === true);
+    }
+    contactInput.on = true;
+    next = putContacts(next, target, notes, replaceNote, optional);
+  };
   if (op === 'create') {
     for (const { roleId, role, fkNames } of personsRegisteredOnCreate(entitiesOf[entityId], entitiesOf, registration, (roleId, fkNames) => next.some(leaf => roleLeaf(leaf, entityId, roleId, fkNames)))) {
       next = next.filter(leaf => !roleLeaf(leaf, entityId, roleId, fkNames));
@@ -1103,10 +1156,7 @@ function commandWriteInput(rows: D2BffLeaf[], writes: string, entitiesOf: Record
       next = [...next, ...personIdentificationInput().filter(leaf => !present.has(leaf.name))];
       const identified = identificationNote(roleId);
       if (!notes.includes(identified)) notes.push(identified);
-      if (declaresLinkContact(role)) {
-        contactInput.on = true;
-        next = putContacts(next, roleId, notes, false);
-      }
+      if (declaresLinkContact(role)) giveContacts(roleId, false);
     }
     // The foreign key is already gone on a second normalize. The identification leaves (no origin) are what this
     // function wrote, so the same line and the role's contacts are written again.
@@ -1120,18 +1170,15 @@ function commandWriteInput(rows: D2BffLeaf[], writes: string, entitiesOf: Record
         })) continue;
         const identified = identificationNote(roleId);
         if (!notes.includes(identified)) notes.push(identified);
-        if (declaresLinkContact(role)) {
-          contactInput.on = true;
-          next = putContacts(next, roleId, notes, false);
-        }
+        if (declaresLinkContact(role)) giveContacts(roleId, false);
       }
     }
   }
   if (!writes || !createOrUpdate(writes) || !declaresLinkContact(entitiesOf[entityId])) return next;
   // A line split by its act: only the command that asked for the contacts carries them.
-  if (writes.includes('+') && !rows.some(leaf => leaf.origin?.kind === 'field' && leaf.origin.paths.includes(contactOrigin(entityId).paths[0]))) return next;
-  contactInput.on = true;
-  return putContacts(next, entityId, notes, true);
+  if (writes.includes('+') && !rows.some(leaf => carriesContactOrigin(leaf, entityId))) return next;
+  giveContacts(entityId, true);
+  return next;
 }
 
 /** One part of a platform object, as the prompt of A reads it (d2_398). */

@@ -146,7 +146,10 @@ void test('d2_326: a non-paged onLoad query is reloaded, a paged one is not, a r
         assert.ok(got.includes(id), id);
         found.declared += 1;
       }
+      // d2_398: a remove from a state reloads the query that replaces it, else its source, even a paged or replaced one.
+      const emptied = design.bindings.updates.filter(row => row.endpoint === command.id && row.mode === 'remove').map(row => row.state);
       for (const query of onLoad) {
+        if (design.bindings.updates.some(row => row.endpoint === query.id && row.mode === 'replace' && emptied.includes(row.state)) || emptied.some(state => state.startsWith(`${query.id}.`))) continue;
         const entity = command.writes?.split('.')[0] ?? '';
         const touches = Boolean(entity) && outputEntities(design, query).has(entity);
         if (paged(query) && touches && !declared.includes(query.id)) {

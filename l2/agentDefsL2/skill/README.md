@@ -107,12 +107,21 @@ O contrato é o ponto de troca com o L1: muda só com decisão do Wagner.
     `platformRules` da entidade (fora de `rules`: rota não cita). Só no bff55, o ator da página com `personEntity` vai em
     `actorPersons`, e o grant leva `anchorEntity`; essa entidade não entra em `entities`. Tudo isto entra no
     `unitInputHash` dos dois passos: página aprovada antes, que tenha algum deles, é refeita.
+  - **Contato em página com plano** (`link.contact`): o ato do comando é o do sufixo da chave ou, sem sufixo, o que
+    cria o registro ou o que o grava por `link.contact`. Se o ato cita `link.contact`, a folha que o modelo apontou para
+    o grupo de contatos vira `contacts: ContactChannelInput[]`, obrigatória ou opcional como ele escreveu; sem folha, a
+    entrada fica como veio. Se não cita, nenhum `contacts` é acrescentado, nem no cadastro, e a folha de texto com essa
+    origem (o telefone a encerrar) mantém nome e tipo, sem a origem. Página sem plano: `contacts` opcional em todo criar
+    e alterar da entidade.
   - **Código completa o desenho:** uma lista que só traria `id` e campos calculados ganha o campo com que a pessoa
     reconhece o registro (`displayField`), se todos os atores da página o veem.
 - **Shared e contrato** — derivados **por código** do desenho aprovado (shared60, contracts70). O contrato diz
   o que a página precisa, **não de onde vem**: origem e meta não chegam a ele; de onde vem é do L1.
   - Num comando de **alterar**, o campo opcional aceita `null`: ausente mantém o valor, `null` esvazia. Criar,
     transição e consulta não têm `null` por isso.
+  - **Tirar da lista vira recarga:** o shared não tira linha de um estado. Para cada `updates` de modo `remove` de um
+    comando, ele recarrega a consulta sem paginação que repõe o estado (`replace`); sem ela, a consulta de origem do
+    estado, mesmo paginada.
 - **Âncora `approved`** — o desenho anterior aprovado vai junto ao modelo quando a página reabre. Ele
   mantém nomes e forma; sem a âncora o contrato inteiro mudaria e o L1 teria de mudar.
 - **Recibo e reaproveitamento** — cada unidade guarda o hash da entrada (`unitInputHash`), do prompt

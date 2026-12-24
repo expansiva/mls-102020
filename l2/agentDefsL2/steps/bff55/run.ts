@@ -303,7 +303,7 @@ export function d2BffApproved(context: D2BffContext, raw: unknown): D2BffDesign 
   }
   const design = normalizeD2BffDesign(buildD2BffDesign(withoutImproveNotes(raw), format), context.entities, d2ContractsTypeName(context.pageId), {
     writes: context.need.writes, external: context.external, ...(context.registration ? { registration: context.registration } : {}),
-    forms, actors: context.need.actors, grants: context.grants,
+    forms, actors: context.need.actors, grants: context.grants, ...(context.plan ? { plan: context.plan } : {}),
   });
   const checked = checkD2Bff(design, context);
   const issues = [...format, ...checked, ...d2JourneyUnserved(context.need, design.bindings.journeys)];

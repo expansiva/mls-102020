@@ -74,7 +74,8 @@ export function deriveD2Shared(input: D2SharedDeriveInput): D2SharedV2Definition
     // reads when this command does not replace that output.
     const declared = command?.refreshes ?? [];
     const added = item.kind === 'cmd' ? onLoadRefreshesForWrite(design, organisms, item) : [];
-    const refreshes = uniqueInOrder([...declared, ...added]);
+    // d2_398: the shared has no way to take a row out of a state, so the state it leaves is read again.
+    const refreshes = uniqueInOrder([...declared, ...added, ...(item.kind === 'cmd' ? refreshesForRemove(design, item.id) : [])]);
     requests[item.id] = {
       kind: item.kind,
       trigger: item.when === 'interaction' ? item.id : item.when,
@@ -307,6 +308,17 @@ function onLoadRefreshesForWrite(design: D2BffDesign, organisms: Map<string, Org
     added.push(query.id);
   }
   return added;
+}
+
+/** For each state the command takes rows from: the unpaged query that replaces it, else the query the state comes from. */
+function refreshesForRemove(design: D2BffDesign, commandId: string): string[] {
+  const isQuery = (id: string): boolean => design.endpoints.some(item => item.id === id && item.kind === 'qry');
+  return design.bindings.updates.filter(row => row.endpoint === commandId && row.mode === 'remove').flatMap(removed => {
+    const replacing = design.bindings.updates.find(row => row.state === removed.state && row.mode === 'replace'
+      && design.endpoints.some(item => item.id === row.endpoint && item.kind === 'qry' && !queryIsPaged(item)));
+    const query = replacing?.endpoint ?? removed.state.split('.')[0];
+    return isQuery(query) ? [query] : [];
+  });
 }
 
 const PLATFORM_LABEL_IDS = new Set(['name', 'docType', 'docId', 'countryCode']);
