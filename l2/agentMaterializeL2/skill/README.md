@@ -16,6 +16,8 @@ este agente usa de lá (`filledBy`) não mudou.
 - o shared `l2/<mod>/web/shared/<page>.defs.ts` (compromisso: estados, pedidos, parâmetros), do agentDefsL2;
 - o page11 `l2/<mod>/web/<desktop|mobile>/page11/<page>.defs.ts` (intenção, organismos, moléculas,
   template), do agentDefsL2;
+- o módulo é aceito sem a pasta `l2/<mod>/pipeline/agentDefsL2/` (o agentDefsL2 a apaga quando termina); só um
+  `pipeline.json` dele que não esteja `complete` barra a entrada;
 - o L4 do módulo como contexto, recortado por página (títulos, textos de regra, passos de jornada, atores);
 - menu, papéis e explicação das telas: do `l4/<mod>/frontend.json` quando o módulo o tem (ordem de `pages`, `label`,
   `icon`, `actors`, `explain`); sem ele, do `menu.json` do planner, sem explicação de tela. Os sistemas de fora de

@@ -76,6 +76,16 @@ test('an accepted page gets four units (no contract unit, D1), and a mobile edit
   assert.equal(after.written, true);
 });
 
+test('a module with no agentDefsL2 pipeline folder is accepted, and one with no defs is not', async () => {
+  const port = memoryPort();
+  port.files.delete(`${identity.project}/l2/${identity.module}/pipeline/agentDefsL2/pipeline.json`);
+  const { snapshot } = await runM4Input(identity, port);
+  assert.equal(snapshot.accepted.length, 4);
+  for (const key of [...port.files.keys()]) if (key.endsWith('.defs.ts') && key.includes(`/l2/${identity.module}/`)) port.files.delete(key);
+  const empty = await runM4Input(identity, port);
+  assert.ok(empty.snapshot.moduleProblems.some(item => item.code === 'M4_INPUT_NO_PAGES'));
+});
+
 test('a page with a missing file is discovered and refused by name', async () => {
   const port = memoryPort();
   port.files.delete(`${identity.project}/l2/${identity.module}/web/contracts/inicio.defs.ts`);

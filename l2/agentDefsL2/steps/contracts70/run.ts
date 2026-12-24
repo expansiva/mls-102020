@@ -10,6 +10,7 @@ import { parseD2ContractV2, renderD2ContractV2 } from '/_102020_/l2/helpers/cont
 import { d2BffAccess, type D2BffDesign, type D2Grant, type D2Menu, type D2NeedPage } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
 import { buildD2ContractFromBff, type D2ContractFieldOrigin } from '/_102020_/l2/agentDefsL2/helpers/d2ContractV2.js';
 import { parseD2SharedV2 } from '/_102020_/l2/helpers/sharedV2/format.js';
+import { dropGeneratedTs, type D2DropTs } from '/_102020_/l2/agentDefsL2/helpers/dropGeneratedTs.js';
 import { readD2BffRefusal, readUsableD2Bff } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
 import { readD2PagesReceipt } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
 import { readD2SharedReceipt, readD2SharedRefusal, sharedInfo, D2_SHARED_VERSION, type D2SharedReceipt } from '/_102020_/l2/agentDefsL2/steps/shared60/run.js';
@@ -48,9 +49,10 @@ export interface D2Contracts70Existing {
 export interface D2Contracts70Writer {
   writeSource(info: Ns5FileInfo, source: string): Promise<void>;
   writeJson(info: Ns5FileInfo, value: unknown): Promise<unknown>;
+  dropTs?: D2DropTs;
 }
 
-const productionWriter: D2Contracts70Writer = { writeSource: writeSourceText, writeJson };
+const productionWriter: D2Contracts70Writer = { writeSource: writeSourceText, writeJson, dropTs: dropGeneratedTs };
 
 export function contractInfo(identity: D2RunIdentity, pageId: string): Ns5FileInfo {
   return { project: identity.project, level: 2, folder: `${identity.module}/web/contracts`, shortName: pageId, extension: '.defs.ts' };
@@ -101,6 +103,7 @@ export async function approveD2Contracts70(page: D2Contracts70Page, existing: D2
   const same = existing.receipt && existing.source !== null && JSON.stringify(existing.receipt) === JSON.stringify(receipt)
     && await sha256Text(existing.source) === receipt.sourceHash;
   if (same) return { receipt, wrote: false };
+  if (existing.source !== source) await writer.dropTs?.(page.identity, page.pageId, 'pageDefs');
   await writer.writeSource(contractInfo(page.identity, page.pageId), source);
   await writer.writeJson(contractReceiptInfo(page.identity, page.pageId), receipt);
   return { receipt, wrote: true };
@@ -124,7 +127,7 @@ export function d2ContractRederiveLines(module: string, wrote: readonly string[]
   const pages = [...wrote].sort();
   if (!pages.length) return 'no contract changed; nothing to regenerate';
   const commands = pages.map(pageId => `@@agentMaterializeL2 ${module} --page ${pageId}`).join('\n');
-  return `${commands}\nThe existing screen is verified and repaired only if it does not compile. --force rebuilds it from scratch.`;
+  return `${commands}\nThe .ts of the shared and of every screen of these pages was deleted with the change; the materializer generates them again.`;
 }
 
 /** Every page goes alone (d2_76): refused upstream is skipped, refused here is recorded, the others are rendered. */

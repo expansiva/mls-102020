@@ -3,10 +3,12 @@
 import type { IAgentAsync, IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
 import { D2_INPUT_AGENT_NAME, markD2StepApproved, markD2StepFailed, parseD2StepInvocation } from '/_102020_/l2/agentDefsL2/helpers/d2Core.js';
 import { addD2Step, d2Result, updateD2Status } from '/_102020_/l2/agentDefsL2/helpers/d2Intents.js';
-import { buildD2InputSnapshot } from '/_102020_/l2/helpers/defsInput/gate.js';
-import { assertD2InputSourcesStable, readD2Input, readD2InputBundle, writeAcceptedD2Input, writeRefusedD2Input } from '/_102020_/l2/helpers/defsInput/io.js';
-import { D2InputValidationError, type D2InputProblem } from '/_102020_/l2/helpers/defsInput/contracts.js';
+import { buildD2InputSnapshot, destinationsFor } from '/_102020_/l2/helpers/defsInput/gate.js';
+import { assertD2InputSourcesStable, readD2Input, readD2InputBundle, fileInfoFromRef, writeAcceptedD2Input, writeRefusedD2Input } from '/_102020_/l2/helpers/defsInput/io.js';
+import { D2InputValidationError, type D2InputArtifacts, type D2InputProblem, type D2InputSnapshot, type D2RunIdentity } from '/_102020_/l2/helpers/defsInput/contracts.js';
 import { d2NeedsRecalcProblem } from '/_102020_/l2/helpers/needs/fromBundle.js';
+import { fileExists } from '/_102035_/l2/solution/fs.js';
+import type { PoolEffortFile, PoolEffortScreen, PoolRaw } from '/_102035_/l2/solution/poolPlan.js';
 
 export function createAgent(): IAgentAsync {
   return { agentName: D2_INPUT_AGENT_NAME, agentProject: 102020, agentFolder: 'agentDefsL2/steps/input20', agentDescription: 'Validate and freeze page11 input without an LLM call', visibility: 'private', beforePromptStep };
@@ -24,6 +26,7 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
       bundle.artifacts,
       previous,
       bundle.changedPageIds.length ? [d2NeedsRecalcProblem(bundle.changedPageIds)] : [],
+      readyPageIds(identity, bundle.artifacts, previous),
     );
     await assertD2InputSourcesStable(bundle);
     const persisted = await writeAcceptedD2Input(identity, snapshot);
@@ -38,4 +41,13 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
     await markD2StepFailed(identity, 'input20', diagnostic);
     return [updateD2Status(context, parentStep, step, hookSequential, 'failed', diagnostic)];
   }
+}
+
+/** A page is ready when its four definitions exist and the open run, if any, did not take it to write. */
+function readyPageIds(identity: D2RunIdentity, artifacts: D2InputArtifacts, previous: D2InputSnapshot | null): string[] {
+  const open = new Set(previous?.selection.writePageIds ?? []);
+  const listed = (artifacts.effort as PoolRaw<PoolEffortFile> | null)?.screens;
+  const screens = Array.isArray(listed) ? listed as PoolRaw<PoolEffortScreen>[] : [];
+  return screens.map(screen => String(screen.pageId || '').trim()).filter(pageId => pageId && !open.has(pageId)
+    && destinationsFor(identity, pageId).every(destination => fileExists(fileInfoFromRef(`_${identity.project}_/${destination.path}`)!)));
 }

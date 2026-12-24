@@ -1,0 +1,305 @@
+/// <mls fileReference="_102020_/l2/agentDefsL2/steps/input20/d2_395_s1.test.ts" enhancement="_blank"/>
+
+/** d2_395 s1 and s1b: the defs run again over a ready module, and /force. entry10 and input20 over an in-memory store; invented tool club. */
+
+import { improveNotesInfo } from '/_102035_/l2/solution/improve/notes.js';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { planFromAnswer, type FrontendAnswerPage } from '/_102020_/l2/agentPlannerL2/steps/frontend20/plan.js';
+import { createAgent as inputAgent } from '/_102020_/l2/agentDefsL2/steps/input20/agentD2Input.js';
+import { createAgent as entryAgent } from '/_102020_/l2/agentDefsL2/steps/entry10/agentD2Entry.js';
+import { d2InputFile } from '/_102020_/l2/helpers/defsInput/io.js';
+import { destinationsFor } from '/_102020_/l2/helpers/defsInput/gate.js';
+import { D2_HELP, buildD2PlannedSteps, parseD2MessageInvocation, parseD2StepInvocation } from '/_102020_/l2/agentDefsL2/helpers/d2Core.js';
+import { readApprovedPage11 } from '/_102020_/l2/agentDefsL2/steps/pages50/agentD2PagesPage.js';
+import { D2_BFF_VERSION, readApprovedD2Bff } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
+import { cleanAgentPipeline } from '/_102020_/l2/helpers/cleanAgentPipeline.js';
+import type { D2InputSnapshot } from '/_102020_/l2/helpers/defsInput/contracts.js';
+import type { Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
+import type { PlanTask } from '/_102035_/l2/solution/plan/types.js';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const json = (name: string): any => JSON.parse(readFileSync(path.join(HERE, '../../../agentPlannerL2/steps/frontend20/fixtures/toolClub', name), 'utf8'));
+const PROJECT = 900001;
+const identity = { project: PROJECT, module: 'toolClub' };
+const PAGES = ['lend', 'returns', 'settings'];
+const keyOf = (info: Ns5FileInfo) => `${info.project}_${info.level}_${info.folder}/${info.shortName}${info.extension}`;
+
+/** A store that starts with the L4 and the two plan files of the club. */
+function club(tasks?: (rows: PlanTask[]) => PlanTask[]) {
+  const l4 = json('l4.json');
+  for (const grant of l4['access.defs.ts'].grants) grant.dataScope.mode = 'organization';
+  l4['ontology/Implement.defs.ts'].transitions = [{ transitionId: 'retire', from: ['kept'], to: 'retired', by: ['keeper'] }];
+  const pages = planFromAnswer(json('answer.json').pages as FrontendAnswerPage[]).pages;
+  const settings = pages.find(page => page.pageId === 'settings')!;
+  for (const row of settings.shows) row.maintenance = 'CRUD';
+  settings.does.find(action => action.actionId === 'retireImplement')!.from = ['Implement.retire'];
+
+  const files: Record<string, unknown> = {};
+  const contents = new Map<string, string>();
+  const log: string[] = [];
+  const failing = { key: '' };
+  const afterDelete: Array<() => void> = [];
+  const add = (info: Ns5FileInfo, content: string) => {
+    const key = keyOf(info);
+    contents.set(key, content);
+    const file = { ...info, status: 'active', versionRef: '1', getContent: async () => contents.get(key) || '', getValueInfo: async () => ({ content: contents.get(key) || '' }) };
+    files[key] = file;
+    return file;
+  };
+  (globalThis as any).mls = {
+    actualProject: PROJECT,
+    events: { fireFileAction: () => undefined },
+    stor: {
+      files,
+      getKeyToFile: keyOf,
+      addOrUpdateFile: async (info: Ns5FileInfo) => add(info, ''),
+      localStor: {
+        setContent: async (file: Ns5FileInfo, value: { content: string }) => { log.push(`write ${keyOf(file)}`); contents.set(keyOf(file), value.content); },
+        deleteFile: async (file: Ns5FileInfo) => {
+          if (keyOf(file) === failing.key) throw new Error('disk busy');
+          delete files[keyOf(file)];
+          contents.delete(keyOf(file));
+          log.push(`delete ${keyOf(file)}`);
+          afterDelete.forEach(check => check());
+        },
+        removeDir: async (_project: number, _level: number, folder: string) => {
+          const held = Object.keys(files).filter(key => key.startsWith(`${PROJECT}_2_${folder}/`));
+          if (!held.length) log.push(`removeDir ${folder}`);
+          return held;
+        },
+      },
+    },
+  };
+  const put = (relative: string, content: string) => {
+    const full = `toolClub/${relative}`;
+    const slash = full.lastIndexOf('/');
+    const name = full.slice(slash + 1);
+    const extension = name.endsWith('.defs.ts') ? '.defs.ts' : '.json';
+    add({ project: PROJECT, level: 4, folder: full.slice(0, slash), shortName: name.slice(0, -extension.length), extension }, content);
+  };
+  for (const [name, value] of Object.entries(l4)) put(name, `export const data = ${JSON.stringify(value)} as const;\n`);
+  const rows = pages.map((page): PlanTask => ({ item: `page:${page.pageId}`, do: 'create', why: 'new' }));
+  put('frontend.json', JSON.stringify({ schemaVersion: '2026-12-23-frontend-v2', moduleName: 'toolClub', frontend: 'web', pages, withoutScreen: [] }));
+  put('tobe_frontend.json', JSON.stringify({ schemaVersion: '2026-12-23-tobe-v1', moduleName: 'toolClub', tasks: tasks ? tasks(rows) : rows, notes: [] }));
+
+  const defsInfo = (file: string): Ns5FileInfo => {
+    const slash = file.lastIndexOf('/');
+    return { project: PROJECT, level: 2, folder: file.slice('l2/'.length, slash), shortName: file.slice(slash + 1, -'.defs.ts'.length), extension: '.defs.ts' };
+  };
+  const l2 = (file: string, content = '{}') => {
+    const slash = file.lastIndexOf('/');
+    const name = file.slice(slash + 1);
+    const extension = name.endsWith('.defs.ts') ? '.defs.ts' : name.slice(name.lastIndexOf('.'));
+    add({ project: PROJECT, level: 2, folder: slash < 0 ? 'toolClub' : `toolClub/${file.slice(0, slash)}`, shortName: name.slice(0, -extension.length), extension: extension as Ns5FileInfo['extension'] }, content);
+  };
+  return {
+    files,
+    log,
+    failing,
+    afterDelete,
+    l2,
+    content: (key: string) => contents.get(key),
+    defs: (pageId: string, count = 4) => { for (const item of destinationsFor(identity, pageId).slice(0, count)) add(defsInfo(item.path), 'export const d = {} as const;\n'); },
+    snapshot: (): D2InputSnapshot => JSON.parse(contents.get(keyOf(d2InputFile(identity)))!),
+  };
+}
+
+const context = { message: { orderAt: 'm', threadId: 't' }, task: { PK: 'task' }, isTest: true } as unknown as mls.msg.ExecutionContext;
+const step = { type: 'agent', stepId: 1, prompt: '' } as unknown as mls.msg.AIAgentStep;
+
+async function run(agent: ReturnType<typeof inputAgent>, scope: 'all' | 'contracts' = 'all', force = false) {
+  const intents = await agent.beforePromptStep!(agent as never, context, step, step, 1, JSON.stringify({ ...identity, scope, ...(force ? { force: true } : {}) }));
+  return intents.find(intent => intent.type === 'update-status') as mls.msg.AgentIntentUpdateStatus;
+}
+
+async function input(): Promise<void> {
+  assert.equal((await run(entryAgent())).status, 'completed');
+  const status = await run(inputAgent());
+  assert.equal(status.status, 'completed', status.traceMsg);
+}
+
+void test('d2_395 s1: a create whose four definitions exist, with no run before, writes nothing', async () => {
+  const stor = club();
+  for (const pageId of PAGES) stor.defs(pageId);
+  await input();
+  assert.deepEqual(stor.snapshot().selection.writePageIds, []);
+  assert.deepEqual(stor.snapshot().selection.preservePageIds, PAGES);
+});
+
+void test('d2_395 s1: a page with one of the four definitions missing is written', async () => {
+  const stor = club();
+  stor.defs('lend', 3);
+  stor.defs('returns');
+  stor.defs('settings');
+  await input();
+  assert.deepEqual(stor.snapshot().selection.writePageIds, ['lend']);
+});
+
+void test('d2_395 s1: a page of the open run stays in it after its definitions are written, with the same snapshot', async () => {
+  const stor = club();
+  await input();
+  const open = stor.snapshot();
+  assert.deepEqual(open.selection.writePageIds, PAGES);
+  stor.defs('lend');
+  await input();
+  assert.deepEqual(stor.snapshot().selection.writePageIds, PAGES);
+  assert.equal(stor.snapshot().snapshotHash, open.snapshotHash);
+});
+
+void test('d2_395 s1: a change is written even with the four definitions', async () => {
+  const stor = club(rows => rows.map(row => (row.item === 'page:lend' ? { ...row, do: 'change' } : row)));
+  for (const pageId of PAGES) stor.defs(pageId);
+  await input();
+  assert.deepEqual(stor.snapshot().selection.writePageIds, ['lend']);
+});
+
+void test('d2_395 s1: a removal with no inventory before is accepted with the four destinations', async () => {
+  const stor = club(rows => [...rows, { item: 'page:gone', do: 'remove', why: 'unused' }]);
+  await input();
+  assert.deepEqual(stor.snapshot().selection.remove, [{ pageId: 'gone', status: 'toRemove', destinations: destinationsFor(identity, 'gone') }]);
+});
+
+void test('d2_395 s1: /rederive with nothing recorded is refused and creates no file', async () => {
+  const stor = club();
+  const before = Object.keys(stor.files);
+  const status = await run(entryAgent(), 'contracts');
+  assert.equal(status.status, 'failed');
+  assert.equal(status.traceMsg, 'Nothing recorded to rederive; run @@agentDefsL2 toolClub.');
+  assert.deepEqual(Object.keys(stor.files), before);
+});
+
+const at = (file: string) => `${PROJECT}_2_toolClub/${file}`;
+const STATE = at('pipeline/agentDefsL2/pipeline.json');
+const RUN_FILES = [
+  'pipeline/agentDefsL2/pages50/lend.json', 'pipeline/agentDefsL2/pages50/responses/lend-1.json',
+  'pipeline/agentDefsL2/page11Needs/lendDesktop.json', 'pipeline/agentDefsL2/bff/lend.json',
+  'pipeline/agentDefsL2/bff55/lend.json', 'pipeline/agentDefsL2/bff55/responses/lend-1.json',
+];
+const notebook = improveNotesInfo(PROJECT, 'toolClub', 2);
+const NOTES = `${notebook.folder}/${notebook.shortName}${notebook.extension}`.slice('toolClub/'.length);
+const KEPT = ['web/desktop/page21/lend.defs.ts', 'web/shared/lend.ts', NOTES];
+
+/** A module with its definitions, the run files that would be reused, and the files /force must not touch. */
+function seed(stor: ReturnType<typeof club>): void {
+  for (const pageId of PAGES) stor.defs(pageId);
+  for (const file of RUN_FILES) stor.l2(file, JSON.stringify({ schemaVersion: D2_BFF_VERSION, designHash: 'x' }));
+  for (const file of KEPT) stor.l2(file);
+}
+
+async function force(): Promise<void> {
+  const status = await run(entryAgent(), 'all', true);
+  assert.equal(status.status, 'completed', status.traceMsg);
+}
+
+async function assertNothingToReuse(stor: ReturnType<typeof club>): Promise<void> {
+  for (const file of RUN_FILES) assert.equal(stor.files[at(file)], undefined, file);
+  for (const file of KEPT) assert.ok(stor.files[at(file)], file);
+  for (const pageId of PAGES) {
+    for (const item of destinationsFor(identity, pageId)) assert.equal(stor.files[`${PROJECT}_2_${item.path.slice('l2/'.length)}`], undefined, item.path);
+    assert.equal(await readApprovedPage11(identity, pageId), null);
+    assert.equal(await readApprovedD2Bff(identity, pageId), null);
+  }
+}
+
+for (const [name, tasks] of [['with its tasks', undefined], ['with no task in tobe_', () => []]] as const) {
+  void test(`d2_395 s1b: /force over a ready and clean module ${name} writes every page from nothing`, async () => {
+    const stor = club(tasks);
+    seed(stor);
+    for (const file of RUN_FILES) delete stor.files[at(file)];
+    await force();
+    await input();
+    assert.deepEqual(stor.snapshot().selection.writePageIds, PAGES);
+    await assertNothingToReuse(stor);
+  });
+
+  void test(`d2_395 s1b: /force over an open run ${name}; a page that gets its definitions stays in it, same snapshot`, async () => {
+    const stor = club(tasks);
+    await input();
+    seed(stor);
+    assert.ok(stor.files[at('pipeline/agentDefsL2/input.json')]);
+    await force();
+    assert.equal(stor.files[at('pipeline/agentDefsL2/input.json')], undefined);
+    await assertNothingToReuse(stor);
+    await input();
+    const open = stor.snapshot();
+    assert.deepEqual(open.selection.writePageIds, PAGES);
+    stor.defs('lend');
+    await input();
+    assert.deepEqual(stor.snapshot().selection.writePageIds, PAGES);
+    assert.equal(stor.snapshot().snapshotHash, open.snapshotHash);
+  });
+}
+
+void test('d2_395 s1b: with no task, a page without its four definitions is written and a ready one is not', async () => {
+  const stor = club(() => []);
+  stor.defs('lend', 3);
+  stor.defs('returns');
+  stor.defs('settings');
+  await input();
+  assert.deepEqual(stor.snapshot().selection.writePageIds, ['lend']);
+});
+
+void test('d2_395 s1b: /force writes the new pipeline.json first and the agent folder never stops existing', async () => {
+  const stor = club();
+  seed(stor);
+  stor.l2('pipeline/agentDefsL2/pipeline.json', '{"status":"complete"}');
+  let checks = 0;
+  stor.afterDelete.push(() => {
+    checks += 1;
+    assert.ok(stor.files[STATE], 'pipeline.json is gone');
+    assert.equal(JSON.parse(stor.content(STATE)!).status, 'inProgress');
+  });
+  stor.log.length = 0;
+  await force();
+  assert.equal(checks, PAGES.length * 4 + RUN_FILES.length);
+  assert.equal(stor.log[0], `write ${STATE}`);
+  const deleted = stor.log.filter(line => line.startsWith('delete '));
+  assert.ok(deleted.slice(0, PAGES.length * 4).every(line => line.endsWith('.defs.ts')), deleted.join('\n'));
+  assert.ok(deleted.slice(PAGES.length * 4).every(line => line.includes('/pipeline/agentDefsL2/')), deleted.join('\n'));
+  assert.ok(!stor.log.some(line => line.startsWith('removeDir ')));
+});
+
+void test('d2_395 s1b: a delete that fails stops entry10 with the path and asks for /force again', async () => {
+  for (const file of ['web/shared/lend.defs.ts', 'pipeline/agentDefsL2/bff/lend.json']) {
+    const stor = club();
+    seed(stor);
+    stor.failing.key = at(file);
+    const status = await run(entryAgent(), 'all', true);
+    assert.equal(status.status, 'failed');
+    assert.ok(status.traceMsg!.includes(`l2/toolClub/${file}`), status.traceMsg);
+    assert.ok(status.traceMsg!.includes('Run @@agentDefsL2 toolClub /force again.'), status.traceMsg);
+    assert.equal(JSON.parse(stor.content(STATE)!).status, 'inProgress');
+  }
+});
+
+void test('d2_395 s1b: /force goes alone and only entry10 gets the mark', () => {
+  assert.deepEqual(parseD2MessageInvocation('@@agentDefsL2 toolClub /force', PROJECT), { kind: 'run', ...identity, scope: 'all', force: true });
+  for (const command of ['toolClub /force /pages', 'toolClub /force /rederive', 'toolClub /pages /force', '/force toolClub', 'toolClub /force x']) {
+    assert.equal(parseD2MessageInvocation(`@@agentDefsL2 ${command}`, PROJECT).kind, 'refusal', command);
+  }
+  const steps = buildD2PlannedSteps({ ...identity, scope: 'all', force: true });
+  assert.deepEqual(steps.filter(item => 'force' in JSON.parse(item.prompt || '{}')).map(item => item.planning?.planId), ['entry10']);
+  assert.deepEqual(parseD2StepInvocation(steps[0].prompt || '', PROJECT), { kind: 'run', ...identity, scope: 'all', force: true });
+  assert.equal(parseD2StepInvocation(JSON.stringify({ ...identity, scope: 'pages', force: true }), PROJECT).kind, 'refusal');
+  assert.match(D2_HELP, /\/force goes alone/u);
+});
+
+void test('d2_395 s1b: cleanAgentPipeline removes pipeline.json last, keeps the notes and returns what stayed', async () => {
+  const stor = club();
+  seed(stor);
+  stor.l2('pipeline/agentDefsL2/pipeline.json');
+  stor.failing.key = at('pipeline/agentDefsL2/bff/lend.json');
+  assert.equal(await cleanAgentPipeline(identity, 'agentDefsL2'), 'l2/toolClub/pipeline/agentDefsL2/bff/lend.json could not be deleted: disk busy');
+  assert.ok(stor.files[STATE]);
+  stor.failing.key = '';
+  stor.log.length = 0;
+  assert.equal(await cleanAgentPipeline(identity, 'agentDefsL2'), '');
+  assert.equal(stor.log.filter(line => line.startsWith('delete ')).at(-1), `delete ${STATE}`);
+  assert.deepEqual(stor.log.slice(-2), ['removeDir toolClub/pipeline/agentDefsL2', 'removeDir toolClub/pipeline']);
+  assert.ok(stor.files[at(NOTES)]);
+});

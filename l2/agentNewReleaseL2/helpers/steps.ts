@@ -329,6 +329,8 @@ export async function readProductSnapshot(moduleName: string): Promise<Record<st
   const files: SnapshotFile[] = [];
   for (const file of collectExactModuleFiles(moduleName, [2])) {
     if (file.status === 'deleted' || file.extension !== '.defs.ts') continue;
+    // d2_395: the Improve notebook at the module root (`improve.defs.ts`) is not part of the product.
+    if (file.shortName === 'improve' && !String(file.folder).includes('/')) continue;
     files.push({ path: displayPath(file), bytes: await readSourceText(file) });
   }
   return snapshotOf(files);

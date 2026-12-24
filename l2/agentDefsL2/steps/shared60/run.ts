@@ -12,6 +12,7 @@ import { renderD2SharedV2 } from '/_102020_/l2/helpers/sharedV2/format.js';
 import { d2SharedDeriveIssues, deriveD2Shared, type D2SharedDeriveInput } from '/_102020_/l2/agentDefsL2/helpers/d2SharedDerive.js';
 import { ns5RuleRecord } from '/_102035_/l2/solution/rulesView.js';
 import type { Ns5RulesAny } from '/_102035_/l2/solution/types.js';
+import { dropGeneratedTs, type D2DropTs } from '/_102020_/l2/agentDefsL2/helpers/dropGeneratedTs.js';
 import { readD2BffRefusal, readUsableD2Bff } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
 
 /** d2_75: the shared is derived by code from the approved BFF; no LLM call. */
@@ -40,8 +41,8 @@ export interface D2SharedPage {
 }
 
 export interface D2SharedExisting { source: string | null; receipt: D2SharedReceipt | null }
-export interface D2SharedWriter { writeSource(info: Ns5FileInfo, source: string): Promise<void>; writeJson(info: Ns5FileInfo, value: unknown): Promise<unknown> }
-const productionWriter: D2SharedWriter = { writeSource: writeSourceText, writeJson };
+export interface D2SharedWriter { writeSource(info: Ns5FileInfo, source: string): Promise<void>; writeJson(info: Ns5FileInfo, value: unknown): Promise<unknown>; dropTs?: D2DropTs }
+const productionWriter: D2SharedWriter = { writeSource: writeSourceText, writeJson, dropTs: dropGeneratedTs };
 
 export function sharedInfo(identity: D2RunIdentity, pageId: string): Ns5FileInfo {
   return { project: identity.project, level: 2, folder: `${identity.module}/web/shared`, shortName: pageId, extension: '.defs.ts' };
@@ -82,6 +83,7 @@ export async function approveD2SharedPage(page: D2SharedPage, existing: D2Shared
   };
   const same = existing.receipt && existing.source !== null && JSON.stringify(existing.receipt) === JSON.stringify(receipt) && await sha256Text(existing.source) === receipt.sourceHash;
   if (same) return { receipt, wrote: false };
+  if (existing.source !== source) await writer.dropTs?.(page.identity, page.derive.pageId, 'pageDefs');
   await writer.writeSource(sharedInfo(page.identity, page.derive.pageId), source);
   await writer.writeJson(receiptInfo(page.identity, page.derive.pageId), receipt);
   return { receipt, wrote: true };

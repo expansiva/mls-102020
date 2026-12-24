@@ -10,7 +10,7 @@ Deterministic, no LLM. For every page of the module it reads the four L2 defs, d
 | `M4_INPUT_ROUTE_MISSING` | a request of the shared has no route in the contract |
 | `M4_INPUT_NAVIGATE_TARGET` | an intent navigates to a page that does not exist |
 | `M4_INPUT_UNRESOLVED` | an intent names no request or request trigger |
-| `M4_INPUT_DEFS_PIPELINE_INCOMPLETE` | (module) agentDefsL2 has not completed |
+| `M4_INPUT_DEFS_PIPELINE_INCOMPLETE` | (module) agentDefsL2 has a `pipeline.json` that is not `complete` (no file: it finished) |
 
 Everything else is a **note** (`warning`): a fact for the generators, never a code prescription (the contract wins on types).
 

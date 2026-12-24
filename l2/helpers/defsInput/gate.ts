@@ -61,6 +61,11 @@ export async function buildD2InputSnapshot(
   artifacts: D2InputArtifacts,
   previous: D2InputSnapshot | null = null,
   extraProblems: readonly D2InputProblem[] = [],
+  /**
+   * Pages whose definitions are on disk with no open run over them: a `toCreate` of one of them is `done`, and a
+   * `done` page outside the list is `toCreate`. Absent: no disk was looked at, the effort status stands.
+   */
+  readyPageIds?: readonly string[],
 ): Promise<D2InputSnapshot> {
   const state: GateState = { errors: [], problems: [], normalizations: [] };
   const module = rec(artifacts.module);
@@ -135,8 +140,7 @@ export async function buildD2InputSnapshot(
     const pageId = text(row.pageId);
     const prior = previousPages.get(pageId);
     if (!removedMeta.has(pageId)) error(state, 'REMOVED_PAGE_NOT_IN_MENU_META', 'pool/l2/web/menu.json', 'toRemove page is absent from meta.removed', pageId);
-    if (!prior) error(state, 'REMOVED_PAGE_NOT_IN_INVENTORY', 'l2/pipeline/agentDefsL2/input.json', 'toRemove page has no prior owned inventory', pageId);
-    return { pageId, status: 'toRemove' as const, destinations: prior?.destinations || [] };
+    return { pageId, status: 'toRemove' as const, destinations: prior?.destinations || destinationsFor(identity, pageId) };
   });
   for (const pageId of removedMeta) {
     if (!removeRows.some(row => text(row.pageId) === pageId)) {
@@ -146,11 +150,15 @@ export async function buildD2InputSnapshot(
 
   const pages: D2SelectedPage[] = [];
   const semanticErrors: Error[] = [];
+  const ready = readyPageIds ? new Set(readyPageIds) : null;
   for (const page of menuScan.pages.values()) {
     const pageId = page.pageId;
     const need = needRows.get(pageId) || {};
     const effortRow = effortScreens.get(pageId) || {};
-    const status = effortStatus(state, effortRow.status, pageId);
+    const planned = effortStatus(state, effortRow.status, pageId);
+    const status = !ready ? planned
+      : ready.has(pageId) ? (planned === 'toCreate' ? 'done' : planned)
+        : (planned === 'done' ? 'toCreate' : planned);
     if (status === 'toRemove') continue;
     const endpointRows = [...backendEndpoints.values()].filter(endpoint => text(endpoint.page) === pageId)
       .sort((left, right) => text(left.route).localeCompare(text(right.route)));

@@ -31,7 +31,7 @@ async function beforePromptImplicit(agent: IAgentMeta, context: mls.msg.Executio
     const diagnostic = invocation.kind === 'help' ? D2_HELP : invocation.diagnostic;
     return [createTask(null, diagnostic, 'agentDefsL2 status'), addD2Step(context, 1, d2Result('Status', diagnostic, 'status'), true)];
   }
-  const identity = { project: invocation.project, module: invocation.module, scope: invocation.scope };
+  const identity = { project: invocation.project, module: invocation.module, scope: invocation.scope, ...(invocation.force ? { force: invocation.force } : {}) };
   return [createTask(identity, invocation.module, `define ${invocation.module}`), ...buildD2PlannedSteps(identity).map(step => addD2Step(context, 1, step, true))];
 }
 

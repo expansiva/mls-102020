@@ -150,9 +150,10 @@ export function gateM4Input(input: M4GateInput): M4GateResult {
   const problems: M4InputProblem[] = [];
   const parsed: Record<string, M4ParsedPage> = {};
   const pageIds = input.pages.map(page => page.pageId).sort();
-  if (input.defsPipelineStatus !== 'complete') {
+  // d2_395: agentDefsL2 removes its pipeline folder when it ends, so no status is a finished run.
+  if (input.defsPipelineStatus !== null && input.defsPipelineStatus !== 'complete') {
     problems.push(error('M4_INPUT_DEFS_PIPELINE_INCOMPLETE', '*', 'pipeline/agentDefsL2/pipeline.json',
-      input.defsPipelineStatus === null ? 'agentDefsL2 never ran on this module.' : `agentDefsL2 pipeline status is ${input.defsPipelineStatus}, not complete.`));
+      `agentDefsL2 pipeline status is ${input.defsPipelineStatus}, not complete.`));
   }
   if (!pageIds.length) problems.push(error('M4_INPUT_NO_PAGES', '*', 'web', 'No page defs were found under web/.'));
 

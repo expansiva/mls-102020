@@ -104,7 +104,7 @@ void test('d2_220: an old contract the current emitter changes is wrote, and the
     '@@agentMaterializeL2 telegram --page audit',
     '@@agentMaterializeL2 telegram --page bots',
     '@@agentMaterializeL2 telegram --page conversations',
-    'The existing screen is verified and repaired only if it does not compile. --force rebuilds it from scratch.',
+    'The .ts of the shared and of every screen of these pages was deleted with the change; the materializer generates them again.',
   ].join('\n'));
 });
 

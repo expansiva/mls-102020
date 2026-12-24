@@ -38,6 +38,7 @@ import {
   NR_NOTHING_TO_APPLY,
   parseNrInvocation,
   poolEffortInfo,
+  readProductSnapshot,
   releasePages,
   reviewDefsRun,
   runInfo,
@@ -1118,6 +1119,21 @@ test('an outside path closes the check with the motive and adds no child', async
     assert.equal(update.stepId, 3);
     assert.equal(update.status, 'failed');
     assert.match(update.traceMsg || '', /outside: l2\/tarefas\/web\/shared\/other\.defs\.ts/);
+  } finally {
+    mls.actualProject = previous;
+  }
+});
+
+// d2_395: the Improve notebook at the module root is not product.
+test('the product snapshot leaves out improve.defs.ts of the module root', async () => {
+  const previous = mls.actualProject;
+  installRunStor(102047);
+  try {
+    const plant = (folder: string, shortName: string) => plantJson({ project: 102047, level: 2, folder, shortName, extension: '.defs.ts' }, 'export const d = {} as const;\n');
+    plant('tarefas', 'improve');
+    plant('tarefas/web/shared', 'improve');
+    plant('tarefas/web/shared', 'minhas_tarefas');
+    assert.deepEqual(Object.keys(await readProductSnapshot('tarefas')).sort(), ['l2/tarefas/web/shared/improve.defs.ts', 'l2/tarefas/web/shared/minhas_tarefas.defs.ts']);
   } finally {
     mls.actualProject = previous;
   }

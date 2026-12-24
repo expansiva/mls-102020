@@ -154,6 +154,15 @@ test('the module is blocked while agentDefsL2 has not completed', () => {
   assert.deepEqual(result.accepted, []);
 });
 
+// d2_395: agentDefsL2 removes its pipeline when it ends.
+test('no agentDefsL2 pipeline is a finished run; an open or failed one blocks', () => {
+  const none = gateM4Input({ ...input(), defsPipelineStatus: null });
+  assert.equal(none.problems.some(item => item.code === 'M4_INPUT_DEFS_PIPELINE_INCOMPLETE'), false);
+  assert.deepEqual(none.accepted, gateM4Input(input()).accepted);
+  assert.ok(none.accepted.length > 0);
+  for (const status of ['inProgress', 'failed']) assert.deepEqual(gateM4Input(input(undefined, { defsPipelineStatus: status })).accepted, []);
+});
+
 test('cross-references: a request with no route refuses; molecules and templates are notes', () => {
   const result = gateM4Input(input(pages => {
     pages.despesas_aprovadas.contract = pages.despesas_aprovadas.contract!.replace("'reembolsoDespesas.despesas_aprovadas.obterDespesaAprovada'", "'reembolsoDespesas.despesas_aprovadas.lerDespesa'");

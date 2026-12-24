@@ -15,7 +15,7 @@ atualiza este arquivo no mesmo commit.
     monta em memória o menu, as necessidades, o esforço e o backend (vazio) nas formas do pool. Organismos: um por ato
     `see`, um `form` por entidade que cria ou altera informando algo, um `actions` por entidade com os outros atos (na
     tabela `CRUD`, eles ficam na lista). Gravação: a que o `from` do ato cita, nunca o `effect` do passo. `tobe_`:
-    `create`, `change`, `remove`; sem tarefa, a página está pronta. A página do plano vai no pedido do pages50 e do bff55
+    `create`, `change`, `remove`; sem tarefa, a página está pronta se os quatro defs dela existem. A página do plano vai no pedido do pages50 e do bff55
     (chave `plan`);
   - **sem ele**: `l4/<mod>/pool/l2/web/menu.json` (páginas, árvore do menu, `meta.journeys`, `meta.records`,
     `meta.processes`), `needs.json`, `backend.json` e `effort.json`;
@@ -34,7 +34,7 @@ atualiza este arquivo no mesmo commit.
 | `web/shared/<page>.defs.ts` | o que a página e o BFF combinam (parâmetros de entrada, formulários, recargas) | agentMaterializeL2 |
 | `web/contracts/<page>.defs.ts` | o contrato da página com o backend: rotas (cmd/qry), entradas, saídas, JSDoc | **o L1** (agentDefsL1) e o agentMaterializeL2 |
 | `pipeline/agentDefsL2/<passo>/` | recibos de cada passo (hashes, custo, respostas) | este agente, para reaproveitar |
-| `pipeline/improveNotes.json` | o caderno do l2 para o Improve: o que o L4 não diz ou contradiz e o que foi decidido | o agente do Improve |
+| `improve.defs.ts` | o caderno do l2 para o Improve: o que o L4 não diz ou contradiz e o que foi decidido | o agente do Improve |
 
 O contrato é o ponto de troca com o L1: muda só com decisão do Wagner.
 
@@ -110,11 +110,24 @@ O contrato é o ponto de troca com o L1: muda só com decisão do Wagner.
     refaz página.
   - Arquivo alterado fora do recibo (`sourceHash` diferente) bloqueia o finalize80.
 
+## O que está feito e o que se apaga
+
+- **Quem decide é o arquivo do módulo, nunca o recibo.** Uma tela com os quatro defs (desktop, mobile, shared e
+  contrato) conta como feita: um `create` não a refaz. Falta um, ou há um `change`, entra. Uma rodada aberta que a
+  tinha na lista continua com ela.
+- **`/force` refaz tudo** (só o módulo, sem `/pages` nem `/rederive`): apaga os defs e o que a rodada gravou.
+- **Def que muda apaga o `.ts`** gerado dele, antes de o def ser gravado: o page11 apaga a tela daquele aparelho;
+  shared ou contrato apagam o shared, o `Dts.txt` e todas as telas da página. Texto igual não apaga nada.
+- **Ao terminar inteiro** (fluxo completo, finalize80 `complete`, caderno gravado) o agente apaga a própria pasta
+  `pipeline/agentDefsL2/`, e `pipeline/` se ficar vazia. Pasta presente é rodada que não terminou, e a retomada usa
+  os recibos. `/pages`, relatório `blocked` e caderno que falhou deixam a pasta. O que não der para apagar sai na
+  mensagem do passo. `/rederive` sem pasta recusa.
+
 ## 3. Passos
 
 | passo | o que decide | código ou modelo |
 |---|---|---|
-| entry10 | lê o pedido (`all`, `/pages`, `/rederive`) | código |
+| entry10 | lê o pedido (`all`, `/pages`, `/rederive`, `/force`) | código |
 | input20 | monta o retrato da entrada e recalcula as necessidades; problemas vão ao `inputReport.json` | código |
 | pages50 | o page11 de cada página (desktop e mobile) e os rascunhos de necessidades por organismo | **modelo**, com gate e um reparo |
 | bff55 | o desenho do BFF de cada página | **modelo**, com gate e um reparo |

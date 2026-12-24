@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { tobeArtifactFileInfo, type Ns5TobeArtifactPath } from '/_102035_/l2/solution/candidate/tobePaths.js';
 import { writeJson, type Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
-import { improveNotesInfo, type ImproveNote, type ImproveNoteDraft, type ImproveNotesFile } from '/_102035_/l2/solution/improve/notes.js';
+import { improveNotesInfo, readImproveNotes, type ImproveNote, type ImproveNoteDraft } from '/_102035_/l2/solution/improve/notes.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
 import { d2LlmResponseInfo } from '/_102020_/l2/helpers/llmResponses.js';
 import type { D2InputSnapshot } from '/_102020_/l2/helpers/defsInput/contracts.js';
@@ -62,7 +62,7 @@ function installStor() {
   const notebook = () => contents.get(keyOf(improveNotesInfo(project, moduleName, 2)));
   return {
     notebook,
-    notes: (): ImproveNote[] => (JSON.parse(notebook() || '{"notes":[]}') as ImproveNotesFile).notes,
+    notes: async (): Promise<ImproveNote[]> => (await readImproveNotes(project, moduleName, 2))?.notes ?? [],
     restore: () => { (globalThis as { mls?: unknown }).mls = previous; },
   };
 }
@@ -143,7 +143,7 @@ void test('d2_380: the notebook takes the four producers, and only what changed 
   try {
     await readyModule(true);
     await finalize(['first', 'second'], ['first']);
-    const written = stor.notes();
+    const written = await stor.notes();
     assert.deepEqual(subjects(written, MENU, 'menu'), ['menu matter']);
     // `second` is in the menu and not in the write list: its notes are read too.
     for (const pageId of ['first', 'second']) {
@@ -162,7 +162,7 @@ void test('d2_380: the notebook takes the four producers, and only what changed 
     // `first` is redone: the repair that was accepted after its old answer replaces only its screen note.
     await decisionAnswer('first', [draft('first screen, again')], 2, '2026-02-01T00:00:00Z');
     await finalize(['first', 'second'], ['first']);
-    const redone = stor.notes();
+    const redone = await stor.notes();
     assert.deepEqual(subjects(redone, PAGES, 'page:first'), ['first screen, again']);
     assert.deepEqual(redone.filter(note => note.id !== 'n8'), written.filter(note => !(note.producer === PAGES && note.where === 'page:first')));
     assert.equal(of(redone, PAGES, 'page:first')[0].id, 'n8');
@@ -170,11 +170,11 @@ void test('d2_380: the notebook takes the four producers, and only what changed 
     // A refused attempt is never read.
     await decisionAnswer('first', [draft('refused')], 1, '2026-03-01T00:00:00Z', 'D2_PAGE11_GATE');
     await finalize(['first', 'second'], ['first']);
-    assert.deepEqual(stor.notes(), redone);
+    assert.deepEqual(await stor.notes(), redone);
 
     // `second` leaves the menu.
     await finalize(['first'], ['first']);
-    assert.deepEqual(stor.notes(), redone.filter(note => note.where !== 'page:second'));
+    assert.deepEqual(await stor.notes(), redone.filter(note => note.where !== 'page:second'));
   } finally { stor.restore(); }
 });
 
@@ -206,14 +206,14 @@ void test('d2_380: each accepted call writes its notes, also in a blocked report
 
     // The routes were refused: the screen notes are written and the old routes notes stay.
     assert.equal((await refusedIn('bff55')).status, 'blocked');
-    assert.deepEqual(subjects(stor.notes(), PAGES, 'page:first'), ['new screen']);
-    assert.deepEqual(subjects(stor.notes(), BFF, 'page:first'), ['first routes']);
+    assert.deepEqual(subjects(await stor.notes(), PAGES, 'page:first'), ['new screen']);
+    assert.deepEqual(subjects(await stor.notes(), BFF, 'page:first'), ['first routes']);
 
     // The shared was refused: both calls were accepted and both are written.
     await decisionAnswer('first', [draft('newer screen')]);
     assert.equal((await refusedIn('shared60')).status, 'blocked');
-    assert.deepEqual(subjects(stor.notes(), PAGES, 'page:first'), ['newer screen']);
-    assert.deepEqual(subjects(stor.notes(), BFF, 'page:first'), ['new routes']);
+    assert.deepEqual(subjects(await stor.notes(), PAGES, 'page:first'), ['newer screen']);
+    assert.deepEqual(subjects(await stor.notes(), BFF, 'page:first'), ['new routes']);
   } finally { stor.restore(); }
 });
 
@@ -226,7 +226,7 @@ void test('d2_380: a note without subject and a failed write are warnings, never
     assert.equal(report.status, 'complete');
     assert.deepEqual(report.warnings, [{ code: 'D2_FINALIZE_NOTE_REFUSED', pageId: 'first',
       message: `Improve note of ${PAGES} at page:first refused (missing subject): decided about x` }]);
-    assert.deepEqual(subjects(stor.notes(), PAGES, 'page:first'), ['kept']);
+    assert.deepEqual(subjects(await stor.notes(), PAGES, 'page:first'), ['kept']);
 
     // The next run writes nothing and still says it.
     const same = stor.notebook();
