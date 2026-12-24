@@ -42,7 +42,7 @@ export const skill = `
 | \`total-items\` | \`number\` | \`0\` | Total items. **Leaving it at 0 selects INTERNAL mode** — see below |
 | \`disabled\` | \`boolean\` | \`false\` | Disables all interaction |
 | \`loading\` | \`boolean\` | \`false\` | Shows loading state |
-| \`fit-height\` | \`boolean\` | \`false\` | Optional. Fills the parent's height, body-only scroll; needs a parent with a defined height. In 1 of 12 today |
+| \`fit-height\` | \`boolean\` | \`false\` | Optional. Fills the parent's height, body-only scroll; needs a parent with a defined height. In 3 of 13 today |
 
 ### Pagination and sorting: pick one of the two modes
 
@@ -69,7 +69,7 @@ from another.
 | \`pageChange\` | \`{ page: number }\` | Page navigation triggered |
 | \`rowClick\` | \`{ index: number }\` | Row clicked. Not from selection or a row action; echo the choice through \`value\` or the row stays unmarked |
 | \`edit\` | \`{ key }\` | Optional. Row entered edit mode |
-| \`save\` | \`{ key }\` · draft: \`{ key, isNew: true }\` | Optional. Molecule closed the row; YOU persist the value |
+| \`save\` | \`{ key }\` · draft: \`{ key, isNew: true }\` | Optional. Molecule closed the row, unless it carries \`save-status\` (below); YOU persist the value |
 | \`cancel\` | \`{ key }\` · draft: \`{ key, isNew: true }\` | Optional. Molecule closed the row; YOU discard the draft |
 | \`delete\` | \`{ key }\` | Optional. Does NOT close the row; removal is yours |
 | \`newRecord\` | \`{}\` | Optional. Draft opened, or requested with none supplied |
@@ -116,6 +116,8 @@ The molecule injects the actions column, only when some row/\`<NewRecordRow>\` s
 \`<RowActions>\` (\`save\`/\`cancel\`); trigger in the footer:
 \`<TableFooter><RowAction action="new">…</RowAction></TableFooter>\`. One at a time, not sorted,
 paginated or selectable. \`newRecord\` fires even with none supplied.
+On \`ml-record-form-table\`, \`<NewRecordRow>\` may hold a \`<Detail>\` as a direct child (optional \`label\`). \`new\` then replaces the list with that form. Without \`<Detail>\`, the draft stays a row.
+\`save-status\` on a body \`<TableRow>\` or on \`<NewRecordRow>\` is optional and receives the status of the save command (\`idle\`, \`loading\`, \`success\`, \`error\`). \`ml-inline-edit-table\` and \`ml-record-form-table\` read it. With it, the row or the form stays open until the status goes \`loading\` and then \`success\`; \`error\` keeps it open. Without the attribute, nothing changes: save still closes the row or the form.
 
 ### Mapping \`rowActions[]\` to \`action\`
 
