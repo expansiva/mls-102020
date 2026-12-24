@@ -91,9 +91,9 @@ O contrato é o ponto de troca com o L1: muda só com decisão do Wagner.
 - **page11** — o rascunho da página por dispositivo: intenção, seções, organismos e moléculas. **Não** traz
   campo, rota nem regra; isso fica no page11Needs (interno) e no BFF. O modelo recebe a lista das relações que o
   formulário pode escolher (por exemplo, o fornecedor de um produto).
-- **Modelo conhecido antes** — a página `settings` do plano, ainda por criar, recebe o modelo de tabelas base
-  (`masterDataManagement/baseTablesWorkspace`): o código fixa a categoria, e as duas chamadas de moléculas levam o texto
-  do modelo, a segunda com a descrição de cada molécula. Sem o modelo no `experienceIndex.json`, vale o padrão de hoje.
+- **Modelo conhecido antes** — cada tela de Configurações do plano, ainda por criar, recebe o modelo de tabelas base
+  (`masterDataManagement/baseTablesWorkspace`). O código a reconhece pelas jornadas que cita (`planSettingsActor`), não pelo id: `settings`, um id composto, ou outro. Uma tela comum cujo id começa com `settings` não o recebe. A categoria fica fixa, e as duas chamadas de moléculas levam o texto
+  do modelo, a segunda com a descrição de cada molécula. Sem o modelo no `experienceIndex.json`, vale o padrão de hoje. Tela por alterar conserva o modelo com que foi aceita.
 - **Desenho do BFF** — por página: endpoints `cmd` (com `writes: "Entidade.operação"`) e `qry`, e as
   ligações (o que alimenta cada organismo, o que um comando recarrega, como uma seleção se resolve, que
   organismo e endpoint servem cada passo de jornada), com a **origem** de cada campo.

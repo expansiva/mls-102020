@@ -1,8 +1,8 @@
 /// <mls fileReference="_102020_/l2/agentPlannerL2/steps/frontend20/toolClub.test.ts" enhancement="_blank"/>
 
 /**
- * d2_392 s3: an invented tool lending club, with no model. `fixtures/toolClub/answer.json` is written by hand in
- * the shape of the strict tool. The check is the one of `mls-102035`.
+ * d2_392 s3: an invented tool lending club, with no model. `fixtures/toolClub/answerPerActor.json` is written by
+ * hand in the shape of the strict tool, one settings screen per actor. The check is the one of `mls-102035`.
  */
 
 import assert from 'node:assert/strict';
@@ -13,8 +13,8 @@ import { fileURLToPath } from 'node:url';
 
 import type { IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
 import { createAgent } from '/_102020_/l2/agentPlannerL2/agentPlannerL2.js';
-import { planFromAnswer, type FrontendAnswerPage } from '/_102020_/l2/agentPlannerL2/steps/frontend20/plan.js';
-import { planActionActors } from '/_102035_/l2/solution/plan/actors.js';
+import { assignSettingsPages, planFromAnswer, settingsLast, type FrontendAnswerPage } from '/_102020_/l2/agentPlannerL2/steps/frontend20/plan.js';
+import { planActionActors, planSettingsPages } from '/_102035_/l2/solution/plan/actors.js';
 import { checkFrontendPlan, type L4PlanSources } from '/_102035_/l2/solution/plan/check.js';
 import {
   FRONTEND_PLAN_SCHEMA_VERSION,
@@ -38,7 +38,7 @@ interface Answer { pages: FrontendAnswerPage[]; withoutScreen: PlanWithoutScreen
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const json = <T>(name: string): T => JSON.parse(readFileSync(path.join(HERE, 'fixtures/toolClub', name), 'utf8')) as T;
 const L4 = json<Record<string, unknown>>('l4.json');
-const ANSWER = json<Answer>('answer.json');
+const ANSWER = json<Answer>('answerPerActor.json');
 
 const journeys = Object.entries(L4)
   .filter(([file]) => file.startsWith('journeys/') && !file.endsWith('index.defs.ts'))
@@ -65,6 +65,12 @@ const actOf = (value: Answer, pageId: string, actionId: string): FrontendAnswerP
 function planOf(value: Answer): FrontendPlanDraft {
   return { pages: planFromAnswer(value.pages).pages, withoutScreen: value.withoutScreen };
 }
+/** What the round writes: the id and the label, then the settings screens last. */
+function placed(value: Answer, ready: FrontendPlanDraft['pages'] = []): FrontendPlanDraft['pages'] {
+  const actors = sources.access.actors;
+  const pages = assignSettingsPages(planFromAnswer(value.pages).pages, journeys, actors, ready);
+  return settingsLast(pages, planSettingsPages(journeys, actors, ready).map(row => row.pageId));
+}
 const codesOf = (value: Answer): string[] => checkFrontendPlan(planOf(value), sources).map(issue => issue.code);
 function returnsWith(code: string, change: (value: Answer) => void): void {
   const codes = codesOf(answer(change));
@@ -72,24 +78,31 @@ function returnsWith(code: string, change: (value: Answer) => void): void {
 }
 
 describe('tool club: the plan of the answer', () => {
-  it('has one settings screen, the last, each act with its step and each actor with only their acts', () => {
+  it('has one settings screen per actor, each act with its step and each actor with only their acts', () => {
     const { pages } = planOf(answer());
-    assert.deepEqual(pages.map(page => page.pageId), ['lend', 'returns', 'settings']);
-    const settings = pages[2];
-    assert.deepEqual(settings.does.map(action => [action.actionId, action.steps, planActionActors(action.steps, journeys)]), [
+    assert.deepEqual(pages.map(page => page.pageId), ['lend', 'returns', 'settingsDesk', 'settingsKeeper']);
+    const acts = (pageId: string) => pageOf(answer(), pageId).does.map(action => [action.actionId, action.steps, planActionActors(action.steps, journeys)]);
+    assert.deepEqual(acts('settingsKeeper'), [
       ['listImplements', ['settingsKeeper.seeImplements'], ['keeper']],
       ['addImplement', ['settingsKeeper.addImplement'], ['keeper']],
       ['retireImplement', ['settingsKeeper.retireImplement'], ['keeper']],
+    ]);
+    assert.deepEqual(acts('settingsDesk'), [
       ['listBorrowers', ['settingsDesk.seeBorrowers'], ['desk']],
       ['addBorrower', ['settingsDesk.addBorrower'], ['desk']],
     ]);
-    assert.deepEqual([...settings.actors].sort(), planActionActors(settings.does.flatMap(action => action.steps), journeys).sort());
+    for (const pageId of ['settingsDesk', 'settingsKeeper']) {
+      const settings = pages.find(page => page.pageId === pageId);
+      assert.ok(settings);
+      assert.deepEqual([...settings.actors].sort(), planActionActors(settings.does.flatMap(action => action.steps), journeys).sort());
+    }
   });
 
   it('drops the empty detail, order and what', () => {
     const { pages, warnings } = planFromAnswer(answer().pages);
     assert.deepEqual(warnings, []);
-    const retire = pages[2].does[2];
+    const retire = pages.flatMap(item => item.does).find(action => action.actionId === 'retireImplement');
+    assert.ok(retire);
     assert.equal('detail' in retire, false);
     assert.equal('order' in retire, false);
     assert.equal('what' in pages[0].does[2].informs[0], false);
@@ -104,19 +117,19 @@ describe('tool club: the plan of the answer', () => {
 });
 
 describe('tool club: the check of mls-102035', () => {
-  it('accepts the whole answer: a settings screen of two actors, a do with one step of each actor', () => {
+  it('accepts the whole answer: one settings screen per actor, a do with one step of each actor', () => {
     assert.deepEqual(checkFrontendPlan(planOf(answer()), sources), []);
   });
 
   it('returns a settings step outside the settings screen', () => {
     returnsWith('L4PLAN_SETTINGS_PAGE', value => {
-      const moved = pageOf(value, 'settings').does.splice(1, 1);
+      const moved = pageOf(value, 'settingsKeeper').does.splice(1, 1);
       pageOf(value, 'lend').does.push({ ...moved[0], actionId: 'registerImplement' });
     });
   });
 
   it('returns a business act inside the settings screen', () => {
-    returnsWith('L4PLAN_SETTINGS_PAGE', value => { pageOf(value, 'settings').does.push(actOf(value, 'lend', 'lend')); });
+    returnsWith('L4PLAN_SETTINGS_PAGE', value => { pageOf(value, 'settingsKeeper').does.push(actOf(value, 'lend', 'lend')); });
   });
 
   it('returns an act with no step', () => {
@@ -198,7 +211,7 @@ function installHost(root = ''): { files: Record<string, Stored>; writes: string
     seed({ project: PROJECT, level: 4, folder: full.slice(0, slash), shortName: full.slice(slash + 1, -'.defs.ts'.length), extension: '.defs.ts' },
       `export const data = ${JSON.stringify(content)} as const;\n`);
   }
-  for (const name of ['prompt.md', 'rules.md', 'frontend.schema.json', 'revise.md', 'revision.schema.json']) {
+  for (const name of ['prompt.md', 'rules.md', 'frontend.schema.json', 'revise.md', 'revision.schema.json', 'rounds.schema.json']) {
     const at = name.lastIndexOf('.');
     seed({ project: 102020, level: 2, folder: 'agentPlannerL2/steps/frontend20', shortName: name.slice(0, at), extension: name.slice(at) },
       readFileSync(path.join(HERE, name), 'utf8'));
@@ -237,7 +250,7 @@ describe('tool club: the round through the step', () => {
     const round = Object.values(host.files).find(file => file.folder === 'toolClub/pool/l2/frontend20' && file.shortName === 'round-1');
     assert.ok(round, JSON.stringify(intents));
     const written = JSON.parse(round.content) as PlanFrontendRound;
-    assert.deepEqual(written.plan.pages, planFromAnswer(value.pages).pages);
+    assert.deepEqual(written.plan.pages, placed(value));
     assert.equal(written.warnings.length, 1);
     assert.deepEqual(host.writes.filter(file => PLAN_FILES.test(file)), []);
   });
@@ -289,12 +302,13 @@ function readyClub(changes: L4DiffItem[], root = ''): ReturnType<typeof installH
 }
 
 /** The request of the first round, or with `value` its answer. `file` '' is the round from scratch. */
-async function revise(file: string, value?: object, candidate = ''): Promise<mls.msg.AgentIntent[]> {
-  const prompt = { moduleName: 'toolClub', l4Files: true, round: 1, ...(file ? { file } : {}), ...(candidate ? { candidate } : {}) };
+async function revise(file: string, value?: object, candidate = '', round = 1): Promise<mls.msg.AgentIntent[]> {
+  const prompt = { moduleName: 'toolClub', l4Files: true, round, ...(file ? { file } : {}), ...(candidate ? { candidate } : {}) };
+  const planId = round === 1 ? 'frontend20' : `frontend20-${round}`;
   const step: mls.msg.AIAgentStep = {
     type: 'agent', stepId: 20, interaction: value ? { payload: [{ type: 'flexible', result: value }] } as unknown as mls.msg.AIInteraction : null,
-    stepTitle: 'frontend20', status: 'waiting_human_input', nextSteps: [], agentName: 'agentPlannerL2', prompt: JSON.stringify(prompt), rags: [],
-    planning: { planId: 'frontend20', dependsOn: [], executionMode: 'sequential', executionHost: 'client' },
+    stepTitle: planId, status: 'waiting_human_input', nextSteps: [], agentName: 'agentPlannerL2', prompt: JSON.stringify(prompt), rags: [],
+    planning: { planId, dependsOn: [], executionMode: 'sequential', executionHost: 'client' },
   };
   const root: mls.msg.AIAgentStep = { ...step, stepId: 1, interaction: null, agentName: 'agentPlannerL4', prompt: '', nextSteps: [step] };
   const context = {
@@ -306,10 +320,20 @@ async function revise(file: string, value?: object, candidate = ''): Promise<mls
   return value ? agent.afterPromptStep!(meta, context, root, step, 1) : agent.beforePromptStep!(meta, context, root, step, 1);
 }
 
-function roundIn(host: ReturnType<typeof installHost>, intents: mls.msg.AgentIntent[], root = ''): PlanFrontendRound {
-  const round = Object.values(host.files).find(file => file.folder === `toolClub/${root}pool/l2/frontend20` && file.shortName === 'round-1');
-  assert.ok(round, JSON.stringify(intents));
-  return JSON.parse(round.content) as PlanFrontendRound;
+function roundIn(host: ReturnType<typeof installHost>, intents: mls.msg.AgentIntent[], root = '', round = 1): PlanFrontendRound {
+  const found = Object.values(host.files).find(file => file.folder === `toolClub/${root}pool/l2/frontend20` && file.shortName === `round-${round}`);
+  assert.ok(found, JSON.stringify(intents));
+  return JSON.parse(found.content) as PlanFrontendRound;
+}
+
+function putPool(host: ReturnType<typeof installHost>, shortName: string, value: object): void {
+  const info: Info = { project: PROJECT, level: 4, folder: 'toolClub/pool/l2/frontend20', shortName, extension: '.json' };
+  const content = JSON.stringify(value);
+  host.files[`${info.project}_${info.level}_${info.folder}/${info.shortName}${info.extension}`] = {
+    ...info, content, status: 'changed', versionRef: '1',
+    getValueInfo: async () => ({ content }),
+    getContent: async () => content,
+  };
 }
 
 const bytes = (pages: readonly object[]): string[] => pages.map(page => JSON.stringify(page));
@@ -345,7 +369,7 @@ describe('tool club: the revision over ready screens', () => {
 
   it('takes a screen out, with the reason in removed', async () => {
     const host = readyClub([ruleChange]);
-    const kept = [READY[0], READY[2]];
+    const kept = READY.filter(page => page.pageId !== 'returns');
     const withoutScreen = checkFrontendPlan({ pages: kept, withoutScreen: ANSWER.withoutScreen }, sources)
       .map(issue => ({ from: issue.where, why: 'Returns are no longer noted here.' }));
     const why = 'The club no longer takes returns at a screen.';
@@ -372,4 +396,61 @@ describe('tool club: the revision over ready screens', () => {
     assert.match(status.traceMsg || '', /does not plan toolClub from scratch: .*has ready screens/u);
     assert.deepEqual(host.writes, []);
   });
+
+  it('a new screen the model calls settings does not take the place of the ready one', async () => {
+    const host = readyClub([ruleChange]);
+    const keeper = { ...planFromAnswer([pageOf(ANSWER, 'settingsKeeper')]).pages[0], pageId: 'settings', label: 'Settings' };
+    const readyPages = [...READY.filter(page => page.pageId === 'lend' || page.pageId === 'returns'), keeper];
+    const stored = host.files[`${PROJECT}_4_toolClub/frontend.json`];
+    const definition = JSON.parse(stored.content) as { pages: object[] };
+    definition.pages = readyPages.map(page => ({ ...page, contract: `l2/toolClub/web/contracts/${page.pageId}.defs.ts` }));
+    stored.content = JSON.stringify(definition);
+    stored.getContent = async () => stored.content;
+    stored.getValueInfo = async () => ({ content: stored.content });
+
+    const desk = pageOf(answer(), 'settingsDesk');
+    desk.pageId = 'settings';
+    const round = roundIn(host, await revise(REVISION, { ...NOTHING, pages: [desk] }));
+    assert.deepEqual(round.plan.pages.map(page => page.pageId), ['lend', 'returns', 'settingsDesk', 'settings']);
+    const kept = round.plan.pages.find(page => page.pageId === 'settings');
+    assert.ok(kept);
+    assert.deepEqual(kept.does.map(action => action.actionId), ['listImplements', 'addImplement', 'retireImplement']);
+    assert.equal(kept.label, 'Settings');
+    const added = round.plan.pages.find(page => page.pageId === 'settingsDesk');
+    assert.ok(added);
+    assert.equal(added.label, 'Settings · desk');
+    assert.ok(round.changed.every(id => id.startsWith('web.settingsDesk.')));
+  });
+});
+
+describe('tool club: rounds 2 and 3 keep a ready settings id', () => {
+  for (const round of [2, 3]) {
+    it(`round ${round}: the model calls the new screen settings and the ready one stays`, async () => {
+      const keeper = { ...planFromAnswer([pageOf(ANSWER, 'settingsKeeper')]).pages[0], pageId: 'settings', label: 'Settings' };
+      const deskOnly = answer();
+      deskOnly.pages = [pageOf(deskOnly, 'settingsDesk')];
+      const [desk] = placed(deskOnly, [keeper]);
+      const pages = settingsLast(
+        [...READY.filter(page => page.pageId === 'lend' || page.pageId === 'returns'), desk, keeper],
+        planSettingsPages(journeys, sources.access.actors, [keeper, desk]).map(row => row.pageId),
+      );
+      const host = installHost();
+      const plan = { frontend: 'web', pages, withoutScreen: ANSWER.withoutScreen };
+      putPool(host, `round-${round - 1}`, {
+        round: round - 1, changed: [], replies: [], warnings: [], removed: [], plan, notes: [],
+      });
+      putPool(host, `open-${round}`, { round, items: [], offers: [] });
+      const sent = pageOf(answer(), 'settingsDesk');
+      sent.pageId = 'settings';
+      const written = roundIn(host, await revise(`l2/frontend20/open-${round}.json`, {
+        pages: [sent], removePages: [], withoutScreen: [], replies: [],
+      }, '', round), '', round);
+      const kept = written.plan.pages.find(page => page.pageId === 'settings');
+      assert.ok(kept);
+      assert.deepEqual(kept.does.map(action => action.actionId), ['listImplements', 'addImplement', 'retireImplement']);
+      assert.equal(kept.label, 'Settings');
+      assert.ok(written.plan.pages.some(page => page.pageId === 'settingsDesk' && page.label === 'Settings · desk'));
+      assert.deepEqual(written.changed, []);
+    });
+  }
 });

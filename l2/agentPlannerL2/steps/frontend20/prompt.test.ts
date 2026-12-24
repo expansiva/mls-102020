@@ -146,7 +146,7 @@ test('the request is prompt.md and rules.md, the whole L4 and one tool with the 
 /** What d2_387, d2_388 and d2_392 changed since 3e29f64c, and nothing else: the sentences listed here and five descriptions of the schema. */
 const RULES_ADDED = [
   ' Nothing else goes there: no event, no help journey, no generic `transition`, no capability that only reads or numbers.',
-  '- Two screens never have the same `label`, even when different actors use them.\n',
+  '- Two screens never have the same `label`, even when different actors use them. The screens of Settings are the exception.\n',
 ];
 /** [now, before]. d2_392 first, so the later pairs still see the text of d2_387 and d2_388. */
 const RULES_REPLACED: Array<[string, string]> = [
@@ -175,7 +175,7 @@ const RULES_REPLACED: Array<[string, string]> = [
     'each `act` step of a business journey that no act uses',
   ],
   [
-    '- The journeys whose `group` is `settings` keep the base tables. All their steps, of every actor, go in one screen, `settings`, the last of the menu, and no other act goes there. Its label is the word people use for settings in the module\'s `userLanguage`. Each table has its own row in `shows`, with the fields to list and to edit, and its own acts, one for each step. The list of a table brings every record, also the ones taken out of use; when the step does not say it, `detail` does. The `explain` of the screen says what these tables are for; only when more than one actor keeps tables, it also says that each person sees the ones they keep.\n- The journey whose `group` is `about` is its own menu entry: no screen and no act for it.',
+    '- The journeys whose `group` is `settings` keep the base tables. Each actor who has one gets their own screen, with only their steps, and no other act goes there. With one such actor the `pageId` is `settings`; with more than one it is `settings` and the actor id, in lowerCamel. A screen of Settings that is already in the plan keeps its `pageId`. The same table kept by two actors is on the screen of each of them. All these screens are the last of the menu. Each table has its own row in `shows`, with the fields to list and to edit, and its own acts, one for each step. The list of a table brings every record, also the ones taken out of use; when the step does not say it, `detail` does. The `explain` of the screen says what these tables are for. Every screen has the same label: the word people use for settings in the module\'s `userLanguage`; code completes it.\n- The journey whose `group` is `about` is its own menu entry: no screen and no act for it.',
     '- The journeys `aboutModule` and `gettingStarted…` are help texts built elsewhere: no screen and no act for them. Each `gettingStarted…` goes in the `help` of exactly one screen its actor uses: the one where that record is kept or, when it speaks of no record of its own, the first screen of that actor. `aboutModule` goes nowhere: it is its own menu entry.',
   ],
   [

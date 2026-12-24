@@ -41,6 +41,7 @@ import {
 } from '/_102035_/l2/solution/plan/check.js';
 import { changedPlanActions } from '/_102035_/l2/solution/plan/changed.js';
 import { planFromScratchRefusal, readFrontendPlan } from '/_102035_/l2/solution/plan/files.js';
+import { planSettingsPages } from '/_102035_/l2/solution/plan/actors.js';
 import { planAnswerId } from '/_102035_/l2/solution/plan/types.js';
 import type {
   FrontendPlanDraft,
@@ -63,7 +64,7 @@ import {
 } from '/_102020_/l2/agentPlannerL2/helpers/p2Core.js';
 import { P2_STEP_HOOKS, updateStatus } from '/_102020_/l2/agentPlannerL2/helpers/p2Dispatch.js';
 import { buildFrontendRequest, type FrontendRequest } from '/_102020_/l2/agentPlannerL2/steps/frontend20/prompt.js';
-import { notesSection, planFromAnswer, settingsLast, type FrontendAnswerPage } from '/_102020_/l2/agentPlannerL2/steps/frontend20/plan.js';
+import { assignSettingsPages, notesSection, planFromAnswer, settingsLast, type FrontendAnswerPage } from '/_102020_/l2/agentPlannerL2/steps/frontend20/plan.js';
 import {
   applyRevision,
   buildRevisionRequest,
@@ -399,9 +400,10 @@ async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
     const problems = shapeProblems(answer, frontendSchema, frontendSchema.$defs ?? {}, 'answer');
     if (problems.length) return { ...nothing, problems };
     const { answer: cleaned, dropped } = cleanAnswer(answer as RawAnswer<FrontendPlanDraft>);
-    const plan = menuOrder(cleaned);
     await refuseFromScratch(args.moduleName);
     const l4 = await loadWholeL4(args.moduleName);
+    const ready: PlanPageDraft[] = [];
+    const plan = menuOrder(placeSettings(cleaned, l4, ready), settingsPageIds(l4, ready));
     return {
       ...nothing,
       problems: checkFrontendPlan(plan, planSources(l4)),
@@ -418,9 +420,10 @@ async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
   if (args.round === 1) {
     const { answer: revision, dropped } = cleanAnswer(answer as RawAnswer<FrontendRevisionAnswer>);
     const { l4, plan, notes, broken } = await loadRevision(args);
-    const applied = applyRevision(plan, revision, broken, P2_MENU_DEVICE, planBroughtEntities(planSources(l4)));
+    const settingsIds = settingsPageIds(l4, plan.pages);
+    const applied = applyRevision(plan, placeSettings(revision, l4, plan.pages), broken, P2_MENU_DEVICE, planBroughtEntities(planSources(l4)));
     if (!applied.ok) return { ...nothing, problems: applied.issues };
-    const next = menuOrder(applied.plan);
+    const next = menuOrder(applied.plan, settingsIds);
     return {
       problems: checkFrontendPlan(next, planSources(l4)),
       replyIssues: [],
@@ -439,9 +442,10 @@ async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
 
   const { answer: round, dropped } = cleanAnswer(answer as RawAnswer<FrontendRoundAnswer>);
   const { l4, plan, notes, open } = await loadRound(args);
-  const applied = applyRound(plan, round, open, P2_MENU_DEVICE, planBroughtEntities(planSources(l4)));
+  const settingsIds = settingsPageIds(l4, plan.pages);
+  const applied = applyRound(plan, placeSettings(round, l4, plan.pages), open, P2_MENU_DEVICE, planBroughtEntities(planSources(l4)));
   if (!applied.ok) return { ...nothing, problems: applied.issues };
-  const next = menuOrder(applied.plan);
+  const next = menuOrder(applied.plan, settingsIds);
   return {
     problems: checkFrontendPlan(next, planSources(l4)),
     replyIssues: applied.replyIssues,
@@ -455,9 +459,26 @@ async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
   };
 }
 
+/** The ids of the settings screens, in the order they take at the end of the menu. */
+function settingsPageIds(l4: WholeL4, ready: readonly Pick<PlanPageDraft, 'pageId' | 'does'>[]): string[] {
+  return planSettingsPages(l4.journeys.map(file => file.content), l4.access.content.actors, ready).map(row => row.pageId);
+}
+
+/** The answer's settings screens take the id and the label before the answer joins the plan. */
+function placeSettings<T extends { pages: PlanPageDraft[] }>(
+  answer: T,
+  l4: WholeL4,
+  ready: readonly Pick<PlanPageDraft, 'pageId' | 'does'>[],
+): T {
+  return {
+    ...answer,
+    pages: assignSettingsPages(answer.pages, l4.journeys.map(file => file.content), l4.access.content.actors, ready),
+  };
+}
+
 /** The plan with its screens in the order of the menu: position only, nothing is said about it. */
-function menuOrder(plan: FrontendPlanDraft): FrontendPlanDraft {
-  return { ...plan, pages: settingsLast(plan.pages) };
+function menuOrder(plan: FrontendPlanDraft, settingsIds: readonly string[]): FrontendPlanDraft {
+  return { ...plan, pages: settingsLast(plan.pages, settingsIds) };
 }
 
 /** The `notes` of an answer as they came; a missing or null list is none. */

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
+import type { Ns5JourneyArtifact } from '/_102035_/l2/solution/types.js';
 import { PLAN_SETTINGS_PAGE_ID, type PlanPage } from '/_102035_/l2/solution/plan/types.js';
 import { parseD2Page11Definition } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
 import { d2SkillText } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeCatalog.js';
@@ -46,11 +47,15 @@ async function templates(index?: string): Promise<D2PageTemplateContext> {
 const organisms = [{ kind: 'list', text: 'Places.' }, { kind: 'form', text: 'Keep a place.' }];
 type Status = 'toCreate' | 'toUpdate';
 
-async function settingsContext(template: D2PageTemplateContext, options: { pageId?: string; status?: Status; planned?: boolean } = {}): Promise<D2PagesContext> {
+async function settingsContext(template: D2PageTemplateContext, options: { pageId?: string; status?: Status; planned?: boolean; recognized?: boolean } = {}): Promise<D2PagesContext> {
   const pageId = options.pageId ?? PLAN_SETTINGS_PAGE_ID;
   const writes = [{ entity: 'Place', operation: 'create', transitionRef: '', from: [] }];
   const reads = [{ entity: 'Place' }];
-  const plan = { id: pageId, explain: 'Keep the places.', shows: [], does: [] } as unknown as PlanPage;
+  // A Settings screen is the one actor its steps cite. A page whose id only looks like one cites nothing.
+  const recognized = options.recognized !== false && options.planned !== false;
+  const does = recognized ? [{ steps: ['keepPlaces.keep'] }] : [];
+  const journeys = recognized ? { keepPlaces: { group: 'settings', journeyId: 'keepPlaces', business: { actorRef: 'clerk', steps: [{ stepId: 'keep' }] } } } : {};
+  const plan = { id: pageId, explain: 'Keep the places.', shows: [], does } as unknown as PlanPage;
   const page = { pageId, label: 'Settings', actors: ['clerk'], authorityRefs: [], ancestors: [], journeyRefs: [], organisms, reads, writes,
     endpoints: [], usecases: [], destinations: [], status: options.status ?? 'toCreate' as const, ...(options.planned === false ? {} : { plan }) };
   const menu = { tree: [{ id: pageId, kind: 'page', organisms }], authorities: { clerk: [pageId] } };
@@ -58,9 +63,9 @@ async function settingsContext(template: D2PageTemplateContext, options: { pageI
   const entities = { Place: { schemaVersion: '2026-09-17-ns5-ontology-v3.1', entityId: 'Place', displayField: 'name',
     record: { fields: { id: { type: 'string', required: true, derived: true }, name: { type: 'string', required: true } } } } };
   const access = { grants: [{ grantId: 'clerkGrant', actorRef: 'clerk', entityRefs: ['Place'], disclosure: { mode: 'fullRecord' } }] };
-  const known = await d2KnownPageTemplate(template, pageId, isD2DraftPage(page));
+  const known = await d2KnownPageTemplate(template, { pageId, does: page.plan?.does ?? [] }, Object.values(journeys) as Ns5JourneyArtifact[], isD2DraftPage(page));
   return { identity: { project: 102047, module: 'fixtureDesk' }, snapshot: { snapshotHash: 'sha256:fixture' } as D2PagesContext['snapshot'],
-    artifacts: { menu, needs, entities, access, journeys: {}, module: {} } as unknown as D2PagesContext['artifacts'], page, template,
+    artifacts: { menu, needs, entities, access, journeys, module: {} } as unknown as D2PagesContext['artifacts'], page, template,
     ...(known ? { knownTemplate: known } : {}),
     inventory: { catalogProject: null, selectedBy: null, directDependencies: [], groups: [], sourceHash: 'sha256:inventory' },
     selectedGroups: { organism1: [], organism2: [] }, groups: [], moleculeHashes: {}, skill: 'skill', prompt: 'prompt' };
@@ -85,7 +90,11 @@ void test('d2_400 s1: experienceIndex.json registers the settings template and i
 });
 
 void test('d2_400 s1: a planned settings page to create takes the template on both devices, whatever the answer says', async () => {
-  const context = await settingsContext(await templates());
+  const loaded = await templates();
+  for (const pageId of [PLAN_SETTINGS_PAGE_ID, 'settingsClerk']) {
+    assert.equal((await settingsContext(loaded, { pageId })).knownTemplate?.reference, modelReference, pageId);
+  }
+  const context = await settingsContext(loaded);
   assert.equal(context.knownTemplate?.reference, modelReference);
   assert.deepEqual(d2PageChoiceEnums(context).categories, [category]);
   for (const answered of [category, 'inventoryControl', 'bespoke', 'notACategory']) {
@@ -122,7 +131,7 @@ void test('d2_400 s1: a settings page to change keeps the template it was approv
 
 void test('d2_400 s1: settings without a plan and any other page are as before', async () => {
   const template = await templates();
-  for (const options of [{ planned: false }, { pageId: 'places' }]) {
+  for (const options of [{ planned: false }, { pageId: 'places', recognized: false }, { pageId: 'settingsDesk', recognized: false }]) {
     const context = await settingsContext(template, options);
     assert.equal(context.knownTemplate, undefined);
     assert.equal(Object.hasOwn(context, 'knownTemplate'), false);

@@ -30,6 +30,8 @@ const ALLOWED_102035 = new Set([
   '/_102035_/l2/solution/plan/check.js',
   '/_102035_/l2/solution/plan/marks.js',
   '/_102035_/l2/solution/plan/files.js',
+  // d2_403: the settings-page reader; plan/check.js and plan/marks.js already import it, and it only imports plan/types.js and types.
+  '/_102035_/l2/solution/plan/actors.js',
 ]);
 
 type Offence = { file: string; reason: string };

@@ -129,8 +129,7 @@ Falha não grava o arquivo da volta.
 `detail`; `informs[].what` só quando `field` é nulo. A ferramenta é estrita, então a resposta traz sempre todos os campos;
 `plan.ts` (`planFromAnswer`) tira os vazios antes da conferência, e um `what` ao lado de `field` sai com aviso.
 
-**Uma tela `settings`**, a última do menu: nela vão todos os passos das jornadas de `group: "settings"`, de todos os
-atores, e nenhum outro ato; cada pessoa vê as tabelas que cuida. A jornada de `group: "about"` não tem tela nem ação.
+**Uma tela de Configurações por ator** que tem jornada `settings`, no fim do menu, só com os passos dele. Com um ator o id é `settings`; com mais, `settings` e o id do ator. A tela se reconhece pelas jornadas que cita, não pelo id. A jornada de `group: "about"` não tem tela nem ação.
 
 As `notes` das respostas aceitas vão em `notes` do arquivo da volta, somadas volta a volta. A 2ª e a 3ª voltas as mostram
 em `# Notes already left`, para o modelo escrever só o que elas não dizem. O resultado do passo diz quantas há e o assunto.

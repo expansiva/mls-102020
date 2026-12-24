@@ -23,7 +23,7 @@ import { addGroupAssessment, type D2UncoveredCreateField } from '/_102020_/l2/ag
 import { D2_FIELD_ORIGINS_SYSTEM_PROMPT, D2_FIELD_ORIGINS_TOOL, d2FieldOriginsPrompt, d2FieldOriginsSchema, parseD2FieldOrigins, partitionD2FieldOrigins, type D2FieldOriginAnswers } from '/_102020_/l2/agentDefsL2/steps/pages50/fieldOrigins.js';
 import type { D2MoleculeGroup } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeContext.js';
 import { organismPlanExtras } from '/_102020_/l2/agentDefsL2/steps/pages50/organismPlanFields.js';
-import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
+import type { Ns5JourneyArtifact, Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 
 interface Args { project: number; module: string; scope?: D2Scope; pageId: string; stage: 'groups' | 'decision' | 'origins'; attempt: 1 | 2; selectedGroups?: Record<string, string[]>; groupAssessments?: D2PagesContext['groupAssessments']; diagnostic?: string; previous?: unknown; repairPromptChars?: number;
   /** origins stage: the decision answer (lists already turned into maps) and the size of its prompt, kept until the origins are answered (d2_286). */
@@ -78,7 +78,7 @@ export async function contextFor(args: Args): Promise<D2PagesContext> {
   const shortlist = await readD2MoleculeShortlist(d2MoleculeCatalogPort, inventory, selectedGroups);
   const recordOpenFacts = await recordOpenFactsFor(identity, bundle.artifacts, snapshot.selection.pages.map(item => item.pageId));
   const l4AddedFields = await readL4AddedFields(args.project, args.module);
-  const knownTemplate = await d2KnownPageTemplate(template, page.pageId, isD2DraftPage(page));
+  const knownTemplate = await d2KnownPageTemplate(template, { pageId: page.pageId, does: page.plan?.does ?? [] }, Object.values(bundle.artifacts.journeys) as Ns5JourneyArtifact[], isD2DraftPage(page));
   return { identity, snapshot, artifacts: bundle.artifacts, page, template, ...(knownTemplate ? { knownTemplate } : {}), inventory, selectedGroups, groupAssessments: args.groupAssessments,
     groups: shortlist.groups, moleculeHashes: shortlist.hashes, skill, prompt, recordOpenFacts, l4AddedFields };
 }
