@@ -690,6 +690,18 @@ test('form fields are the contract leaves a person types; a page without a form 
     '- saveItem (editor): name — text, required ("Name"; molecule groupentertext--ml-enter-text); kind — one of one|two, required; note — text, optional (molecule groupentertext--ml-multiline-text); details.value — number, required',
     '',
   ]);
+  // d2_394: `details: { id }` with the selection entry param detailsId is not a field to type; the signature keeps it.
+  const nestedContract = structuredClone(contract);
+  nestedContract.routes[0].input = nestedContract.routes[0].input.replace('value: number', 'id: string; value: number');
+  nestedContract.routes[0].inputMembers[6].type = '{ id: string; value: number }';
+  const nestedShared = structuredClone(shared);
+  nestedShared.entry.params.detailsId = { ...shared.entry.params.pickedId };
+  nestedShared.states.chosenDetails = { ...shared.states.chosen, source: 'entry.params.detailsId' };
+  const nested = { ...source, contract: nestedContract, sharedDefs: nestedShared };
+  assert.ok(m4FormFieldSignatures(m4FormFields(nested)).includes('saveItem:details.id:string:true'));
+  const nestedSection = m4FormFieldsSection(nested);
+  assert.equal(nestedSection[1], section[1]);
+  assert.equal(nestedSection[2], "- saveItem (editor): details.id comes from the page's selection (chosenDetails), never from a text field");
   const bare = { ...source, page11: { ...page11, organisms: { board: page11.organisms.board } } };
   assert.deepEqual(m4FormFields(bare), []);
   assert.deepEqual(m4FormFieldsSection(bare), []);

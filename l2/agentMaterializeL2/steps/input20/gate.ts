@@ -19,7 +19,7 @@ import { l2TemplateForbiddenGroups } from '/_102020_/l2/agentMaterializeL2/helpe
 import { classifyL2StateSource, parseL2Shared, type L2SharedDefinition } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
 import { entryParamRequiresValue } from '/_102020_/l2/agentMaterializeL2/helpers/entryParamRequiresValue.js';
 import { m4RequestMethod } from '/_102020_/l2/agentMaterializeL2/helpers/requestMethod.js';
-import { parseL2Contract, type L2ContractDefinition } from '/_102020_/l2/agentMaterializeL2/helpers/defs/contract.js';
+import { parseL2Contract, typeMembers, type L2ContractDefinition, type L2ContractRoute } from '/_102020_/l2/agentMaterializeL2/helpers/defs/contract.js';
 
 export type M4InputKind = 'contract' | 'shared' | L2Page11Device;
 export const M4_INPUT_KINDS: readonly M4InputKind[] = ['contract', 'shared', 'desktop', 'mobile'];
@@ -318,8 +318,11 @@ function checkPage(page: M4ParsedPage, all: Record<string, M4ParsedPage>, knownP
   };
   page.contextInputs = m4ContextInputs(page);
   for (const item of page.contextInputs) {
-    note('M4_INPUT_CONTEXT_INPUT', `page11:organisms.${item.organism}`,
-      `${item.organism} submits ${item.route}; its input member ${item.member} is the page's selection (entry param ${item.param}, state ${item.state}). ${item.method} fills ${item.member} from this.${item.state}; the person does not type it, and a draft is not where it comes from.`);
+    note('M4_INPUT_CONTEXT_INPUT', `page11:organisms.${item.organism}`, contextInputMessage(item));
+  }
+  // The nested member is only a note: it stays out of contextInputs, so M4_SHARED_CONTEXT_INPUT refuses nothing new.
+  for (const item of m4NestedContextInputs(page)) {
+    note('M4_INPUT_CONTEXT_INPUT', `page11:organisms.${item.organism}`, contextInputMessage(item));
   }
   for (const device of ['desktop', 'mobile'] as const) {
     const def = page.page11[device];
@@ -397,6 +400,41 @@ export function m4RequiredParams(page: Pick<M4ParsedPage, 'shared' | 'contract'>
 
 /** The context members of the input of every command a page11 submit intent sends (see M4ContextInput). */
 export function m4ContextInputs(page: Pick<M4ParsedPage, 'shared' | 'contract' | 'page11'>): M4ContextInput[] {
+  return submittedContextInputs(page, (shared, route) => route.inputMembers.flatMap(member => {
+    const state = selectionState(shared, member.name);
+    return state ? [{ member: member.name, param: member.name, state }] : [];
+  }));
+}
+
+/** The same fact when the contract writes the id inside an object: `x: { id }` with the selection entry param `xId`. */
+export function m4NestedContextInputs(page: Pick<M4ParsedPage, 'shared' | 'contract' | 'page11'>): M4ContextInput[] {
+  return submittedContextInputs(page, m4NestedSelectionMembers);
+}
+
+export function m4NestedSelectionMembers(shared: L2SharedDefinition, route: L2ContractRoute): Array<{ member: string; param: string; state: string }> {
+  return route.inputMembers.flatMap(member => {
+    const type = member.type.trim();
+    if (!type.startsWith('{') || !typeMembers(type).some(item => item.name === 'id')) return [];
+    const param = `${member.name}Id`;
+    const state = selectionState(shared, param);
+    return state ? [{ member: `${member.name}.id`, param, state }] : [];
+  });
+}
+
+/** The state fed by an entry param with a `select:` effect. */
+function selectionState(shared: L2SharedDefinition, name: string): string | undefined {
+  if (!shared.entry.params[name]?.effect.startsWith('select:')) return undefined;
+  return Object.entries(shared.states).find(([, item]) => item.source === `entry.params.${name}`)?.[0];
+}
+
+function contextInputMessage(item: M4ContextInput): string {
+  return `${item.organism} submits ${item.route}; its input member ${item.member} is the page's selection (entry param ${item.param}, state ${item.state}). ${item.method} fills ${item.member} from this.${item.state}; the person does not type it, and a draft is not where it comes from.`;
+}
+
+function submittedContextInputs(
+  page: Pick<M4ParsedPage, 'shared' | 'contract' | 'page11'>,
+  membersOf: typeof m4NestedSelectionMembers,
+): M4ContextInput[] {
   const { shared, contract } = page;
   const found: M4ContextInput[] = [];
   const seen = new Set<string>();
@@ -408,13 +446,10 @@ export function m4ContextInputs(page: Pick<M4ParsedPage, 'shared' | 'contract' |
         const method = m4RequestMethod(shared, requestId);
         const route = contract.routes.find(item => item.requestId === requestId);
         if (!route) continue;
-        for (const member of route.inputMembers) {
-          const param = shared.entry.params[member.name];
-          if (!param || !param.effect.startsWith('select:')) continue;
-          const state = Object.entries(shared.states).find(([, item]) => item.source === `entry.params.${member.name}`)?.[0];
-          if (!state || seen.has(`${method}|${member.name}`)) continue;
-          seen.add(`${method}|${member.name}`);
-          found.push({ organism, method, route: route.route, member: member.name, param: member.name, state });
+        for (const { member, param, state } of membersOf(shared, route)) {
+          if (seen.has(`${method}|${member}`)) continue;
+          seen.add(`${method}|${member}`);
+          found.push({ organism, method, route: route.route, member, param, state });
         }
       }
     }

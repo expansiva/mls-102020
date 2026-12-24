@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { gateM4Input, m4ContextInputs, m4RequiredParams, type M4GateInput, type M4InputProblem, type M4PageSources } from '/_102020_/l2/agentMaterializeL2/steps/input20/gate.js';
+import { gateM4Input, m4ContextInputs, m4NestedContextInputs, m4RequiredParams, type M4GateInput, type M4InputProblem, type M4PageSources } from '/_102020_/l2/agentMaterializeL2/steps/input20/gate.js';
 
 // Real defs of mls-102047/l2/reembolsoDespesas as agentDefsL2 (d2_95) wrote them on 13/10/2026, in the frozen shared
 // structure (no forms, no functions). The earlier fixture (controleEstoque, 30/09) had the old structure.
@@ -220,6 +220,38 @@ test('only a select: param is context; as generated (despesaId vs the input id) 
   shared.entry.params.id = { ...shared.entry.params.despesaId, effect: 'filter:despesasPendentes' };
   shared.states.selectedDespesa = { ...shared.states.selectedDespesa, source: 'entry.params.id' };
   assert.deepEqual(m4ContextInputs({ shared, contract: page.contract, page11: page.page11 }), []);
+});
+
+// comandaRestaurante (d2_394): the contract writes the selected id inside an object, `comanda: { id }`.
+test('a nested input member x.id with the selection entry param xId is noted, and stays out of contextInputs', () => {
+  const page = gateM4Input(input()).parsed.despesas_da_equipe;
+  const shared = structuredClone(page.shared);
+  shared.entry.params.itemId = { ...shared.entry.params.despesaId, effect: 'select:despesas' };
+  shared.states.selectedDespesa = { ...shared.states.selectedDespesa, source: 'entry.params.itemId' };
+  const contract = structuredClone(page.contract);
+  for (const route of contract.routes) route.inputMembers.push({ name: 'item', optional: false, type: '{ id: string }' });
+  assert.deepEqual(m4ContextInputs({ shared, contract, page11: page.page11 }), []);
+  assert.deepEqual(m4NestedContextInputs({ shared, contract, page11: page.page11 }).map(item => `${item.method}.${item.member} ← ${item.param} ${item.state}`), [
+    'aprovarDespesa.item.id ← itemId selectedDespesa',
+    'rejeitarDespesa.item.id ← itemId selectedDespesa',
+  ]);
+  shared.entry.params.itemId = { ...shared.entry.params.itemId, effect: 'filter:despesas' };
+  assert.deepEqual(m4NestedContextInputs({ shared, contract, page11: page.page11 }), []);
+
+  const result = gateM4Input(input(pages => {
+    pages.despesas_da_equipe.shared = editDefinition(pages.despesas_da_equipe.shared!, definition => {
+      const params = (definition.entry as { params: Record<string, unknown> }).params;
+      params.itemId = params.despesaId;
+      delete params.despesaId;
+      (definition.states as Record<string, { source: string }>).selectedDespesa.source = 'entry.params.itemId';
+    });
+    pages.despesas_da_equipe.contract = pages.despesas_da_equipe.contract!.replace(/(\.aprovarDespesa': \{[\s\S]*?input: \{)/u, '$1 item: { id: string };');
+  }));
+  assert.ok(result.accepted.includes('despesas_da_equipe'));
+  assert.deepEqual(result.parsed.despesas_da_equipe.contextInputs, []);
+  const notes = find(result.problems, 'despesas_da_equipe', 'M4_INPUT_CONTEXT_INPUT');
+  assert.equal(notes.length, 1);
+  assert.match(notes[0].message, /aprovarDespesa fills item\.id from this\.selectedDespesa/u);
 });
 
 // 14/10/2026: a UX variant (web/<device>/page21/) is the same page with another page11; it reuses the page's shared.

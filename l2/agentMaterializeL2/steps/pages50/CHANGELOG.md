@@ -1,5 +1,7 @@
 # pages50 — CHANGELOG
 
+- 2026-12-23: in the form fields section, `x.id` of a `x: { id }` input fed by the selection entry param `xId` gets its own line (never a text field), d2_394. `m4FormFields` and the receipt signatures are unchanged.
+
 - 2026-12-07: **`M4_PAGE_SELECT_VALUE_BINDING`** (d2_299, always enforced): a `<select` whose opening tag binds `.value=` (one line or several) is refused. The message names the line and the fix (`?selected=${…}` on each `<option>`). `.value` on `<input>` or `<textarea>`, `@change` / `@input`, `?selected` and a static `value=` pass. It runs where the pages50 gate already runs: generation, repair, and `m4CheckExistingPage` when the receipt is old and the `.ts` is on disk. A page whose receipt is current is `reused` and is not gated. The prompt is not in `dataHash`, so nothing regenerates on its own.
 
 - 2026-12-06: **`M4_PAGE_REQUIRED_INPUT_NO_SETTER`** (d2_291 s2b, advisory, never refuses): a key that passes the 3 criteria of `M4_PAGE_REQUIRED_INPUT_UNSET` but has no public setter in the shared is no longer skipped in silence; `m4PageRequiredInputs` returns it with `setters: []` and the receipt records that the shared gives the person no way to fill it. The error stays only when a setter exists.

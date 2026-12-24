@@ -20,6 +20,7 @@ import { m4OwnedFile, type M4RunIdentity } from '/_102020_/l2/agentMaterializeL2
 import { m4Page11Hashes, m4PriorDefsMatch, m4UnitDefsHash, type M4InputSnapshot, type M4PriorInput } from '/_102020_/l2/agentMaterializeL2/steps/input20/run.js';
 import { loadMoleculeCatalog, m4DefsInfo, moleculeIndexInfo, templateInfo, type M4InputPort } from '/_102020_/l2/agentMaterializeL2/steps/input20/io.js';
 import { M4_DEFS_CHANGED, M4_REUSE_FINGERPRINT, deleteGeneratedFile, m4DefsAllowKeep, m4SharedReuseBlocker, readM4Prior, readM4Snapshot, sharedDeclarationInfo, sharedSourceInfo, storedHash, studioSharedPort, undoGeneratedWrite, type M4SharedPort } from '/_102020_/l2/agentMaterializeL2/steps/shared40/run.js';
+import { m4NestedSelectionMembers } from '/_102020_/l2/agentMaterializeL2/steps/input20/gate.js';
 import { m4SharedClassName } from '/_102020_/l2/agentMaterializeL2/steps/shared40/gate.js';
 import {
   M4_MOLECULE_LIBRARY, M4_SCENARY_IMPORT, M4_SCENARY_TAG, gateM4PageSource, m4MoleculeEvents, m4MoleculeImport, m4MoleculeProject, m4MoleculeProjects, m4MoleculeSurfaceLine, m4ResolveMoleculeProject, m4TargetMoleculeImport, m4PageHistory, m4PageOnlyRequests, m4PageClassName, m4PageMoleculeTags, m4PagePath, m4PageTag, m4SharedImport, type M4PageTarget,
@@ -702,7 +703,12 @@ export function m4FormFieldsSection(target: M4FormFieldSource): string[] {
   const lines = ['# Form fields (from the contract): every one needs a control in its form'];
   for (const list of groups.values()) {
     const head = list[0];
-    lines.push(`- ${head.command} (${head.organism}): ${list.map(formFieldPhrase).join('; ')}`);
+    // A nested id that is the page's selection (`x: { id }`) asks for no control. m4FormFields keeps it: receipts sign it.
+    const route = target.contract!.routes.find(item => item.requestId === head.command)!;
+    const selected = m4NestedSelectionMembers(target.sharedDefs!, route);
+    const typed = list.filter(field => !selected.some(item => item.member === field.path));
+    if (typed.length) lines.push(`- ${head.command} (${head.organism}): ${typed.map(formFieldPhrase).join('; ')}`);
+    for (const item of selected) lines.push(`- ${head.command} (${head.organism}): ${item.member} comes from the page's selection (${item.state}), never from a text field`);
   }
   lines.push('');
   return lines;
