@@ -64,6 +64,8 @@ export interface D2BffContext {
   answers?: D2PlanAnswer[];
   /** d2_398: the actors of the page who are a record of the module. Absent when none is. */
   actorPersons?: D2BffActorPerson[];
+  /** d2_397: the contract on disk of a changed page that has no approved design. Outside `unitInput`. */
+  previousContract?: string;
 }
 
 /** The record the signed-in person of an actor is. */
@@ -114,6 +116,8 @@ function pageWrites(need: D2NeedPage): Array<{ key: string; operation: string; t
 }
 
 const BFF_PLAN_HOW = 'What was decided for this page. The query of a `see` takes every row the `see` `informs` as a filter or a search, even when the page does not mention it; `order` is the order it returns. A command takes what its act `informs`, plus what the write asks for. When one command serves two acts, it asks as required only what every one of them requires, so that each act can be done alone. A list that points to another record brings the field that names it. "answers" is what the plan already approved for the server side of each act: the endpoint of that act does and refuses that, and where a rule asks for more than the answer, follow the answer and leave a note. A field with "shape" keeps its parts: never a yes or no in its place, and never an invented value for a part. "actorPersons" says which record the signed-in person is; the session gives it. The act that registers a contact takes it as "contacts", in the parts of "contactChannel", never the summary that a read returns; the act that ends one takes its value as text. "platformRules" is what the platform does by itself: where it and the answer differ, follow the answer, with no note.';
+
+const BFF_PREVIOUS_HOW = 'previousContract is the contract of this page before the change. Keep the route ids, the type names and the field names of everything the change does not reach.';
 
 /** The instruction of the page, as receipt and recorded answer prove it: `prompt.md`, and with a plan also the text that goes with the plan. */
 export function d2BffPromptHash(context: Pick<D2BffContext, 'prompt' | 'plan'>): Promise<string> {
@@ -188,7 +192,7 @@ function submitAsksOf(context: D2BffContext): Array<{ intentId: string; organism
 
 export function buildD2BffPrompt(context: D2BffContext, repair?: { diagnostic: string; previous: unknown }): { systemPrompt: string; humanPrompt: string; chars: number } {
   const systemPrompt = `${D2_BFF_SYSTEM_PREFIX}\n\n${context.prompt}`;
-  const humanPrompt = JSON.stringify({ ...unitInput(context), submitAsks: submitAsksOf(context), ...(context.request ? { request: context.request } : {}), approved: context.approved, repair: repair ?? null });
+  const humanPrompt = JSON.stringify({ ...unitInput(context), submitAsks: submitAsksOf(context), ...(context.request ? { request: context.request } : {}), ...(context.previousContract ? { previousContract: context.previousContract, previousContractHow: BFF_PREVIOUS_HOW } : {}), approved: context.approved, repair: repair ?? null });
   const chars = systemPrompt.length + humanPrompt.length;
   if (chars > D2_BFF_PROMPT_LIMIT_CHARS) throw new Error(`D2_BFF_PROMPT_LIMIT: ${chars}`);
   return { systemPrompt, humanPrompt, chars };
@@ -434,6 +438,10 @@ export async function loadD2BffContext(identity: D2RunIdentity, pageId: string):
   const need = (artifacts.needs as { pages: D2NeedPage[] }).pages.find(item => item.pageId === pageId);
   if (!need) throw new Error(`D2_BFF_NEEDS_PAGE: ${pageId}`);
   const fieldOrigins = (await readD2PagesReceipt(identity, pageId))?.fieldOrigins?.map(({ pageField, origin, reason }) => ({ pageField, origin, reason }));
+  const selected = snapshot.selection.pages.find(item => item.pageId === pageId);
+  const approved = isD2DraftPage(selected) ? null : await readApprovedD2Bff(identity, pageId);
+  // contracts70 only replaces the contract after this step: what is there is the one before the change.
+  const previousContract = !approved && selected?.status === 'toUpdate' ? await readPreviousContract(identity, pageId) : '';
   return {
     ...d2BffContextFrom({
       pageId, page11Text: { desktop: texts[0], mobile: texts[1] }, drafts: { desktop: drafts[0], mobile: drafts[1] },
@@ -443,10 +451,22 @@ export async function loadD2BffContext(identity: D2RunIdentity, pageId: string):
       plan: artifacts.plan?.[pageId], answers: artifacts.answers?.[pageId],
     }),
     identity, inputHash: snapshot.snapshotHash, prompt,
-    approved: isD2DraftPage(snapshot.selection.pages.find(item => item.pageId === pageId)) ? null : await readApprovedD2Bff(identity, pageId),
+    approved,
+    ...(previousContract ? { previousContract } : {}),
     ...(fieldOrigins?.length ? { fieldOrigins } : {}),
     registration: d2NormalizeFactsFrom(artifacts, pageId)?.registration,
   };
+}
+
+/** `web/contracts/<page>.defs.ts` without the Studio history; '' when the page has none. */
+async function readPreviousContract(identity: D2RunIdentity, pageId: string): Promise<string> {
+  try {
+    const source = await readSourceText({ project: identity.project, level: 2, folder: `${identity.module}/web/contracts`, shortName: pageId, extension: '.defs.ts' });
+    return source ? d2Page11Base(source) : '';
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('file not found')) return '';
+    throw error;
+  }
 }
 
 /** One row per page actor whose login is a role record (`personEntity` of `access`). */

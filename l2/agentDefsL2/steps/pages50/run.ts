@@ -310,7 +310,7 @@ export function normalizeNeedsPaths(needs: unknown, page: D2PagesContext['page']
   return next;
 }
 
-export function buildD2PagesDecisionPrompt(context: D2PagesContext, repair?: { diagnostic: string; previous: unknown }, approved?: D2ApprovedPage11 | null): { prompt: string; chars: number } {
+export function buildD2PagesDecisionPrompt(context: D2PagesContext, repair?: { diagnostic: string; previous: unknown }, approved?: D2PreviousPage11 | null): { prompt: string; chars: number } {
   const { page, artifacts } = context;
   const request = originalRequestOf(artifacts.module);
   const slice = d2PagesPromptSlice(context);
@@ -334,7 +334,7 @@ export function buildD2PagesDecisionPrompt(context: D2PagesContext, repair?: { d
     navigation: context.template.navigation,
     moleculeResearch: JSON.parse(moleculeDecisionContext(context.selectedGroups, context.groups)),
     // d2_71: a regeneration starts from the approved page11 and changes only what the reason asks.
-    approved: approved ? { desktop: { definition: approved.definitions.desktop, needs: approved.needs.desktop }, mobile: { definition: approved.definitions.mobile, needs: approved.needs.mobile } } : null,
+    approved: approved ? { desktop: { definition: approved.definitions.desktop, needs: approved.needs?.desktop }, mobile: { definition: approved.definitions.mobile, needs: approved.needs?.mobile } } : null,
     regeneration: approved ? { reason: d2RegenerationReason(context, approved) } : null,
     repair: repair ?? null,
     // d2_380: only the question carries it; `pageUnitInputHash` does not read this object.
@@ -380,6 +380,12 @@ export function d2PageIssues(context: D2PagesContext, definitions: Record<D2Page
 /** The page11 already approved for this page, kept as the base of a regeneration (d2_71). */
 export interface D2ApprovedPage11 { definitions: Record<D2Page11Device, D2Page11Definition>; needs: Record<D2Page11Device, D2Page11Needs> }
 
+/**
+ * What a regeneration starts from: the approved pair, or (d2_397) on a module with no agent folder the two page11 on
+ * disk, with no needs. `writes` then holds the write keys of the shared on disk; absent when there is no shared.
+ */
+export interface D2PreviousPage11 { definitions: D2ApprovedPage11['definitions']; needs?: D2ApprovedPage11['needs']; writes?: string[] }
+
 /** Molecule tags a page11 chose, with the organisms that use each. */
 export function d2ChosenMolecules(definitions: Record<D2Page11Device, D2Page11Definition>): Map<string, Set<string>> {
   const chosen = new Map<string, Set<string>>();
@@ -397,16 +403,29 @@ export function d2ChosenMolecules(definitions: Record<D2Page11Device, D2Page11De
  * Why an approved page11 is regenerated: what its current gate refuses, the molecules it chose that left the catalog,
  * and the writes the page gained or lost. The answer keeps everything else (ids, prose, molecules).
  */
-export function d2RegenerationReason(context: D2PagesContext, approved: D2ApprovedPage11): string[] {
-  const reasons: string[] = [];
+export function d2RegenerationReason(context: D2PagesContext, approved: D2PreviousPage11): string[] {
+  // With no needs, what the task says comes first: it is the only account of what changed.
+  const reasons: string[] = !approved.needs && context.page.why ? [context.page.why] : [];
   const tags = new Set(context.groups.flatMap(group => group.tags));
   for (const [tag, organisms] of d2ChosenMolecules(approved.definitions)) {
     if (!tags.has(tag)) reasons.push(`molecule ${tag} is no longer in the catalog; change it only in ${[...organisms].sort().join(', ')}`);
   }
   const pageKeys = new Set(d2PageWriteKeys(context.page));
-  const submitted = new Set(Object.values(approved.needs).flatMap(needs => Object.values(needs.organisms).flatMap(unit => unit.submits.map(submit => submit.write))));
-  for (const key of pageKeys) if (!submitted.has(key)) reasons.push(`the page now writes ${key}; add its submit (or navigate) and keep the rest`);
-  for (const key of submitted) if (!pageKeys.has(key)) reasons.push(`the page no longer writes ${key}; remove its submit and keep the rest`);
+  const needs = approved.needs;
+  const submitted = needs ? new Set(Object.values(needs).flatMap(device => Object.values(device.organisms).flatMap(unit => unit.submits.map(submit => submit.write))))
+    : approved.writes ? new Set(approved.writes) : null;
+  if (submitted) {
+    for (const key of pageKeys) if (!submitted.has(key)) reasons.push(`the page now writes ${key}; add its submit (or navigate) and keep the rest`);
+    for (const key of submitted) if (!pageKeys.has(key)) reasons.push(`the page no longer writes ${key}; remove its submit and keep the rest`);
+  }
+  if (needs) reasons.push(...needsReasons(context, { definitions: approved.definitions, needs }));
+  if (!reasons.length) reasons.push('the generator or the page inputs changed; keep the approved page11 unless a gate refuses it');
+  return [...new Set(reasons)];
+}
+
+/** The reasons that only the needs of an approved pair can tell. */
+function needsReasons(context: D2PagesContext, approved: D2ApprovedPage11): string[] {
+  const reasons: string[] = [];
   const edited = new Set(Object.values(approved.needs).flatMap(needs => Object.values(needs.organisms).flatMap(unit => unit.edits)));
   const read = new Set(Object.values(approved.needs).flatMap(needs => Object.values(needs.organisms).flatMap(unit => unit.reads)));
   const formUpdates = (entity: string): boolean => context.page.writes.some(raw => {
@@ -426,8 +445,7 @@ export function d2RegenerationReason(context: D2PagesContext, approved: D2Approv
     if (issue.code === 'D2_PAGE11_WRITE_UNCOVERED' || issue.code === 'D2_PAGE11_SUBMIT_WRITE' || issue.code === 'D2_PAGE11_MOLECULE_UNKNOWN') continue;
     reasons.push(`${issue.code} at ${issue.path}: ${issue.message}`);
   }
-  if (!reasons.length) reasons.push('the generator or the page inputs changed; keep the approved page11 unless a gate refuses it');
-  return [...new Set(reasons)];
+  return reasons;
 }
 
 /**
@@ -436,7 +454,7 @@ export function d2RegenerationReason(context: D2PagesContext, approved: D2Approv
  * user), that template and its experience stay instead of the category default. Otherwise null: the code derives the
  * default, as for a page made from scratch.
  */
-export function d2KeptPage11Template(context: D2PagesContext, approved: D2ApprovedPage11 | null | undefined, category: string): { category: string; experience: string } | null {
+export function d2KeptPage11Template(context: D2PagesContext, approved: D2PreviousPage11 | null | undefined, category: string): { category: string; experience: string } | null {
   if (!approved || category === 'bespoke') return null;
   const desktop = approved.definitions.desktop.template;
   const mobile = approved.definitions.mobile.template;
@@ -450,7 +468,7 @@ export function d2KeptPage11Template(context: D2PagesContext, approved: D2Approv
 /** The page11 pair the answer builds: the template, the definitions and the needs, before any gate. */
 export interface D2PagesDraft { category: string; selectedTemplate: Awaited<ReturnType<D2PagesContext['template']['select']>>; definitions: Record<D2Page11Device, D2Page11Definition>; needs: Record<D2Page11Device, D2Page11Needs> }
 
-export async function d2PagesDraft(context: D2PagesContext, raw: D2PagesResponse, approved: D2ApprovedPage11 | null = null): Promise<D2PagesDraft> {
+export async function d2PagesDraft(context: D2PagesContext, raw: D2PagesResponse, approved: D2PreviousPage11 | null = null): Promise<D2PagesDraft> {
   const category = text(record(record(raw.desktop).definition).template && record(record(record(raw.desktop).definition).template).category);
   if (!category || category !== text(record(record(record(raw.mobile).definition).template).category)) throw new Error('D2_PAGE11_DEVICE_CATEGORY');
   if (!text(raw.categoryReason)) throw new Error('D2_PAGE11_CATEGORY_REASON');
@@ -487,7 +505,7 @@ export function d2PagesUncoveredFields(context: D2PagesContext, draft: Pick<D2Pa
 /** What the origins stage hands to the approval: the answer of each uncovered field and the catalog its tags come from. */
 export interface D2PagesOrigins { answers: D2FieldOriginAnswers; groups: readonly D2FieldOriginGroup[] }
 
-export async function approveD2PagesUnit(context: D2PagesContext, raw: D2PagesResponse, promptChars: number, repairPromptChars = 0, writer: D2PagesWriter = productionWriter, approved: D2ApprovedPage11 | null = null, originsAnswered?: D2PagesOrigins): Promise<D2PagesReceipt> {
+export async function approveD2PagesUnit(context: D2PagesContext, raw: D2PagesResponse, promptChars: number, repairPromptChars = 0, writer: D2PagesWriter = productionWriter, approved: D2PreviousPage11 | null = null, originsAnswered?: D2PagesOrigins): Promise<D2PagesReceipt> {
   const draft = await d2PagesDraft(context, raw, approved);
   const { category, selectedTemplate } = draft;
   let { definitions, needs } = draft;

@@ -164,7 +164,8 @@ export async function buildD2InputSnapshot(
     if (onDisk === 'toRemove') continue;
     const gone = onDisk === 'done' ? pageLinks?.[pageId]?.find(target => remove.some(row => row.pageId === target)) : undefined;
     // The open run that took it keeps it as a change: its new page11 no longer shows the link.
-    const why = gone ? `a tela ${gone} saiu` : onDisk === 'toCreate' ? previousPages.get(pageId)?.why : undefined;
+    const why = gone ? `a tela ${gone} saiu` : onDisk === 'toCreate' ? previousPages.get(pageId)?.why
+      : onDisk === 'toUpdate' ? artifacts.changeWhy?.[pageId] : undefined;
     const status = why ? 'toUpdate' : onDisk;
     const endpointRows = [...backendEndpoints.values()].filter(endpoint => text(endpoint.page) === pageId)
       .sort((left, right) => text(left.route).localeCompare(text(right.route)));

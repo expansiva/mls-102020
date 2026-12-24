@@ -14,11 +14,11 @@ import { IMPROVE_NOTES_SCHEMA_PROPERTY, keepingImproveNotes, withoutImproveNotes
 import { d2Page11WriteDuplicates } from '/_102020_/l2/agentDefsL2/helpers/page11Gate.js';
 import { d2LlmModelOf, d2LlmResponseInfo, recordD2LlmResponse, recordD2LlmVerdict, type D2LlmResponseRecord, type D2LlmResponseWriter } from '/_102020_/l2/helpers/llmResponses.js';
 import { buildD2Page11Needs } from '/_102020_/l2/agentDefsL2/helpers/page11Needs.js';
-import { d2Page11Hash, parseD2Page11Definition } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
+import { d2Page11Base, d2Page11Hash, parseD2Page11Definition } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
 import { readL4AddedFields } from '/_102020_/l2/agentDefsL2/helpers/l4AddedFields.js';
 import type { D2RecordOpenFacts } from '/_102020_/l2/agentDefsL2/helpers/recordOpens.js';
 import { parseD2SharedV2 } from '/_102020_/l2/helpers/sharedV2/format.js';
-import { approveD2PagesUnit, assertD2PagesIssues, buildD2PagesDecisionPrompt, d2ChosenMolecules, d2PageChoiceEnums, d2PageIssues, d2PagesDraft, d2PagesUncoveredFields, menuOrigins, isD2DraftPage, type D2ApprovedPage11, type D2PageChoiceEnums, type D2PagesDraft, needsInfo, pageUnitInputHash, readD2PagesReceipt, sourceInfo, D2_PAGES_VERSION, D2_PAGE11_NEEDS_VERSION, type D2PagesContext, type D2PagesReceipt, type D2PagesResponse, type D2PagesWriter, D2_PAGES_PROMPT_LIMIT_CHARS } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
+import { approveD2PagesUnit, assertD2PagesIssues, buildD2PagesDecisionPrompt, d2ChosenMolecules, d2PageChoiceEnums, d2PageIssues, d2PagesDraft, d2PagesUncoveredFields, menuOrigins, isD2DraftPage, type D2ApprovedPage11, type D2PreviousPage11, type D2PageChoiceEnums, type D2PagesDraft, needsInfo, pageUnitInputHash, readD2PagesReceipt, sourceInfo, D2_PAGES_VERSION, D2_PAGE11_NEEDS_VERSION, type D2PagesContext, type D2PagesReceipt, type D2PagesResponse, type D2PagesWriter, D2_PAGES_PROMPT_LIMIT_CHARS } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
 import { addGroupAssessment, type D2UncoveredCreateField } from '/_102020_/l2/agentDefsL2/helpers/d2FieldOrigins.js';
 import { D2_FIELD_ORIGINS_SYSTEM_PROMPT, D2_FIELD_ORIGINS_TOOL, d2FieldOriginsPrompt, d2FieldOriginsSchema, parseD2FieldOrigins, partitionD2FieldOrigins, type D2FieldOriginAnswers } from '/_102020_/l2/agentDefsL2/steps/pages50/fieldOrigins.js';
 import type { D2MoleculeGroup } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeContext.js';
@@ -104,6 +104,8 @@ export interface D2PagesReusePort {
   readNeeds(info: ReturnType<typeof needsInfo>): Promise<unknown>;
   /** d2_393: the page on disk is a draft (`isD2DraftPage`). Absent in a port that never has one. */
   isDraft?(identity: { project: number; module: string }, pageId: string): Promise<boolean>;
+  /** d2_397: the run takes the page as a change. Absent in a port that only reads the approved pair. */
+  isChange?(identity: { project: number; module: string }, pageId: string): Promise<boolean>;
 }
 const reusePort: D2PagesReusePort = {
   readReceipt: readD2PagesReceipt,
@@ -111,6 +113,7 @@ const reusePort: D2PagesReusePort = {
   readSource: readSourceText,
   readNeeds: info => readJson<unknown>(info),
   isDraft: async (identity, pageId) => isD2DraftPage((await readD2Input(identity))?.selection.pages.find(item => item.pageId === pageId)),
+  isChange: async (identity, pageId) => (await readD2Input(identity))?.selection.pages.find(item => item.pageId === pageId)?.status === 'toUpdate',
 };
 
 /** Full receipt and disk check before scheduling either LLM stage. */
@@ -168,6 +171,48 @@ export async function readApprovedPage11(identity: { project: number; module: st
   } catch { return null; }
 }
 
+/** A file of the module that may not exist. Any other read failure goes up. */
+async function sourceIfAny(info: ReturnType<typeof sourceInfo>, read: D2PagesReusePort['readSource']): Promise<string | null> {
+  try { return await read(info) || null; }
+  catch (error) {
+    if (error instanceof Error && error.message.includes('file not found')) return null;
+    throw error;
+  }
+}
+
+/**
+ * d2_397: a changed page whose needs drafts are gone (the agent folder was cleared) starts from its two page11 on disk,
+ * so it keeps its names. null when the page is not a change, has a draft, or lacks one of the two page11.
+ */
+export async function readDiskPage11(identity: { project: number; module: string }, pageId: string, port: Pick<D2PagesReusePort, 'readSource' | 'readNeeds' | 'isChange'> = reusePort): Promise<D2PreviousPage11 | null> {
+  if (!await port.isChange?.(identity, pageId)) return null;
+  const definitions = {} as D2ApprovedPage11['definitions'];
+  for (const device of ['desktop', 'mobile'] as const) {
+    if (await port.readNeeds(needsInfo(identity, pageId, device))) return null;
+    const source = await sourceIfAny(sourceInfo(identity, pageId, device), port.readSource);
+    if (!source) return null;
+    try { definitions[device] = parseD2Page11Definition(source).definition; }
+    catch (error) {
+      console.info(`pages50 ${pageId}: the ${device} page11 on disk does not parse; redone from nothing (${error instanceof Error ? error.message : String(error)})`);
+      return null;
+    }
+  }
+  const shared = await sourceIfAny({ project: identity.project, level: 2, folder: `${identity.module}/web/shared`, shortName: pageId, extension: '.defs.ts' }, port.readSource);
+  if (!shared) return { definitions };
+  try {
+    const { requests } = parseD2SharedV2(`${d2Page11Base(shared).replace(/\r\n/gu, '\n').replace(/\n*$/u, '')}\n`).definition;
+    return { definitions, writes: [...new Set(Object.values(requests).flatMap(request => request.writes ? [request.writes] : []))] };
+  } catch (error) {
+    console.info(`pages50 ${pageId}: the shared on disk does not parse; its writes are not compared (${error instanceof Error ? error.message : String(error)})`);
+    return { definitions };
+  }
+}
+
+/** The base of a regeneration: the approved pair, else (d2_397) what is on disk for a changed page. */
+export async function readPreviousPage11(identity: { project: number; module: string }, pageId: string, port: Pick<D2PagesReusePort, 'readSource' | 'readNeeds' | 'isDraft' | 'isChange'> = reusePort): Promise<D2PreviousPage11 | null> {
+  return await readApprovedPage11(identity, pageId, port) ?? await readDiskPage11(identity, pageId, port);
+}
+
 /** Groups already judged for an approved page: a regeneration goes straight to the decision with them (d2_71). */
 export async function approvedPageSeed(identity: { project: number; module: string }, pageId: string, port: D2PagesReusePort = reusePort): Promise<{ selectedGroups: Record<string, string[]>; groupAssessments: NonNullable<D2PagesContext['groupAssessments']> } | null> {
   const receipt = await port.readReceipt(identity, pageId);
@@ -189,10 +234,10 @@ const originsPort: D2PagesOriginsPort = {
 export interface D2PagesPromptPort {
   reusable(identity: { project: number; module: string }, pageId: string): Promise<boolean>;
   context(args: Args): Promise<D2PagesContext>;
-  approved?(identity: { project: number; module: string }, pageId: string): Promise<D2ApprovedPage11 | null>;
+  approved?(identity: { project: number; module: string }, pageId: string): Promise<D2PreviousPage11 | null>;
   origins?: D2PagesOriginsPort;
 }
-const promptPort: D2PagesPromptPort = { reusable: reusableD2Page, context: contextFor, approved: (identity, pageId) => readApprovedPage11(identity, pageId) };
+const promptPort: D2PagesPromptPort = { reusable: reusableD2Page, context: contextFor, approved: (identity, pageId) => readPreviousPage11(identity, pageId) };
 
 export async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, step: mls.msg.AIAgentStep, hookSequential: number, argsOrPort?: string | D2PagesPromptPort): Promise<mls.msg.AgentIntent[]> {
   try {
@@ -229,7 +274,7 @@ function promptReady(context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAg
 
 /** d2_286: the fields the decision leaves uncovered, split into those the receipt already answered (kept) and those still to ask. */
 interface OriginsToAsk { draft: D2PagesDraft; fields: D2UncoveredCreateField[]; asked: D2UncoveredCreateField[]; known: D2FieldOriginAnswers; groups: D2MoleculeGroup[] }
-async function originsToAsk(data: D2PagesContext, decision: unknown, approved: D2ApprovedPage11 | null, port: D2PagesOriginsPort): Promise<OriginsToAsk> {
+async function originsToAsk(data: D2PagesContext, decision: unknown, approved: D2PreviousPage11 | null, port: D2PagesOriginsPort): Promise<OriginsToAsk> {
   const draft = await d2PagesDraft(data, decision as D2PagesResponse, approved);
   const fields = d2PagesUncoveredFields(data, draft);
   if (!fields.length) return { draft, fields, asked: [], known: {}, groups: [] };
@@ -250,7 +295,7 @@ export interface D2PagesAfterPorts {
   origins?: D2PagesOriginsPort;
   writer?: D2PagesWriter;
   llmWriter?: D2LlmResponseWriter;
-  approved?(identity: { project: number; module: string }, pageId: string): Promise<D2ApprovedPage11 | null>;
+  approved?(identity: { project: number; module: string }, pageId: string): Promise<D2PreviousPage11 | null>;
   reusable?(identity: { project: number; module: string }, pageId: string): Promise<boolean>;
 }
 
@@ -265,7 +310,7 @@ export async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.Execu
     // The raw answer is kept before anything reads it (d2_69); each stage and repair is its own attempt.
     const attempt = `${args.stage}-${args.attempt}`;
     const info = d2LlmResponseInfo(args.project, `${args.module}/pipeline/agentDefsL2/pages50/responses`, args.pageId, attempt);
-    const approved = args.stage === 'groups' ? null : await (ports.approved ?? readApprovedPage11)(args, args.pageId);
+    const approved = args.stage === 'groups' ? null : await (ports.approved ?? readPreviousPage11)(args, args.pageId);
     const originsStage = args.stage === 'origins' ? await originsToAsk(data, args.decision, approved, ports.origins ?? originsPort) : null;
     const repair = args.diagnostic ? { diagnostic: args.diagnostic, previous: args.previous } : undefined;
     const promptChars = args.stage === 'groups' ? 0
@@ -333,7 +378,7 @@ export async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.Execu
  * organism (receipt and context, so the molecule gates see the tag); the receipt keeps the answers.
  */
 async function approveWithOrigins(args: Args, data: D2PagesContext, found: OriginsToAsk, decision: D2PagesResponse, promptChars: number, repairPromptChars: number,
-  approved: D2ApprovedPage11 | null, answers: D2FieldOriginAnswers, load: (args: Args) => Promise<D2PagesContext>, ports: D2PagesAfterPorts): Promise<D2PagesReceipt> {
+  approved: D2PreviousPage11 | null, answers: D2FieldOriginAnswers, load: (args: Args) => Promise<D2PagesContext>, ports: D2PagesAfterPorts): Promise<D2PagesReceipt> {
   const menu = menuOrigins(data.page, found.draft.definitions.desktop);
   const selectedGroups: Record<string, string[]> = { ...data.selectedGroups };
   let assessments = data.groupAssessments;

@@ -45,7 +45,7 @@ export interface D2Destination {
 export interface D2SelectedPage {
   pageId: string;
   status: PoolPlanStatus;
-  /** Why a ready page is taken to be changed, when no task says it (d2_397). */
+  /** Why the page is changed (d2_397): the `change` task says it, or the code when it takes a ready page. */
   why?: string;
   label: string;
   actors: string[];
@@ -154,6 +154,8 @@ export interface D2InputArtifacts {
   effort: unknown;
   /** `frontend.json` pages by `pageId`. Absent on a module planned in the pool. */
   plan?: Record<string, PlanPage>;
+  /** d2_397: the `why` of each `change` task of a page, by `pageId`. Absent on a module planned in the pool. */
+  changeWhy?: Record<string, string>;
   /** `backend.json` operations by `pageId`. Absent on a module planned in the pool, or with no `backend.json`. */
   answers?: Record<string, D2PlanAnswer[]>;
   /** Catalog source by `connectionId`. Set only when the module has an `external` entity. */

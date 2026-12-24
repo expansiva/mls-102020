@@ -60,6 +60,7 @@ export interface D2FromPlan {
   effort: PoolEffortFile;
   backend: PoolBackendFile;
   plan: Record<string, PlanPage>;
+  changeWhy: Record<string, string>;
 }
 
 /** What one `from` of an action writes. `entity` alone is a read: the `from` of a `see`. */
@@ -285,7 +286,9 @@ export function d2InputFromPlan(input: D2FromPlanInput): D2FromPlan {
     endpoints: [], usecases: [], ports: [], tables: [], removed: [], changes: [], testSupport: [],
     meta: { pages: {}, generatedAt: '', llmCalled: false, unmappedChanges: [] },
   };
-  return { menu, needs, effort, backend, plan: Object.fromEntries(live.map(page => [page.pageId, page])) };
+  const changeWhy = Object.fromEntries(tobe.tasks.filter(task => task.do === 'change' && task.item.startsWith(planPageItem('')))
+    .map(task => [task.item.slice(planPageItem('').length), task.why]));
+  return { menu, needs, effort, backend, plan: Object.fromEntries(live.map(page => [page.pageId, page])), changeWhy };
 }
 
 /** What the plan takes as a write: whatever does not only read. It makes a record, removes it, or changes it. */

@@ -15,8 +15,11 @@ import { createAgent as entryAgent } from '/_102020_/l2/agentDefsL2/steps/entry1
 import { d2InputFile, readD2Input } from '/_102020_/l2/helpers/defsInput/io.js';
 import { destinationsFor } from '/_102020_/l2/helpers/defsInput/gate.js';
 import { D2_HELP, buildD2PlannedSteps, parseD2MessageInvocation, parseD2StepInvocation } from '/_102020_/l2/agentDefsL2/helpers/d2Core.js';
-import { readApprovedPage11 } from '/_102020_/l2/agentDefsL2/steps/pages50/agentD2PagesPage.js';
-import { D2_BFF_VERSION, readApprovedD2Bff } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
+import { readApprovedPage11, readPreviousPage11 } from '/_102020_/l2/agentDefsL2/steps/pages50/agentD2PagesPage.js';
+import { buildD2PagesDecisionPrompt, type D2PagesContext } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
+import { renderD2SharedV2 } from '/_102020_/l2/helpers/sharedV2/format.js';
+import { readD2InputBundle } from '/_102020_/l2/helpers/defsInput/io.js';
+import { D2_BFF_VERSION, buildD2BffPrompt, loadD2BffContext, readApprovedD2Bff } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
 import { cleanAgentPipeline } from '/_102020_/l2/helpers/cleanAgentPipeline.js';
 import { createAgent as finalizeAgent } from '/_102020_/l2/agentDefsL2/steps/finalize80/agentD2Finalize.js';
 import type { D2PipelineState } from '/_102020_/l2/agentDefsL2/helpers/d2Core.js';
@@ -101,6 +104,7 @@ function club(tasks?: (rows: PlanTask[]) => PlanTask[]) {
   };
   return {
     files,
+    add,
     log,
     failing,
     afterDelete,
@@ -422,4 +426,99 @@ void test('d2_397 s2: a delete that fails fails the step with the path and keeps
   assert.equal(status.status, 'failed');
   assert.ok(status.traceMsg!.includes('D2_DROP_PAGE_FAILED') && status.traceMsg!.includes('l2/toolClub/web/shared/gone.defs.ts'), status.traceMsg);
   assert.ok(agentFolder(stor).length > 0);
+});
+
+/** d2_397 s3: a changed page starts from what is on disk, so it keeps its names. */
+
+const MOLECULES = ['groupviewdata--ml-card-grid', 'groupviewdata--ml-timeline-view'];
+const CHANGE_WHY = 'the loan now asks the return date';
+const CONTRACT = 'export const contract = { loanRoute: 1 } as const;\n';
+const changeLend = (rows: PlanTask[]): PlanTask[] => rows.map(row => (row.item === 'page:lend' ? { ...row, do: 'change', why: CHANGE_WHY } : row));
+
+/** A ready club with a shared that writes a key the page no longer has, a contract, and no agent folder. */
+function ready(tasks = changeLend): ReturnType<typeof club> {
+  const stor = club(tasks);
+  for (const pageId of PAGES) {
+    for (const device of ['desktop', 'mobile'] as const) stor.l2(`web/${device}/page11/${pageId}.defs.ts`, page11(pageId, device, ''));
+    stor.l2(`web/shared/${pageId}.defs.ts`, renderD2SharedV2({ ...identity, pageId }, {
+      entry: { params: {} }, states: {}, journeys: [], rules: [], access: { actors: [], grants: [] },
+      requests: { oldSave: { kind: 'cmd', trigger: 'save', writes: 'Gone.update', returns: [] } },
+    }));
+    stor.l2(`web/contracts/${pageId}.defs.ts`, CONTRACT);
+  }
+  stor.add({ project: 102020, level: 2, folder: 'agentDefsL2/steps/bff55', shortName: 'prompt', extension: '.md' }, 'Design the routes.');
+  return stor;
+}
+
+/** The pages50 question, mounted by the production code; only the Studio catalogs are stood in for. */
+async function pagesQuestion(pageId: string, previous = readPreviousPage11): Promise<any> {
+  const snapshot = (await readD2Input(identity))!;
+  const data = {
+    identity, snapshot, artifacts: (await readD2InputBundle(identity)).artifacts,
+    page: snapshot.selection.pages.find(page => page.pageId === pageId)!,
+    template: { categories: [], navigation: {} }, selectedGroups: {}, groups: [{ groupId: 'view', tags: MOLECULES }],
+  } as unknown as D2PagesContext;
+  return buildD2PagesDecisionPrompt(data, undefined, await previous(identity, pageId)).prompt;
+}
+
+/** What pages50 leaves before bff55 runs: the new page11 pair and its needs drafts. */
+function pagesDone(stor: ReturnType<typeof club>, pageId: string): void {
+  for (const device of ['desktop', 'mobile'] as const) {
+    stor.l2(`web/${device}/page11/${pageId}.defs.ts`, page11(pageId, device, ''));
+    stor.l2(`pipeline/agentDefsL2/page11Needs/${pageId}${device === 'desktop' ? 'Desktop' : 'Mobile'}.json`, JSON.stringify({ organisms: { body: { reads: [], edits: [], selects: '', submits: [] } } }));
+  }
+}
+
+async function bffQuestion(pageId: string): Promise<Record<string, unknown>> {
+  return JSON.parse(buildD2BffPrompt(await loadD2BffContext(identity, pageId)).humanPrompt);
+}
+
+void test('d2_397 s3: a change in a clean module takes the two page11, the why and the contract of before', async () => {
+  const stor = ready();
+  await input();
+  assert.equal(stor.snapshot().selection.pages.find(page => page.pageId === 'lend')!.why, CHANGE_WHY);
+  const asked = JSON.parse(await pagesQuestion('lend'));
+  assert.deepEqual(Object.keys(asked.approved.desktop), ['definition']);
+  assert.deepEqual(Object.keys(asked.approved.mobile), ['definition']);
+  assert.equal(asked.approved.mobile.definition.intent, 'Use the club.');
+  assert.equal(asked.regeneration.reason[0], CHANGE_WHY);
+  assert.ok(asked.regeneration.reason.some((line: string) => line.startsWith('the page no longer writes Gone.update;')), asked.regeneration.reason.join('\n'));
+  assert.ok(asked.regeneration.reason.some((line: string) => line.startsWith('the page now writes ')), asked.regeneration.reason.join('\n'));
+
+  pagesDone(stor, 'lend');
+  stor.l2('pipeline/agentDefsL2/page11Needs/lendDesktop.json', JSON.stringify({ organisms: { body: { reads: [], edits: [], selects: '', submits: [] } } }));
+  const routes = await bffQuestion('lend');
+  assert.equal(routes.previousContract, CONTRACT);
+  assert.equal(routes.previousContractHow, 'previousContract is the contract of this page before the change. Keep the route ids, the type names and the field names of everything the change does not reach.');
+  assert.equal(routes.approved, null);
+});
+
+void test('d2_397 s3: a create and a page with its drafts are asked as before', async () => {
+  const stor = ready(rows => rows);
+  for (const item of destinationsFor(identity, 'lend')) delete stor.files[`${PROJECT}_2_${item.path.slice('l2/'.length)}`];
+  stor.l2('web/desktop/page11/lend.defs.ts', page11('lend', 'desktop', ''));
+  stor.l2('web/mobile/page11/lend.defs.ts', page11('lend', 'mobile', ''));
+  stor.l2('web/contracts/lend.defs.ts', CONTRACT);
+  await input();
+  assert.equal(stor.snapshot().selection.pages.find(page => page.pageId === 'lend')!.why, undefined);
+  assert.equal(await readPreviousPage11(identity, 'lend'), null);
+  assert.equal(await pagesQuestion('lend'), await pagesQuestion('lend', async () => null));
+  pagesDone(stor, 'lend');
+  assert.ok(!('previousContract' in await bffQuestion('lend')));
+
+  const open = ready();
+  await input();
+  pagesDone(open, 'lend');
+  assert.ok(await readApprovedPage11(identity, 'lend'));
+  assert.equal(await pagesQuestion('lend'), await pagesQuestion('lend', readApprovedPage11 as typeof readPreviousPage11));
+});
+
+void test('d2_397 s3: /force takes nothing of before', async () => {
+  const stor = ready();
+  await force();
+  await input();
+  assert.equal(await readPreviousPage11(identity, 'lend'), null);
+  assert.equal(await pagesQuestion('lend'), await pagesQuestion('lend', async () => null));
+  pagesDone(stor, 'lend');
+  assert.ok(!('previousContract' in await bffQuestion('lend')));
 });
