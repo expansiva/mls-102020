@@ -66,6 +66,8 @@ export async function buildD2InputSnapshot(
    * `done` page outside the list is `toCreate`. Absent: no disk was looked at, the effort status stands.
    */
   readyPageIds?: readonly string[],
+  /** The pages each page11 on disk navigates to, by page (d2_397): a ready page with a link to a removed one is redone. */
+  pageLinks?: Readonly<Record<string, readonly string[]>>,
 ): Promise<D2InputSnapshot> {
   const state: GateState = { errors: [], problems: [], normalizations: [] };
   const module = rec(artifacts.module);
@@ -156,10 +158,14 @@ export async function buildD2InputSnapshot(
     const need = needRows.get(pageId) || {};
     const effortRow = effortScreens.get(pageId) || {};
     const planned = effortStatus(state, effortRow.status, pageId);
-    const status = !ready ? planned
+    const onDisk = !ready ? planned
       : ready.has(pageId) ? (planned === 'toCreate' ? 'done' : planned)
         : (planned === 'done' ? 'toCreate' : planned);
-    if (status === 'toRemove') continue;
+    if (onDisk === 'toRemove') continue;
+    const gone = onDisk === 'done' ? pageLinks?.[pageId]?.find(target => remove.some(row => row.pageId === target)) : undefined;
+    // The open run that took it keeps it as a change: its new page11 no longer shows the link.
+    const why = gone ? `a tela ${gone} saiu` : onDisk === 'toCreate' ? previousPages.get(pageId)?.why : undefined;
+    const status = why ? 'toUpdate' : onDisk;
     const endpointRows = [...backendEndpoints.values()].filter(endpoint => text(endpoint.page) === pageId)
       .sort((left, right) => text(left.route).localeCompare(text(right.route)));
     const usecaseIds = new Set(endpointRows.map(endpoint => text(endpoint.usecaseRef)).filter(Boolean));
@@ -177,6 +183,7 @@ export async function buildD2InputSnapshot(
     pages.push({
       pageId,
       status,
+      ...(why ? { why } : {}),
       label: text(page.node.label),
       actors: unique([...strings(need.actors), ...(authority.actorsByPage.get(pageId) || [])]),
       authorityRefs: authority.refsByPage.get(pageId) || [],

@@ -7,7 +7,8 @@ import { buildD2InputSnapshot, destinationsFor } from '/_102020_/l2/helpers/defs
 import { assertD2InputSourcesStable, readD2Input, readD2InputBundle, fileInfoFromRef, writeAcceptedD2Input, writeRefusedD2Input } from '/_102020_/l2/helpers/defsInput/io.js';
 import { D2InputValidationError, type D2InputArtifacts, type D2InputProblem, type D2InputSnapshot, type D2RunIdentity } from '/_102020_/l2/helpers/defsInput/contracts.js';
 import { d2NeedsRecalcProblem } from '/_102020_/l2/helpers/needs/fromBundle.js';
-import { fileExists } from '/_102035_/l2/solution/fs.js';
+import { fileExists, readSourceText } from '/_102035_/l2/solution/fs.js';
+import { parseD2Page11Definition, type D2Page11Definition } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
 import type { PoolEffortFile, PoolEffortScreen, PoolRaw } from '/_102035_/l2/solution/poolPlan.js';
 
 export function createAgent(): IAgentAsync {
@@ -21,12 +22,14 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
   try {
     const previous = await readD2Input(identity);
     const bundle = await readD2InputBundle(identity);
+    const ready = readyPageIds(identity, bundle.artifacts, previous);
     const snapshot = await buildD2InputSnapshot(
       identity,
       bundle.artifacts,
       previous,
       bundle.changedPageIds.length ? [d2NeedsRecalcProblem(bundle.changedPageIds)] : [],
-      readyPageIds(identity, bundle.artifacts, previous),
+      ready,
+      await readyPageLinks(identity, bundle.artifacts, ready),
     );
     await assertD2InputSourcesStable(bundle);
     const persisted = await writeAcceptedD2Input(identity, snapshot);
@@ -46,8 +49,33 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
 /** A page is ready when its four definitions exist and the open run, if any, did not take it to write. */
 function readyPageIds(identity: D2RunIdentity, artifacts: D2InputArtifacts, previous: D2InputSnapshot | null): string[] {
   const open = new Set(previous?.selection.writePageIds ?? []);
-  const listed = (artifacts.effort as PoolRaw<PoolEffortFile> | null)?.screens;
-  const screens = Array.isArray(listed) ? listed as PoolRaw<PoolEffortScreen>[] : [];
-  return screens.map(screen => String(screen.pageId || '').trim()).filter(pageId => pageId && !open.has(pageId)
+  return effortScreensOf(artifacts).map(screen => String(screen.pageId || '').trim()).filter(pageId => pageId && !open.has(pageId)
     && destinationsFor(identity, pageId).every(destination => fileExists(fileInfoFromRef(`_${identity.project}_/${destination.path}`)!)));
+}
+
+function effortScreensOf(artifacts: D2InputArtifacts): PoolRaw<PoolEffortScreen>[] {
+  const listed = (artifacts.effort as PoolRaw<PoolEffortFile> | null)?.screens;
+  return Array.isArray(listed) ? listed as PoolRaw<PoolEffortScreen>[] : [];
+}
+
+/** d2_397: where each ready page navigates, read from its two page11. Only a removal asks for it. */
+async function readyPageLinks(identity: D2RunIdentity, artifacts: D2InputArtifacts, ready: readonly string[]): Promise<Record<string, string[]>> {
+  const links: Record<string, string[]> = {};
+  const removed = new Set(effortScreensOf(artifacts).filter(screen => screen.status === 'toRemove').map(screen => String(screen.pageId || '').trim()));
+  if (!removed.size) return links;
+  for (const pageId of ready.filter(id => !removed.has(id))) {
+    const targets: string[] = [];
+    for (const destination of destinationsFor(identity, pageId)) {
+      if (destination.kind !== 'desktopPage' && destination.kind !== 'mobilePage') continue;
+      const source = await readSourceText(fileInfoFromRef(`_${identity.project}_/${destination.path}`)!);
+      let organisms: D2Page11Definition['organisms'];
+      try { organisms = parseD2Page11Definition(source).definition.organisms; }
+      catch (error) { throw new Error(`${destination.path}: ${error instanceof Error ? error.message : String(error)}`); }
+      for (const organism of Object.values(organisms)) {
+        for (const intent of organism.intents) if (intent.kind === 'navigate' && intent.to) targets.push(intent.to);
+      }
+    }
+    links[pageId] = targets;
+  }
+  return links;
 }

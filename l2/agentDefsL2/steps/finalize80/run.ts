@@ -294,7 +294,7 @@ async function writeImproveNotebook(identity: D2RunIdentity, menu: D2Menu | null
   return warnings;
 }
 
-export async function finalizeD2Pages(identity: D2RunIdentity & { scope?: D2Scope }, port: D2PagesFinalizePort = {}): Promise<{ report: D2PagesFinalizeReport; writes: number }> {
+export async function finalizeD2Pages(identity: D2RunIdentity & { scope?: D2Scope }, port: D2PagesFinalizePort = {}): Promise<{ report: D2PagesFinalizeReport; writes: number; removed: string[] }> {
   const snapshot = await (port.readInput || readD2Input)(identity);
   if (!snapshot) throw new Error('D2_FINALIZE_INPUT_MISSING');
   const bundle = await (port.readBundle || readD2InputBundle)(identity);
@@ -308,6 +308,7 @@ export async function finalizeD2Pages(identity: D2RunIdentity & { scope?: D2Scop
       || pipeline.steps.shared60?.status !== 'approved' || pipeline.steps.shared60.snapshotHash !== snapshot.snapshotHash
       || pipeline.steps.contracts70?.status !== 'approved' || pipeline.steps.contracts70.snapshotHash !== snapshot.snapshotHash))) pending.push('D2_FINALIZE_PIPELINE_INCOMPLETE');
   const pageIds = [...snapshot.selection.writePageIds].sort();
+  const removed = (snapshot.selection.remove ?? []).map(page => page.pageId);
   const sources: D2FinalSource[] = [];
   const artifacts: D2PagesOwnership['artifacts'] = [];
   const approved = new Set<string>();
@@ -392,11 +393,11 @@ export async function finalizeD2Pages(identity: D2RunIdentity & { scope?: D2Scop
   if (pending.length) {
     const writes = Number(await writeChanged(file(identity, 'report'), report, port));
     await (port.markBlocked || markD2FinalizeBlocked)(identity, pending.join('; '), snapshot.snapshotHash);
-    return { report, writes };
+    return { report, writes, removed };
   }
   const ownership: D2PagesOwnership = { schemaVersion: D2_PAGES_FINALIZE_VERSION, ...identity, artifacts: artifacts.sort((a, b) => a.path.localeCompare(b.path)) };
   let writes = Number(await writeChanged(file(identity, 'ownership'), ownership, port));
   if (await writeChanged(file(identity, 'report'), report, port)) writes += 1;
   await (port.markComplete || markD2Complete)(identity, [...report.artifactPaths, displayPath(file(identity, 'report'))], snapshot.snapshotHash);
-  return { report, writes };
+  return { report, writes, removed };
 }

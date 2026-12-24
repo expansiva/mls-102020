@@ -12,12 +12,14 @@ import { fileURLToPath } from 'node:url';
 import { planFromAnswer, type FrontendAnswerPage } from '/_102020_/l2/agentPlannerL2/steps/frontend20/plan.js';
 import { createAgent as inputAgent } from '/_102020_/l2/agentDefsL2/steps/input20/agentD2Input.js';
 import { createAgent as entryAgent } from '/_102020_/l2/agentDefsL2/steps/entry10/agentD2Entry.js';
-import { d2InputFile } from '/_102020_/l2/helpers/defsInput/io.js';
+import { d2InputFile, readD2Input } from '/_102020_/l2/helpers/defsInput/io.js';
 import { destinationsFor } from '/_102020_/l2/helpers/defsInput/gate.js';
 import { D2_HELP, buildD2PlannedSteps, parseD2MessageInvocation, parseD2StepInvocation } from '/_102020_/l2/agentDefsL2/helpers/d2Core.js';
 import { readApprovedPage11 } from '/_102020_/l2/agentDefsL2/steps/pages50/agentD2PagesPage.js';
 import { D2_BFF_VERSION, readApprovedD2Bff } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
 import { cleanAgentPipeline } from '/_102020_/l2/helpers/cleanAgentPipeline.js';
+import { createAgent as finalizeAgent } from '/_102020_/l2/agentDefsL2/steps/finalize80/agentD2Finalize.js';
+import type { D2PipelineState } from '/_102020_/l2/agentDefsL2/helpers/d2Core.js';
 import type { D2InputSnapshot } from '/_102020_/l2/helpers/defsInput/contracts.js';
 import type { Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 import type { PlanTask } from '/_102035_/l2/solution/plan/types.js';
@@ -302,4 +304,122 @@ void test('d2_395 s1b: cleanAgentPipeline removes pipeline.json last, keeps the 
   assert.equal(stor.log.filter(line => line.startsWith('delete ')).at(-1), `delete ${STATE}`);
   assert.deepEqual(stor.log.slice(-2), ['removeDir toolClub/pipeline/agentDefsL2', 'removeDir toolClub/pipeline']);
   assert.ok(stor.files[at(NOTES)]);
+});
+
+/** d2_397 s2: a page the plan removes leaves whole, and a ready page that navigated to it is redone. */
+
+const page11 = (pageId: string, device: 'desktop' | 'mobile', to: string): string => {
+  const definition = {
+    template: { category: 'list', experience: 'browse' },
+    intent: 'Use the club.',
+    sections: [{ id: 'main', priority: 'primary', purpose: 'Use it.', organisms: ['body'] }],
+    organisms: { body: { kind: 'list', text: 'Rows of the club.', intents: to ? [{ id: 'open', kind: 'navigate', to }] : [] } },
+    molecules: { body: [{ role: 'list', preferred: 'groupviewdata--ml-card-grid', alternative: 'groupviewdata--ml-timeline-view' }] },
+  };
+  return `/// <mls fileReference="_${PROJECT}_/l2/toolClub/web/${device}/page11/${pageId}.defs.ts" enhancement="_blank"/>\n\nexport const definition = ${JSON.stringify(definition, null, 2)} as const;\n`;
+};
+
+/** Every file a page can have, a genome variant included. */
+const pageFiles = (pageId: string): string[] => [
+  `web/contracts/${pageId}.defs.ts`, `web/contracts/${pageId}.ts`,
+  `web/shared/${pageId}.defs.ts`, `web/shared/${pageId}.ts`, `web/shared/${pageId}Dts.txt`,
+  ...['desktop', 'mobile'].flatMap(device => [`web/${device}/page11/${pageId}.defs.ts`, `web/${device}/page11/${pageId}.ts`, `web/${device}/page21/${pageId}.ts`]),
+];
+
+const removeGone = (rows: PlanTask[]): PlanTask[] => [...rows, { item: 'page:gone', do: 'remove', why: 'unused' }];
+
+/** A ready club that still has the page `gone` on disk; `lend` navigates to it on the mobile only, `returns` elsewhere. */
+function readyWithGone(tasks = removeGone): ReturnType<typeof club> {
+  const stor = club(tasks);
+  for (const pageId of [...PAGES, 'gone']) {
+    for (const file of pageFiles(pageId)) stor.l2(file);
+    for (const device of ['desktop', 'mobile'] as const) {
+      const to = pageId === 'lend' && device === 'mobile' ? 'gone' : pageId === 'returns' ? 'lend' : '';
+      stor.l2(`web/${device}/page11/${pageId}.defs.ts`, page11(pageId, device, to));
+    }
+  }
+  return stor;
+}
+
+async function finalize(scope: 'all' | 'pages' = 'all', blocked = false) {
+  // The pages of the run are not materialized here: only the removal and the folder are under test.
+  const real = (await readD2Input(identity))!;
+  const snapshot: D2InputSnapshot = { ...real, selection: { ...real.selection, writePageIds: [] } };
+  const approved = { status: 'approved', snapshotHash: snapshot.snapshotHash };
+  const pipeline = { ...identity, steps: { entry10: approved, input20: approved, pages50: approved, bff55: approved, shared60: approved, contracts70: approved } } as unknown as D2PipelineState;
+  const agent = finalizeAgent({
+    readInput: async () => snapshot,
+    readBundle: async () => ({ artifacts: { menu: { tree: [] } }, files: [], changedPageIds: [] }) as never,
+    assertStable: async () => undefined,
+    readPipeline: async () => (blocked ? null : pipeline),
+    markComplete: async () => undefined,
+    markBlocked: async () => undefined,
+  });
+  const intents = await agent.beforePromptStep!(agent as never, context, step, step, 1, JSON.stringify({ ...identity, scope }));
+  return intents.find(intent => intent.type === 'update-status') as mls.msg.AgentIntentUpdateStatus;
+}
+
+const present = (stor: ReturnType<typeof club>, pageId: string): string[] => pageFiles(pageId).filter(file => stor.files[at(file)]);
+const agentFolder = (stor: ReturnType<typeof club>): string[] => Object.keys(stor.files).filter(key => key.startsWith(at('pipeline/agentDefsL2/')));
+
+void test('d2_397 s2: a ready page that navigates to the removed one is changed, with the reason; the others stay', async () => {
+  const stor = readyWithGone();
+  await input();
+  const { selection, snapshotHash } = stor.snapshot();
+  assert.deepEqual(selection.writePageIds, ['lend']);
+  assert.deepEqual(selection.preservePageIds, ['returns', 'settings']);
+  assert.deepEqual(selection.pages.map(page => [page.pageId, page.status, page.why]), [
+    ['lend', 'toUpdate', 'a tela gone saiu'], ['returns', 'done', undefined], ['settings', 'done', undefined],
+  ]);
+  // The open run rewrites the page11 without the link: the page stays a change, same snapshot.
+  stor.l2('web/mobile/page11/lend.defs.ts', page11('lend', 'mobile', ''));
+  await input();
+  assert.equal(stor.snapshot().snapshotHash, snapshotHash);
+});
+
+void test('d2_397 s2: with no removal no page11 is read and nothing is changed', async () => {
+  const stor = readyWithGone(rows => rows);
+  stor.l2('web/desktop/page11/returns.defs.ts', 'not a page11');
+  await input();
+  assert.deepEqual(stor.snapshot().selection.writePageIds, []);
+});
+
+void test('d2_397 s2: a complete run deletes every file of the removed page and nothing else', async () => {
+  const stor = readyWithGone();
+  stor.l2('web/shared/goneByFar.ts');
+  await input();
+  const others = Object.keys(stor.files).filter(key => !key.includes('/pipeline/') && !pageFiles('gone').map(at).includes(key));
+  const status = await finalize();
+  assert.equal(status.status, 'completed', status.traceMsg);
+  assert.deepEqual(present(stor, 'gone'), []);
+  assert.deepEqual(others.filter(key => !stor.files[key]), []);
+  assert.deepEqual(agentFolder(stor), []);
+
+  // The task is still open and the linking page was redone: the second run has nothing to do.
+  stor.l2('web/mobile/page11/lend.defs.ts', page11('lend', 'mobile', ''));
+  await input();
+  assert.deepEqual(stor.snapshot().selection.writePageIds, []);
+  stor.log.length = 0;
+  const again = await finalize();
+  assert.equal(again.status, 'completed', again.traceMsg);
+  assert.ok(stor.log.filter(line => line.startsWith('delete ')).every(line => line.includes('/pipeline/')), stor.log.join('\n'));
+});
+
+void test('d2_397 s2: a blocked report or /pages keeps the removed page', async () => {
+  for (const [scope, blocked, outcome] of [['all', true, 'failed'], ['pages', false, 'completed']] as const) {
+    const stor = readyWithGone();
+    await input();
+    assert.equal((await finalize(scope, blocked)).status, outcome);
+    assert.deepEqual(present(stor, 'gone'), pageFiles('gone'));
+  }
+});
+
+void test('d2_397 s2: a delete that fails fails the step with the path and keeps the agent folder', async () => {
+  const stor = readyWithGone();
+  await input();
+  stor.failing.key = at('web/shared/gone.defs.ts');
+  const status = await finalize();
+  assert.equal(status.status, 'failed');
+  assert.ok(status.traceMsg!.includes('D2_DROP_PAGE_FAILED') && status.traceMsg!.includes('l2/toolClub/web/shared/gone.defs.ts'), status.traceMsg);
+  assert.ok(agentFolder(stor).length > 0);
 });

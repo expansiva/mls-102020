@@ -139,6 +139,11 @@ O contrato é o ponto de troca com o L1: muda só com decisão do Wagner.
   contrato) conta como feita: um `create` não a refaz. Falta um, ou há um `change`, entra. Uma rodada aberta que a
   tinha na lista continua com ela.
 - **`/force` refaz tudo** (só o módulo, sem `/pages` nem `/rederive`): apaga os defs e o que a rodada gravou.
+- **Tela que o plano tira (`remove`)** sai inteira no finalize80 `complete` do fluxo completo, antes de a pasta do agente
+  ser limpa: `.defs.ts`, `.ts` e `Dts.txt` dela em `web/contracts`, `web/shared` e `web/<aparelho>/pageNN`. `blocked`,
+  `/pages` e `/rederive` não apagam; o que não está no disco não é erro; uma falha ao apagar falha o passo, com o
+  caminho, e a pasta fica. Uma tela pronta cujo page11 navega para a que sai é refeita (`toUpdate`, motivo
+  `a tela <id> saiu`, em `why` na página do retrato): o input20 lê os dois page11 dela para saber.
 - **Def que muda apaga o `.ts`** gerado dele, antes de o def ser gravado: o page11 apaga a tela daquele aparelho;
   shared ou contrato apagam o shared, o `Dts.txt` e todas as telas da página. Texto igual não apaga nada.
 - **Ao terminar inteiro** (fluxo completo, finalize80 `complete`, caderno gravado) o agente apaga a própria pasta

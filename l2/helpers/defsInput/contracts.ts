@@ -45,6 +45,8 @@ export interface D2Destination {
 export interface D2SelectedPage {
   pageId: string;
   status: PoolPlanStatus;
+  /** Why a ready page is taken to be changed, when no task says it (d2_397). */
+  why?: string;
   label: string;
   actors: string[];
   authorityRefs: string[];
