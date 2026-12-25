@@ -84,8 +84,7 @@ without leaving its row, and never wonder which table a form belongs to.
 - Pagination and sorting parameters (`page`, `pageSize`, `sortBy`) are wiring: they NEVER render
   as form fields. With one page of records there is no pager.
 - Danger style is reserved for genuinely destructive actions, at most one per surface, always
-  behind a confirmation that names the record. Taking out of use is not destructive. The browser's
-  own confirmation dialog is acceptable; its text names the record and the consequence.
+  behind a confirmation that names the record. Taking out of use is not destructive. When the definition brings a confirmation molecule, use it for the actions on a record, on the row itself; otherwise the browser's own dialog is acceptable. The text names the record and the consequence.
 - Contract-internal vocabulary (displayHint values, intent ids, state keys, bff names) is never
   rendered as visible text, heading or label.
 

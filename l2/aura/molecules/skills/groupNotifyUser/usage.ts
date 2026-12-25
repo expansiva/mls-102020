@@ -5,7 +5,7 @@ export const skill = `
 
 > Quick reference for using molecules in the **notify + user** group.
 > Use this when the system needs to **inform the user** about an event, status, or result.
-> Controlled via the \`visible\` property — page sets it to show/hide.
+> Controlled via the \`visible\` property — page sets it to show/hide, except with \`Trigger\`, when it opens and closes by itself and the page does not bind \`visible\`.
 
 ---
 
@@ -17,6 +17,23 @@ export const skill = `
 | \`Message\` | Notification body content |
 | \`Action\` | Actionable element (button, link) inside the notification |
 | \`Icon\` | Custom icon content |
+| \`Trigger\` | Optional. The button that opens it. Only molecules that say so read it |
+
+With \`Trigger\`, the page does not bind \`visible\`. Pressing any button in \`Action\` closes it at once, before the server answers: show a failed command on the page, not in the window.
+
+**With \`Trigger\`, the command goes on the confirm button, never on the window: an \`@action\` on the window compiles and does nothing.**
+
+\`\`\`html
+<groupnotifyuser--ml-alert-modal type="warning">
+  <Trigger><button>Take out of use</button></Trigger>
+  <Title>Take Ana out of use?</Title>
+  <Message>The history stays.</Message>
+  <Action>
+    <button>Cancel</button>
+    <button @click=\${() => this.takeOut()}>Take out of use</button>
+  </Action>
+</groupnotifyuser--ml-alert-modal>
+\`\`\`
 
 ---
 

@@ -26,15 +26,17 @@ export const skill = `
 | \`Message\` | Yes | Notification body content |
 | \`Action\` | No | Actionable element (button, link) inside the notification |
 | \`Icon\` | No | Custom icon content |
+| \`Trigger\` | No | Optional. The button that opens it. Only molecules that say so read it |
 
 \`\`\`typescript
-slotTags = ['Title', 'Message', 'Action', 'Icon'];
+slotTags = ['Title', 'Message', 'Action', 'Icon', 'Trigger'];
 \`\`\`
 
 ### Slot Hierarchy
 
 \`\`\`
 component (root)
+├── <Trigger> (optional)
 ├── <Icon>
 ├── <Title>
 ├── <Message>
@@ -55,6 +57,7 @@ only one where a component placed in the slot does not really work, and nobody n
 | \`Title\` | snapshot | \`\\\${unsafeHTML(this.getSlotContent('Title'))}\` |
 | \`Message\` | snapshot | \`\\\${unsafeHTML(this.getSlotContent('Message'))}\` |
 | \`Icon\` | snapshot | \`\\\${unsafeHTML(this.getSlotContent('Icon'))}\` |
+| \`Trigger\` | **LIVE** (optional) | \`\\\${this.renderLiveSlot('Trigger')}\` |
 
 > The rule and the three traps are in §10.1 of the general generation skill. The one that bites
 > here: **decide whether to render a live slot with \`hasSlot\`, never with \`getSlotContent\`** —
