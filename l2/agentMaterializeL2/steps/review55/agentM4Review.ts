@@ -10,7 +10,7 @@ import { addAgentStep, agentResult, updateAgentStatus } from '/_102020_/l2/agent
 import { displayPath } from '/_102035_/l2/solution/fs.js';
 import type { L2Page11Device } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
 import { readM4Snapshot } from '/_102020_/l2/agentMaterializeL2/steps/shared40/run.js';
-import { studioPagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
+import { reusableM4Page, studioPagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
 import { dropFailedM4Review, m4ReviewState, reviewReceiptInfo, type M4ReviewReceipt } from '/_102020_/l2/agentMaterializeL2/steps/review55/run.js';
 
 export function createAgent(): IAgentAsync {
@@ -27,21 +27,23 @@ export function reviewWorkerStep(args: M4ReviewWorkerArgs): mls.msg.AIAgentStep 
   } as mls.msg.AIAgentStep;
 }
 
+/** Only the pages on disk are reviewed: one that did not come out in this run has no file (d2_405). */
+async function reviewUnits(identity: M4RunIdentity, pages: string[], devices: L2Page11Device[]): Promise<Array<{ pageId: string; device: L2Page11Device }>> {
+  const units: Array<{ pageId: string; device: L2Page11Device }> = [];
+  for (const pageId of pages) for (const device of devices) if (await reusableM4Page(identity, pageId, device)) units.push({ pageId, device });
+  return units;
+}
+
 /** Emits review55-done once every unit in scope has a review of its current page (done or failed); null otherwise. */
 export async function m4ReviewDoneIntent(context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, identity: M4RunIdentity, scope: M4RunScope = {}): Promise<mls.msg.AgentIntent | null> {
   const snapshot = await readM4Snapshot(identity, studioPagePort);
   const pages = m4ScopePages(snapshot.accepted, scope);
   const devices = m4ScopeDevices(scope);
-  for (const pageId of pages) for (const device of devices) if (!(await m4ReviewState(identity, pageId, device, studioPagePort, snapshot)).settled) return null;
-  const counts = { blocker: 0, major: 0, minor: 0, failed: 0 };
-  for (const pageId of pages) for (const device of devices) {
-    const receipt = await studioPagePort.readJson<M4ReviewReceipt>(reviewReceiptInfo(identity, pageId, device));
-    if (receipt?.failed) counts.failed += 1;
-    for (const item of receipt?.findings ?? []) counts[item.severity] += 1;
-  }
-  const receipts = pages.flatMap(pageId => devices.map(device => displayPath(reviewReceiptInfo(identity, pageId, device))));
+  const units = await reviewUnits(identity, pages, devices);
+  for (const { pageId, device } of units) if (!(await m4ReviewState(identity, pageId, device, studioPagePort, snapshot)).settled) return null;
+  const receipts = units.map(({ pageId, device }) => displayPath(reviewReceiptInfo(identity, pageId, device)));
   await markM4Step(identity, 'review55', { status: 'approved', artifactPaths: receipts, snapshotHash: snapshot.snapshotHash });
-  return addAgentStep(context, parentStep.stepId, agentResult('Review ready', JSON.stringify({ ...identity, completedStep: 'review55', pages, devices, findings: counts, scope: m4ScopeLabel(scope) }), m4DoneId('review55')));
+  return addAgentStep(context, parentStep.stepId, agentResult('Review ready', '', m4DoneId('review55')));
 }
 
 
@@ -55,12 +57,13 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
     const pages = m4ScopePages(snapshot.accepted, scope);
     const devices = m4ScopeDevices(scope);
     const pending: Array<{ pageId: string; device: L2Page11Device }> = [];
-    for (const pageId of pages) for (const device of devices) {
+    const units = await reviewUnits(identity, pages, devices);
+    for (const { pageId, device } of units) {
       if ((await m4ReviewState(identity, pageId, device, studioPagePort, snapshot)).reusable) continue;
       await dropFailedM4Review(identity, pageId, device, studioPagePort);
       pending.push({ pageId, device });
     }
-    const total = pages.length * devices.length;
+    const total = units.length;
     if (!pending.length) {
       const done = await m4ReviewDoneIntent(context, parentStep, identity, scope);
       return [...(done ? [done] : []), updateAgentStatus(context, parentStep, step, hookSequential, 'completed', `review55 reused ${total} review(s) without an LLM call (${m4ScopeLabel(scope)}).`)];

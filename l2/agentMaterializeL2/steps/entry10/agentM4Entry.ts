@@ -15,7 +15,7 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
     const identity = { project: invocation.project, module: invocation.module };
     await initializeM4Pipeline(identity, invocation.scope);
     return [
-      addAgentStep(context, parentStep.stepId, agentResult('Entry ready', JSON.stringify({ ...identity, scope: invocation.scope, completedStep: 'entry10', nextStep: 'input20' }), m4DoneId('entry10'))),
+      addAgentStep(context, parentStep.stepId, agentResult('Entry ready', '', m4DoneId('entry10'))),
       updateAgentStatus(context, parentStep, step, hookSequential, 'completed', `entry10 initialized ${identity.project}/${identity.module}`),
     ];
   } catch (error) {

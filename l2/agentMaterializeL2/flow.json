@@ -33,7 +33,7 @@
     "run": "@@agentMaterializeL2 <module> [--page <pageId>[,<pageId>…]] [--device desktop|mobile] [--force] [--review]",
     "help": "@@agentMaterializeL2 --help",
     "options": {
-      "--page": "shared40 and pages50 work only on these pages (input20 always gates the whole module; an unknown or refused page fails input20 with the accepted list)",
+      "--page": "shared40 and pages50 work only on these pages (input20 always gates the whole module; an unknown page fails input20 with the accepted list; a refused one is reported as pending)",
       "--device": "pages50 generates only this device; the shared is common to both and stays in scope only for its reuse",
       "--force": "the generated files in scope are deleted, so they are generated again even when nothing changed; with --device, only that device pages are forced (not the shared)",
       "--review": "adds review55: a second LLM reviews each page in scope against its template and intent (report only; off by default)"
@@ -65,7 +65,7 @@
       ],
       "gate": "steps/input20/gate.ts",
       "doneAnchor": "m4-input20-done",
-      "failsWhen": "every page is refused; the report is kept in the step trace and in input.json."
+      "failsWhen": "the module has no page defs, or --page names a page that does not exist; the run folder is deleted. With every page refused it completes and finalize70 closes the run with the pending items."
     },
     {
       "planId": "shared40",
@@ -179,7 +179,7 @@
       "dependsOn": [
         "m4-nav67-done"
       ],
-      "goal": "Register the approved pages of the module in mls-<client>/l5/config.json (navigation, landings, frontend.pages, languages), from the pages50 receipts, the planning menu.json and the L4 module; only the frontend fields of the module entry, written only when they change. help65 waits for review55 when --review plans it; nav67 waits for help65; tests60, when built, comes before finalize70.",
+      "goal": "End the run. Register the pages whose desktop .ts exists in mls-<client>/l5/config.json (navigation, landings, frontend.pages, languages), from the planning menu.json and the L4 module; only the frontend fields of the module entry, written only when they change; a registered page of the module without its desktop .ts leaves menu, route and landing. Then delete the run folder, complete or not. When something asked for is missing (screen refused at input, unit that did not come out, help65, nav67, About) the step still completes: the first line of its status and of the only result with text says what is pending, in 100 characters. Only a program error or an interrupted task keeps the folder; a restart after the end writes nothing. help65 waits for review55 when --review plans it; nav67 waits for help65; tests60, when built, comes before finalize70.",
       "agent": "agentM4Finalize"
     }
   ],

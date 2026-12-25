@@ -4,7 +4,7 @@ import type { IAgentAsync, IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
 import { M4_SHARED_PAGE_AGENT_NAME, markM4Step, moduleTokenOk } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { addAgentStep, updateAgentStatus } from '/_102020_/l2/agentMaterializeL2/helpers/intents.js';
 import { sharedWorkerStep, type M4SharedWorkerArgs } from '/_102020_/l2/agentMaterializeL2/steps/shared40/agentM4Shared.js';
-import { m4ChainAfterShared, m4ChainDoneIntent } from '/_102020_/l2/agentMaterializeL2/steps/shared40/chain.js';
+import { m4ChainAfterShared, m4ChainDoneIntent, recordM4Failure } from '/_102020_/l2/agentMaterializeL2/steps/shared40/chain.js';
 import {
   M4_SHARED_MAX_ATTEMPTS, M4_SHARED_TOOL, approveM4Shared, m4SharedEnvironmentFailure, mergeM4Findings, recordM4SharedAttempt, buildM4SharedContext, buildM4SharedPrompt, buildM4SharedRepairPrompt, m4SharedToolFindings, m4SharedToolSchema, m4SharedToolSource, reusableM4Shared, studioSharedPort,
 } from '/_102020_/l2/agentMaterializeL2/steps/shared40/run.js';
@@ -47,7 +47,22 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
   }
 }
 
-/** Up to three focused repair rounds (M4_SHARED_MAX_ATTEMPTS); an environment failure or the last refusal fails the step. */
+/**
+ * The shared did not come out: recorded for this run, and its chain ends (its pages are not asked). The step completes,
+ * so the other chains go on. Only an error here leaves it `failed`.
+ */
+async function giveUp(context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, step: mls.msg.AIAgentStep, hookSequential: number, args: M4SharedWorkerArgs, message: string): Promise<mls.msg.AgentIntent[]> {
+  const identity = { project: args.project, module: args.module };
+  try {
+    await recordM4Failure(identity, { pageId: args.pageId }, message);
+    const done = await m4ChainDoneIntent(context, parentStep, identity, args.scope);
+    return [...(done ? [done] : []), updateAgentStatus(context, parentStep, step, hookSequential, 'completed', message, 'input')];
+  } catch (error) {
+    return [updateAgentStatus(context, parentStep, step, hookSequential, 'failed', `${message}\n${error instanceof Error ? error.message : String(error)}`, 'input')];
+  }
+}
+
+/** Up to three focused repair rounds (M4_SHARED_MAX_ATTEMPTS); an environment failure or the last refusal ends the unit. */
 async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, step: mls.msg.AIAgentStep, hookSequential: number): Promise<mls.msg.AgentIntent[]> {
   let args: M4SharedWorkerArgs;
   try { args = parseArgs(step.prompt || ''); } catch (error) { return [updateAgentStatus(context, parentStep, step, hookSequential, 'failed', String(error))]; }
@@ -69,7 +84,7 @@ async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCon
     if (m4SharedEnvironmentFailure(diagnostic)) {
       const message = `M4_SHARED_ENVIRONMENT ${args.pageId}: the Studio could not compile, and the generated code is not at fault, so no repair was spent. Fix the environment (for an unavailable _<project>_ import: connect the Studio to GitHub so that project loads) and run the agent again. ${diagnostic}`;
       try { await markM4Step(identity, 'shared40', { status: 'failed', diagnostic: message }); } catch { /* pipeline missing */ }
-      return [updateAgentStatus(context, parentStep, step, hookSequential, 'failed', message)];
+      return giveUp(context, parentStep, step, hookSequential, args, message);
     }
     if (args.attempt < M4_SHARED_MAX_ATTEMPTS) {
       // Keep the last real file when the answer had no source, so the next repair still has something to fix.
@@ -78,6 +93,6 @@ async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCon
       return [addAgentStep(context, parentStep.stepId, repair), updateAgentStatus(context, parentStep, step, hookSequential, 'completed', `Repair ${args.attempt} of ${M4_SHARED_MAX_ATTEMPTS - 1} scheduled for ${args.pageId}: ${diagnostic}`)];
     }
     try { await markM4Step(identity, 'shared40', { status: 'failed', diagnostic: `${args.pageId}: ${diagnostic}` }); } catch { /* pipeline missing */ }
-    return [updateAgentStatus(context, parentStep, step, hookSequential, 'failed', `M4_SHARED_REPAIR_LIMIT ${args.pageId}: ${diagnostic}`)];
+    return giveUp(context, parentStep, step, hookSequential, args, `M4_SHARED_REPAIR_LIMIT ${args.pageId}: ${diagnostic}`);
   }
 }

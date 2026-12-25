@@ -28,6 +28,8 @@ export function updateAgentStatus(
   hookSequential: number,
   status: mls.msg.AIStepStatus,
   traceMsg: string,
+  // 'input' keeps the answer of the model on the step: a unit that gives up has it nowhere else (d2_405).
+  cleaner: 'input' | 'input_output' = 'input_output',
 ): mls.msg.AgentIntentUpdateStatus {
   return {
     type: 'update-status',
@@ -38,7 +40,7 @@ export function updateAgentStatus(
     parentStepId: parentStep.stepId,
     stepId: step.stepId,
     status,
-    cleaner: 'input_output',
+    cleaner,
     traceMsg,
   };
 }

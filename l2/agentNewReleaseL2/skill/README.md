@@ -45,6 +45,9 @@ chama modelo. Quem muda o agente atualiza este arquivo no mesmo commit. O detalh
 | agentMaterializeL2 | gera as telas | outro agente (modelo) |
 | fechamento | uma linha por página e o resultado | código |
 
+Com o materializador `completed`, o fechamento é `done:` seguido do texto do último passo dele, que já traz o que
+ficou pendente e as telas recusadas; não há prefixo `refused:`, que o New Release leria como fase que falhou.
+
 ## 4. O que ele não faz, e de quem é
 
 - **Não muda o L4 nem decide a mudança** (o New Release do L4, do What).

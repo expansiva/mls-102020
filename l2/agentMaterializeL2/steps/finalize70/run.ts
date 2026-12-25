@@ -7,7 +7,7 @@
 
 import { displayPath, type Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 import { sha256Text } from '/_102020_/l2/agentMaterializeL2/helpers/hash.js';
-import { m4OwnedFile, type M4PipelineState, type M4RunIdentity } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
+import { m4OwnedFile, type M4PipelineState, type M4RunIdentity, type M4RunScope } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { parseL2Page11 } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
 import { parseL2Shared } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
 import { m4MenuFromPlan, readM4Menu, readM4Plan } from '/_102020_/l2/agentMaterializeL2/helpers/planMenu.js';
@@ -17,7 +17,7 @@ import { readM4Snapshot, sharedReceiptInfo, undoGeneratedWrite, type M4SharedRec
 import { reviewReceiptInfo, type M4ReviewReceipt } from '/_102020_/l2/agentMaterializeL2/steps/review55/run.js';
 import { pageSourceInfo, productLocales, studioPagePort, type M4PagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
 import { extractExportedObject } from '/_102020_/l2/helpers/assistantCatalog/asSource.js';
-import { composeM4ModuleEntry, M4_EXTERNAL_SYSTEMS_NAV_ID, m4HumanizeId, m4MenuPages, m4PageNeedsRecord, type M4FinalizePage } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/compose.js';
+import { composeM4ModuleEntry, M4_EXTERNAL_SYSTEMS_NAV_ID, m4HumanizeId, m4MenuPages, m4PageNeedsRecord, type M4FinalizePage, type M4FinalizeResult } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/compose.js';
 import { M4_ABOUT_SOURCE_MARK, m4AboutMessages, m4AboutPageSource, m4AboutTitle } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/aboutPage.js';
 import { HELP_ABOUT_PAGE_ID } from '/_102020_/l2/agentMaterializeL2/steps/help65/plan.js';
 import { isOnboardingAboutEntry } from '/_102020_/l2/helpers/onboardingJourneys.js';
@@ -36,8 +36,6 @@ export interface M4FinalizeReceipt {
   pages: string[];
   /** Accepted pages left out because pages50 has no approved desktop page for them. */
   notApproved: string[];
-  /** notApproved pages kept because they are already in the current module entry. */
-  kept: string[];
   /** Navigation ids appended after the items that were already in the config. */
   navigationAdded: string[];
   /** Navigation items left as they were. */
@@ -160,7 +158,8 @@ export interface M4ConfigFile {
 export interface M4FinalizeLoaded {
   pages: M4FinalizePage[];
   notApproved: string[];
-  kept: string[];
+  /** Pages of the current entry that leave because their desktop `.ts` is gone. Empty without `dropMissing`. */
+  gone: string[];
   menu: unknown;
   languages: { productLanguages: string[]; userLanguage: string };
   externalSystemIds: string[];
@@ -182,13 +181,21 @@ export interface M4FinalizeLoaded {
   problems: string[];
   /** The "About" page of each device, to be written when it differs. Empty without its text. */
   aboutFiles: Array<{ info: Ns5FileInfo; source: string }>;
+  /** The entry for when the desktop `.ts` of the "About" did not come out. */
+  withoutAbout: () => M4FinalizeResult;
 }
+
+/**
+ * `dropMissing` (d2_405): a registered page with no desktop `.ts` opens broken and leaves the entry. Only the
+ * finalize70 step asks for it, when the run is over: nav67 and the language agent compose in the middle of the work.
+ */
+export interface M4FinalizeOptions { dropMissing?: boolean }
 
 /**
  * Assemble the sources and call composeM4ModuleEntry. The caller writes l5/config.json.
  * nav67 reads the same entry (l2_d2_297 s1).
  */
-export async function loadM4Finalize(identity: M4RunIdentity, port: M4FinalizePort = studioPagePort): Promise<M4FinalizeLoaded> {
+export async function loadM4Finalize(identity: M4RunIdentity, port: M4FinalizePort = studioPagePort, options: M4FinalizeOptions = {}): Promise<M4FinalizeLoaded> {
   const snapshot = await peekM4Snapshot(identity, port);
   const pages: M4FinalizePage[] = [];
   const notApproved: string[] = [];
@@ -233,8 +240,11 @@ export async function loadM4Finalize(identity: M4RunIdentity, port: M4FinalizePo
   if (Array.isArray(currentFrontend?.pages)) {
     for (const item of currentFrontend.pages as Array<{ pageId?: unknown }>) if (typeof item?.pageId === 'string') registered.add(item.pageId);
   }
-  const kept = notApproved.filter(pageId => registered.has(pageId));
+  const refusedWithoutSource = (snapshot.refused ?? []).filter(pageId => !port.exists(pageSourceInfo(identity, pageId, 'desktop')));
   const aboutTitle = port.exists(aboutJourneyInfo(identity)) ? m4AboutTitle(await port.read(aboutJourneyInfo(identity))) : null;
+  // An "About" with no desktop `.ts` is gone too: with no screen left, it is what makes l5 be written.
+  const aboutGone = aboutTitle !== null && !port.exists(pageSourceInfo(identity, HELP_ABOUT_PAGE_ID, 'desktop')) ? [HELP_ABOUT_PAGE_ID] : [];
+  const gone = options.dropMissing ? [...notApproved, ...refusedWithoutSource, ...aboutGone].filter(pageId => registered.has(pageId)) : [];
   let about: { label?: string } | undefined;
   let aboutFiles: M4FinalizeLoaded['aboutFiles'] = [];
   if (aboutTitle !== null) {
@@ -245,24 +255,26 @@ export async function loadM4Finalize(identity: M4RunIdentity, port: M4FinalizePo
     about = messages ? { label } : {};
     if (messages) aboutFiles = ABOUT_DEVICES.map(device => ({ info: pageSourceInfo(identity, HELP_ABOUT_PAGE_ID, device), source: m4AboutPageSource(identity.project, identity.module, device, messages) }));
   }
-  const composed = composeM4ModuleEntry({ ...identity, pages, keepPageIds: kept, menu, ...languages, designSystems, externalSystemIds, actorTitles, ...(help !== undefined ? { help } : {}), ...(navigationText !== undefined ? { navigationText } : {}), ...(about ? { about } : {}) }, current);
+  const compose = (withAbout: typeof about) => composeM4ModuleEntry({ ...identity, pages, dropPageIds: gone, menu, ...languages, designSystems, externalSystemIds, actorTitles, ...(help !== undefined ? { help } : {}), ...(navigationText !== undefined ? { navigationText } : {}), ...(withAbout ? { about: withAbout } : {}) }, current);
+  const composed = compose(about);
   if (menu === null) composed.problems.push('M4_MENU_MISSING');
   // help65 failed or did not run yet: the module is registered without the text, and the report says it.
   if (about && about.label === undefined) composed.problems.push('M4_ABOUT_TEXT_MISSING');
-  return { aboutFiles, pages, notApproved, kept, menu, languages, externalSystemIds, actorTitles, ...(help !== undefined ? { help } : {}), ...(navigationText !== undefined ? { navigationText } : {}), designSystems, info, raw, eol, config, modules, index, ...composed };
+  // As a screen, a registered "About" leaves only at the end of a run; a new one that did not come out never goes in.
+  const withoutAbout = () => compose(!options.dropMissing && registered.has(HELP_ABOUT_PAGE_ID) ? about : undefined);
+  return { aboutFiles, withoutAbout, pages, notApproved, gone, menu, languages, externalSystemIds, actorTitles, ...(help !== undefined ? { help } : {}), ...(navigationText !== undefined ? { navigationText } : {}), designSystems, info, raw, eol, config, modules, index, ...composed };
 }
 
-export async function runM4Finalize(identity: M4RunIdentity, port: M4FinalizePort = studioPagePort): Promise<{ receipt: M4FinalizeReceipt; path: string }> {
-  const loaded = await loadM4Finalize(identity, port);
-  const { info, eol, config, modules, index, entry, changes, navigationAdded, navigationKept, problems, pages, notApproved, kept, menu, languages, externalSystemIds, actorTitles } = loaded;
+export async function runM4Finalize(identity: M4RunIdentity, port: M4FinalizePort = studioPagePort, options: M4FinalizeOptions = {}): Promise<{ receipt: M4FinalizeReceipt; path: string }> {
+  const loaded = await loadM4Finalize(identity, port, options);
+  const { info, eol, config, modules, index, problems, pages, notApproved, gone, menu, languages, externalSystemIds, actorTitles } = loaded;
   const help = loaded.help;
   const navigationText = loaded.navigationText;
-  if (index >= 0) modules[index] = entry;
-  else modules.push(entry);
 
-  const written = changes.length > 0 && pages.length > 0;
+  // With no approved page there is only something to write when one has to leave.
+  const publish = pages.length > 0 || gone.length > 0;
   // The page files go first: l5 never names a page that was not written.
-  for (const file of pages.length > 0 ? loaded.aboutFiles : []) {
+  for (const file of publish ? loaded.aboutFiles : []) {
     const previous = port.exists(file.info) ? await port.read(file.info) : null;
     if (previous === file.source) continue;
     await port.writeText(file.info, file.source);
@@ -276,10 +288,15 @@ export async function runM4Finalize(identity: M4RunIdentity, port: M4FinalizePor
       });
     }
   }
+  // d2_405: an "About" with no desktop `.ts` opens broken, so neither its item nor its page goes to l5.
+  const { entry, changes, navigationAdded, navigationKept } = port.exists(pageSourceInfo(identity, HELP_ABOUT_PAGE_ID, 'desktop')) ? loaded : loaded.withoutAbout();
+  if (index >= 0) modules[index] = entry;
+  else modules.push(entry);
+  const written = changes.length > 0 && publish;
   if (written) await port.writeText(info, `${JSON.stringify(config, null, 2)}\n`.replace(/\n/gu, eol));
   const receipt: M4FinalizeReceipt = {
     schemaVersion: M4_FINALIZE_VERSION, ...identity, configPath: displayPath(info),
-    pages: pages.map(page => page.pageId), notApproved, kept, navigationAdded, navigationKept, changes: written ? changes : [], written, problems,
+    pages: pages.map(page => page.pageId), notApproved, navigationAdded, navigationKept, changes: written ? changes : [], written, problems,
   };
   const path = m4OwnedFile(identity, 'finalize70');
   await port.writeJson(path, { ...receipt, sourcesHash: await sha256Text(JSON.stringify({ pages, menu, languages, externalSystemIds, actorTitles, ...(help !== undefined ? { help } : {}), ...(navigationText !== undefined ? { navigationText } : {}), ...(loaded.aboutFiles.length ? { about: loaded.aboutFiles.map(file => file.source) } : {}) })) });
@@ -307,21 +324,31 @@ export async function m4RunNotes(identity: M4RunIdentity, port: M4FinalizePort =
 }
 
 /**
- * `help65 failed: <message>` when the pipeline holds a failed help65. finalize70 still runs without it (the text is
- * accessory), so this line keeps the failure in the last line of the task: no silent error (l2_d2_292, planner).
+ * `help65 failed: <message>` when the pipeline holds a failed help65. finalize70 still runs without it and lists it
+ * among what is missing: no silent error (l2_d2_292, planner).
  */
 export function m4HelpFailureLine(pipeline: Pick<M4PipelineState, 'steps'> | null): string | null {
   const help = pipeline?.steps.help65;
   return help?.status === 'failed' ? `help65 failed: ${help.diagnostic ?? '(no message)'}` : null;
 }
 
-export function formatM4FinalizeReport(receipt: M4FinalizeReceipt, helpFailure: string | null = null): string {
+export function formatM4FinalizeReport(receipt: M4FinalizeReceipt): string {
   const lines = [
     `${receipt.module}: ${receipt.pages.length} page(s) registered in ${receipt.configPath}${receipt.written ? ` (changed: ${receipt.changes.join(', ')})` : ' (already up to date, nothing written)'}.`,
   ];
   lines.push(`navigation: added ${receipt.navigationAdded.join(', ') || 'none'}; kept ${receipt.navigationKept}.`);
   if (receipt.notApproved.length) lines.push(`Left out (no approved desktop page): ${receipt.notApproved.join(', ')}.`);
   if (receipt.problems?.length) lines.push(`Problems: ${receipt.problems.join(', ')}.`);
-  if (helpFailure) lines.push(helpFailure);
   return lines.join('\n');
+}
+
+/** The command that runs this scope again. `--force` is left out: it would redo everything, not only what is missing. */
+export function m4RunCommand(module: string, scope: M4RunScope = {}): string {
+  return [
+    `@@agentMaterializeL2 ${module}`,
+    scope.pages?.length ? `--page ${scope.pages.join(',')}` : '',
+    scope.device ? `--device ${scope.device}` : '',
+    scope.genome ? `--genome ${scope.genome}` : '',
+    scope.review ? '--review' : '',
+  ].filter(Boolean).join(' ');
 }

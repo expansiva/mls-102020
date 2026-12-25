@@ -69,47 +69,55 @@ test('registers a desktop page that exists and has no receipt; keeps the line en
   assert.deepEqual(port.writes, ['102047/l5//config.json'], 'nothing written the second time');
 });
 
-test('a registered page with a stale desktop receipt stays in the menu and is reported as kept', async () => {
+const landingOn = (id: string) => ({ actorId: 'colaborador', pageId: id, route: `/${identity.module}/${id}` });
+const entryIn = (port: { files: Map<string, string> }) => JSON.parse(port.files.get('102047/l5//config.json')!).projects['102047'].modules[1];
+const idsIn = (port: { files: Map<string, string> }) => {
+  const entry = entryIn(port);
+  return {
+    navigation: entry.navigation.map((item: { id: string }) => item.id),
+    pages: entry.frontend.pages.map((item: { pageId: string }) => item.pageId),
+    landings: (entry.landings as Array<{ pageId: string }>).map(item => item.pageId),
+  };
+};
+const currentOf = (registered: string[], landing = registered[0]) => ({ navigation: registered.map(navItem), landings: [landingOn(landing)], frontend: { pages: registered.map(frontendPage) } });
+
+test('a registered page with no desktop .ts stays while the work goes on and leaves menu, route and landing at the end of the run', async () => {
   const registered = ['minhas_despesas', 'inicio', 'despesas_da_equipe', 'despesas_aprovadas'];
-  const port = await memory(['inicio', 'minhas_despesas'], {
-    current: { navigation: registered.map(navItem), frontend: { pages: registered.map(frontendPage) } },
-  });
-  const { receipt } = await runM4Finalize(identity, port);
-  assert.deepEqual(receipt.pages, ['inicio', 'minhas_despesas']);
-  assert.deepEqual(receipt.notApproved, ['despesas_aprovadas', 'despesas_da_equipe']);
-  assert.deepEqual(receipt.kept, ['despesas_aprovadas', 'despesas_da_equipe']);
-  const entry = JSON.parse(port.files.get('102047/l5//config.json')!).projects['102047'].modules[1];
-  assert.deepEqual(entry.navigation.map((item: { id: string }) => item.id), registered);
+  const port = await memory(['inicio', 'minhas_despesas'], { current: currentOf(registered, 'despesas_aprovadas') });
+  const middle = await runM4Finalize(identity, port);
+  assert.deepEqual(middle.receipt.pages, ['inicio', 'minhas_despesas']);
+  assert.deepEqual(middle.receipt.notApproved, ['despesas_aprovadas', 'despesas_da_equipe']);
+  assert.deepEqual(idsIn(port).navigation, registered);
+  assert.deepEqual(idsIn(port).landings, ['despesas_aprovadas']);
+
+  await runM4Finalize(identity, port, { dropMissing: true });
+  const ended = idsIn(port);
+  assert.deepEqual(ended.navigation, ['minhas_despesas', 'inicio']);
+  assert.deepEqual(ended.pages.filter((id: string) => id.startsWith('despesas_')), []);
+  assert.equal(ended.landings.length, 1, 'the actor gets another landing');
+  assert.ok(['minhas_despesas', 'inicio'].includes(ended.landings[0]), ended.landings[0]);
 });
 
-test('five stale registered pages and one approved stay in menu order', async () => {
+test('when no page of the module came out, the registered ones still leave', async () => {
   const extra = ['relatorio_mensal', 'painel'];
   const registered = ['minhas_despesas', 'inicio', 'despesas_da_equipe', 'despesas_aprovadas', ...extra];
-  const port = await memory(['minhas_despesas'], {
-    accepted: registered,
-    current: { navigation: registered.map(navItem), frontend: { pages: registered.map(frontendPage) } },
-  });
-  const { receipt } = await runM4Finalize(identity, port);
-  assert.deepEqual(receipt.pages, ['minhas_despesas']);
-  assert.deepEqual(receipt.notApproved, ['inicio', 'despesas_da_equipe', 'despesas_aprovadas', ...extra]);
-  assert.deepEqual(receipt.kept, receipt.notApproved);
-  const entry = JSON.parse(port.files.get('102047/l5//config.json')!).projects['102047'].modules[1];
-  assert.deepEqual(entry.navigation.map((item: { id: string }) => item.id), registered);
+  const port = await memory([], { accepted: registered, current: currentOf(registered) });
+  const { receipt } = await runM4Finalize(identity, port, { dropMissing: true });
+  assert.deepEqual(receipt.pages, []);
+  assert.equal(receipt.written, true);
+  assert.deepEqual(port.writes, ['102047/l5//config.json']);
+  assert.deepEqual(idsIn(port), { navigation: [], pages: [], landings: [] });
 });
 
-test('a registered page that left accepted stays in the config', async () => {
-  const registered = ['minhas_despesas', 'inicio', 'despesas_da_equipe'];
-  const port = await memory(['minhas_despesas'], {
-    accepted: ['minhas_despesas', 'inicio'],
-    current: { navigation: registered.map(navItem), frontend: { pages: registered.map(frontendPage) } },
-  });
-  const { receipt } = await runM4Finalize(identity, port);
-  assert.deepEqual(receipt.notApproved, ['inicio']);
-  assert.deepEqual(receipt.kept, ['inicio']);
+test('a registered page that is not a page of the run stays; a refused one with no .ts leaves', async () => {
+  const registered = ['minhas_despesas', 'inicio', 'despesas_da_equipe', 'despesas_aprovadas'];
+  const port = await memory(['minhas_despesas', 'despesas_aprovadas'], { current: currentOf(registered) });
+  port.files.set(key(m4OwnedFile(identity, 'input')), JSON.stringify({ accepted: ['minhas_despesas'], refused: ['inicio', 'despesas_aprovadas'], pages: [] }));
+  const { receipt } = await runM4Finalize(identity, port, { dropMissing: true });
   assert.deepEqual(receipt.navigationAdded, []);
   assert.equal(receipt.navigationKept, 3);
-  const entry = JSON.parse(port.files.get('102047/l5//config.json')!).projects['102047'].modules[1];
-  assert.deepEqual(entry.navigation.map((item: { id: string }) => item.id), registered);
+  // inicio is refused and has no .ts; despesas_aprovadas is refused with its .ts; despesas_da_equipe is only in the config.
+  assert.deepEqual(idsIn(port).navigation, ['minhas_despesas', 'despesas_da_equipe', 'despesas_aprovadas']);
   assert.match(formatM4FinalizeReport(receipt), /navigation: added none; kept 3\./u);
 });
 
@@ -127,7 +135,7 @@ test('help.json is copied onto the named page; an unknown page id is ignored', a
 test('the report names the navigation ids appended and how many stayed', () => {
   const receipt = {
     schemaVersion: '2026-10-16-materialize-l2-finalize-v1', project: 102047, module: 'tarefas', configPath: 'l5/config.json',
-    pages: ['nova'], notApproved: [], kept: [], navigationAdded: ['nova'], navigationKept: 2, changes: ['navigation'], written: true,
+    pages: ['nova'], notApproved: [], navigationAdded: ['nova'], navigationKept: 2, changes: ['navigation'], written: true,
   } as M4FinalizeReceipt;
   assert.equal(formatM4FinalizeReport(receipt).split('\n')[1], 'navigation: added nova; kept 2.');
 });
@@ -179,13 +187,8 @@ test('no approved page at all writes nothing', async () => {
   assert.deepEqual(port.writes, []);
 });
 
-test('a failed help65 stays in the last line of the finalize70 report; without it the report is unchanged', async () => {
-  const port = await memory(['inicio']);
-  const { receipt } = await runM4Finalize(identity, port);
-  const plain = formatM4FinalizeReport(receipt);
-  assert.equal(formatM4FinalizeReport(receipt, m4HelpFailureLine({ steps: { help65: { status: 'approved', updatedAt: 't' } } })), plain);
-  assert.equal(formatM4FinalizeReport(receipt, m4HelpFailureLine(null)), plain);
-  const failed = m4HelpFailureLine({ steps: { help65: { status: 'failed', updatedAt: 't', diagnostic: 'HELP_LANG: why is missing pt.' } } });
-  assert.equal(failed, 'help65 failed: HELP_LANG: why is missing pt.');
-  assert.equal(formatM4FinalizeReport(receipt, failed).split('\n').at(-1), failed);
+test('m4HelpFailureLine names a failed help65, and nothing else', () => {
+  assert.equal(m4HelpFailureLine({ steps: { help65: { status: 'approved', updatedAt: 't' } } }), null);
+  assert.equal(m4HelpFailureLine(null), null);
+  assert.equal(m4HelpFailureLine({ steps: { help65: { status: 'failed', updatedAt: 't', diagnostic: 'HELP_LANG: why is missing pt.' } } }), 'help65 failed: HELP_LANG: why is missing pt.');
 });

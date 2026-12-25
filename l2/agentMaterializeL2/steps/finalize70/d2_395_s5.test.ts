@@ -1,6 +1,6 @@
 /// <mls fileReference="_102020_/l2/agentMaterializeL2/steps/finalize70/d2_395_s5.test.ts" enhancement="_blank"/>
 
-/** d2_395 s5: the materializer removes its run folder when the module is whole, and the help is not asked again. In-memory store, invented module. */
+/** d2_395 s5: the materializer removes its run folder at the end of a run, and the help is not asked again. In-memory store, invented module. */
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -142,20 +142,22 @@ void test('d2_395 s5: a whole module loses the run folder, says its findings fir
   assert.equal((await run(stor)).sends, 1, 'a copied text that changed in the L4 makes help65 work again');
 }));
 
-void test('d2_395 s5: a missing page file keeps the folder', () => withStudio([], async stor => {
+void test('d2_395 s5: a missing page file does not keep the folder (d2_405): the step completes naming it', () => withStudio([], async stor => {
   await initializeM4Pipeline(identity);
   await runM4Input(identity);
   delete stor.files[keyOf(pageSourceInfo(identity, pageIds[0], 'mobile'))];
-  await call(finalizeAgent());
-  assert.ok(stor.folder().length > 0);
+  const last = (await call(finalizeAgent())).at(-1) as mls.msg.AgentIntentUpdateStatus;
+  assert.equal(last.status, 'completed');
+  assert.equal(last.traceMsg?.split('\n')[0], `Completed with 1 pending: ${pageIds[0]} mobile.`);
+  assert.deepEqual(stor.folder(), []);
 }));
 
-void test('d2_395 s5: an About page that does not compile is undone, keeps the folder and says it again', () => withStudio(['line 1 - TS1005'], async stor => {
+void test('d2_395 s5: an About page that does not compile is undone, and each run says it again', () => withStudio(['line 1 - TS1005'], async stor => {
   for (let round = 0; round < 2; round += 1) {
     const { result } = await run(stor);
     assert.match(result, /M4_ABOUT_COMPILE: .*TS1005/u);
     assert.equal(stor.read(ABOUT), undefined);
-    assert.ok(stor.folder().length > 0);
+    assert.deepEqual(stor.folder(), []);
   }
 }));
 

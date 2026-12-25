@@ -19,7 +19,8 @@ import { entryParamNeedsValueToEnter } from '/_102020_/l2/agentMaterializeL2/hel
 //   menu order). A record page gets its actors, its route and that landing, and no menu item.
 // - module already generated: current navigation items stay (order, label, description, actors, landing), except a page
 //   that needs a record (it leaves the menu and its route stays) and an approved page that is no longer on the menu
-//   (its item, its route and its landing leave). A page that exists only in the config stays. An actor whose landing
+//   (its item, its route and its landing leave), and so does a page of the module whose `.ts` is gone at the end of a
+//   run (`dropPageIds`, d2_405). A page that exists only in the config stays. An actor whose landing
 //   left receives one the way a new actor does: the first page of its own authorities list. Approved pages the
 //   navigation does not have are appended, in plan order, built as on the first generation; one that is not on the
 //   menu is then removed the same way. The
@@ -65,8 +66,8 @@ export interface M4FinalizeSources {
   module: string;
   /** Approved pages only, in the input20 order. */
   pages: M4FinalizePage[];
-  /** Accepted pages whose desktop receipt is stale, already in the current module entry. */
-  keepPageIds?: string[];
+  /** Pages of the current module entry with no desktop `.ts`: their item, route and landing leave. */
+  dropPageIds?: string[];
   /** l4/<module>/pool/l2/web/menu.json, or null when the planning has none. */
   menu: unknown;
   productLanguages: string[];
@@ -425,7 +426,7 @@ export function composeM4ModuleEntry(sources: M4FinalizeSources, current?: Recor
     // only in the config is not an approved page, so it stays. An actor whose landing left lands as a new actor.
     const onMenu = new Set<string>([...menuPages.keys(), ...recordPageIds]);
     // The About item and page leave here and come back below: the item first, the page last.
-    const dropped = new Set<string>(wroteAbout ? [HELP_ABOUT_PAGE_ID] : []);
+    const dropped = new Set<string>([...(wroteAbout ? [HELP_ABOUT_PAGE_ID] : []), ...(sources.dropPageIds ?? [])]);
     const note = (id: unknown) => {
       if (typeof id !== 'string' || !id || id === M4_EXTERNAL_SYSTEMS_NAV_ID || onMenu.has(id) || !approved.has(id)) return;
       dropped.add(id);

@@ -32,15 +32,36 @@ este agente usa de lá (`filledBy`) não mudou.
 | `l2/<mod>/web/<device>/page11/<page>.ts` | a tela, por dispositivo (Tailwind, sem `.less`) | o runtime (shell) |
 | `l2/<mod>/web/help.json` | o texto de ajuda por página, nas línguas do módulo | finalize70 |
 | `l2/<mod>/web/<device>/page11/about.ts` | a página "Sobre", só com `aboutModule` no L4 (finalize70, sem modelo) | o runtime (shell) |
-| recibos em `l2/<mod>/pipeline/agentMaterializeL2/` (somem quando o módulo fica inteiro) | o que cada unidade gerou, achados, custo | este agente |
+| recibos em `l2/<mod>/pipeline/agentMaterializeL2/` (somem no fim da rodada) | o que cada unidade gerou, achados, custo | este agente |
 | `l5/config.json` (só a parte do frontend do módulo) | navegação, entradas, `frontend.pages` (com `help`), línguas | o runtime (shell e servidor) |
 
 **A pasta da rodada** (`l2/<mod>/pipeline/agentMaterializeL2/`) — quem decide é o arquivo do módulo, nunca o recibo.
-O finalize70 a apaga, só a dele, quando o módulo inteiro está no lugar (vale também para rodada com `--page`):
-nenhuma página recusada pelo input20; toda página aceita com shared, desktop e mobile gerados, e as variantes
-aceitas também; help65 e nav67 sem falha; nenhum problema `M4_ABOUT_*`. Pasta presente é rodada que não terminou.
-Antes de apagar, o que só ela guarda sai no passo `result` do finalize70: avisos do input20, `findings` do shared40,
-achados do review55 e, no relatório, os problemas do finalize70 (que não seguram a pasta, salvo os `M4_ABOUT_*`).
+A pasta é apagada, só a deste agente, **no fim da rodada, completa ou não** (d2_405):
+- no finalize70, que roda sempre que o módulo tem página, aceita ou recusada (a unidade que não saiu também encerra a
+  cadeia dela);
+- no input20, só quando ele falha (módulo sem def de tela, ou um `--page` que não existe).
+
+Pasta presente é rodada que **caiu** (erro de programa ou tarefa interrompida); o pedido seguinte continua pelos
+arquivos. Reiniciar o passo que falhou depois do fim não grava nada: ele diz para pedir de novo.
+
+**Faltou algo do que foi pedido: o finalize70 termina `completed`, com pendências.** Conta: página ou variante
+recusada na entrada; shared, tela ou variante aceita que não saiu (`l2/helpers/moduleGaps.ts`; cada falta traz o `item`,
+`page:<pageId>` ou `page:about`). Página do `frontend.json` sem def nenhum está nas faltas do `moduleGaps`, mas **não**
+conta aqui: quem a conta é o `agentDefsL2`. Contam também help65; nav67; a página
+"Sobre" (`M4_ABOUT_*`). A primeira linha, em até 100 caracteres, diz o que ficou pendente; depois vêm o que saiu, cada
+pendência com o motivo e o comando para repetir, sem `--force` (refaz só o que falta). Página recusada na entrada não se
+resolve repetindo: o conserto é no def. Com todas recusadas, a tarefa segue sem chamar o modelo para tela e o
+finalize70 fecha igual. Com `--page`, `--device` ou `--genome`, o que falta fora do escopo sai numa linha à parte.
+
+**Só o finalize70 tem texto em `result`** (o cartão da tarefa terminada mostra a primeira linha do primeiro resultado):
+o mesmo texto do status, com o que só a pasta guardava (avisos do input20, `findings` do shared40, achados do review55).
+Os outros passos emitem `result` vazio, que só solta o passo seguinte.
+
+**Menu:** página do módulo registrada no `l5` sem o `.ts` de computador sai do menu, da rota e das entradas, e o ator
+ganha outra entrada; só o finalize70 faz isso (nav67 e o agente de línguas compõem no meio do trabalho e não tiram).
+Gerada a tela, ela volta como página nova, no fim do menu. Tela refeita na própria rodada não perde o lugar nem o
+ajuste feito à mão. Se falta só a de celular, a página fica: o aplicativo abre a de computador.
+
 Sem a pasta, "materializado" é haver `.ts` de tela. Pôr ou tirar uma língua (agente de línguas) recompõe o menu e o
 `l5` mesmo assim: o retrato que o input20 faria é montado na hora, sem gravar, e a pasta não fica.
 
@@ -99,7 +120,8 @@ Sem a pasta, "materializado" é haver `.ts` de tela. Pôr ou tirar uma língua (
   ninguém e marcada `onboarding: "about"` (o planner a ignora). Sem `aboutModule`, o item e a página saem do `l5`. Com `aboutModule` e sem o texto, o que já
   estava fica e o relatório diz `M4_ABOUT_TEXT_MISSING`. Se o módulo já tem uma página `about`, o passo para
   (`M4_ABOUT_PAGE_CONFLICT`), sem sobrescrever. Um `about.ts` que não compila tem a gravação desfeita
-  (`M4_ABOUT_COMPILE`), e a execução seguinte tenta de novo.
+  (`M4_ABOUT_COMPILE`), e a execução seguinte tenta de novo; sem `about.ts` de computador no disco, o item e a
+  página não vão para o `l5` (o já registrado só sai no fim da rodada).
 - **Tradução da navegação (nav67)** — rótulos e títulos nas línguas que faltam; o texto da língua do usuário é
   copiado por código. Sem língua faltando, não chama o modelo.
 - **Prova** — compilação no Studio. O agente roda no navegador (o collabmsg simula); CLI node não prova.
@@ -109,14 +131,14 @@ Sem a pasta, "materializado" é haver `.ts` de tela. Pôr ou tirar uma língua (
 | passo | o que decide | código ou modelo |
 |---|---|---|
 | entry10 | lê o pedido (`--page`, `--device`, `--genome`, `--force`, `--review`) e abre o pipeline | código |
-| input20 | descobre as páginas, confere os quatro defs de cada uma, recorta o L4, grava `input.json` | código |
+| input20 | descobre as páginas, confere os quatro defs de cada uma, recorta o L4, grava `input.json`; se recusa tudo, apaga a pasta e falha | código |
 | shared40 | o shared de cada página, e encadeia as páginas dela | **modelo** por página, com gate e compilação |
 | pages50 | a tela desktop e mobile de cada página; no pedido, cada comando de formulário leva os campos do contrato e a frase "Entrada" do comentário da rota (partes de um tipo e valores aceitos) | **modelo** por página e dispositivo, com gate e compilação |
 | review55 | (só com `--review`) revisão de cada tela contra o template; só relatório | modelo |
 | help65 | o texto de ajuda dos passos `explain` | código liga; **modelo** escreve (uma chamada, um reparo) |
 | nav67 | a tradução da navegação | **modelo** só se falta língua |
 | tests60 | casos de teste das páginas (no `flow.json` como `planned`: ainda não existe) | — |
-| finalize70 | registra as páginas no `l5/config.json`; se o help65 falhou, roda assim mesmo e repete o erro na última linha | código |
+| finalize70 | fecha a rodada: registra no `l5/config.json` o que saiu, tira o que ficou sem tela, apaga a pasta e falha dizendo o que faltou | código |
 
 ## 4. O que ele não faz, e de quem é
 

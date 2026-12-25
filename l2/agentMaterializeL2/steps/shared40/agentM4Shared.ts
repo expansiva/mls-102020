@@ -29,7 +29,7 @@ export async function m4SharedDoneIntents(context: mls.msg.ExecutionContext, par
   const pages = m4ScopePages(snapshot.accepted, scope);
   for (const pageId of pages) if (!await reusableM4Shared(identity, pageId, studioSharedPort, snapshot)) return null;
   await markM4Step(identity, 'shared40', { status: 'approved', artifactPaths: pages.map(pageId => displayPath(sharedReceiptInfo(identity, pageId))), snapshotHash: snapshot.snapshotHash });
-  return addAgentStep(context, parentStep.stepId, agentResult('Shared ready', JSON.stringify({ ...identity, completedStep: 'shared40', pages, scope: m4ScopeLabel(scope) }), m4DoneId('shared40')));
+  return addAgentStep(context, parentStep.stepId, agentResult('Shared ready', '', m4DoneId('shared40')));
 }
 
 

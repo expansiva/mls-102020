@@ -93,7 +93,7 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
       await markM4Step(identity, 'nav67', { status: 'approved' });
       const report = `nav67: ${built.skip}. No call and nothing written.`;
       return [
-        addAgentStep(context, parentStep.stepId, agentResult('Navigation texts', report, m4DoneId('nav67'))),
+        addAgentStep(context, parentStep.stepId, agentResult('Navigation texts', '', m4DoneId('nav67'))),
         updateAgentStatus(context, parentStep, step, hookSequential, 'completed', report),
       ];
     }
@@ -116,7 +116,7 @@ async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCon
       await markM4Step(identity, 'nav67', { status: 'approved' });
       const report = `nav67: ${built.skip}. No call and nothing written.`;
       return [
-        addAgentStep(context, parentStep.stepId, agentResult('Navigation texts', report, m4DoneId('nav67'))),
+        addAgentStep(context, parentStep.stepId, agentResult('Navigation texts', '', m4DoneId('nav67'))),
         updateAgentStatus(context, parentStep, step, hookSequential, 'completed', report),
       ];
     }
@@ -150,7 +150,7 @@ async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCon
     await markM4Step(identity, 'nav67', { status: 'approved' });
     const report = `Wrote navigation.json for ${built.list.items.length} item(s) and ${built.list.pages.length} page title(s).`;
     return [
-      addAgentStep(context, parentStep.stepId, agentResult('Navigation texts', report, m4DoneId('nav67'))),
+      addAgentStep(context, parentStep.stepId, agentResult('Navigation texts', '', m4DoneId('nav67'))),
       updateAgentStatus(context, parentStep, step, hookSequential, 'completed', report),
     ];
   } catch (error) {
@@ -163,7 +163,7 @@ async function failedNav(identity: M4RunIdentity, context: mls.msg.ExecutionCont
   const failure = nav67Failure(diagnostic);
   try { await markM4Step(identity, 'nav67', failure.step); } catch { /* the pipeline itself is missing */ }
   return [
-    addAgentStep(context, parentStep.stepId, agentResult('Navigation texts', failure.report, m4DoneId('nav67'))),
-    updateAgentStatus(context, parentStep, step, hookSequential, 'completed', failure.report),
+    addAgentStep(context, parentStep.stepId, agentResult('Navigation texts', '', m4DoneId('nav67'))),
+    updateAgentStatus(context, parentStep, step, hookSequential, 'completed', failure.report, 'input'),
   ];
 }

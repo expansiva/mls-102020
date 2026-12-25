@@ -80,7 +80,7 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
       await markM4Step(identity, 'help65', { status: 'approved' });
       const report = 'No explain step. Nothing to write.';
       return [
-        addAgentStep(context, parentStep.stepId, agentResult('Help', report, m4DoneId('help65'))),
+        addAgentStep(context, parentStep.stepId, agentResult('Help', '', m4DoneId('help65'))),
         updateAgentStatus(context, parentStep, step, hookSequential, 'completed', report),
       ];
     }
@@ -89,7 +89,7 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
       await markM4Step(identity, 'help65', { status: 'approved' });
       const report = `No linked page. ${plan.findings.length} step(s) without a page. Nothing to write.`;
       return [
-        addAgentStep(context, parentStep.stepId, agentResult('Help', report, m4DoneId('help65'))),
+        addAgentStep(context, parentStep.stepId, agentResult('Help', '', m4DoneId('help65'))),
         updateAgentStatus(context, parentStep, step, hookSequential, 'completed', report),
       ];
     }
@@ -110,7 +110,7 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
       await markM4Step(identity, 'help65', { status: 'approved' });
       const report = 'Help reused. No call and no rewrite.';
       return [
-        addAgentStep(context, parentStep.stepId, agentResult('Help', report, m4DoneId('help65'))),
+        addAgentStep(context, parentStep.stepId, agentResult('Help', '', m4DoneId('help65'))),
         updateAgentStatus(context, parentStep, step, hookSequential, 'completed', report),
       ];
     }
@@ -118,7 +118,7 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
       await writeHelp(identity, input, helpFileFromAnswer(plan.pages, { pages: [] }, input.userLanguage), { cost: 0, tokens: 0 });
       const report = `Wrote help.json for ${plan.pages.length} page(s) from the L4 text. No call.`;
       return [
-        addAgentStep(context, parentStep.stepId, agentResult('Help', report, m4DoneId('help65'))),
+        addAgentStep(context, parentStep.stepId, agentResult('Help', '', m4DoneId('help65'))),
         updateAgentStatus(context, parentStep, step, hookSequential, 'completed', report),
       ];
     }
@@ -162,7 +162,7 @@ async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCon
     await writeHelp(identity, input, helpFileFromAnswer(plan.pages, parsed, input.userLanguage), spent);
     const report = `Wrote help.json for ${plan.pages.length} page(s).`;
     return [
-      addAgentStep(context, parentStep.stepId, agentResult('Help', report, m4DoneId('help65'))),
+      addAgentStep(context, parentStep.stepId, agentResult('Help', '', m4DoneId('help65'))),
       updateAgentStatus(context, parentStep, step, hookSequential, 'completed', report),
     ];
   } catch (error) {
@@ -191,7 +191,7 @@ async function failedHelp(identity: M4RunIdentity, context: mls.msg.ExecutionCon
   const failure = help65Failure(diagnostic);
   try { await markM4Step(identity, 'help65', failure.step); } catch { /* the pipeline itself is missing */ }
   return [
-    addAgentStep(context, parentStep.stepId, agentResult('Help', failure.report, m4DoneId('help65'))),
-    updateAgentStatus(context, parentStep, step, hookSequential, 'completed', failure.report),
+    addAgentStep(context, parentStep.stepId, agentResult('Help', '', m4DoneId('help65'))),
+    updateAgentStatus(context, parentStep, step, hookSequential, 'completed', failure.report, 'input'),
   ];
 }
