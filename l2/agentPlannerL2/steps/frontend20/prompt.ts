@@ -5,6 +5,7 @@
  * The types of the answer and its check live in `mls-102035`.
  */
 
+import { registerSide, type RegisterSide } from '/_102020_/l2/agentPlannerL2/steps/frontend20/registerPages.js';
 import { IMPROVE_NOTES_SCHEMA_PROPERTY } from '/_102020_/l2/helpers/improveNotes.js';
 import { p2AgentFile, readP2AgentText } from '/_102020_/l2/agentPlannerL2/helpers/p2Core.js';
 import { loadWholeL4, wholeL4Text, type WholeL4 } from '/_102020_/l2/agentPlannerL2/steps/frontend20/wholeL4.js';
@@ -68,6 +69,29 @@ export function withRules(prompt: string, rules: string): string {
   return `${prompt.trimEnd()}\n\n${rules}`;
 }
 
+/** What `prompt.md` and `rules.md` say about drawing Settings: it leaves when code writes every such screen. */
+export const RULES_SETTINGS_SENTENCES: readonly RegExp[] = [
+  / The screens of Settings are the exception\./u,
+  /^- The journeys whose `group` is `settings` keep the base tables\..*\n/mu,
+];
+const PROMPT_SETTINGS_SENTENCES: readonly RegExp[] = [
+  /; a screen that only keeps the records that work uses comes last/u,
+  ...RULES_SETTINGS_SENTENCES,
+];
+
+/**
+ * The request of a module with registers. `sentences` are the ones its system prompt says about Settings; one
+ * that is not found stops, so a prompt that changes does not keep saying it in silence.
+ */
+export function withRegisters(request: FrontendRequest, side: RegisterSide | null, sentences: readonly RegExp[]): FrontendRequest {
+  if (!side) return request;
+  const systemPrompt = (side.modelSettings ? [] : sentences).reduce((prompt, sentence) => {
+    if (!sentence.test(prompt)) throw new Error(`frontend20 cannot find in its prompt: ${sentence.source}`);
+    return prompt.replace(sentence, '');
+  }, request.systemPrompt);
+  return { ...request, systemPrompt, humanPrompt: [request.humanPrompt, side.note].filter(Boolean).join('\n\n') };
+}
+
 export async function buildFrontendRequest(moduleName: string): Promise<FrontendRequest> {
   const schemaInfo = p2AgentFile(FOLDER, 'frontend.schema', '.json');
   const [l4, prompt, rules, schema] = await Promise.all([
@@ -77,9 +101,10 @@ export async function buildFrontendRequest(moduleName: string): Promise<Frontend
     readJson<Record<string, unknown>>(schemaInfo),
   ]);
   if (!schema) throw new Error(`frontend20 cannot read ${displayPath(schemaInfo)}.`);
-  return {
+  const side = registerSide(moduleName, l4);
+  return withRegisters({
     systemPrompt: withRules(prompt, rules),
-    humanPrompt: wholeL4Text(l4),
+    humanPrompt: wholeL4Text(side?.l4 ?? l4),
     tool: buildFrontendTool(withFrontendEnums(schema, l4)),
-  };
+  }, side, PROMPT_SETTINGS_SENTENCES);
 }

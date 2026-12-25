@@ -63,8 +63,17 @@ import {
   readP2AgentText,
 } from '/_102020_/l2/agentPlannerL2/helpers/p2Core.js';
 import { P2_STEP_HOOKS, updateStatus } from '/_102020_/l2/agentPlannerL2/helpers/p2Dispatch.js';
-import { buildFrontendRequest, type FrontendRequest } from '/_102020_/l2/agentPlannerL2/steps/frontend20/prompt.js';
+import { buildFrontendRequest, RULES_SETTINGS_SENTENCES, withRegisters, type FrontendRequest } from '/_102020_/l2/agentPlannerL2/steps/frontend20/prompt.js';
 import { assignSettingsPages, notesSection, planFromAnswer, settingsLast, type FrontendAnswerPage } from '/_102020_/l2/agentPlannerL2/steps/frontend20/plan.js';
+import {
+  addRegisterPages,
+  registerPageIssues,
+  registerPlanIssues,
+  registerSide,
+  withoutRegisterChanges,
+  withoutRegisterPages,
+  type RegisterSide,
+} from '/_102020_/l2/agentPlannerL2/steps/frontend20/registerPages.js';
 import {
   applyRevision,
   buildRevisionRequest,
@@ -270,21 +279,21 @@ async function askRound(args: FrontendArgs): Promise<Asked> {
 }
 
 async function roundRequest(args: FrontendArgs): Promise<FrontendRequest> {
-  const [{ l4, plan, notes, open }, systemPrompt, frontendSchema, roundsSchema] = await Promise.all([
+  const [{ l4, side, plan, notes, open }, systemPrompt, frontendSchema, roundsSchema] = await Promise.all([
     loadRound(args),
     readP2AgentText(FOLDER, 'rounds', '.md'),
     readSchema('frontend.schema'),
     readSchema('rounds.schema'),
   ]);
-  const request = buildRoundRequest(
+  const request = withRegisters(buildRoundRequest(
     { l4, frontend: P2_MENU_DEVICE, plan, open },
     { systemPrompt, frontendSchema, roundsSchema },
-  );
+  ), side, []);
   return { ...request, humanPrompt: [request.humanPrompt, notesSection(notes)].filter(Boolean).join('\n\n') };
 }
 
 async function revisionRequest(args: FrontendArgs): Promise<Asked> {
-  const [changes, { l4, plan, notes, broken }, revisePrompt, rules, frontendSchema, revisionSchema] = await Promise.all([
+  const [changes, { l4, side, plan, notes, broken, removed }, revisePrompt, rules, frontendSchema, revisionSchema] = await Promise.all([
     readChangesFile(args),
     loadRevision(args),
     readP2AgentText(FOLDER, 'revise', '.md'),
@@ -292,9 +301,9 @@ async function revisionRequest(args: FrontendArgs): Promise<Asked> {
     readSchema('frontend.schema'),
     readSchema('revision.schema'),
   ]);
-  const request = buildRevisionRequest(l4, plan, changes, broken, { revisePrompt, rules, frontendSchema, revisionSchema });
-  if (request) return { request };
-  return { kept: { problems: broken, replyIssues: [], dropped: [], said: broken, plan, changed: [], replies: [], removed: [], notes } };
+  const request = buildRevisionRequest(l4, plan, withoutRegisterChanges(changes, side), broken, { revisePrompt, rules, frontendSchema, revisionSchema });
+  if (request) return { request: withRegisters(request, side, RULES_SETTINGS_SENTENCES) };
+  return { kept: { problems: broken, replyIssues: [], dropped: [], said: broken, plan: addRegisterPages(plan, side), changed: [], replies: [], removed, notes } };
 }
 
 /** A plan from scratch over ready screens would give the ones it does not repeat as removed. */
@@ -305,7 +314,11 @@ async function refuseFromScratch(moduleName: string): Promise<void> {
 
 /** The L4 and the plan this round changes; `notes` are kept apart from `plan`, which is what the model reads. */
 interface PlanBefore {
+  /** Every journey: it says whose each screen of Settings is. */
+  full: WholeL4;
+  /** What the model reads: `full`, or without the register steps. */
   l4: WholeL4;
+  side: RegisterSide | null;
   plan: FrontendPlanDraft;
   notes: ImproveNoteDraft[];
 }
@@ -314,25 +327,29 @@ interface PlanBefore {
  * A revision starts from the definition, ready screens included, without the address code gives; `broken` is what
  * no longer holds in it. The notes are only those of this conversation, so it starts with none.
  */
-async function loadRevision(args: FrontendArgs): Promise<PlanBefore & { broken: L4PlanIssue[] }> {
-  const [l4, ready] = await Promise.all([loadWholeL4(args.moduleName), readFrontendPlan(args.moduleName)]);
+async function loadRevision(args: FrontendArgs): Promise<PlanBefore & { broken: L4PlanIssue[]; removed: PlanRemoved[] }> {
+  const [full, ready] = await Promise.all([loadWholeL4(args.moduleName), readFrontendPlan(args.moduleName)]);
   if (!ready) {
     throw new Error(`frontend20 round ${args.round} has no plan to change: ${moduleFolder(args.moduleName)} has no frontend.json.`);
   }
-  const plan: FrontendPlanDraft = {
+  const before: FrontendPlanDraft = {
     pages: ready.pages.map(({ contract: _contract, ...page }): PlanPageDraft => page),
     withoutScreen: ready.withoutScreen,
   };
-  return { l4, plan, notes: [], broken: checkFrontendPlan(plan, planSources(l4)) };
+  const side = registerSide(args.moduleName, full, before.pages);
+  const l4 = side?.l4 ?? full;
+  const { plan, removed } = withoutRegisterPages(before, side);
+  return { full, l4, side, plan, removed, notes: [], broken: registerPlanIssues(checkFrontendPlan(plan, planSources(l4)), plan, full, side) };
 }
 
 async function loadRound(args: FrontendArgs): Promise<PlanBefore & { open: PlanOpenFile }> {
-  const [l4, before, open] = await Promise.all([loadWholeL4(args.moduleName), readPreviousRound(args), readOpenFile(args)]);
-  return { l4, ...before, open };
+  const [full, before, open] = await Promise.all([loadWholeL4(args.moduleName), readPreviousRound(args), readOpenFile(args)]);
+  const side = registerSide(args.moduleName, full, before.plan.pages);
+  return { full, l4: side?.l4 ?? full, side, plan: withoutRegisterPages(before.plan, side).plan, notes: before.notes, open };
 }
 
 /** The plan of the conversation and its notes, as the round before left them. */
-async function readPreviousRound(args: FrontendArgs): Promise<Omit<PlanBefore, 'l4'>> {
+async function readPreviousRound(args: FrontendArgs): Promise<Pick<PlanBefore, 'plan' | 'notes'>> {
   const info = poolFile(args.moduleName, `round-${args.round - 1}`);
   const value = await readPoolJson(info);
   if (!isRecord(value) || !isRecord(value.plan) || !Array.isArray(value.plan.pages)
@@ -401,14 +418,16 @@ async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
     if (problems.length) return { ...nothing, problems };
     const { answer: cleaned, dropped } = cleanAnswer(answer as RawAnswer<FrontendPlanDraft>);
     await refuseFromScratch(args.moduleName);
-    const l4 = await loadWholeL4(args.moduleName);
+    const full = await loadWholeL4(args.moduleName);
+    const side = registerSide(args.moduleName, full);
+    const l4 = side?.l4 ?? full;
     const ready: PlanPageDraft[] = [];
-    const plan = menuOrder(placeSettings(cleaned, l4, ready), settingsPageIds(l4, ready));
+    const plan = menuOrder(placeSettings(cleaned, full, ready), settingsPageIds(full, ready));
     return {
       ...nothing,
-      problems: checkFrontendPlan(plan, planSources(l4)),
+      problems: [...registerPageIssues(plan, side), ...registerPlanIssues(checkFrontendPlan(plan, planSources(l4)), plan, full, side)],
       dropped,
-      plan,
+      plan: addRegisterPages(plan, side),
       changed: changedPlanActions([], plan.pages, P2_MENU_DEVICE, planBroughtEntities(planSources(l4))),
     };
   }
@@ -419,20 +438,21 @@ async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
 
   if (args.round === 1) {
     const { answer: revision, dropped } = cleanAnswer(answer as RawAnswer<FrontendRevisionAnswer>);
-    const { l4, plan, notes, broken } = await loadRevision(args);
-    const settingsIds = settingsPageIds(l4, plan.pages);
-    const applied = applyRevision(plan, placeSettings(revision, l4, plan.pages), broken, P2_MENU_DEVICE, planBroughtEntities(planSources(l4)));
+    const { full, l4, side, plan, notes, broken, removed } = await loadRevision(args);
+    const settingsIds = settingsPageIds(full, plan.pages);
+    const applied = applyRevision(plan, placeSettings(revision, full, plan.pages), broken, P2_MENU_DEVICE, planBroughtEntities(planSources(l4)));
     if (!applied.ok) return { ...nothing, problems: applied.issues };
     const next = menuOrder(applied.plan, settingsIds);
     return {
-      problems: checkFrontendPlan(next, planSources(l4)),
+      problems: [...registerPageIssues(next, side), ...registerPlanIssues(checkFrontendPlan(next, planSources(l4)), next, full, side)],
       replyIssues: [],
       dropped,
       said: broken,
-      plan: next,
+      plan: addRegisterPages(next, side),
       changed: applied.changed,
       replies: [],
       removed: [
+        ...removed,
         ...removedPages(revision.removePages),
         ...revision.removeActs.map(row => ({ id: `${row.pageId}.${row.actionId}`, why: row.why })),
       ],
@@ -441,17 +461,17 @@ async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
   }
 
   const { answer: round, dropped } = cleanAnswer(answer as RawAnswer<FrontendRoundAnswer>);
-  const { l4, plan, notes, open } = await loadRound(args);
-  const settingsIds = settingsPageIds(l4, plan.pages);
-  const applied = applyRound(plan, placeSettings(round, l4, plan.pages), open, P2_MENU_DEVICE, planBroughtEntities(planSources(l4)));
+  const { full, l4, side, plan, notes, open } = await loadRound(args);
+  const settingsIds = settingsPageIds(full, plan.pages);
+  const applied = applyRound(plan, placeSettings(round, full, plan.pages), open, P2_MENU_DEVICE, planBroughtEntities(planSources(l4)));
   if (!applied.ok) return { ...nothing, problems: applied.issues };
   const next = menuOrder(applied.plan, settingsIds);
   return {
-    problems: checkFrontendPlan(next, planSources(l4)),
+    problems: [...registerPageIssues(next, side), ...registerPlanIssues(checkFrontendPlan(next, planSources(l4)), next, full, side)],
     replyIssues: applied.replyIssues,
     dropped,
     said: [],
-    plan: next,
+    plan: addRegisterPages(next, side),
     changed: applied.changed,
     replies: applied.replies,
     removed: [...removedPages(round.removePages), ...actsGone(plan, next, applied.replies, args.round)],

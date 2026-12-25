@@ -124,6 +124,23 @@ só o que a resposta deixou sem lugar volta). Aceito, grava **só o arquivo da v
 `mls-102035`, no fim da conversa. A 2ª e a 3ª volta leem o plano do `round-<n-1>.json`; sem ele, param com o nome do arquivo.
 Falha não grava o arquivo da volta.
 
+**Cadastros saem por código** (d2_409, `registerPages.ts`): vale quando uma jornada `settings` tem passo `crud` ou
+`crudDeactivate`; sem isso, os pedidos são os mesmos, byte a byte.
+- O modelo não lê esses passos (a jornada que só tinha eles sai também do índice). O pedido ganha a seção
+  `# Records code already keeps`, com os registros. Só as capacidades da plataforma deles não pedem lugar no plano;
+  as `<módulo>.<nome>` seguem cobradas, e a seção diz o mesmo.
+- Cadastro que não coube na forma (a falta vai ao log): o passo também sai do L4 do modelo e as capacidades da
+  plataforma não são cobradas; o nome dele não entra na seção.
+- Sem nenhum outro passo de Configurações, saem do prompt: em `prompt.md`, "a screen that only keeps the records that work
+  uses comes last"; em `rules.md`, "The screens of Settings are the exception" e o item "The journeys whose `group` is
+  `settings`…". Frase que mudou de texto para a rodada, com o nome dela (`prompt.ts`).
+- A tela de cada ator sai de `planRegisters` (`mls-102035`): `label` = `settingsLabel` (`registerTexts.ts`; com dois perfis, leva o
+  perfil), título e objetivo da jornada no `explain`, `shows` e `does` vazios e
+  `registers` (`title`, `singular`, `explain`, `confirm`). Entra no `plan.pages` da volta, depois da conferência.
+- Se sobrar passo de Configurações que não é cadastro, o modelo o planeja como antes; os `registers` entram na tela dele, com o
+  `label` do código.
+- Na revisão e nas voltas 2 e 3, o modelo não vê a tela do código nem, na revisão, a mudança que é só de cadastro.
+
 **Forma do plano** (d2_392, l4_p4_444): a tela tem `explain: { short, more }` (sem `description` nem `help`); `shows` é
 `entity` + `fields`; a ação não tem texto nem ator, que vêm do passo citado em `steps`, e tem `order` (campos do L4) e
 `detail`; `informs[].what` só quando `field` é nulo. A ferramenta é estrita, então a resposta traz sempre todos os campos;
