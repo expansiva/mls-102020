@@ -31,7 +31,9 @@ without leaving its row, and never wonder which table a form belongs to.
   - **up to four simple fields** (text, number, money, date, yes/no, a pick from a short list):
     the row itself opens for editing, and "New" opens an empty row in the same table;
   - **more than four, or any long text, file or nested list**: the record opens in its own form,
-    which takes the place of the list inside that tab, and "New" opens the same form empty.
+    and "New" opens the same form empty. The form belongs to the table component itself (the
+    `Detail` of the row, and the `Detail` of the new-record row): it takes the place of the list and
+    brings its own way back. It is never another view of the page.
 - **"New" names the thing** ("New table", "New menu item") and stays in sight with its table, also
   when the table is empty. It appears only when the contract declares the create command.
 - **Retire and restore are row actions**, one at a time: the row in use offers to take it out of
@@ -58,8 +60,9 @@ without leaving its row, and never wonder which table a form belongs to.
 - "New" → fill → save → the record appears in the list → "New" is ready again.
 - Take out of use → confirm in plain words → the row stays in the list, muted, and now offers to
   restore. A declared filter may hide it; the page never hides it on its own.
-- Changing tabs with unsaved changes asks one plain confirm. Coming back to a tab finds its search
-  and filter as they were left.
+- Going back from a form or changing tabs with unsaved changes asks one plain confirm, on every
+  device; with nothing changed it leaves at once. Coming back to a tab finds its search and filter
+  as they were left.
 
 ## Feedback & feedforward
 
@@ -96,8 +99,8 @@ Everything above holds: one table at a time, each with its own "New" and actions
 feedback and disciplines. Editing on the row does not, because a row of inputs does not fit a phone.
 Where this section and the layout described above differ, this section wins on mobile.
 
-- **Every table edits in the record form**, whatever its size: tapping "Edit" opens the record as a
-  view of its own, with back; "New" opens the same view empty.
+- **Every table edits in the record form**, whatever its size: tapping "Edit" opens that same form in
+  the place of the list; "New" opens it empty.
 - **The table becomes a list of rows**: identity first, then one or two facts and the status, with
   the row actions at the foot of each row.
 - **The form takes one field per line**, with Save at the bottom where the thumb reaches. Back
