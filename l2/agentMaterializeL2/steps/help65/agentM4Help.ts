@@ -13,11 +13,12 @@ import { help65Link, help65ModelInput, promptInfo, readJourneys } from '/_102020
 import {
   HELP_TOOL, gateHelp, help65AfterGate, help65Failure, help65NeedsModel, help65HumanPrompt, help65RepairHuman, help65Usage, help65AttemptRecord, helpFileCoversLanguages, helpFileFromAnswer, helpToolSchema, parseHelpTool, type HelpFile,
 } from '/_102020_/l2/agentMaterializeL2/steps/help65/text.js';
+import { logM4Failure, logM4Unlinked, stopM4LogOnFailure } from '/_102020_/l2/agentMaterializeL2/helpers/m4Log.js';
 
 const repairPromptInfo: Ns5FileInfo = { ...promptInfo, shortName: 'promptRepair' };
 
 export function createAgent(): IAgentAsync {
-  return { agentName: M4_HELP_AGENT_NAME, agentProject: 102020, agentFolder: 'agentMaterializeL2/steps/help65', agentDescription: 'Write the help text of each explain step from its L4 intent.', visibility: 'private', beforePromptStep, afterPromptStep };
+  return stopM4LogOnFailure({ agentName: M4_HELP_AGENT_NAME, agentProject: 102020, agentFolder: 'agentMaterializeL2/steps/help65', agentDescription: 'Write the help text of each explain step from its L4 intent.', visibility: 'private', beforePromptStep, afterPromptStep });
 }
 
 function str(value: unknown): string {
@@ -85,6 +86,7 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
       ];
     }
     const plan = await help65Link(identity, journeys);
+    await logM4Unlinked(identity, context.task?.PK || '', plan.findings.length);
     if (!plan.pages.length) {
       await markM4Step(identity, 'help65', { status: 'approved' });
       const report = `No linked page. ${plan.findings.length} step(s) without a page. Nothing to write.`;
@@ -190,6 +192,7 @@ async function writeHelp(identity: M4RunIdentity, input: HelpModelInput, file: H
 async function failedHelp(identity: M4RunIdentity, context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, step: mls.msg.AIAgentStep, hookSequential: number, diagnostic: string): Promise<mls.msg.AgentIntent[]> {
   const failure = help65Failure(diagnostic);
   try { await markM4Step(identity, 'help65', failure.step); } catch { /* the pipeline itself is missing */ }
+  await logM4Failure(identity, context.task?.PK || '', {}, 'help', `help65 failed: ${diagnostic}`);
   return [
     addAgentStep(context, parentStep.stepId, agentResult('Help', '', m4DoneId('help65'))),
     updateAgentStatus(context, parentStep, step, hookSequential, 'completed', failure.report, 'input'),

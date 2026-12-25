@@ -5,11 +5,12 @@ import { sha256Text } from '/_102020_/l2/helpers/hash.js';
 import { readD2Input, readD2InputBundle, assertD2InputSourcesStable } from '/_102020_/l2/helpers/defsInput/io.js';
 import { markD2Complete, markD2FinalizeBlocked, readD2Pipeline, type D2RunIdentity, type D2Scope } from '/_102020_/l2/agentDefsL2/helpers/d2Core.js';
 import { reusableD2Page } from '/_102020_/l2/agentDefsL2/steps/pages50/agentD2PagesPage.js';
-import { readD2PagesReceipt, sourceInfo } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
+import { readD2PagesReceipt, D2_PAGES_REFUSAL_VERSION, sourceInfo, type D2PagesRefusal } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
 import { d2Page11Hash } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
 import { draftFile, readD2SharedReceipt, readD2SharedRefusal, sharedInfo, type D2SharedReceipt } from '/_102020_/l2/agentDefsL2/steps/shared60/run.js';
 import { readD2BffRefusal } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
 import { contractInfo, contractReceiptInfo, readD2ContractsRefusal, type D2Contracts70Receipt } from '/_102020_/l2/agentDefsL2/steps/contracts70/run.js';
+import type { D2LogPageFailure, D2LogStage } from '/_102020_/l2/agentDefsL2/helpers/d2Log.js';
 import { compileD2FinalSources, type D2FinalSource } from '/_102020_/l2/agentDefsL2/steps/finalize60/compile.js';
 import type { D2CompileProof } from '/_102020_/l2/agentDefsL2/steps/finalize60/contracts.js';
 import { parseD2Page11Definition } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
@@ -87,8 +88,9 @@ async function readOptionalSource(port: D2PagesFinalizePort, info: Ns5FileInfo):
   }
 }
 
-async function readStageRefusal(identity: D2RunIdentity, pageId: string): Promise<{ stage: string; diagnostic: string } | null> {
-  const bff = await readD2BffRefusal(identity, pageId);
+async function readStageRefusal(identity: D2RunIdentity, pageId: string, register = false): Promise<{ stage: string; diagnostic: string } | null> {
+  // A page with registers has no bff55: a design refused in an earlier round says nothing of it (l2_d2_409).
+  const bff = register ? null : await readD2BffRefusal(identity, pageId);
   if (bff) return { stage: 'bff55', diagnostic: bff.diagnostic };
   const shared = await readD2SharedRefusal(identity, pageId);
   if (shared !== null) return { stage: 'shared60', diagnostic: shared };
@@ -294,7 +296,7 @@ async function writeImproveNotebook(identity: D2RunIdentity, menu: D2Menu | null
   return warnings;
 }
 
-export async function finalizeD2Pages(identity: D2RunIdentity & { scope?: D2Scope }, port: D2PagesFinalizePort = {}): Promise<{ report: D2PagesFinalizeReport; writes: number; removed: string[] }> {
+export async function finalizeD2Pages(identity: D2RunIdentity & { scope?: D2Scope }, port: D2PagesFinalizePort = {}): Promise<{ report: D2PagesFinalizeReport; writes: number; removed: string[]; failures: D2LogPageFailure[] }> {
   const snapshot = await (port.readInput || readD2Input)(identity);
   if (!snapshot) throw new Error('D2_FINALIZE_INPUT_MISSING');
   const bundle = await (port.readBundle || readD2InputBundle)(identity);
@@ -302,11 +304,22 @@ export async function finalizeD2Pages(identity: D2RunIdentity & { scope?: D2Scop
   const pipeline = await (port.readPipeline || readD2Pipeline)(identity);
   const scope: D2Scope = identity.scope === 'all' ? 'all' : 'pages';
   const pending: string[] = [];
+  /** l2_d2_410: what is missing of each page; it does not hold the others. */
+  const failed = new Map<string, D2LogPageFailure>();
+  // `cause` is what the log reads when the pending text shortens it.
+  const miss = (pageId: string, text: string, stage: D2LogStage = 'finalize80', cause = text) => {
+    pending.push(text);
+    const row = failed.get(pageId) ?? { pageId, stage, diagnostics: [] };
+    row.diagnostics.push(cause);
+    failed.set(pageId, row);
+  };
   if (!pipeline || pipeline.steps.entry10?.status !== 'approved' || pipeline.steps.input20?.status !== 'approved'
     || pipeline.steps.pages50?.status !== 'approved' || pipeline.steps.pages50.snapshotHash !== snapshot.snapshotHash
     || (scope === 'all' && (pipeline.steps.bff55?.status !== 'approved' || pipeline.steps.bff55.snapshotHash !== snapshot.snapshotHash
       || pipeline.steps.shared60?.status !== 'approved' || pipeline.steps.shared60.snapshotHash !== snapshot.snapshotHash
       || pipeline.steps.contracts70?.status !== 'approved' || pipeline.steps.contracts70.snapshotHash !== snapshot.snapshotHash))) pending.push('D2_FINALIZE_PIPELINE_INCOMPLETE');
+  // Without the steps of the run nothing can be told page by page: only this blocks.
+  const blocked = pending.length > 0;
   const pageIds = [...snapshot.selection.writePageIds].sort();
   const removed = (snapshot.selection.remove ?? []).map(page => page.pageId);
   const sources: D2FinalSource[] = [];
@@ -315,28 +328,37 @@ export async function finalizeD2Pages(identity: D2RunIdentity & { scope?: D2Scop
   /** Calls a stage refused in this round: the Improve notebook keeps what it has of them. */
   const refused: D2NotesRefused = { screen: new Set(), routes: new Set() };
   for (const pageId of pageIds) {
-    if (!await (port.reusable || reusableD2Page)(identity, pageId)) { refused.screen.add(pageId); refused.routes.add(pageId); pending.push(`D2_FINALIZE_PAGE_STALE: ${pageId}`); continue; }
+    // pages50 puts its refusal where the receipt of the page lives.
+    const kept = await (port.readReceipt || readD2PagesReceipt)(identity, pageId) as unknown as D2PagesRefusal | null;
+    if (kept?.schemaVersion === D2_PAGES_REFUSAL_VERSION) {
+      refused.screen.add(pageId); refused.routes.add(pageId);
+      // A page given up for its registers already has a line per register.
+      if (!kept.registers) miss(pageId, `${pageId}: pages50: ${refusalCode(kept.diagnostic)}`, 'pages50', kept.diagnostic);
+      continue;
+    }
+    if (!await (port.reusable || reusableD2Page)(identity, pageId)) { refused.screen.add(pageId); refused.routes.add(pageId); miss(pageId, `D2_FINALIZE_PAGE_STALE: ${pageId}`); continue; }
     approved.add(pageId);
     const receipt = await (port.readReceipt || readD2PagesReceipt)(identity, pageId);
-    if (!receipt) { pending.push(`D2_FINALIZE_RECEIPT_MISSING: ${pageId}`); continue; }
+    if (!receipt) { miss(pageId, `D2_FINALIZE_RECEIPT_MISSING: ${pageId}`); continue; }
     for (const device of ['desktop', 'mobile'] as const) {
       const info = sourceInfo(identity, pageId, device);
       const path = displayPath(info);
-      if (!(port.indexed ? port.indexed(info) : Boolean(indexedFile(info)))) { pending.push(`D2_FINALIZE_INDEX_ENTRY_MISSING: ${path}`); continue; }
+      if (!(port.indexed ? port.indexed(info) : Boolean(indexedFile(info)))) { miss(pageId, `D2_FINALIZE_INDEX_ENTRY_MISSING: ${path}`); continue; }
       const source = await (port.readSource || readSourceText)(info);
       const hash = await sha256Text(source);
       // The receipt is of the definition alone: the Studio history in the page11 is not a change (d2Page11Hash).
-      if (await d2Page11Hash(source) !== receipt.sourceHashes[device]) { pending.push(`D2_FINALIZE_SOURCE_CHANGED: ${path}`); continue; }
+      if (await d2Page11Hash(source) !== receipt.sourceHashes[device]) { miss(pageId, `D2_FINALIZE_SOURCE_CHANGED: ${path}`); continue; }
       sources.push({ pageId, kind: device === 'desktop' ? 'desktopPage' : 'mobilePage', path, source });
       artifacts.push({ pageId, kind: device === 'desktop' ? 'desktopPage' : 'mobilePage', path, sha256: hash });
     }
     if (scope !== 'all') continue;
     // d2_76: a page refused in bff55, shared60 or contracts70 has no shared or contract to check; it is listed once.
-    // A page with registers has no bff55: a design refused in an earlier round says nothing of it (l2_d2_409).
-    const refusal = (receipt as { register?: boolean }).register ? null : await (port.readRefusal || readStageRefusal)(identity, pageId);
+    const register = !!(receipt as { register?: boolean }).register;
+    const found = await (port.readRefusal || ((id, page) => readStageRefusal(id, page, register)))(identity, pageId);
+    const refusal = register && found?.stage === 'bff55' ? null : found;
     if (refusal) {
       if (refusal.stage === 'bff55') refused.routes.add(pageId);
-      pending.push(`${pageId}: ${refusal.stage}: ${refusalCode(refusal.diagnostic)}`);
+      miss(pageId, `${pageId}: ${refusal.stage}: ${refusalCode(refusal.diagnostic)}`, refusal.stage as D2LogStage, refusal.diagnostic);
       continue;
     }
     const sharedReceipt = await (port.readSharedReceipt || readD2SharedReceipt)(identity, pageId);
@@ -355,11 +377,11 @@ export async function finalizeD2Pages(identity: D2RunIdentity & { scope?: D2Scop
     const contractPath = displayPath(contractInfo(identity, pageId));
     const sharedRead = await readOptionalSource(port, sharedInfo(identity, pageId));
     const contractRead = await readOptionalSource(port, contractInfo(identity, pageId));
-    if (sharedRead.missing) pending.push(`D2_FINALIZE_SHARED_MISSING: ${sharedPath}`);
-    if (contractRead.missing) pending.push(`D2_FINALIZE_CONTRACT_MISSING: ${contractPath}`);
-    if (sharedStale && !sharedRead.missing) pending.push(`D2_FINALIZE_SHARED_STALE: ${sharedPath}`);
+    if (sharedRead.missing) miss(pageId, `D2_FINALIZE_SHARED_MISSING: ${sharedPath}`);
+    if (contractRead.missing) miss(pageId, `D2_FINALIZE_CONTRACT_MISSING: ${contractPath}`);
+    if (sharedStale && !sharedRead.missing) miss(pageId, `D2_FINALIZE_SHARED_STALE: ${sharedPath}`);
     const sharedNow = sharedRead.source === null ? '' : await sha256Text(sharedRead.source);
-    if (!sharedRead.missing && !contractRead.missing && (!contractReceipt?.sharedHash || contractReceipt.sharedHash !== sharedNow)) pending.push(`D2_FINALIZE_CONTRACT_STALE: ${contractPath}`);
+    if (!sharedRead.missing && !contractRead.missing && (!contractReceipt?.sharedHash || contractReceipt.sharedHash !== sharedNow)) miss(pageId, `D2_FINALIZE_CONTRACT_STALE: ${contractPath}`);
     const extras: Array<{ kind: 'shared' | 'contract'; info: Ns5FileInfo; source: string | null; missing: boolean; sourceHash?: string; skip: boolean }> = [
       { kind: 'shared', info: sharedInfo(identity, pageId), source: sharedRead.source, missing: sharedRead.missing, sourceHash: sharedReceipt?.sourceHash, skip: sharedStale || sharedRead.missing },
       { kind: 'contract', info: contractInfo(identity, pageId), source: contractRead.source, missing: contractRead.missing, sourceHash: contractReceipt?.sourceHash, skip: contractRead.missing || !contractReceipt?.sharedHash || contractReceipt.sharedHash !== sharedNow },
@@ -367,10 +389,10 @@ export async function finalizeD2Pages(identity: D2RunIdentity & { scope?: D2Scop
     for (const extra of extras) {
       if (extra.skip) continue;
       const path = displayPath(extra.info);
-      if (!(port.indexed ? port.indexed(extra.info) : Boolean(indexedFile(extra.info)))) { pending.push(`D2_FINALIZE_INDEX_ENTRY_MISSING: ${path}`); continue; }
+      if (!(port.indexed ? port.indexed(extra.info) : Boolean(indexedFile(extra.info)))) { miss(pageId, `D2_FINALIZE_INDEX_ENTRY_MISSING: ${path}`); continue; }
       const source = extra.source ?? '';
       const hash = await sha256Text(source);
-      if (!extra.sourceHash || hash !== extra.sourceHash) { pending.push(`D2_FINALIZE_DRIFT: ${path}`); continue; }
+      if (!extra.sourceHash || hash !== extra.sourceHash) { miss(pageId, `D2_FINALIZE_DRIFT: ${path}`); continue; }
       sources.push({ pageId, kind: extra.kind, path, source });
       artifacts.push({ pageId, kind: extra.kind, path, sha256: hash });
     }
@@ -380,25 +402,36 @@ export async function finalizeD2Pages(identity: D2RunIdentity & { scope?: D2Scop
   // What was generated is compiled even when another page was refused (d2_76); the report stays blocked while anything is pending.
   if (sources.length) {
     compilation = await (port.compile || compileD2FinalSources)(identity, sources, new Map(artifacts.map(item => [item.path, item.sha256])));
-    if (compilation.length !== sources.length || sources.some(source => compilation.filter(proof => proof.path === source.path && proof.sha256 === artifacts.find(item => item.path === source.path)?.sha256 && proof.status === 'passed').length !== 1)) {
-      pending.push('D2_FINALIZE_STUDIO_COMPILE_INCOMPLETE');
+    const passed = (source: D2FinalSource) => compilation.filter(proof => proof.path === source.path
+      && proof.sha256 === artifacts.find(item => item.path === source.path)?.sha256 && proof.status === 'passed').length === 1;
+    const unproven = sources.filter(source => !passed(source));
+    const ofNoPage = compilation.filter(proof => !sources.some(source => source.path === proof.path));
+    if (compilation.length !== sources.length || unproven.length) {
+      const incomplete = 'D2_FINALIZE_STUDIO_COMPILE_INCOMPLETE';
+      pending.push(incomplete);
+      // A proof that says it failed is told below, with its own cause.
+      for (const source of unproven.filter(item => !compilation.some(proof => proof.path === item.path && proof.status !== 'passed'))) miss(source.pageId, `${incomplete}: ${source.path}`);
+      // Proofs that match no page, or more than one of the same file, are the module's.
+      if (ofNoPage.length || (!unproven.length && compilation.length !== sources.length)) miss('', incomplete);
     }
-    for (const proof of compilation.filter(item => item.status !== 'passed')) pending.push(`D2_FINALIZE_COMPILE_FAILED: ${proof.path}: ${proof.diagnostics.join('; ')}`);
+    for (const proof of compilation.filter(item => item.status !== 'passed')) miss(sources.find(source => source.path === proof.path)?.pageId ?? '', `D2_FINALIZE_COMPILE_FAILED: ${proof.path}: ${proof.diagnostics.join('; ')}`);
   }
   if ((await (port.readInput || readD2Input)(identity))?.snapshotHash !== snapshot.snapshotHash) throw new Error('D2_FINALIZE_STALE_RUN');
   const warnings = await recordPageUnreachableWarnings(identity, pageIds, approved, port);
   warnings.push(...await writeImproveNotebook(identity, (bundle.artifacts.menu ?? null) as D2Menu | null, refused, port));
   const report: D2PagesFinalizeReport = { schemaVersion: D2_PAGES_FINALIZE_VERSION, ...identity, snapshotHash: snapshot.snapshotHash,
-    status: pending.length ? 'blocked' : 'complete', pages: pageIds, artifactPaths: artifacts.map(item => item.path).sort(), compilation, pending,
+    status: blocked ? 'blocked' : 'complete', pages: pageIds, artifactPaths: artifacts.map(item => item.path).sort(), compilation, pending,
     ...(warnings.length ? { warnings } : {}) };
-  if (pending.length) {
+  const failures = [...failed.values()];
+  if (blocked) {
     const writes = Number(await writeChanged(file(identity, 'report'), report, port));
     await (port.markBlocked || markD2FinalizeBlocked)(identity, pending.join('; '), snapshot.snapshotHash);
-    return { report, writes, removed };
+    return { report, writes, removed, failures };
   }
-  const ownership: D2PagesOwnership = { schemaVersion: D2_PAGES_FINALIZE_VERSION, ...identity, artifacts: artifacts.sort((a, b) => a.path.localeCompare(b.path)) };
+  // What a failed page did pass is not recorded as owned.
+  const ownership: D2PagesOwnership = { schemaVersion: D2_PAGES_FINALIZE_VERSION, ...identity, artifacts: artifacts.filter(item => !failed.has(item.pageId)).sort((a, b) => a.path.localeCompare(b.path)) };
   let writes = Number(await writeChanged(file(identity, 'ownership'), ownership, port));
   if (await writeChanged(file(identity, 'report'), report, port)) writes += 1;
   await (port.markComplete || markD2Complete)(identity, [...report.artifactPaths, displayPath(file(identity, 'report'))], snapshot.snapshotHash);
-  return { report, writes, removed };
+  return { report, writes, removed, failures };
 }

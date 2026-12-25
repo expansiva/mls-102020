@@ -3,12 +3,15 @@
 import type { IAgentAsync, IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
 import { M4_INPUT_AGENT_NAME, m4DoneId, m4ScopeLabel, markM4Step, parseM4StepInvocation, readM4Pipeline } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { addAgentStep, agentResult, updateAgentStatus } from '/_102020_/l2/agentMaterializeL2/helpers/intents.js';
+import { openM4Log, stopM4LogOnFailure } from '/_102020_/l2/agentMaterializeL2/helpers/m4Log.js';
+import { studioPagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
+import { m4OwnedFile } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { m4RunCommand } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
 import { formatM4InputReport, runM4Input } from '/_102020_/l2/agentMaterializeL2/steps/input20/run.js';
 import { cleanAgentPipeline } from '/_102020_/l2/helpers/cleanAgentPipeline.js';
 
 export function createAgent(): IAgentAsync {
-  return { agentName: M4_INPUT_AGENT_NAME, agentProject: 102020, agentFolder: 'agentMaterializeL2/steps/input20', agentDescription: 'Validate contract, shared and page11 defs without an LLM call', visibility: 'private', beforePromptStep };
+  return stopM4LogOnFailure({ agentName: M4_INPUT_AGENT_NAME, agentProject: 102020, agentFolder: 'agentMaterializeL2/steps/input20', agentDescription: 'Validate contract, shared and page11 defs without an LLM call', visibility: 'private', beforePromptStep });
 }
 
 /** The first line of a refusal, which is what the chat card shows. */
@@ -41,6 +44,11 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
     await markM4Step(identity, 'input20', approved
       ? { status: 'approved', artifactPaths: [path], snapshotHash: snapshot.snapshotHash }
       : { status: 'failed', artifactPaths: [path], snapshotHash: snapshot.snapshotHash, diagnostic: report });
+    // Only after the input is accepted: opened before, the log would call a working agentDefsL2 stopped.
+    if (approved) {
+      const logged = await openM4Log(identity, context.task?.PK || '', invocation.scope, snapshot);
+      if (logged.held.length || logged.openBefore.length) await studioPagePort.writeJson(m4OwnedFile(identity, 'input'), { ...snapshot, ...logged });
+    }
     const left = approved ? '' : await cleanAgentPipeline(identity, 'agentMaterializeL2');
     if (left) report = `${report}\nPipeline not cleaned: ${left}`;
     const intents: mls.msg.AgentIntent[] = [addAgentStep(context, parentStep.stepId, agentResult('Input report', '', approved ? m4DoneId('input20') : 'input20-report'))];

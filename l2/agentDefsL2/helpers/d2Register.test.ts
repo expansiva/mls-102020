@@ -133,7 +133,7 @@ function store(files: Record<string, string>) {
   };
   for (const [name, content] of Object.entries(files)) put(name, content);
   const at = (file: string) => `${PROJECT}_2_toolClub/${file}`;
-  return { put, add, stored, log, content: (file: string) => contents.get(at(file)) };
+  return { put, add, stored, log, content: (file: string) => contents.get(at(file)), log_l2: () => contents.get(`${PROJECT}_4_toolClub/log_l2.json`)! };
 }
 
 const context = { message: { orderAt: 'm', threadId: 't' }, task: { PK: 'task' }, isTest: true } as unknown as mls.msg.ExecutionContext;
@@ -326,6 +326,19 @@ test('/pages deletes only by a def that changes', async () => {
   for (const [folder, shortName, extension] of GENERATED) assert.equal(stor.content(`${folder}/${shortName}${extension}`), 'generated');
 });
 
+test('a page that mixes registers and an action of the model says in the log what did not come out', async () => {
+  const does = planFromAnswer(json('answer.json').pages as FrontendAnswerPage[]).pages.find(page => page.pageId === 'lend')!.does.slice(0, 1);
+  const stor = store(moduleFiles({ does: does.map(action => ({ ...action })) }));
+  await run(entryAgent());
+  await run(inputAgent());
+  const { status } = await run(pagesAgent());
+  assert.equal(status.status, 'completed', status.traceMsg);
+  assert.ok(stor.content(PAGE11('desktop')));
+  const lines = JSON.parse(stor.log_l2()).lines as Array<{ type: string; item: string; what: string; todo: string }>;
+  assert.deepEqual(lines.map(line => [line.type, line.item, line.todo]), [['error', 'page:settings', 'generator']]);
+  assert.ok(lines[0].what.includes(does[0].actionId), lines[0].what);
+});
+
 test('what does not fit is named: an optional field leaves alone, a required one takes its register', async () => {
   const rows = registers();
   rows[0].fields.push(field('extra', 'json'));
@@ -335,7 +348,12 @@ test('what does not fit is named: an optional field leaves alone, a required one
   await run(inputAgent());
   const { status, added } = await run(pagesAgent());
   assert.equal(status.status, 'completed', status.traceMsg);
-  assert.match(JSON.stringify(added), /settings: Implement\.Implement\.details\.extra: json\\nsettings: Borrower\.Implement\.details\.raw: json/u);
+  assert.deepEqual(added.map(intent => intent.step.result), [''], 'only the last step of the run has a text');
+  const lines = JSON.parse(stor.log_l2()).lines as Array<{ item: string; why: string }>;
+  assert.deepEqual(lines.map(line => [line.item, line.why]), [
+    ['register:Implement', 'pages50: Implement.details.extra: json'],
+    ['register:Borrower', 'pages50: Implement.details.raw: json'],
+  ]);
   assert.deepEqual(Object.keys(parseD2Page11Definition(stor.content(PAGE11('desktop'))!).definition.organisms), ['registerImplement']);
 });
 
@@ -442,6 +460,8 @@ test('a page with a register without a grant gets no def', async () => {
   await run(entryAgent());
   await run(inputAgent());
   const { status } = await run(pagesAgent());
-  assert.match(status.traceMsg ?? '', /D2_REGISTER_GRANT: settings: Borrower: noGrant/u);
+  assert.equal(status.status, 'completed', status.traceMsg);
+  // l2_d2_410: the refusal is the line of the page, and the step goes on.
+  assert.deepEqual((JSON.parse(stor.log_l2()).lines as Array<{ item: string; why: string }>).map(line => [line.item, line.why]), [['page:settings', 'pages50: D2_REGISTER_GRANT']]);
   for (const file of [PAGE11('desktop'), PAGE11('mobile'), SHARED, CONTRACT]) assert.equal(stor.content(file), undefined, file);
 });

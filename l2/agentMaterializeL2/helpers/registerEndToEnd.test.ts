@@ -438,13 +438,22 @@ void test('s7: the language agent puts a language on the screens written and tak
   }
 });
 
-void test('s7: a register without a grant of the organization keeps its page from going out', async () => {
+void test('s7: a register without a grant of the organization takes its page out, and the other pages go all the way', async () => {
   const plan = inventedCase();
   // only the page with six registers has this one
   plan.l4['access.defs.ts'] = plan.l4['access.defs.ts']!.replace('"grantId":"keeperTurma"', '"grantId":"keeperTurma","disclosure_":0').replace(/("grantId":"keeperTurma"[^{]*?)\{"mode":"organization"/u, '$1{"mode":"own"');
   const stor = studio(plan);
-  await assert.rejects(define(stor), /D2_REGISTER_GRANT: sexteto/u);
+  await define(stor);
   assert.equal(stor.has(stor.web('sexteto', 'shared', '.defs.ts')), false);
+  const log = JSON.parse(stor.read(at(4, plan.module, 'log_l2', '.json'))!) as { lines: Array<{ item: string; why: string; todo: string }> };
+  assert.deepEqual(log.lines.map(line => [line.item, line.todo]), [['page:sexteto', 'l4']]);
+  assert.match(log.lines[0]!.why, /D2_REGISTER_GRANT/u);
+  plan.frontend.pages = plan.frontend.pages.filter(page => page.pageId !== 'sexteto');
+  addMolecules(stor);
+  const run = await materialize(stor);
+  assert.equal(run.status, 'completed', run.text);
+  assert.equal(stor.has(stor.web('sexteto', 'desktop/page11')), false);
+  assert.ok(stor.has(stor.web('quinteto', 'desktop/page11')));
 });
 
 void test('s7: the Settings pages of the recorded plan', { skip: !(PLAN_DIR && existsSync(PLAN_DIR)) }, async () => {

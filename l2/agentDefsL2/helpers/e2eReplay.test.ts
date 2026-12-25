@@ -810,10 +810,10 @@ void test('d2_76: the recorded r3 answers pass B without repair; a page refused 
   assert.match(run.refusals.get('cardapio') ?? '', /^D2_BFF_BINDING_ORGANISM/u);
   assert.deepEqual(run.shared, { wrote: ['atendimento', 'fechamento', 'inicio', 'mesas'], reused: [], skipped: ['cardapio'], refused: [] });
   assert.deepEqual({ ...run.contracts }, { wrote: ['atendimento', 'fechamento', 'inicio', 'mesas'], reused: [], skipped: ['cardapio'], refused: [] });
-  // finalize80 compiles what was generated and fails the pipeline once, listing the refused page.
-  assert.equal(run.report.status, 'blocked');
+  // finalize80 compiles what was generated and ends with the refused page pending (l2_d2_410).
+  assert.equal(run.report.status, 'complete');
   assert.deepEqual(run.report.pending, ['cardapio: bff55: D2_BFF_BINDING_ORGANISM']);
-  assert.equal(run.blocked, 'cardapio: bff55: D2_BFF_BINDING_ORGANISM');
+  assert.equal(run.blocked, '');
   assert.deepEqual(run.compiled.filter(item => item.endsWith(':shared')).sort(), ['atendimento:shared', 'fechamento:shared', 'inicio:shared', 'mesas:shared']);
   assert.deepEqual(run.compiled.filter(item => item.endsWith(':contract')).sort(), ['atendimento:contract', 'fechamento:contract', 'inicio:contract', 'mesas:contract']);
   assert.equal(run.compiled.filter(item => item.endsWith('Page')).length, 10);

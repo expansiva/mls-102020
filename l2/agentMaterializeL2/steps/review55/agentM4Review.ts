@@ -5,7 +5,7 @@
 import { readM4Register } from '/_102020_/l2/agentMaterializeL2/helpers/registerPage.js';
 import type { IAgentAsync, IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
 import {
-  M4_REVIEW_AGENT_NAME, M4_REVIEW_PAGE_AGENT_NAME, m4DoneId, m4ScopeDevices, m4ScopeLabel, m4ScopePages, markM4Step, parseM4StepInvocation, type M4RunIdentity, type M4RunScope,
+  M4_REVIEW_AGENT_NAME, M4_REVIEW_PAGE_AGENT_NAME, m4DoneId, m4ScopeDevices, m4ScopeLabel, m4WorkPages, markM4Step, parseM4StepInvocation, type M4RunIdentity, type M4RunScope,
 } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { addAgentStep, agentResult, updateAgentStatus } from '/_102020_/l2/agentMaterializeL2/helpers/intents.js';
 import { displayPath } from '/_102035_/l2/solution/fs.js';
@@ -13,9 +13,10 @@ import type { L2Page11Device } from '/_102020_/l2/agentMaterializeL2/helpers/def
 import { readM4Snapshot } from '/_102020_/l2/agentMaterializeL2/steps/shared40/run.js';
 import { reusableM4Page, studioPagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
 import { dropFailedM4Review, m4ReviewState, reviewReceiptInfo, type M4ReviewReceipt } from '/_102020_/l2/agentMaterializeL2/steps/review55/run.js';
+import { stopM4LogOnFailure } from '/_102020_/l2/agentMaterializeL2/helpers/m4Log.js';
 
 export function createAgent(): IAgentAsync {
-  return { agentName: M4_REVIEW_AGENT_NAME, agentProject: 102020, agentFolder: 'agentMaterializeL2/steps/review55', agentDescription: 'Dispatch one review worker per generated page and device', visibility: 'private', beforePromptStep };
+  return stopM4LogOnFailure({ agentName: M4_REVIEW_AGENT_NAME, agentProject: 102020, agentFolder: 'agentMaterializeL2/steps/review55', agentDescription: 'Dispatch one review worker per generated page and device', visibility: 'private', beforePromptStep });
 }
 
 export interface M4ReviewWorkerArgs extends M4RunIdentity { pageId: string; device: L2Page11Device; scope?: M4RunScope; chain?: boolean }
@@ -42,7 +43,7 @@ async function reviewUnits(identity: M4RunIdentity, pages: string[], devices: L2
 /** Emits review55-done once every unit in scope has a review of its current page (done or failed); null otherwise. */
 export async function m4ReviewDoneIntent(context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, identity: M4RunIdentity, scope: M4RunScope = {}): Promise<mls.msg.AgentIntent | null> {
   const snapshot = await readM4Snapshot(identity, studioPagePort);
-  const pages = m4ScopePages(snapshot.accepted, scope);
+  const pages = m4WorkPages(snapshot, scope);
   const devices = m4ScopeDevices(scope);
   const units = await reviewUnits(identity, pages, devices);
   for (const { pageId, device } of units) if (!(await m4ReviewState(identity, pageId, device, studioPagePort, snapshot)).settled) return null;
@@ -59,7 +60,7 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
   const scope = invocation.scope;
   try {
     const snapshot = await readM4Snapshot(identity, studioPagePort);
-    const pages = m4ScopePages(snapshot.accepted, scope);
+    const pages = m4WorkPages(snapshot, scope);
     const devices = m4ScopeDevices(scope);
     const pending: Array<{ pageId: string; device: L2Page11Device }> = [];
     const units = await reviewUnits(identity, pages, devices);

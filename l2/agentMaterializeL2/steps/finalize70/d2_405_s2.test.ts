@@ -8,6 +8,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { logPendingCount } from '/_102035_/l2/solution/log/store.js';
+import type { ModuleLog } from '/_102035_/l2/solution/log/types.js';
+import { addL2LogLines, closeL2Log, openL2Log } from '/_102020_/l2/helpers/moduleLogL2.js';
+import { logM4PageFailure } from '/_102020_/l2/agentMaterializeL2/helpers/m4Log.js';
+import { recordM4Failure } from '/_102020_/l2/agentMaterializeL2/steps/shared40/chain.js';
 import type { Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 import { buildM4PlannedSteps, type M4RunScope } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { sharedDeclarationInfo, sharedSourceInfo, studioSharedPort } from '/_102020_/l2/agentMaterializeL2/steps/shared40/run.js';
@@ -212,8 +217,8 @@ function assertDone(stor: Studio, run: Driven): void {
 void test('A: a screen that spends its attempts: the folder goes, the step names it, and the next request asks only for it', () => withStudio(async stor => {
   stor.drop(screen(PAGE, 'mobile'));
   const run = await drive(refuse);
-  const lines = assertMissing(stor, run, `Completed with 1 pending: ${PAGE} mobile.`, 'mobile screen missing (only the phone)');
-  assert.match(run.text, /\n- produtos mobile: M4_PAGE_REPAIR_LIMIT produtos\/mobile: M4_PAGE_EMPTY/u);
+  const lines = assertMissing(stor, run, `Completed with 1 pending: ${PAGE} (mobile).`, 'mobile screen missing (only the phone)');
+  assert.match(run.text, /\n- produtos \(mobile\): M4_PAGE_REPAIR_LIMIT produtos\/mobile: M4_PAGE_EMPTY/u);
   assert.ok(lines.includes(`Only the mobile screen of ${PAGE} is missing: the page stays in the menu, and a phone opens its desktop screen.`), run.text);
   assert.equal(lines.at(-1), `To redo only what is missing, repeat: ${COMMAND}`);
   assert.ok(stor.menu().navigation.includes(PAGE), 'a phone opens the desktop screen');
@@ -233,7 +238,7 @@ void test('a desktop screen that did not come out leaves menu, route and landing
 
   stor.drop(screen(PAGE, 'desktop'));
   const run = await drive(refuse);
-  assertMissing(stor, run, `Completed with 1 pending: ${PAGE} desktop.`, 'screen missing');
+  assertMissing(stor, run, `Completed with 1 pending: ${PAGE} (desktop).`, 'screen missing');
   const without = stor.menu();
   assert.deepEqual(without.navigation, ['about', OTHER]);
   assert.ok(!without.pages.includes(PAGE));
@@ -294,7 +299,7 @@ void test('an item adjusted by hand stays as it is when its screen is redone, al
 void test('a --force run that loses a screen repeats without --force, and only the screen is asked for', () => withStudio(async stor => {
   assertDone(stor, await drive(good));
   const run = await drive((unit, agentName) => (unit.device === 'desktop' ? { source: '' } : good(unit, agentName)), { pages: [PAGE], force: true });
-  const lines = assertMissing(stor, run, `Completed with 1 pending: ${PAGE} desktop.`, 'run with --force (--page produtos --force)');
+  const lines = assertMissing(stor, run, `Completed with 1 pending: ${PAGE} (desktop).`, 'run with --force (--page produtos --force)');
   assert.equal(lines.at(-1), `To redo only what is missing, repeat: ${COMMAND} --page ${PAGE}`);
   const next = await drive(good, { pages: [PAGE] });
   assert.deepEqual(next.calls, [`desktop ${PAGE}`]);
@@ -304,13 +309,14 @@ void test('a --force run that loses a screen repeats without --force, and only t
 void test('a shared that fails: its screens are named, and the list too long for the card becomes a count', () => withStudio(async stor => {
   for (const info of [sharedSourceInfo(identity, PAGE), screen(PAGE, 'desktop'), screen(PAGE, 'mobile')]) stor.drop(info);
   const run = await drive(refuse);
-  assertMissing(stor, run, `Completed with 3 pending: ${PAGE} shared, ${PAGE} desktop, ${PAGE} mobile.`, 'shared missing');
-  assert.match(run.text, /\n- produtos shared: M4_SHARED_REPAIR_LIMIT produtos/u);
-  assert.match(run.text, /\n- produtos desktop: its shared did not come out\n/u);
+  assertMissing(stor, run, `Completed with 1 pending: ${PAGE} (desktop, mobile).`, 'shared missing');
+  assert.match(run.text, /\n- produtos \(desktop, mobile\): M4_SHARED_REPAIR_LIMIT produtos/u);
+  assert.doesNotMatch(run.text, /its shared did not come out/u);
   assert.doesNotMatch(run.text, /Only the mobile screen/u);
 
   for (const pageId of [OTHER, PAGE]) for (const info of [sharedSourceInfo(identity, pageId), screen(pageId, 'desktop'), screen(pageId, 'mobile')]) stor.drop(info);
-  assertMissing(stor, await drive(refuse), 'Completed with 6 pending, named below.', 'names that do not fit in the first line');
+  for (const pageId of [OTHER, PAGE]) stor.add(defs(pageId, 'web/desktop/page21'), 'broken');
+  assertMissing(stor, await drive(refuse), 'Completed with 2 pending, named below.', 'names that do not fit in the first line');
 }));
 
 void test('B: a screen refused at input is pending, and repeating is not offered for it', () => withStudio(async stor => {
@@ -323,7 +329,7 @@ void test('B: a screen refused at input is pending, and repeating is not offered
 
   stor.drop(screen(PAGE, 'mobile'));
   const both = await drive(refuse);
-  const rest = assertMissing(stor, both, `Completed with 2 pending: ${PAGE} mobile, ${OTHER} (refused at input).`, 'missing screen and refused screen');
+  const rest = assertMissing(stor, both, `Completed with 2 pending: ${PAGE} (mobile), ${OTHER} (refused at input).`, 'missing screen and refused screen');
   assert.equal(rest.at(-1), `To redo only the rest, repeat: ${COMMAND}`);
 }));
 
@@ -338,8 +344,8 @@ void test('a refused screen with no .ts leaves the menu', () => withStudio(async
 void test('a refused UX variant counts as refused at input', () => withStudio(async stor => {
   stor.add(defs(PAGE, 'web/desktop/page21'), 'broken');
   const run = await drive(good);
-  assertMissing(stor, run, `Completed with 1 pending: ${PAGE} page21 (refused at input).`, 'refused UX variant');
-  assert.match(run.text, /\n- produtos page21 \(refused at input\): M4_INPUT_VARIANT_REFUSED: Variant page21/u);
+  assertMissing(stor, run, `Completed with 1 pending: ${PAGE} (page21 refused at input).`, 'refused UX variant');
+  assert.match(run.text, /\n- produtos \(page21 refused at input\): M4_INPUT_VARIANT_REFUSED: Variant page21/u);
   assert.ok(stor.menu().navigation.includes(PAGE));
 }));
 
@@ -475,7 +481,7 @@ void test('--page and --device: what is missing outside is said and is not pendi
     show(`missing only outside the run (${scope.pages ? '--page' : '--device'})`, run.text);
   }
   const inside = await drive(refuse, { pages: [PAGE], device: 'mobile' });
-  const lines = assertMissing(stor, inside, `Completed with 1 pending: ${PAGE} mobile.`);
+  const lines = assertMissing(stor, inside, `Completed with 1 pending: ${PAGE} (mobile).`);
   assert.equal(lines.at(-1), `To redo only what is missing, repeat: ${COMMAND} --page ${PAGE} --device mobile`);
 }));
 
@@ -536,6 +542,140 @@ void test('agentNewReleaseL2 reads a run with pending items as completed', () =>
   assert.deepEqual(materializerOutcome(materialize('completed')), { status: 'completed', message: run.text });
 }));
 
+// ---------------------------------------------------------------------------------------------------------------
+// l2_d2_410 s2: the same run in `l4/<module>/log_l2.json`: one line per page, `help` and `navigation`.
+
+const LOG = at(4, identity.module, 'log_l2', '.json');
+const logOf = (stor: Studio): ModuleLog => JSON.parse(stor.read(LOG) ?? '{"running":[],"lines":[]}') as ModuleLog;
+const items = (stor: Studio) => logOf(stor).lines.map(line => `${line.agent}:${line.type}:${line.item}`).sort();
+/** The card counts what the log counts. */
+function assertCounted(stor: Studio, run: Driven): void {
+  const count = Number(/(\d+) pending/u.exec(run.text.split('\n')[0]!)?.[1] ?? 0);
+  assert.equal(count, logPendingCount([logOf(stor)]), run.text);
+  assert.deepEqual(logOf(stor).running, [], 'the run is closed');
+}
+const defsAgent = (clear: 'all' | string[] = []) => openL2Log({ ...identity, agent: 'agentDefsL2', command: `@@agentDefsL2 ${identity.module}`, taskId: 'other' }, clear);
+
+void test('d2_410: a screen that does not come out leaves one line per page, and asking again takes it out', () => withStudio(async stor => {
+  stor.drop(screen(PAGE, 'mobile'));
+  assertCounted(stor, await drive(refuse));
+  const [line, ...rest] = logOf(stor).lines;
+  assert.deepEqual(rest, []);
+  assert.deepEqual([line!.id, line!.type, line!.todo, line!.command], [`agentMaterializeL2:page:${PAGE}`, 'error', 'again', COMMAND]);
+  assert.equal(line!.what, 'A tela «produtos» não foi criada no celular.');
+  assert.equal(line!.why, 'M4_PAGE_REPAIR_LIMIT, M4_PAGE_EMPTY');
+  assertCounted(stor, await drive(good));
+  assert.deepEqual(logOf(stor).lines, []);
+}));
+
+void test('d2_410: the line is written when the unit fails, and says both devices in whatever order they fail', async () => {
+  for (const order of [['desktop', 'mobile'], ['mobile', 'desktop']] as const) {
+    await withStudio(async stor => {
+      for (const device of order) stor.drop(screen(PAGE, device));
+      await drive(good, {}, 2);
+      // The first one is slow after reading what failed, and the second fails meanwhile.
+      const files = (globalThis as unknown as { mls: { stor: { files: Record<string, { getValueInfo(): Promise<{ content: string }> }> } } }).mls.stor.files;
+      const moduleDefs = files[keyOf(at(4, identity.module, 'module', '.defs.ts'))]!;
+      const getValueInfo = moduleDefs.getValueInfo;
+      let slow = true;
+      moduleDefs.getValueInfo = async () => {
+        if (slow) { slow = false; await new Promise(resolve => setTimeout(resolve, 60)); }
+        return getValueInfo();
+      };
+      const fail = async (device: 'desktop' | 'mobile') => {
+        await recordM4Failure(identity, { pageId: PAGE, device }, `M4_PAGE_REPAIR_LIMIT ${PAGE}/${device}: no`);
+        await logM4PageFailure(identity, 'task', PAGE, {});
+      };
+      const first = fail(order[0]);
+      await new Promise(resolve => setTimeout(resolve, 20));
+      await Promise.all([first, fail(order[1])]);
+      assert.deepEqual(items(stor), [`agentMaterializeL2:error:page:${PAGE}`]);
+      assert.equal(logOf(stor).lines[0]!.what, 'A tela «produtos» não foi criada no computador e no celular.');
+    });
+  }
+});
+
+void test('d2_410: help and menu texts that fail have their own lines', () => withStudio(async stor => {
+  stor.add(HELP, JSON.stringify({ schemaVersion: '2026-12-06-help-v1', pages: { about: [HELP_ABOUT] } }));
+  const run = await drive(refuse);
+  assertCounted(stor, run);
+  assert.deepEqual(items(stor), ['agentMaterializeL2:error:help', 'agentMaterializeL2:error:navigation']);
+  assert.match(run.text.split('\n')[0]!, /2 pending/u);
+}, { languages: ['pt-BR', 'es-ES'] }));
+
+void test('d2_410: --device keeps the line of the page while the other screen is missing', () => withStudio(async stor => {
+  stor.drop(screen(PAGE, 'mobile'));
+  await drive(refuse);
+  const run = await drive(refuse, { device: 'desktop' });
+  assert.equal(run.text.split('\n')[0], `Completed with 1 pending: ${PAGE} (mobile).`, run.text);
+  assertCounted(stor, run);
+  assert.deepEqual(items(stor), [`agentMaterializeL2:error:page:${PAGE}`]);
+}));
+
+void test('d2_410: a page with an open line of agentDefsL2 is not asked and gets no second line', () => withStudio(async stor => {
+  for (const info of [screen(PAGE, 'desktop'), screen(PAGE, 'mobile')]) stor.drop(info);
+  await defsAgent();
+  await addL2LogLines(identity, 'other', [{ type: 'error', agent: 'agentDefsL2', item: `page:${PAGE}`, what: 'x', where: 'x', why: 'x', todo: 'again' }]);
+  await closeL2Log(identity, 'other');
+  const run = await drive(good);
+  assert.deepEqual(run.calls.filter(call => call.endsWith(PAGE)), []);
+  assert.equal(run.status, 'completed', run.text);
+  assert.ok(run.text.split('\n').includes(`Not asked, waiting for their definitions (agentDefsL2 counts them): ${PAGE}.`), run.text);
+  assert.doesNotMatch(run.text, /pending/u);
+  assert.deepEqual(items(stor), [`agentDefsL2:error:page:${PAGE}`]);
+}));
+
+void test('d2_410: input refused while agentDefsL2 works: the log is not opened and nothing is called stopped', () => withStudio(async stor => {
+  stor.add(at(2, `${identity.module}/pipeline/agentDefsL2`, 'pipeline', '.json'), JSON.stringify({ status: 'inProgress' }));
+  await defsAgent();
+  const before = stor.read(LOG);
+  await drive(good);
+  assert.equal(stor.read(LOG), before);
+}));
+
+void test('d2_410: a fall leaves the run open; the next agent says it stopped, and the materializer takes it out', () => withStudio(async stor => {
+  stor.drop(screen(PAGE, 'mobile'));
+  await drive(good, {}, 2);
+  assert.deepEqual(logOf(stor).running.map(run => run.agent), ['agentMaterializeL2']);
+  await defsAgent();
+  assert.deepEqual(items(stor), ['agentMaterializeL2:abend:run']);
+  await closeL2Log(identity, 'other');
+  assertCounted(stor, await drive(good));
+  assert.deepEqual(logOf(stor).lines, []);
+}));
+
+void test('d2_410: with agentDefsL2 at work, a screen it deleted stays in the menu and l5 is byte for byte', () => withStudio(async stor => {
+  assertDone(stor, await drive(good));
+  const whole = stor.read(CONFIG);
+  stor.drop(screen(PAGE, 'desktop'));
+  stor.add(at(2, `${identity.module}/pipeline/agentDefsL2`, 'pipeline', '.json'), JSON.stringify({ status: 'inProgress' }));
+  await drive(good, { pages: [PAGE] });
+  assert.equal(stor.read(CONFIG), whole);
+}));
+
+void test('d2_410: a page asked and held by a line of agentDefsL2 is in the card with its screen on disk', () => withStudio(async stor => {
+  await defsAgent();
+  await addL2LogLines(identity, 'other', [{ type: 'error', agent: 'agentDefsL2', item: `page:${PAGE}`, what: 'x', where: 'x', why: 'x', todo: 'again' }]);
+  await closeL2Log(identity, 'other');
+  const run = await drive(good, { pages: [PAGE], force: true });
+  assert.deepEqual(run.calls.filter(call => call.endsWith(PAGE)), []);
+  assert.ok(run.text.split('\n').includes(`Not asked, waiting for their definitions (agentDefsL2 counts them): ${PAGE}.`), run.text);
+}));
+
+void test('d2_410: a step that fails after the log is open writes the module line and closes the run', () => withStudio(async stor => {
+  const writeText = studioPagePort.writeText;
+  studioPagePort.writeText = async (info, text) => {
+    if (keyOf(info) === keyOf(CONFIG)) throw new Error('the disk is read only');
+    return writeText(info, text);
+  };
+  const run = await drive(good);
+  assert.equal(run.status, 'failed', run.text);
+  assert.deepEqual(items(stor), ['agentMaterializeL2:error:module']);
+  assert.deepEqual(logOf(stor).running, []);
+  assert.equal(logOf(stor).lines[0]!.what, 'As telas não foram geradas.');
+  studioPagePort.writeText = writeText;
+}));
+
 void test('a page of the plan with no def at all is not counted by the materializer (agentDefsL2 counts it)', () => withStudio(async stor => {
   const page = (pageId: string) => ({ pageId, label: pageId, icon: 'box', actors: ['operador'], does: [], sees: [], organisms: [] });
   stor.add(at(4, identity.module, 'frontend', '.json'), JSON.stringify({ schemaVersion: '2026-12-23-frontend-v2', moduleName: identity.module, frontend: 'web', pages: [PAGE, OTHER, 'clientes'].map(page), withoutScreen: [] }));
@@ -545,6 +685,85 @@ void test('a page of the plan with no def at all is not counted by the materiali
 
   stor.drop(screen(PAGE, 'mobile'));
   const run = await drive(refuse);
-  assertMissing(stor, run, `Completed with 1 pending: ${PAGE} mobile.`);
+  assertMissing(stor, run, `Completed with 1 pending: ${PAGE} (mobile).`);
   assert.doesNotMatch(run.text, /clientes/u);
+}));
+
+// l2_d2_410 s4: provoked failures.
+
+void test('s4: a fall after each step: the same agent only takes it out, the other says it stopped until the fallen one ends', async () => {
+  for (let after = 2; after <= 8; after++) for (const other of [false, true]) await withStudio(async stor => {
+    stor.drop(screen(PAGE, 'mobile'));
+    await drive(good, {}, after);
+    assert.deepEqual(logOf(stor).running.map(row => row.agent), ['agentMaterializeL2'], `after ${after}`);
+    if (other) {
+      await defsAgent();
+      assert.deepEqual(items(stor), ['agentMaterializeL2:abend:run']);
+      await closeL2Log(identity, 'other');
+    }
+    assertDone(stor, await drive(good));
+    assert.deepEqual([logOf(stor).running, logOf(stor).lines], [[], []], `after ${after}, other ${other}`);
+    assert.ok(stor.has(screen(PAGE, 'mobile')));
+  });
+});
+
+void test('s4: a shared that does not come out is one line of its page, the other page stays, and asking again takes it out', () => withStudio(async stor => {
+  stor.drop(sharedSourceInfo(identity, PAGE));
+  assertCounted(stor, await drive(refuse));
+  assert.deepEqual(logOf(stor).lines.map(line => [line.item, line.what, line.todo]), [[`page:${PAGE}`, 'A tela «produtos» ficou incompleta.', 'again']]);
+  assert.ok(stor.has(screen(OTHER, 'desktop')));
+  const next = await drive(good);
+  assert.deepEqual(next.calls, [`shared ${PAGE}`]);
+  assertDone(stor, next);
+  assert.deepEqual(logOf(stor).lines, []);
+}));
+
+void test('s4: two pages failing in parallel keep both lines, and each leaves when its screen comes out', () => withStudio(async stor => {
+  for (const pageId of [PAGE, OTHER]) stor.drop(screen(pageId, 'mobile'));
+  assertCounted(stor, await drive(refuse));
+  assert.deepEqual(items(stor), [`agentMaterializeL2:error:page:${OTHER}`, `agentMaterializeL2:error:page:${PAGE}`]);
+  assertCounted(stor, await drive(good));
+  assert.deepEqual(items(stor), [`agentMaterializeL2:error:page:${OTHER}`]);
+}));
+
+void test('s4: the help that fails has its line with everything else ready, and asking again takes it out', () => withStudio(async stor => {
+  stor.add(HELP, JSON.stringify({ schemaVersion: '2026-12-06-help-v1', pages: { about: [HELP_ABOUT] } }));
+  assertCounted(stor, await drive(refuse));
+  assert.deepEqual(logOf(stor).lines.map(line => [line.item, line.why, line.todo]), [['help', 'HELP_TOOL', 'again']]);
+  assert.ok(stor.has(screen(PAGE, 'desktop')));
+  const next = await drive(good);
+  assert.deepEqual(next.calls, ['help']);
+  assertDone(stor, next);
+  assert.deepEqual(logOf(stor).lines, []);
+}));
+
+void test('s4: a screen that cannot be written is the line of its page, and asking again takes it out', () => withStudio(async stor => {
+  stor.drop(screen(PAGE, 'mobile'));
+  const writeText = studioPagePort.writeText;
+  studioPagePort.writeText = async (info, text) => {
+    if (keyOf(info) === keyOf(screen(PAGE, 'mobile'))) throw new Error('disk full');
+    return writeText(info, text);
+  };
+  assertCounted(stor, await drive(good));
+  assert.deepEqual(items(stor), [`agentMaterializeL2:error:page:${PAGE}`]);
+  studioPagePort.writeText = writeText;
+  assertDone(stor, await drive(good));
+  assert.deepEqual(logOf(stor).lines, []);
+}));
+
+void test('s4: a log that stops being writable stops the run, which stays open until asked again', () => withStudio(async stor => {
+  stor.drop(screen(PAGE, 'mobile'));
+  const local = (globalThis as unknown as { mls: { stor: { localStor: { setContent(info: Ns5FileInfo, value: { content: string }): Promise<void> } } } }).mls.stor.localStor;
+  const write = local.setContent;
+  let writes = 0;
+  local.setContent = async (info, value) => {
+    if (info.shortName === 'log_l2' && ++writes > 1) throw new Error('disk full');
+    return write(info, value);
+  };
+  const run = await drive(good);
+  assert.deepEqual(run.failed, ['agentM4Input']);
+  assert.equal(logOf(stor).running.length, 1);
+  local.setContent = write;
+  assertDone(stor, await drive(good));
+  assert.deepEqual([logOf(stor).running, logOf(stor).lines], [[], []]);
 }));

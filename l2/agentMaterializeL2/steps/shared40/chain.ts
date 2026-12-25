@@ -12,7 +12,7 @@
 // A unit that did not come out in this run (attempts spent or environment) also ends its chain (d2_405).
 
 import { displayPath } from '/_102035_/l2/solution/fs.js';
-import { m4DoneId, m4OwnedFile, m4ScopeDevices, m4ScopeLabel, m4ScopePages, markM4Step, type M4PipelineState, type M4RunIdentity, type M4RunScope } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
+import { m4DoneId, m4OwnedFile, m4ScopeDevices, m4ScopeLabel, m4WorkPages, markM4Step, type M4PipelineState, type M4RunIdentity, type M4RunScope } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { addAgentStep, agentResult } from '/_102020_/l2/agentMaterializeL2/helpers/intents.js';
 import { L2_PRIMARY_GENOME, type L2Page11Device } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
 import type { M4InputSnapshot } from '/_102020_/l2/agentMaterializeL2/steps/input20/run.js';
@@ -142,7 +142,7 @@ export async function m4ChainAfterPage(identity: M4RunIdentity, pageId: string, 
  */
 export async function m4ChainStart(identity: M4RunIdentity, scope: M4RunScope, port: M4PagePort = studioPagePort): Promise<{ steps: mls.msg.AIAgentStep[]; pages: string[]; lines: string[]; chains: Array<{ pageId: string; steps: mls.msg.AIAgentStep[]; line: string }> }> {
   const snapshot = await readM4Snapshot(identity, port);
-  const pages = m4ScopePages(snapshot.accepted, scope);
+  const pages = m4WorkPages(snapshot, scope);
   await m4ChainForce(identity, scope, pages, port);
   const reports: Array<{ pageId: string; steps: mls.msg.AIAgentStep[]; line: string }> = [];
   for (const pageId of pages) {
@@ -171,7 +171,7 @@ export async function m4ChainStart(identity: M4RunIdentity, scope: M4RunScope, p
  */
 export async function m4ChainSettled(identity: M4RunIdentity, scope: M4RunScope = {}, port: M4PagePort = studioPagePort): Promise<{ settled: boolean; failed: boolean; pages: string[]; snapshotHash: string }> {
   const snapshot = await readM4Snapshot(identity, port);
-  const pages = m4ScopePages(snapshot.accepted, scope);
+  const pages = m4WorkPages(snapshot, scope);
   let failed = false;
   const result = (settled: boolean) => ({ settled, failed, pages, snapshotHash: snapshot.snapshotHash });
   for (const pageId of pages) {

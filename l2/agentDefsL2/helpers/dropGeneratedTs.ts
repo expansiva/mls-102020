@@ -17,10 +17,15 @@ export type D2DropTs = (identity: { project: number; module: string }, pageId: s
 export const dropGeneratedTs: D2DropTs = async (identity, pageId, changed) => {
   await deleteWebFiles(identity, 'D2_DROP_TS_FAILED', (folder, shortName, extension) => {
     if (changed !== 'pageDefs') return folder === `${changed}/page11` && shortName === pageId && extension === '.ts';
-    if (folder === 'shared') return (shortName === pageId && extension === '.ts') || (shortName === `${pageId}Dts` && extension === '.txt');
-    return SCREEN_FOLDER.test(folder) && shortName === pageId && extension === '.ts';
+    return isD2GeneratedFile(pageId, folder, shortName, extension);
   });
 };
+
+/** A file of the page generated from its definitions; `folder` is below `<module>/web/`. */
+export function isD2GeneratedFile(pageId: string, folder: string, shortName: string, extension: string): boolean {
+  if (folder === 'shared') return (shortName === pageId && extension === '.ts') || (shortName === `${pageId}Dts` && extension === '.txt');
+  return SCREEN_FOLDER.test(folder) && shortName === pageId && extension === '.ts';
+}
 
 /** d2_397: deletes the files of a page that left the plan: contract, shared and every screen of the two devices. */
 export async function dropRemovedPage(identity: { project: number; module: string }, pageId: string): Promise<void> {

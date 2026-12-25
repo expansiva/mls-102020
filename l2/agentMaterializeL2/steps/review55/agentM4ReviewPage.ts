@@ -8,12 +8,13 @@ import { M4_REVIEW_PAGE_AGENT_NAME, moduleTokenOk } from '/_102020_/l2/agentMate
 import { updateAgentStatus } from '/_102020_/l2/agentMaterializeL2/helpers/intents.js';
 import { m4ReviewDoneIntent, type M4ReviewWorkerArgs } from '/_102020_/l2/agentMaterializeL2/steps/review55/agentM4Review.js';
 import { m4ChainDoneIntent } from '/_102020_/l2/agentMaterializeL2/steps/shared40/chain.js';
+import { stopM4LogOnFailure } from '/_102020_/l2/agentMaterializeL2/helpers/m4Log.js';
 import {
   M4_REVIEW_TOOL, buildM4ReviewContext, buildM4ReviewPrompt, formatM4Review, m4ReviewState, m4ReviewToolAnswer, m4ReviewToolSchema, recordM4Review,
 } from '/_102020_/l2/agentMaterializeL2/steps/review55/run.js';
 
 export function createAgent(): IAgentAsync {
-  return { agentName: M4_REVIEW_PAGE_AGENT_NAME, agentProject: 102020, agentFolder: 'agentMaterializeL2/steps/review55', agentDescription: 'Review one generated page of one device against its template and intent', visibility: 'private', beforePromptStep, afterPromptStep };
+  return stopM4LogOnFailure({ agentName: M4_REVIEW_PAGE_AGENT_NAME, agentProject: 102020, agentFolder: 'agentMaterializeL2/steps/review55', agentDescription: 'Review one generated page of one device against its template and intent', visibility: 'private', beforePromptStep, afterPromptStep });
 }
 
 function parseArgs(raw: string): M4ReviewWorkerArgs {

@@ -73,6 +73,10 @@ export interface M4InputSnapshot {
   refused: string[];
   moduleProblems: M4InputProblem[];
   pages: M4InputPage[];
+  /** Pages not asked for in this run: agentDefsL2 has a pending line of them (l2_d2_410). Written by input20. */
+  held?: string[];
+  /** Pages whose line of this agent left when the run opened the log. */
+  openBefore?: string[];
 }
 
 export interface M4InputRunResult { snapshot: M4InputSnapshot; written: boolean; path: string }

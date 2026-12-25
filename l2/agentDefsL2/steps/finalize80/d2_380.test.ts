@@ -188,7 +188,8 @@ void test('d2_380: each accepted call writes its notes, also in a blocked report
     await bffAnswer('first', [draft('new routes')]);
 
     const stale = await finalize(['first', 'second'], ['first'], { reusable: async () => false });
-    assert.equal(stale.status, 'blocked');
+    // l2_d2_410: a stale page is a pending of that page; the run ends.
+    assert.equal(stale.status, 'complete');
     assert.equal(stor.notebook(), before);
 
     const refusedIn = async (stage: string) => (await finalizeD2Pages({ ...identity, scope: 'all' as const }, {

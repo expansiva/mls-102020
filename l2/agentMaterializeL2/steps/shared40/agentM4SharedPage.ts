@@ -4,6 +4,7 @@ import type { IAgentAsync, IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
 import { M4_SHARED_PAGE_AGENT_NAME, markM4Step, moduleTokenOk } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { addAgentStep, updateAgentStatus } from '/_102020_/l2/agentMaterializeL2/helpers/intents.js';
 import { readM4Register, writeM4RegisterShared } from '/_102020_/l2/agentMaterializeL2/helpers/registerPage.js';
+import { logM4PageFailure, stopM4LogOnFailure } from '/_102020_/l2/agentMaterializeL2/helpers/m4Log.js';
 import { sharedWorkerStep, type M4SharedWorkerArgs } from '/_102020_/l2/agentMaterializeL2/steps/shared40/agentM4Shared.js';
 import { m4ChainAfterShared, m4ChainDoneIntent, recordM4Failure } from '/_102020_/l2/agentMaterializeL2/steps/shared40/chain.js';
 import {
@@ -11,7 +12,7 @@ import {
 } from '/_102020_/l2/agentMaterializeL2/steps/shared40/run.js';
 
 export function createAgent(): IAgentAsync {
-  return { agentName: M4_SHARED_PAGE_AGENT_NAME, agentProject: 102020, agentFolder: 'agentMaterializeL2/steps/shared40', agentDescription: 'Generate, gate and compile the shared class of one page', visibility: 'private', beforePromptStep, afterPromptStep };
+  return stopM4LogOnFailure({ agentName: M4_SHARED_PAGE_AGENT_NAME, agentProject: 102020, agentFolder: 'agentMaterializeL2/steps/shared40', agentDescription: 'Generate, gate and compile the shared class of one page', visibility: 'private', beforePromptStep, afterPromptStep });
 }
 
 function parseArgs(raw: string): M4SharedWorkerArgs {
@@ -65,6 +66,7 @@ async function giveUp(context: mls.msg.ExecutionContext, parentStep: mls.msg.AIA
   const identity = { project: args.project, module: args.module };
   try {
     await recordM4Failure(identity, { pageId: args.pageId }, message);
+    await logM4PageFailure(identity, context.task?.PK || '', args.pageId, args.scope ?? {});
     const done = await m4ChainDoneIntent(context, parentStep, identity, args.scope);
     return [...(done ? [done] : []), updateAgentStatus(context, parentStep, step, hookSequential, 'completed', message, 'input')];
   } catch (error) {

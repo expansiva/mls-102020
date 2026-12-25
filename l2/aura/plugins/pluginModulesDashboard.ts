@@ -106,6 +106,7 @@ const message_en = {
     'pages-without-test': 'Pages without a test',
     'route-missing-backend': 'The page calls a route the backend does not have',
     'route-not-called': 'Contract route the page never calls',
+    'log-open': 'Left open',
   } as Record<ProblemCode, string>,
   issue: {
     required: 'Required',
@@ -190,6 +191,7 @@ const messages: Record<string, MessageType> = {
       'pages-without-test': 'Páginas sem teste',
       'route-missing-backend': 'A página chama uma rota que o backend não tem',
       'route-not-called': 'Rota do contrato que a página nunca chama',
+      'log-open': 'Pendência',
     } as Record<ProblemCode, string>,
     issue: {
       required: 'Obrigatório',
@@ -540,7 +542,7 @@ export class PluginModulesDashboard extends PluginBaseModule {
   }
 
   private _command(target: Extract<Target, { kind: 'agent' }>): string {
-    return `${target.agent} ${target.module}`;
+    return target.command ?? `${target.agent} ${target.module}`;
   }
 
   private async _go(target: Target): Promise<void> {

@@ -7,6 +7,8 @@ import { keepingImproveNotes, withoutImproveNotes } from '/_102020_/l2/helpers/i
 import { d2LlmModelOf, d2LlmResponseInfo, recordD2LlmResponse, recordD2LlmVerdict, type D2LlmResponseRecord } from '/_102020_/l2/helpers/llmResponses.js';
 import { readD2Input } from '/_102020_/l2/helpers/defsInput/io.js';
 import { d2RegisterPageIds } from '/_102020_/l2/agentDefsL2/helpers/d2RegisterWrite.js';
+import { logD2Pages } from '/_102020_/l2/agentDefsL2/helpers/d2Log.js';
+import { readD2PagesRefusal } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
 import { D2_BFF_PAGE_AGENT_NAME, markD2StepApproved, moduleTokenOk, readD2Pipeline } from '/_102020_/l2/agentDefsL2/helpers/d2Core.js';
 import { d2BffWarningsOf, type D2BffDesign } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
 import { addD2Step, d2Result, updateD2Status } from '/_102020_/l2/agentDefsL2/helpers/d2Intents.js';
@@ -183,7 +185,9 @@ function settlePort(identity: Identity): D2PageSettlePort {
       const snapshot = await readD2Input(identity);
       if (!snapshot) return null;
       const registerIds = d2RegisterPageIds(snapshot.selection.pages);
-      return snapshot.selection.writePageIds.filter(pageId => !registerIds.has(pageId)).sort();
+      const ids: string[] = [];
+      for (const pageId of snapshot.selection.writePageIds) if (!registerIds.has(pageId) && !await readD2PagesRefusal(identity, pageId)) ids.push(pageId);
+      return ids.sort();
     },
     reusable: pageId => reusableD2Bff(identity, pageId),
     refusal: pageId => readD2BffRefusal(identity, pageId),
@@ -252,6 +256,7 @@ async function refuse(context: mls.msg.ExecutionContext, parentStep: mls.msg.AIA
   const identity = { project: args.project, module: args.module };
   try {
     await writeJson(bffReceiptInfo(identity, args.pageId), { schemaVersion: D2_BFF_REFUSAL_VERSION, ...identity, pageId: args.pageId, taskId: context.task?.PK || '', diagnostic });
+    await logD2Pages(identity, context.task?.PK || '', [{ pageId: args.pageId, stage: 'bff55', diagnostics: [diagnostic] }]);
   } catch (error) { return [updateD2Status(context, parentStep, step, hookSequential, 'failed', `${args.pageId}: ${diagnostic} (refusal not recorded: ${error instanceof Error ? error.message : String(error)})`)]; }
   return finish(context, parentStep, step, hookSequential, args, `BFF ${args.pageId} refused: ${diagnostic}`, port);
 }
@@ -265,7 +270,7 @@ async function finish(context: mls.msg.ExecutionContext, parentStep: mls.msg.AIA
     const refused = settlement.state === 'refused' ? settlement.refusals : [];
     const snapshot = await readD2Input(identity);
     if (snapshot && await readD2Pipeline(identity)) await markD2StepApproved(identity, 'bff55', settlement.pageIds.map(pageId => `l2/${identity.module}/pipeline/agentDefsL2/bff/${pageId}.json`), snapshot.snapshotHash);
-    return [addD2Step(context, parentStep.stepId, d2Result('BFF ready', JSON.stringify({ ...identity, completedStep: 'bff55', nextStep: 'shared60', pages: settlement.pageIds.length, refused: refused.map(row => row.pageId) }), 'bff55-done')),
+    return [addD2Step(context, parentStep.stepId, d2Result('BFF ready', '', 'bff55-done')),
       updateD2Status(context, parentStep, step, hookSequential, 'completed', `${trace} ${settlement.pageIds.length} page(s) ready.${refused.length ? ` ${d2PagesRefusedMessage('D2_BFF_PAGES_REFUSED', refused)}` : ''}`)];
   } catch (error) { return [updateD2Status(context, parentStep, step, hookSequential, 'failed', error instanceof Error ? error.message : String(error))]; }
 }

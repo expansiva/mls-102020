@@ -13,7 +13,7 @@ import { parseD2SharedV2 } from '/_102020_/l2/helpers/sharedV2/format.js';
 import { dropGeneratedTs, type D2DropTs } from '/_102020_/l2/agentDefsL2/helpers/dropGeneratedTs.js';
 import { d2RegisterPageIds, writeD2RegisterContract } from '/_102020_/l2/agentDefsL2/helpers/d2RegisterWrite.js';
 import { readD2BffRefusal, readUsableD2Bff } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
-import { readD2PagesReceipt } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
+import { readD2PagesReceipt, readD2PagesRefusal } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
 import { readD2SharedReceipt, readD2SharedRefusal, sharedInfo, D2_SHARED_VERSION, type D2SharedReceipt } from '/_102020_/l2/agentDefsL2/steps/shared60/run.js';
 
 export const D2_CONTRACTS70_VERSION = '2026-10-04-agent-defs-l2-contracts-v3' as const;
@@ -199,9 +199,12 @@ export async function productionContractsPort(identity: D2RunIdentity & { scope?
   const registerIds = d2RegisterPageIds(snapshot.selection.pages);
   return {
     pageIds: async () => ids,
-    registerPage: async pageId => registerIds.has(pageId) ? writeD2RegisterContract(identity, pageId) : null,
+    registerPage: async pageId => registerIds.has(pageId) && !await readD2PagesRefusal(identity, pageId)
+      && await readD2SharedRefusal(identity, pageId) === null ? writeD2RegisterContract(identity, pageId) : null,
     skipUnapproved: identity.scope === 'contracts',
-    upstreamRefusal: async pageId => (await readD2BffRefusal(identity, pageId))?.diagnostic ?? await readD2SharedRefusal(identity, pageId),
+    upstreamRefusal: async pageId => (await readD2PagesRefusal(identity, pageId))?.diagnostic
+      ?? (registerIds.has(pageId) ? null : (await readD2BffRefusal(identity, pageId))?.diagnostic ?? null)
+      ?? await readD2SharedRefusal(identity, pageId),
     load: pageId => loadD2ContractsPage(identity, pageId, identity.scope),
     readExisting: async pageId => ({
       source: fileExists(contractInfo(identity, pageId)) ? await readSourceText(contractInfo(identity, pageId)) || null : null,

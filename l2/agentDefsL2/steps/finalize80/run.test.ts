@@ -60,9 +60,9 @@ void test('finalize compiles page11 only, preserves existing shared/contracts an
   assert.equal(sources.get('l2/controleEstoque/web/contracts/produtos.defs.ts'), originalContract);
   available = false;
   const blocked = await finalizeD2Pages(identity, port);
-  assert.equal(blocked.report.status, 'blocked');
+  assert.equal(blocked.report.status, 'complete');
   assert.match(blocked.report.pending.join('; '), /D2_FINALIZE_COMPILE_FAILED/u);
-  assert.equal(completed, 2);
+  assert.equal(completed, 3);
 });
 
 void test('missing shared and contract files are named pending, not a raw read error', async () => {
@@ -170,13 +170,15 @@ void test('full finalize compiles four artifacts per page and names a hand-edite
   assert.equal(completed, 1);
   sources.set('l2/sampleModule/web/contracts/leftPage.defs.ts', 'export const contract = \'edited\' as const;');
   const drifted = await finalizeD2Pages(identity, port);
-  assert.equal(drifted.report.status, 'blocked');
+  assert.equal(drifted.report.status, 'complete');
+  assert.deepEqual(drifted.failures.map(row => row.pageId), ['leftPage']);
   assert.match(drifted.report.pending.join('; '), /D2_FINALIZE_DRIFT: l2\/sampleModule\/web\/contracts\/leftPage\.defs\.ts/u);
   assert.equal(drifted.report.pending.some(item => item.includes('rightPage')), false);
-  assert.equal(completed, 1);
+  assert.equal(completed, 2);
   const previousPage = { ...sharedReceipt('leftPage'), page11Hashes: { desktop: await sha256Text('previous-page11'), mobile: sharedReceipt('leftPage').page11Hashes.mobile } };
   const staleShared = await finalizeD2Pages(identity, { ...port, readSharedReceipt: async (_id, pageId) => (pageId === 'leftPage' ? previousPage : sharedReceipt(pageId)) as never });
-  assert.equal(staleShared.report.status, 'blocked');
+  assert.equal(staleShared.report.status, 'complete');
+  assert.deepEqual(staleShared.failures.map(row => row.pageId), ['leftPage']);
   assert.match(staleShared.report.pending.join('; '), /D2_FINALIZE_SHARED_STALE: l2\/sampleModule\/web\/shared\/leftPage\.defs\.ts/u);
   assert.equal(staleShared.report.pending.some(item => item.includes('rightPage')), false);
   sources.set('l2/sampleModule/web/contracts/leftPage.defs.ts', `export const contract = 'leftPage' as const;`);
@@ -188,8 +190,9 @@ void test('full finalize compiles four artifacts per page and names a hand-edite
       sharedHash: pageId === 'leftPage' ? previousShared : hashes.get(`l2/sampleModule/web/shared/${pageId}.defs.ts`)!,
     }) as never,
   });
-  assert.equal(staleContract.report.status, 'blocked');
+  assert.equal(staleContract.report.status, 'complete');
+  assert.deepEqual(staleContract.failures.map(row => row.pageId), ['leftPage']);
   assert.match(staleContract.report.pending.join('; '), /D2_FINALIZE_CONTRACT_STALE: l2\/sampleModule\/web\/contracts\/leftPage\.defs\.ts/u);
   assert.equal(staleContract.report.pending.some(item => item.includes('rightPage')), false);
-  assert.equal(completed, 1);
+  assert.equal(completed, 4);
 });

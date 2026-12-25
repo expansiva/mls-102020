@@ -11,9 +11,10 @@ import { nav67ListFromEntry, nav67Skip, navigationInfo } from '/_102020_/l2/agen
 import {
   gateNav, nav67AfterGate, nav67AttemptRecord, nav67DataHash, nav67Failure, nav67HumanPrompt, nav67MissingLanguages, nav67RepairHuman, nav67Usage, navFileFromAnswer, parseNavBlock, type NavFile, type NavModelInput,
 } from '/_102020_/l2/agentMaterializeL2/steps/nav67/text.js';
+import { logM4Failure, stopM4LogOnFailure } from '/_102020_/l2/agentMaterializeL2/helpers/m4Log.js';
 
 export function createAgent(): IAgentAsync {
-  return { agentName: M4_NAV_AGENT_NAME, agentProject: 102020, agentFolder: 'agentMaterializeL2/steps/nav67', agentDescription: 'Translate the menu and page titles into the languages the module is still missing.', visibility: 'private', beforePromptStep, afterPromptStep };
+  return stopM4LogOnFailure({ agentName: M4_NAV_AGENT_NAME, agentProject: 102020, agentFolder: 'agentMaterializeL2/steps/nav67', agentDescription: 'Translate the menu and page titles into the languages the module is still missing.', visibility: 'private', beforePromptStep, afterPromptStep });
 }
 
 interface NavRepairCall {
@@ -162,6 +163,7 @@ async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCon
 async function failedNav(identity: M4RunIdentity, context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, step: mls.msg.AIAgentStep, hookSequential: number, diagnostic: string): Promise<mls.msg.AgentIntent[]> {
   const failure = nav67Failure(diagnostic);
   try { await markM4Step(identity, 'nav67', failure.step); } catch { /* the pipeline itself is missing */ }
+  await logM4Failure(identity, context.task?.PK || '', {}, 'navigation', diagnostic);
   return [
     addAgentStep(context, parentStep.stepId, agentResult('Navigation texts', '', m4DoneId('nav67'))),
     updateAgentStatus(context, parentStep, step, hookSequential, 'completed', failure.report, 'input'),

@@ -5,6 +5,8 @@ import { readD2Input } from '/_102020_/l2/helpers/defsInput/io.js';
 import { D2_BFF_AGENT_NAME, D2_BFF_PAGE_AGENT_NAME, markD2StepApproved, markD2StepFailed, parseD2StepInvocation, readD2Pipeline } from '/_102020_/l2/agentDefsL2/helpers/d2Core.js';
 import { addD2Step, d2Result, updateD2Status } from '/_102020_/l2/agentDefsL2/helpers/d2Intents.js';
 import { d2RegisterPageIds } from '/_102020_/l2/agentDefsL2/helpers/d2RegisterWrite.js';
+import { stopD2Log } from '/_102020_/l2/agentDefsL2/helpers/d2Log.js';
+import { readD2PagesRefusal } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
 import { reusableD2Bff } from '/_102020_/l2/agentDefsL2/steps/bff55/agentD2BffPage.js';
 import { loadD2BffContext, readApprovedD2Bff } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
 import { checkD2Bff, type D2BffDesign } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
@@ -16,6 +18,8 @@ export interface D2BffDispatchPort {
   readPipeline: typeof readD2Pipeline;
   markApproved: typeof markD2StepApproved;
   markFailed: typeof markD2StepFailed;
+  /** l2_d2_410: whether pages50 gave up on the page. */
+  pageRefused?(identity: { project: number; module: string }, pageId: string): Promise<boolean>;
   /** d2_231: whether the kept design still passes the current gate on the current context. Absent: kept as before. */
   stillServes?(identity: { project: number; module: string }, pageId: string, design: unknown): Promise<boolean>;
 }
@@ -38,6 +42,7 @@ const dispatchPort: D2BffDispatchPort = {
   markApproved: markD2StepApproved,
   markFailed: markD2StepFailed,
   stillServes: approvedStillServes,
+  pageRefused: async (identity, pageId) => await readD2PagesRefusal(identity, pageId) !== null,
 };
 
 export function createAgent(): IAgentAsync {
@@ -76,7 +81,9 @@ export async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.Exec
     const missingDesign: string[] = [];
     const notServing: string[] = [];
     const pending: string[] = [];
-    for (const pageId of ids) {
+    const leftOut = new Set<string>();
+    for (const pageId of ids) if (await port.pageRefused?.(identity, pageId)) leftOut.add(pageId);
+    for (const pageId of ids.filter(id => !leftOut.has(id))) {
       if (await port.reusable(identity, pageId)) { reusable.add(pageId); continue; }
       if (listed && !listed.has(pageId)) {
         const approved = await port.readApproved(identity, pageId);
@@ -86,9 +93,9 @@ export async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.Exec
       pending.push(pageId);
     }
     if (!pending.length) {
-      if (await port.readPipeline(identity)) await port.markApproved(identity, 'bff55', ids.map(pageId => `l2/${identity.module}/pipeline/agentDefsL2/bff/${pageId}.json`), snapshot.snapshotHash);
+      if (await port.readPipeline(identity)) await port.markApproved(identity, 'bff55', ids.filter(pageId => !leftOut.has(pageId)).map(pageId => `l2/${identity.module}/pipeline/agentDefsL2/bff/${pageId}.json`), snapshot.snapshotHash);
       const kept = listed ? `; ${contractKept.length} skipped, contract kept` : '';
-      return [addD2Step(context, parentStep.stepId, d2Result('BFF ready', JSON.stringify({ ...identity, completedStep: 'bff55', nextStep: 'shared60', pages: ids.length }), 'bff55-done')),
+      return [addD2Step(context, parentStep.stepId, d2Result('BFF ready', '', 'bff55-done')),
         updateD2Status(context, parentStep, step, hookSequential, 'completed', `bff55 reused ${ids.length} page design(s)${kept}.`)];
     }
     const workers = bffWorkerSteps(identity, pending).map(worker => addD2Step(context, parentStep.stepId, worker));
@@ -96,6 +103,7 @@ export async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.Exec
   } catch (error) {
     const diagnostic = error instanceof Error ? error.message : String(error);
     await port.markFailed(identity, 'bff55', diagnostic);
+    await stopD2Log(identity, context.task?.PK || '', diagnostic);
     return [updateD2Status(context, parentStep, step, hookSequential, 'failed', diagnostic)];
   }
 }

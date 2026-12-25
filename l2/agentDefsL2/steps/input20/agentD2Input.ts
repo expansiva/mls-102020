@@ -1,13 +1,15 @@
 /// <mls fileReference="_102020_/l2/agentDefsL2/steps/input20/agentD2Input.ts" enhancement="_blank"/>
 
 import type { IAgentAsync, IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
-import { D2_INPUT_AGENT_NAME, markD2StepApproved, markD2StepFailed, parseD2StepInvocation } from '/_102020_/l2/agentDefsL2/helpers/d2Core.js';
+import { D2_INPUT_AGENT_NAME, markD2StepApproved, markD2StepFailed, parseD2StepInvocation, readD2Pipeline } from '/_102020_/l2/agentDefsL2/helpers/d2Core.js';
 import { addD2Step, d2Result, updateD2Status } from '/_102020_/l2/agentDefsL2/helpers/d2Intents.js';
 import { buildD2InputSnapshot, destinationsFor } from '/_102020_/l2/helpers/defsInput/gate.js';
 import { assertD2InputSourcesStable, readD2Input, readD2InputBundle, fileInfoFromRef, writeAcceptedD2Input, writeRefusedD2Input } from '/_102020_/l2/helpers/defsInput/io.js';
 import { D2InputValidationError, type D2InputArtifacts, type D2InputProblem, type D2InputSnapshot, type D2RunIdentity } from '/_102020_/l2/helpers/defsInput/contracts.js';
 import { d2NeedsRecalcProblem } from '/_102020_/l2/helpers/needs/fromBundle.js';
 import { fileExists, readSourceText } from '/_102035_/l2/solution/fs.js';
+import { hasD2GeneratedFiles, saveD2Before } from '/_102020_/l2/agentDefsL2/helpers/d2Before.js';
+import { clearD2Log, d2LoggedPageIds, stopD2Log } from '/_102020_/l2/agentDefsL2/helpers/d2Log.js';
 import { parseD2Page11Definition, type D2Page11Definition } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
 import type { PoolEffortFile, PoolEffortScreen, PoolRaw } from '/_102035_/l2/solution/poolPlan.js';
 
@@ -22,7 +24,10 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
   try {
     const previous = await readD2Input(identity);
     const bundle = await readD2InputBundle(identity);
-    const ready = readyPageIds(identity, bundle.artifacts, previous);
+    const logged = parsed.scope === 'all' ? await d2LoggedPageIds(identity) : { failed: new Set<string>(), retaken: new Set<string>() };
+    // A run that did not end still has its pages: what it kept of them, or did not, stands.
+    const open = new Set((await readD2Pipeline(identity))?.status === 'complete' ? [] : previous?.selection.writePageIds ?? []);
+    const ready = readyPageIds(identity, bundle.artifacts, previous, logged.retaken);
     const snapshot = await buildD2InputSnapshot(
       identity,
       bundle.artifacts,
@@ -32,24 +37,39 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
       await readyPageLinks(identity, bundle.artifacts, ready),
     );
     await assertD2InputSourcesStable(bundle);
+    // l2_d2_410: the registers of a page come from backend.json. Without it there is no plan to read.
+    const registerPages = snapshot.selection.pages.filter(page => page.plan?.registers?.length).map(page => page.pageId);
+    if (registerPages.length && !fileExists({ project: identity.project, level: 4, folder: identity.module, shortName: 'backend', extension: '.json' })) {
+      throw new D2InputValidationError([{ severity: 'error', code: 'D2_INPUT_BACKEND_MISSING', file: `l4/${identity.module}/backend.json`,
+        message: `no plan to read: backend.json is missing and these pages show registers: ${registerPages.join(', ')}` }]);
+    }
+    // l2_d2_410 s1b: kept before any step writes, and before input.json makes the page part of an open run.
+    // A page that changes, that was ready and is taken again, or that still has what was generated from it.
+    if (parsed.scope === 'all') for (const page of snapshot.selection.pages) {
+      const { pageId } = page;
+      if (snapshot.selection.writePageIds.includes(pageId) && !open.has(pageId) && (page.status === 'toUpdate' || !logged.failed.has(pageId) || hasD2GeneratedFiles(identity, pageId))) {
+        await saveD2Before(identity, pageId);
+      }
+    }
     const persisted = await writeAcceptedD2Input(identity, snapshot);
     await markD2StepApproved(identity, 'input20', [`l2/${identity.module}/pipeline/agentDefsL2/input.json`], snapshot.snapshotHash, parsed.scope === 'contracts');
-    const result = JSON.stringify({ ...identity, completedStep: 'input20', nextStep: 'pages50', snapshotHash: snapshot.snapshotHash, writePages: snapshot.selection.writePageIds.length, reused: persisted.reused });
-    return [addD2Step(context, parentStep.stepId, d2Result('Inputs ready', result, 'input20-done')),
-      updateD2Status(context, parentStep, step, hookSequential, 'completed', `input20 accepted ${snapshot.selection.pages.length} page(s), snapshot ${snapshot.snapshotHash}`)];
+    await clearD2Log(parsed, context.task?.PK || '', snapshot);
+    return [addD2Step(context, parentStep.stepId, d2Result('Inputs ready', '', 'input20-done')),
+      updateD2Status(context, parentStep, step, hookSequential, 'completed', `input20 accepted ${snapshot.selection.pages.length} page(s), snapshot ${snapshot.snapshotHash}${persisted.reused ? ', reused' : ''}`)];
   } catch (error) {
     const problems: D2InputProblem[] = error instanceof D2InputValidationError ? error.problems : [{ severity: 'error', code: 'INPUT_READ_FAILURE', file: 'input20', message: error instanceof Error ? error.message : String(error) }];
     await writeRefusedD2Input(identity, problems);
     const diagnostic = problems.map(problem => `${problem.code}: ${problem.message}`).join('; ');
     await markD2StepFailed(identity, 'input20', diagnostic);
+    await stopD2Log(identity, context.task?.PK || '', diagnostic);
     return [updateD2Status(context, parentStep, step, hookSequential, 'failed', diagnostic)];
   }
 }
 
 /** A page is ready when its four definitions exist and the open run, if any, did not take it to write. */
-function readyPageIds(identity: D2RunIdentity, artifacts: D2InputArtifacts, previous: D2InputSnapshot | null): string[] {
+function readyPageIds(identity: D2RunIdentity, artifacts: D2InputArtifacts, previous: D2InputSnapshot | null, pending: ReadonlySet<string>): string[] {
   const open = new Set(previous?.selection.writePageIds ?? []);
-  return effortScreensOf(artifacts).map(screen => String(screen.pageId || '').trim()).filter(pageId => pageId && !open.has(pageId)
+  return effortScreensOf(artifacts).map(screen => String(screen.pageId || '').trim()).filter(pageId => pageId && !open.has(pageId) && !pending.has(pageId)
     && destinationsFor(identity, pageId).every(destination => fileExists(fileInfoFromRef(`_${identity.project}_/${destination.path}`)!)));
 }
 

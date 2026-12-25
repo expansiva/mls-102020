@@ -1,7 +1,7 @@
 /// <mls fileReference="_102020_/l2/agentMaterializeL2/steps/pages50/agentM4Pages.ts" enhancement="_blank"/>
 
 import type { IAgentAsync, IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
-import { M4_PAGES_AGENT_NAME, M4_PAGES_PAGE_AGENT_NAME, m4ScopeDevices, m4ScopeGenomes, m4ScopeLabel, m4ScopePages, m4DoneId, markM4Step, parseM4StepInvocation, type M4RunIdentity, type M4RunScope } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
+import { M4_PAGES_AGENT_NAME, M4_PAGES_PAGE_AGENT_NAME, m4ScopeDevices, m4ScopeGenomes, m4ScopeLabel, m4WorkPages, m4DoneId, markM4Step, parseM4StepInvocation, type M4RunIdentity, type M4RunScope } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { addAgentStep, agentResult, updateAgentStatus } from '/_102020_/l2/agentMaterializeL2/helpers/intents.js';
 import { displayPath } from '/_102035_/l2/solution/fs.js';
 import { L2_PRIMARY_GENOME, type L2Page11Device } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
@@ -10,9 +10,10 @@ import { readM4Snapshot } from '/_102020_/l2/agentMaterializeL2/steps/shared40/r
 import { pageReceiptInfo, reusableM4Page, studioPagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
 import { readM4Register } from '/_102020_/l2/agentMaterializeL2/helpers/registerPage.js';
 import { m4SlotFailure } from '/_102020_/l2/agentMaterializeL2/steps/shared40/chain.js';
+import { stopM4LogOnFailure } from '/_102020_/l2/agentMaterializeL2/helpers/m4Log.js';
 
 export function createAgent(): IAgentAsync {
-  return { agentName: M4_PAGES_AGENT_NAME, agentProject: 102020, agentFolder: 'agentMaterializeL2/steps/pages50', agentDescription: 'Dispatch one page worker per accepted page and device', visibility: 'private', beforePromptStep };
+  return stopM4LogOnFailure({ agentName: M4_PAGES_AGENT_NAME, agentProject: 102020, agentFolder: 'agentMaterializeL2/steps/pages50', agentDescription: 'Dispatch one page worker per accepted page and device', visibility: 'private', beforePromptStep });
 }
 
 export interface M4PageWorkerArgs extends M4RunIdentity { pageId: string; device: L2Page11Device; genome?: string; attempt: number; diagnostic?: string; previous?: string; design?: unknown; scope?: M4RunScope; chain?: boolean }
@@ -41,7 +42,7 @@ export function m4PageSlots(snapshot: M4InputSnapshot, pages: string[], devices:
 /** Emits pages50-done once every page × device × genome in scope is on disk or failed in this run; null otherwise. */
 export async function m4PagesDoneIntent(context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, identity: M4RunIdentity, scope: M4RunScope = {}): Promise<mls.msg.AgentIntent | null> {
   const snapshot = await readM4Snapshot(identity, studioPagePort);
-  const pages = m4ScopePages(snapshot.accepted, scope);
+  const pages = m4WorkPages(snapshot, scope);
   const devices = m4ScopeDevices(scope);
   const slots = m4PageSlots(snapshot, pages, devices, scope);
   const made: M4PageSlot[] = [];
@@ -62,7 +63,7 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
   const scope = invocation.scope;
   try {
     const snapshot = await readM4Snapshot(identity, studioPagePort);
-    const pages = m4ScopePages(snapshot.accepted, scope);
+    const pages = m4WorkPages(snapshot, scope);
     const devices = m4ScopeDevices(scope);
     // --force was applied once by the chains of shared40; a sweeper never invalidates again.
     const slots = m4PageSlots(snapshot, pages, devices, scope);

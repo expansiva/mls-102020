@@ -5,6 +5,7 @@ import { M4_PAGES_PAGE_AGENT_NAME, m4ScopeDevices, markM4Step, moduleTokenOk } f
 import { addAgentStep, updateAgentStatus } from '/_102020_/l2/agentMaterializeL2/helpers/intents.js';
 import { m4PagesDoneIntent, pageWorkerStep, type M4PageWorkerArgs } from '/_102020_/l2/agentMaterializeL2/steps/pages50/agentM4Pages.js';
 import { m4ChainAfterPage, m4ChainDoneIntent, recordM4Failure } from '/_102020_/l2/agentMaterializeL2/steps/shared40/chain.js';
+import { logM4PageFailure, stopM4LogOnFailure } from '/_102020_/l2/agentMaterializeL2/helpers/m4Log.js';
 import { m4RegisterLanguages, m4RegisterTranslation, m4RegisterTranslationPrompt, readM4Register, writeM4RegisterPages, type M4Register } from '/_102020_/l2/agentMaterializeL2/helpers/registerPage.js';
 import { L2_PRIMARY_GENOME } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
 import {
@@ -12,7 +13,7 @@ import {
 } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
 
 export function createAgent(): IAgentAsync {
-  return { agentName: M4_PAGES_PAGE_AGENT_NAME, agentProject: 102020, agentFolder: 'agentMaterializeL2/steps/pages50', agentDescription: 'Generate, gate and compile one page of one device', visibility: 'private', beforePromptStep, afterPromptStep };
+  return stopM4LogOnFailure({ agentName: M4_PAGES_PAGE_AGENT_NAME, agentProject: 102020, agentFolder: 'agentMaterializeL2/steps/pages50', agentDescription: 'Generate, gate and compile one page of one device', visibility: 'private', beforePromptStep, afterPromptStep });
 }
 
 function parseArgs(raw: string): M4PageWorkerArgs {
@@ -48,6 +49,7 @@ async function giveUp(context: mls.msg.ExecutionContext, parentStep: mls.msg.AIA
         if (device !== args.device && !await reusableM4Page(identity, args.pageId, device)) await recordM4Failure(identity, { pageId: args.pageId, device }, message);
       }
     }
+    await logM4PageFailure(identity, context.task?.PK || '', args.pageId, args.scope ?? {});
     const done = await (args.chain ? m4ChainDoneIntent : m4PagesDoneIntent)(context, parentStep, identity, args.scope);
     return [...(done ? [done] : []), updateAgentStatus(context, parentStep, step, hookSequential, 'completed', message, 'input')];
   } catch (error) {

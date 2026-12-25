@@ -76,7 +76,7 @@ function harness(options: { receipt?: () => D2PagesReceipt | null; build?: (args
   const raws = new Map<string, unknown>();
   const writer: D2PagesWriter = { writeSource: async (info, source) => { writes.set(key(info), source); }, writeJson: async (info, value) => { writes.set(key(info), value); } };
   const build = options.build ?? ((args: Args) => orderContext(args as Parameters<typeof orderContext>[0]));
-  const ports = { writer, llmWriter: { writeJson: async (info: Parameters<typeof key>[0], value: unknown) => { raws.set(key(info), value); } }, approved: async () => null, reusable: async () => false,
+  const ports = { writer, llmWriter: { writeJson: async (info: Parameters<typeof key>[0], value: unknown) => { raws.set(key(info), value); } }, approved: async () => null, reusable: async () => false, refusal: async () => null,
     origins: { catalog: async () => catalog, receipt: async () => options.receipt?.() ?? null } };
   const execution = { message: { orderAt: 'message-1', threadId: 'thread-1' }, task: { PK: 'task-1' }, isTest: true } as mls.msg.ExecutionContext;
   const agent = { agentName: 'agentDefsL2PagesPage' } as Parameters<typeof beforePromptStep>[0];
@@ -85,7 +85,7 @@ function harness(options: { receipt?: () => D2PagesReceipt | null; build?: (args
   return {
     writes, raws, ports,
     after: (args: Args, answer: unknown) => afterPromptStep(agent, execution, parent, stepOf(args, answer), 1, async loaded => build(loaded as unknown as Args), ports as never),
-    before: (args: Args) => beforePromptStep(agent, execution, parent, stepOf(args), 1, { reusable: async () => false, context: async loaded => build(loaded as unknown as Args), approved: ports.approved, origins: ports.origins }),
+    before: (args: Args) => beforePromptStep(agent, execution, parent, stepOf(args), 1, { reusable: async () => false, refusal: async () => null, context: async loaded => build(loaded as unknown as Args), approved: ports.approved, origins: ports.origins }),
   };
 }
 const decisionArgs = { ...identity, pageId: 'orders', stage: 'decision', attempt: 1, selectedGroups: { organism1: [], organism2: ['groupa'] },

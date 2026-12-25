@@ -132,6 +132,10 @@ const PAGE_ID = /^[a-z][A-Za-z0-9_]{0,59}$/u;
 export function m4ScopePages(accepted: string[], scope: M4RunScope | undefined): string[] {
   return scope?.pages?.length ? accepted.filter(pageId => scope.pages!.includes(pageId)) : [...accepted];
 }
+/** The pages in scope that are asked for: not the ones waiting for their definitions (`held`, l2_d2_410). */
+export function m4WorkPages(snapshot: { accepted: string[]; held?: string[] }, scope: M4RunScope | undefined): string[] {
+  return m4ScopePages(snapshot.accepted, scope).filter(pageId => !snapshot.held?.includes(pageId));
+}
 /** The devices this run works on. */
 export function m4ScopeDevices(scope: M4RunScope | undefined): Array<'desktop' | 'mobile'> {
   return scope?.device ? [scope.device] : ['desktop', 'mobile'];

@@ -572,4 +572,18 @@ export async function approveD2PagesUnit(context: D2PagesContext, raw: D2PagesRe
   return receipt;
 }
 
+/** In place of the receipt of a page the run gave up on (l2_d2_410); `registers`: its lines are per register. */
+export const D2_PAGES_REFUSAL_VERSION = '2026-12-25-agent-defs-l2-pages-refusal' as const;
+export interface D2PagesRefusal { schemaVersion: typeof D2_PAGES_REFUSAL_VERSION; project: number; module: string; pageId: string; taskId: string; diagnostic: string; registers?: true }
+
+export async function readD2PagesRefusal(identity: D2RunIdentity, pageId: string): Promise<D2PagesRefusal | null> {
+  const value = await readJson<D2PagesRefusal>(owned(identity, pageId));
+  return value?.schemaVersion === D2_PAGES_REFUSAL_VERSION ? value : null;
+}
+
+export async function writeD2PagesRefusal(identity: D2RunIdentity, pageId: string, taskId: string, diagnostic: string, registers = false): Promise<void> {
+  await writeJson(owned(identity, pageId), { schemaVersion: D2_PAGES_REFUSAL_VERSION, project: identity.project, module: identity.module, pageId, taskId, diagnostic,
+    ...(registers ? { registers: true } : {}) } satisfies D2PagesRefusal);
+}
+
 export async function readD2PagesReceipt(identity: D2RunIdentity, pageId: string): Promise<D2PagesReceipt | null> { return readJson<D2PagesReceipt>(owned(identity, pageId)); }

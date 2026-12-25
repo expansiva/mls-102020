@@ -10,9 +10,10 @@
 import type { IAgentAsync, IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
 import { M4_CHAIN_PAGE_AGENT_NAME, moduleTokenOk, type M4RunIdentity, type M4RunScope } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { addAgentStep, updateAgentStatus } from '/_102020_/l2/agentMaterializeL2/helpers/intents.js';
+import { stopM4LogOnFailure } from '/_102020_/l2/agentMaterializeL2/helpers/m4Log.js';
 
 export function createAgent(): IAgentAsync {
-  return { agentName: M4_CHAIN_PAGE_AGENT_NAME, agentProject: 102020, agentFolder: 'agentMaterializeL2/steps/shared40', agentDescription: 'Group the shared, pages and reviews of one page', visibility: 'private', beforePromptStep };
+  return stopM4LogOnFailure({ agentName: M4_CHAIN_PAGE_AGENT_NAME, agentProject: 102020, agentFolder: 'agentMaterializeL2/steps/shared40', agentDescription: 'Group the shared, pages and reviews of one page', visibility: 'private', beforePromptStep });
 }
 
 /** `units` are the page's first worker steps, computed once by the dispatcher (it applied --force already). */

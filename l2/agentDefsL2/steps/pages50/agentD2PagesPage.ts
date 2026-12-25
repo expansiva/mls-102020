@@ -15,6 +15,9 @@ import { d2Page11WriteDuplicates } from '/_102020_/l2/agentDefsL2/helpers/page11
 import { d2LlmModelOf, d2LlmResponseInfo, recordD2LlmResponse, recordD2LlmVerdict, type D2LlmResponseRecord, type D2LlmResponseWriter } from '/_102020_/l2/helpers/llmResponses.js';
 import { buildD2Page11Needs } from '/_102020_/l2/agentDefsL2/helpers/page11Needs.js';
 import { d2Page11Base, d2Page11Hash, parseD2Page11Definition } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
+import { settleD2Pages } from '/_102020_/l2/agentDefsL2/helpers/d2PageSettle.js';
+import { logD2Pages, stopD2Log } from '/_102020_/l2/agentDefsL2/helpers/d2Log.js';
+import { readD2PagesRefusal, writeD2PagesRefusal, type D2PagesRefusal } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
 import { reusableD2RegisterPage } from '/_102020_/l2/agentDefsL2/helpers/d2RegisterWrite.js';
 import { readL4AddedFields } from '/_102020_/l2/agentDefsL2/helpers/l4AddedFields.js';
 import type { D2RecordOpenFacts } from '/_102020_/l2/agentDefsL2/helpers/recordOpens.js';
@@ -273,7 +276,55 @@ export async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.Exec
     const name = isGroups ? 'submitD2MoleculeGroups' : 'submitD2Pages';
     const parameters = isGroups ? groupSchema : await readPageSchema(d2PageChoiceEnums(data));
     return [promptReady(context, parentStep, step, hookSequential, systemPrompt, humanPrompt, name, isGroups ? 'Select molecule catalog groups for each organism' : 'Define desktop and mobile page11 v2 and internal needs drafts', parameters)];
-  } catch (error) { return [updateD2Status(context, parentStep, step, hookSequential, 'failed', error instanceof Error ? error.message : String(error))]; }
+  } catch (error) {
+    const diagnostic = error instanceof Error ? error.message : String(error);
+    let args: Args;
+    try { args = parseArgs(step.prompt || ''); } catch { return [updateD2Status(context, parentStep, step, hookSequential, 'failed', diagnostic)]; }
+    return giveUpPage(context, parentStep, step, hookSequential, args, diagnostic, typeof argsOrPort === 'object' ? argsOrPort : {});
+  }
+}
+
+/** No plan to read or nothing can be written: these stop the run (l2_d2_410). */
+const PAGES_STOP = ['D2_PAGES_INPUT_MISSING', 'D2_LLM_RESPONSE_RECORD_FAILED', 'D2_DROP_TS_FAILED'];
+
+interface D2PagesSettlePorts {
+  reusable?(identity: { project: number; module: string }, pageId: string): Promise<boolean>;
+  refusal?(identity: { project: number; module: string }, pageId: string): Promise<D2PagesRefusal | null>;
+}
+
+/** A page that cannot be defined gets its line, and the stage ends as if it were answered. */
+async function giveUpPage(context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, step: mls.msg.AIAgentStep, hookSequential: number,
+  args: Args, diagnostic: string, ports: D2PagesSettlePorts): Promise<mls.msg.AgentIntent[]> {
+  const identity = { project: args.project, module: args.module };
+  const taskId = context.task?.PK || '';
+  const failed = async (reason: string) => {
+    await stopD2Log(identity, taskId, reason);
+    return [updateD2Status(context, parentStep, step, hookSequential, 'failed', reason)];
+  };
+  if (PAGES_STOP.some(code => diagnostic.startsWith(code))) return failed(diagnostic);
+  try {
+    await writeD2PagesRefusal(identity, args.pageId, taskId, diagnostic);
+    await logD2Pages(identity, taskId, [{ pageId: args.pageId, stage: 'pages50', diagnostics: [diagnostic] }]);
+    const data = await readD2Input(identity);
+    if (!data) return failed(`D2_PAGES_INPUT_MISSING: ${diagnostic}`);
+    return await settlePages(context, parentStep, step, hookSequential, args, identity, data, `Page11 ${args.pageId} refused: ${diagnostic}`, ports);
+  } catch (error) {
+    return failed(`${args.pageId}: ${diagnostic} (not recorded: ${error instanceof Error ? error.message : String(error)})`);
+  }
+}
+
+async function settlePages(context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, step: mls.msg.AIAgentStep, hookSequential: number, args: Args,
+  identity: { project: number; module: string }, snapshot: { snapshotHash: string; selection: { writePageIds: string[] } }, trace: string, ports: D2PagesSettlePorts): Promise<mls.msg.AgentIntent[]> {
+  const ids = [...snapshot.selection.writePageIds].sort();
+  const settlement = await settleD2Pages(context.task?.PK || '', {
+    pageIds: async () => ids,
+    reusable: pageId => (ports.reusable ?? reusableD2Page)(identity, pageId),
+    refusal: pageId => (ports.refusal ?? readD2PagesRefusal)(identity, pageId),
+  }, 'D2_PAGES_INPUT_MISSING');
+  if (settlement.state === 'pending') return [updateD2Status(context, parentStep, step, hookSequential, 'completed', trace)];
+  await markD2StepApproved(identity, 'pages50', settlement.pageIds.map(pageId => `l2/${identity.module}/pipeline/agentDefsL2/pages50/${pageId}.json`), snapshot.snapshotHash);
+  return [addD2Step(context, parentStep.stepId, d2Result('Pages ready', '', 'pages50-done')),
+    updateD2Status(context, parentStep, step, hookSequential, 'completed', `${trace}; ${settlement.pageIds.length} of ${ids.length} pages ready, next ${d2PagesNextStep(args.scope === 'all' ? 'all' : 'pages')}.`)];
 }
 
 function promptReady(context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, step: mls.msg.AIAgentStep, hookSequential: number, systemPrompt: string, humanPrompt: string, name: string, description: string, parameters: unknown): mls.msg.AgentIntentPromptReady {
@@ -308,6 +359,7 @@ export interface D2PagesAfterPorts {
   llmWriter?: D2LlmResponseWriter;
   approved?(identity: { project: number; module: string }, pageId: string): Promise<D2PreviousPage11 | null>;
   reusable?(identity: { project: number; module: string }, pageId: string): Promise<boolean>;
+  refusal?(identity: { project: number; module: string }, pageId: string): Promise<D2PagesRefusal | null>;
 }
 
 export async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, step: mls.msg.AIAgentStep, hookSequential: number, load: (args: Args) => Promise<D2PagesContext> = contextFor, ports: D2PagesAfterPorts = {}): Promise<mls.msg.AgentIntent[]> {
@@ -362,25 +414,22 @@ export async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.Execu
       }
     }
     await recordD2LlmVerdict(recorded.info, recorded.record, 'accepted', ports.llmWriter);
-    const ids = [...data.snapshot.selection.writePageIds].sort();
-    let allReady = true;
-    for (const pageId of ids) if (!await (ports.reusable ?? reusableD2Page)(data.identity, pageId)) { allReady = false; break; }
-    if (allReady) {
-      await markD2StepApproved(data.identity, 'pages50', ids.map(pageId => `l2/${data.identity.module}/pipeline/agentDefsL2/pages50/${pageId}.json`), data.snapshot.snapshotHash);
-      return [addD2Step(context, parentStep.stepId, d2Result('Pages ready', JSON.stringify({ ...data.identity, completedStep: 'pages50', nextStep: d2PagesNextStep(args.scope === 'all' ? 'all' : 'pages'), pages: ids.length }), 'pages50-done')),
-        updateD2Status(context, parentStep, step, hookSequential, 'completed', `Page11 ${args.pageId} approved; all ${ids.length} pages ready.`)];
-    }
-    return [updateD2Status(context, parentStep, step, hookSequential, 'completed', `Page11 ${args.pageId} approved: ${receipt.sourceHashes.desktop}, ${receipt.sourceHashes.mobile}.`)];
+    return await settlePages(context, parentStep, step, hookSequential, args, data.identity, data.snapshot,
+      `Page11 ${args.pageId} approved: ${receipt.sourceHashes.desktop}, ${receipt.sourceHashes.mobile}`, ports);
   } catch (error) {
     const diagnostic = error instanceof Error ? error.message : String(error);
-    if (diagnostic.startsWith('D2_LLM_RESPONSE_RECORD_FAILED')) return [updateD2Status(context, parentStep, step, hookSequential, 'failed', diagnostic)];
+    if (diagnostic.startsWith('D2_LLM_RESPONSE_RECORD_FAILED')) return giveUpPage(context, parentStep, step, hookSequential, args, diagnostic, ports);
     if (recorded) {
       try { await recordD2LlmVerdict(recorded.info, recorded.record, diagnostic, ports.llmWriter); }
-      catch (recordError) { return [updateD2Status(context, parentStep, step, hookSequential, 'failed', recordError instanceof Error ? recordError.message : String(recordError))]; }
+      catch (recordError) {
+        const reason = recordError instanceof Error ? recordError.message : String(recordError);
+        await stopD2Log(args, context.task?.PK || '', reason);
+        return [updateD2Status(context, parentStep, step, hookSequential, 'failed', reason)];
+      }
     }
     if (args.attempt === 1 && !pagesSkipsRepair(diagnostic)) return [next(context, parentStep, { ...args, attempt: 2, diagnostic, previous: keepingImproveNotes(response, decided) }),
       updateD2Status(context, parentStep, step, hookSequential, 'completed', `One repair scheduled for ${args.pageId}: ${diagnostic}`)];
-    return [updateD2Status(context, parentStep, step, hookSequential, 'failed', `D2_PAGES_REPAIR_LIMIT: ${diagnostic}`)];
+    return giveUpPage(context, parentStep, step, hookSequential, args, `D2_PAGES_REPAIR_LIMIT: ${diagnostic}`, ports);
   }
 }
 

@@ -57,6 +57,18 @@ finalize70 fecha igual. Com `--page`, `--device` ou `--genome`, o que falta fora
 o mesmo texto do status, com o que só a pasta guardava (avisos do input20, `findings` do shared40, achados do review55).
 Os outros passos emitem `result` vazio, que só solta o passo seguinte.
 
+**O log do módulo** (`l4/<mod>/log_l2.json`, l2_d2_410; `helpers/m4Log.ts`). O input20 abre a rodada só com a entrada
+aceita e o agentDefsL2 terminado (antes disso o log diria que um agente trabalhando caiu), e tira as linhas do que vai
+refazer e as de página que saiu do plano. Com os defs em curso, o finalize70 também não tira nada do menu. Cada falha grava a linha na hora; o finalize70 regrava com a mesma lista do
+cartão e fecha. Uma linha por item: `page:<id>` (diz os dois aparelhos, e é regravada inteira, uma de cada vez), `help`,
+`navigation` e `page:about`. O `N` do cartão é o das linhas `error` da rodada. Aviso (`warning`, não conta):
+`M4_REGISTER_STUDIO_EDITS` (fica enquanto nada da página é escrito de novo) e explicação do L4 sem tela
+(`M4_HELP_STEPS_WITHOUT_PAGE`). No `why` só entram códigos. Passo que termina `failed` depois da abertura grava a linha
+`module` e fecha a rodada. Queda do programa deixa a rodada em `running`.
+
+**Página com linha `page:` aberta do agentDefsL2** não é pedida ao modelo nem ganha linha nossa: o cartão diz que ela
+espera as definições, também quando a tela está no disco (e com `--force`). A página de cadastro, escrita por código, é escrita assim mesmo.
+
 **Menu:** página do módulo registrada no `l5` sem o `.ts` de computador sai do menu, da rota e das entradas, e o ator
 ganha outra entrada; só o finalize70 faz isso (nav67 e o agente de línguas compõem no meio do trabalho e não tiram).
 Gerada a tela, ela volta como página nova, no fim do menu. Tela refeita na própria rodada não perde o lugar nem o

@@ -14,6 +14,7 @@ import { ns5RuleRecord } from '/_102035_/l2/solution/rulesView.js';
 import type { Ns5RulesAny } from '/_102035_/l2/solution/types.js';
 import { dropGeneratedTs, type D2DropTs } from '/_102020_/l2/agentDefsL2/helpers/dropGeneratedTs.js';
 import { d2RegisterPageIds, writeD2RegisterShared } from '/_102020_/l2/agentDefsL2/helpers/d2RegisterWrite.js';
+import { readD2PagesRefusal } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
 import { readD2BffRefusal, readUsableD2Bff } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
 
 /** d2_75: the shared is derived by code from the approved BFF; no LLM call. */
@@ -207,8 +208,10 @@ export async function productionSharedPort(identity: D2RunIdentity): Promise<D2S
   const registerIds = d2RegisterPageIds(snapshot.selection.pages);
   return {
     pageIds: async () => ids,
-    registerPage: async pageId => registerIds.has(pageId) ? writeD2RegisterShared(identity, pageId) : null,
-    upstreamRefusal: async pageId => (await readD2BffRefusal(identity, pageId))?.diagnostic ?? null,
+    registerPage: async pageId => registerIds.has(pageId) && !await readD2PagesRefusal(identity, pageId) ? writeD2RegisterShared(identity, pageId) : null,
+    // A page pages50 gave up on has nothing to derive; a page with registers has no BFF design to be refused.
+    upstreamRefusal: async pageId => (await readD2PagesRefusal(identity, pageId))?.diagnostic
+      ?? (registerIds.has(pageId) ? null : (await readD2BffRefusal(identity, pageId))?.diagnostic ?? null),
     load: async pageId => {
       const entities = bundle.artifacts.entities as Record<string, Ns5OntologyAnyEntity>;
       const moduleArtifact = bundle.artifacts.module as { productLanguages?: string[]; userLanguage?: string } | null;
@@ -219,7 +222,9 @@ export async function productionSharedPort(identity: D2RunIdentity): Promise<D2S
       const own = await pairOf(pageId);
       const siblings: D2SharedDeriveInput['siblings'] = [];
       for (const id of ids.filter(item => item !== pageId)) {
-        const pair = await pairOf(id);
+        // A page pages50 gave up on may have no page11: it opens nothing and takes no other page with it.
+        const pair = await pairOf(id).catch(async error => { if (await readD2PagesRefusal(identity, id)) return null; throw error; });
+        if (!pair) continue;
         siblings.push({ pageId: id, page11: parseD2Page11Definition(pair.texts.desktop).definition, drafts: [buildD2Page11Needs(pair.drafts.desktop), buildD2Page11Needs(pair.drafts.mobile)] });
       }
       return d2SharedPageFrom({

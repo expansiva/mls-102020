@@ -391,3 +391,36 @@ test('no report: the module sums what its stages miss, unless one of them is sti
   const running = { [`l1/${ID}/pipeline/agentDefsL1/pipeline.json`]: { ...defsL1(), status: 'inProgress' } };
   assert.deepEqual(count({ l1, l2: [] }, running), [undefined, undefined, undefined]);
 });
+
+// ── what the log of a layer has open (d2_410 s3b) ────────────────────────────
+
+const LOG = `l4/${ID}/log_l2.json`;
+const line = (item: string, extra: Record<string, unknown> = {}) => ({ type: 'error', agent: 'agentDefsL2', item, what: `falta ${item}`, ...extra });
+const logOf = (lines: unknown[], running: unknown[] = []) => ({ [LOG]: { schemaVersion: '2026-12-25-log-v1', moduleName: ID, layer: 'l2', running, lines } });
+
+test('log: the stage counts by its lines, which take the place of the gaps of the same item', () => {
+  const l2 = [gap('painel desktop', 'd.ts'), gap('painel mobile', 'm.ts'), gap('nova shared', 's.ts')];
+  const command = `@@agentDefsL2 ${ID}`;
+  const { module, pages } = cleaned({ l1: [], l2 }, logOf([line('page:painel', { command }), line('register:Plano'), line('page:inicio', { type: 'warning' })]));
+  assert.deepEqual(pages[2], ['warning page-not-approved nova shared · s.ts', 'warning log-open falta page:painel', 'warning log-open falta register:Plano']);
+  assert.deepEqual([module.stages.pages.pending, module.pending], [3, 3]);
+  assert.deepEqual(module.pages.filter(page => page.pageId !== 'inicio').map(page => [page.pageId, page.problems]), [['painel', 1], ['nova', 1]]);
+  assert.deepEqual(module.problems.find(problem => problem.detail === 'falta page:painel')?.target, { kind: 'agent', agent: 'agentDefsL2', module: ID, command, file: LOG });
+});
+
+test('log: a line with every file there is never a ready stage; no line, or no log, is as before', () => {
+  const open = cleaned({ l1: [], l2: [] }, logOf([line('help')]));
+  assert.deepEqual([open.module.stages.pages.state, open.module.stages.pages.fraction, open.module.pending], ['progress', 0.9, 1]);
+  assert.deepEqual(cleaned({ l1: [], l2: [] }, logOf([])).pages, cleaned({ l1: [], l2: [] }).pages);
+  const gaps = { l1: [], l2: [gap('painel mobile', 'm.ts')] };
+  assert.deepEqual(cleaned(gaps, logOf([line('help', { type: 'warning' })])).pages, cleaned(gaps).pages);
+  const reported = buildDashboard(input({ files: { ...completeFiles(), ...logOf([line('page:inicio')]) } })).modules[0];
+  assert.deepEqual([reported.stages.pages.state, reported.stages.pages.pending], ['progress', 1], 'with the run folder there too');
+});
+
+test('log: a run under way gives no count, and a log that cannot be read is not "nothing open"', () => {
+  const running = cleaned({ l1: [], l2: [] }, logOf([line('help')], [{ agent: 'agentDefsL2', taskId: 't' }])).module;
+  assert.deepEqual([running.stages.pages.state, running.stages.pages.pending, running.pending], ['progress', undefined, undefined]);
+  assert.equal(cleaned({ l1: [], l2: [] }, { [LOG]: UNREADABLE }).module.stages.pages.state, 'unknown');
+  assert.equal(pipelineFileModule(LOG), ID);
+});

@@ -66,11 +66,40 @@ sem modelo (`helpers/d2Register.ts` e `d2RegisterWrite.ts`), da descrição lida
 - A tela mostra mais do que os defs dizem (a pergunta de confirmação, o nome da página): no fluxo completo o plano
   decide. Página com cadastros que a rodada escreve tem o shared e as telas apagados no pages50, tenha o def mudado ou
   não; a que o plano não escreve, ou sem nenhum cadastro que ainda caiba, fica como está. `/pages` e `/rederive` só apagam quando o def muda.
+- Ação do modelo (`does`) numa página com cadastros não sai na tela: linha `error` `page:<id>`, `todo: generator`, com
+  as ações.
 - Referência de dentro de objeto entra em `labels` e na `key` de `options` pelo caminho com ponto (`consent.by`).
 - Tarefas: a da página vence (`create` é nova, mesmo com cadastro mudado). Sem tarefa `page:`, qualquer tarefa
   `register:<Entidade>` de um cadastro que a página mostra a refaz (`helpers/defsInput/fromPlan.ts`).
-- Campo que não cabe sai num passo `result` (`Register warnings`). Página sem nenhum cadastro que caiba falha com
-  `D2_REGISTER_PAGE_EMPTY`.
+- Campo ou cadastro que não cabe é uma linha `register:<Entidade>` no log; a página sai com os outros. Página sem
+  nenhum cadastro que caiba fica sem defs, só com as linhas, e as outras telas seguem.
+
+## O log e o que falha
+
+**Tela que muda e falha volta a ser a de antes** (só no fluxo completo). O input20 guarda em
+`pipeline/agentDefsL2/before/<página>.json` os quatro defs e os gerados dela (`helpers/d2Before.ts`), antes de qualquer
+escrita e antes de gravar o `input.json`; rodada retomada não regrava. Guarda a tela que muda, a que era pronta e é
+refeita, e a que ainda tem arquivo gerado no disco (a reposta que se pede de novo depois do fechamento). O finalize80 repõe o que havia, apaga o que não havia, e a linha diz que a tela
+segue como era. Tela sem os quatro defs não passa por isso. Página que mostra cadastro com linha aberta não conta como
+pronta. Um entry10 reiniciado depois de terminar não abre a execução. No `why` vão só os códigos; o `todo` é `again` no
+limite de tentativas e nos códigos de rodada, `l4` nos do L4 (listas em `helpers/d2Log.ts`) e `generator` no resto.
+
+`l4/<mod>/log_l2.json`, pelas funções de `_102035_/l2/solution/log/store`. O entry10 abre a execução com o `taskId`
+(`/force` limpa as linhas do agente); o input20 tira as linhas das páginas que a rodada refaz (só no fluxo completo),
+das que saíram do plano e a `module`. O que falha vira linha na hora, uma por item (`page:<id>`,
+`register:<Entidade>`), com o título da tela e, no `why`, só o estágio e os códigos. Tela recusada em um estágio não é
+pedida nos seguintes. O finalize80 termina concluído com pendências, apaga a pasta e fecha a execução; o input20 não
+dá por pronta a página com linha aberta, então pedir de novo a refaz. Só o passo final (finalize80; contracts70 no
+`/rederive`) leva texto em `result`, e a primeira linha conta as linhas do log. O agente só para sem L4 ou plano, sem
+os passos da rodada ou sem conseguir gravar (linha `module`, quando dá para gravar). `helpers/d2Log.ts`; o que o
+materializador pode usar está em `l2/helpers/moduleLogL2.ts`.
+Com página de cadastro no plano e sem `backend.json` não há plano para ler: o input20 para (`D2_INPUT_BACKEND_MISSING`,
+linha `module`, `todo: l4`). Sem página de cadastro, o `backend.json` segue opcional.
+
+O painel dos módulos (`aura/helpers/modulesDashboardCore.ts`) conta por esse log, e pelo `log_l1.json`: cada linha
+`error` ou `abend` é uma pendência da etapa, no lugar das faltas do `moduleGaps` do mesmo `item` (falta sem `item`
+some quando há linhas); falta que nenhuma linha nomeia continua contando. `warning` não conta. Com execução aberta a
+etapa fica "em andamento", sem número; log ilegível deixa a etapa como formato desconhecido; sem log, como antes.
 
 ## 2. Conceitos (o que é, o que não é, quem escreve, quem lê)
 
@@ -164,7 +193,7 @@ sem modelo (`helpers/d2Register.ts` e `d2RegisterWrite.ts`), da descrição lida
     pronta, enquanto a entrada for a mesma.
   - Os textos (`description`) do esquema da ferramenta e a razão da regeração não entram nas chaves: mudá-los não
     refaz página.
-  - Arquivo alterado fora do recibo (`sourceHash` diferente) bloqueia o finalize80.
+  - Arquivo alterado fora do recibo (`sourceHash` diferente) é pendência da página no finalize80.
 
 ## O que está feito e o que se apaga
 
@@ -172,7 +201,7 @@ sem modelo (`helpers/d2Register.ts` e `d2RegisterWrite.ts`), da descrição lida
   contrato) conta como feita: um `create` não a refaz. Falta um, ou há um `change`, entra. Uma rodada aberta que a
   tinha na lista continua com ela.
 - **`/force` refaz tudo** (só o módulo, sem `/pages` nem `/rederive`): apaga os defs e o que a rodada gravou.
-- **Tela que o plano tira (`remove`)** sai inteira no finalize80 `complete` do fluxo completo, antes de a pasta do agente
+- **Tela que o plano tira (`remove`)** sai inteira no finalize80 `complete` (com ou sem pendências) do fluxo completo, antes de a pasta do agente
   ser limpa: `.defs.ts`, `.ts`, `.test.ts` e `Dts.txt` dela em `web/contracts`, `web/shared` e `web/<aparelho>/pageNN`. `blocked`,
   `/pages` e `/rederive` não apagam; o que não está no disco não é erro; uma falha ao apagar falha o passo, com o
   caminho, e a pasta fica. Uma tela pronta cujo page11 navega para a que sai é refeita (`toUpdate`, motivo
@@ -191,9 +220,9 @@ sem modelo (`helpers/d2Register.ts` e `d2RegisterWrite.ts`), da descrição lida
   pronta que a abra, o shared do disco não é lido.
 - **Ao terminar inteiro** (fluxo completo, finalize80 `complete`, caderno gravado) o agente apaga a própria pasta
   `pipeline/agentDefsL2/`, e `pipeline/` se ficar vazia. Pasta presente é rodada que não terminou, e a retomada usa
-  os recibos. `/pages`, relatório `blocked` e caderno que falhou deixam a pasta. O que não der para apagar sai na
+  os recibos. Pendência de página não segura a pasta. `/pages`, relatório `blocked` (faltam os passos da rodada) e caderno que falhou deixam a pasta. O que não der para apagar sai na
   mensagem do passo. `/rederive` sem pasta recusa.
-  Os `warnings` do relatório saem antes num passo `result` (`Definition warnings`), que fica gravado na tarefa.
+  Os `warnings` do relatório vão no passo `result` final, depois da linha do resumo.
 
 ## 3. Passos
 

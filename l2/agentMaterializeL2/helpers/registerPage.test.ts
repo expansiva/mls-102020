@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { withDefsHistory } from '/_102020_/l2/helpers/defsHistory/defsHistory.js';
 import ts from 'typescript';
 import type { Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 import { buildM4PlannedSteps, type M4RunScope } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
@@ -362,8 +363,11 @@ void test('a translation that never comes out: both screens are named, after the
   const run = await drive((unit, agentName, human) => (unit.pageId === KITES ? { source: '' } : good(unit, agentName, human)));
   assert.equal(ofRegister(run).length, 4);
   assert.equal(run.status, 'completed', run.text);
-  assert.match(run.text, /cadastros desktop: M4_PAGE_REPAIR_LIMIT/u);
-  assert.match(run.text, /cadastros mobile: M4_PAGE_REPAIR_LIMIT/u);
+  assert.match(run.text, /\n- cadastros \(desktop, mobile\): M4_PAGE_REPAIR_LIMIT cadastros\/desktop/u);
+  const lines = (JSON.parse(stor.read(at(4, identity.module, 'log_l2', '.json'))!) as { lines: Array<{ item: string; type: string; why: string; todo: string }> }).lines;
+  const line = lines.find(item => item.item === `page:${KITES}`)!;
+  assert.deepEqual([line.type, line.todo], ['error', 'again']);
+  assert.match(line.why, /^M4_PAGE_REPAIR_LIMIT, M4_REGISTER_BLOCK$/u);
   assert.ok(!stor.menu().navigation.includes(KITES));
 }, { languages: ['pt-BR', 'es-ES'] }));
 
@@ -383,4 +387,22 @@ void test('the menu of the plan says which page keeps a record, and "getting sta
     { stepId: 'why', kind: 'explain', entity: 'Pipa', title: 'Comece', description: 'Inclua uma pipa.' },
   ] }], menu);
   assert.deepEqual(linked.pages.map(page => page.pageId), [KITES]);
+}));
+
+void test('d2_410: the edits made in the Studio are a warning of the register page, and an open line of agentDefsL2 does not stop it', () => withStudio(async stor => {
+  fresh(stor);
+  const LOG = at(4, identity.module, 'log_l2', '.json');
+  stor.add(LOG, JSON.stringify({ schemaVersion: '2026-12-25-log-v1', moduleName: identity.module, layer: 'l2', running: [],
+    lines: [{ id: `agentDefsL2:page:${KITES}`, type: 'error', agent: 'agentDefsL2', item: `page:${KITES}`, what: 'x', where: 'x', why: 'x', todo: 'generator', at: 'x' }] }));
+  const info = defs(KITES, 'web/desktop/page11');
+  stor.add(info, withDefsHistory(stor.read(info)!, [{ kind: 'text', organism: null, target: 'h1', attribute: null, lang: null, from: 'a', to: 'b', at: '2026-12-25T10:00:00.000Z' }]));
+  const run = await drive(good);
+  assertDone(stor, run);
+  assert.ok(stor.read(screen(KITES, 'desktop')), 'written by code all the same');
+  const mine = (JSON.parse(stor.read(LOG)!) as { lines: Array<{ agent: string; item: string; type: string; why: string }> }).lines.filter(line => line.agent === 'agentMaterializeL2');
+  assert.deepEqual(mine.map(line => [line.type, line.item, line.why]), [['warning', `page:${KITES}`, 'M4_REGISTER_STUDIO_EDITS']]);
+  assert.doesNotMatch(run.text.split('\n')[0]!, /pending/u);
+  // asked again with nothing to write: the warning stays
+  assertDone(stor, await drive(good));
+  assert.match(stor.read(LOG)!, /M4_REGISTER_STUDIO_EDITS/u);
 }));

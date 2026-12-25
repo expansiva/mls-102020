@@ -7,7 +7,7 @@ import { fileExists, readJson, readSourceText, writeJson, writeSourceText, type 
 import type { BackendPlanFile, FrontendPlanFile } from '/_102035_/l2/solution/plan/types.js';
 import type { Ns5JourneyArtifact } from '/_102035_/l2/solution/types.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
-import { readRegisterPage, type RegisterScreenMisfit } from '/_102020_/l2/helpers/registers/describe.js';
+import { readRegisterPage, type RegisterPageDescription, type RegisterScreenMisfit } from '/_102020_/l2/helpers/registers/describe.js';
 import { assertD2InputSourcesStable, readD2Input, readD2InputBundle } from '/_102020_/l2/helpers/defsInput/io.js';
 import type { D2RunIdentity, D2SelectedPage } from '/_102020_/l2/helpers/defsInput/contracts.js';
 import { renderD2SharedV2 } from '/_102020_/l2/helpers/sharedV2/format.js';
@@ -48,6 +48,12 @@ export interface D2RegisterPage {
   inputHash: string;
   defs: D2RegisterDefs;
   misfits: RegisterScreenMisfit[];
+}
+
+/** What the screen can show of the registers of a page; also when none fits and there is nothing to load. */
+export async function readD2RegisterDescription(identity: D2RunIdentity, pageId: string): Promise<RegisterPageDescription> {
+  const planFile = (shortName: string): Ns5FileInfo => ({ project: identity.project, level: 4, folder: identity.module, shortName, extension: '.json' });
+  return readRegisterPage(await readJson<BackendPlanFile>(planFile('backend')), await readJson<FrontendPlanFile>(planFile('frontend')), pageId);
 }
 
 export async function loadD2RegisterPage(identity: D2RunIdentity, pageId: string): Promise<D2RegisterPage> {

@@ -5,6 +5,8 @@ import { D2_ENTRY_AGENT_NAME, createD2Pipeline, d2PipelineFile, initializeD2Pipe
 import { addD2Step, d2Result, updateD2Status } from '/_102020_/l2/agentDefsL2/helpers/d2Intents.js';
 import { cleanAgentPipeline } from '/_102020_/l2/helpers/cleanAgentPipeline.js';
 import { displayPath, writeJson } from '/_102035_/l2/solution/fs.js';
+import { getAllSteps } from '/_102027_/l2/aiAgentHelper.js';
+import { openD2Log, stopD2Log } from '/_102020_/l2/agentDefsL2/helpers/d2Log.js';
 
 export function createAgent(): IAgentAsync {
   return { agentName: D2_ENTRY_AGENT_NAME, agentProject: 102020, agentFolder: 'agentDefsL2/steps/entry10', agentDescription: 'Initialize a page11 run without an LLM call', visibility: 'private', beforePromptStep };
@@ -18,14 +20,18 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
     if (invocation.scope === 'contracts' && !await readD2Pipeline(invocation)) {
       return [updateD2Status(context, parentStep, step, hookSequential, 'failed', `Nothing recorded to rederive; run @@agentDefsL2 ${invocation.module}.`)];
     }
-    const { force, ...run } = invocation;
+    const { force } = invocation;
     if (force) await restartFromNothing(invocation);
     else await initializeD2Pipeline(invocation);
+    // l2_d2_410: an entry10 started again after it ended opens no run; nothing would close it.
+    const entered = getAllSteps(context.task?.iaCompressed?.nextSteps).some(item => item.planning?.planId === 'entry10-done');
+    if (!entered) await openD2Log(invocation, context.task?.PK || '', force ? 'all' : []);
     return [
-      addD2Step(context, parentStep.stepId, d2Result('Entry ready', JSON.stringify({ ...run, completedStep: 'entry10', nextStep: 'input20' }), 'entry10-done')),
+      addD2Step(context, parentStep.stepId, d2Result('Entry ready', '', 'entry10-done')),
       updateD2Status(context, parentStep, step, hookSequential, 'completed', `entry10 initialized ${invocation.project}/${invocation.module}`),
     ];
   } catch (error) {
+    await stopD2Log(invocation, context.task?.PK || '', error instanceof Error ? error.message : String(error));
     return [updateD2Status(context, parentStep, step, hookSequential, 'failed', error instanceof Error ? error.message : String(error))];
   }
 }

@@ -16,6 +16,9 @@
 //
 // A materializer removes its run folder at the end of a run, so a layer with no report there is decided by
 // the product: the answer of that layer's `moduleGaps`, which the plugin asks for and passes in.
+//
+// What the agents of a layer left open is in its log (`l4/<module>/log_l2.json`, `log_l1.json`). When the log has
+// pending lines, their stage counts by them, and adds only the gaps of an item no line names. No log: as before.
 
 import { clientKey, getAt, isObject, pathKey, type Issue, type Json, type Path } from '/_102020_/l2/aura/helpers/appConfigSections.js';
 import type { RouteRow } from '/_102020_/l2/aura/helpers/l2ContractRoutes.js';
@@ -27,12 +30,12 @@ import type { ModuleGap } from '/_102020_/l2/helpers/moduleGaps.js';
  * The files the overview reads, project-relative. Each is small; together they build the whole screen.
  * Group 1 is the module of l4, 2 of l2 and 3 of l1.
  */
-export const PIPELINE_FILE = /^(?:l4\/([^/]+)\/pipeline\/(?:pipeline|finalize-report)|l2\/([^/]+)\/pipeline\/(?:agentDefsL2\/pipeline|agentMaterializeL2\/(?:pipeline|finalize70))|l1\/([^/]+)\/pipeline\/(?:agentDefsL1\/pipeline|agentMaterializeL1\w*\/(?:report|registration)))\.json$/;
+export const PIPELINE_FILE = /^(?:l4\/([^/]+)\/pipeline\/(?:pipeline|finalize-report)|l2\/([^/]+)\/pipeline\/(?:agentDefsL2\/pipeline|agentMaterializeL2\/(?:pipeline|finalize70))|l1\/([^/]+)\/pipeline\/(?:agentDefsL1\/pipeline|agentMaterializeL1\w*\/(?:report|registration))|l4\/([^/]+)\/log_l[12])\.json$/;
 
 /** The module of a pipeline file, or undefined when the path is not one. */
 export function pipelineFileModule(path: string): string | undefined {
   const match = PIPELINE_FILE.exec(path);
-  return match ? match[1] ?? match[2] ?? match[3] : undefined;
+  return match ? match[1] ?? match[2] ?? match[3] ?? match[4] : undefined;
 }
 
 /** What a file holds when it is in the stor but did not parse: its stage shows as unknown format. */
@@ -50,6 +53,7 @@ export const SCHEMAS = {
   finalizeL2: /-materialize-l2-finalize-v1$/,
   defsL1: /-d1-pipeline-v1$/,
   materializeL1: /-m12-report-v1$/,
+  log: /-log-v1$/,
 } as const;
 
 /** The agents behind each flow, for the "what to run" of a stage that has no file yet. */
@@ -94,13 +98,13 @@ export type Target =
   | { kind: 'file'; project: number; path: string }
   | { kind: 'config'; path: Path }
   /** What to run, and the record (pipeline or report, project-relative) that tells why. */
-  | { kind: 'agent'; agent: string; module: string; stepId?: string; file?: string };
+  | { kind: 'agent'; agent: string; module: string; stepId?: string; file?: string; command?: string };
 
 export type ProblemCode =
   | 'step-failed' | 'spec-check' | 'not-materialized' | 'page-not-approved' | 'config-not-written'
   | 'unit-open' | 'not-compiled' | 'missing-unit' | 'def-problem' | 'not-registered'
   | 'controllers-not-in-config' | 'config' | 'pages-without-test'
-  | 'route-missing-backend' | 'route-not-called';
+  | 'route-missing-backend' | 'route-not-called' | 'log-open';
 
 export interface Problem {
   severity: 'error' | 'warning';
@@ -108,6 +112,8 @@ export interface Problem {
   code: ProblemCode;
   detail?: string;
   pageId?: string;
+  /** Of a problem made from the product's gaps: the item of the log, '' when the layer does not say it. */
+  gapItem?: string;
   /** For `config`: the App Config issue, so its text is the App Config's. */
   issue?: Issue;
   target?: Target;
@@ -336,6 +342,7 @@ function productStage(id: 'pages' | 'backend', ctx: ModuleContext, defs: Flow, a
   }
   for (const [key, parts] of items) {
     problems.push({
+      gapItem: parts[0].item ?? '',
       severity: 'warning', stage: id, code: id === 'pages' ? 'page-not-approved' : 'missing-unit', detail: parts.map(gap => `${gap.name} · ${gap.path}`).join('; '), target,
       // A screen item is `page:<pageId>`.
       ...(id === 'pages' ? { pageId: key.slice(key.indexOf(':') + 1) } : {}),
@@ -459,6 +466,45 @@ function backendStage(ctx: ModuleContext, problems: Problem[]): Stage {
   const materializedFraction = materialized === 'done' ? 1 : materialized === 'none' || materialized === 'unknown' ? 0 : 0.5;
   const fraction = state === 'done' ? 1 : Math.min(0.95, 0.5 * flowFraction(defs) + 0.5 * materializedFraction);
   return stage('backend', state, fraction, defs.steps);
+}
+
+/**
+ * The stage with what its log has open: one problem per pending line, in place of the gaps of the same item (a gap
+ * with no item cannot be matched, so the lines stand for it). `warning` lines do not count. While a run is under
+ * way the stage is someone's work, not a list.
+ */
+function withLog(stageInfo: Stage, file: string, ctx: ModuleContext, problems: Problem[]): Stage {
+  const { read, data } = readFile(ctx.files, file, SCHEMAS.log);
+  if (read === 'missing') return stageInfo;
+  if (read !== 'ok' || !Array.isArray(data.lines) || !Array.isArray(data.running)) return { ...stageInfo, state: 'unknown', pending: undefined };
+  const lines = data.lines.filter(isObject).filter(line => line.type !== 'warning');
+  const running = data.running.length > 0;
+  if (!lines.length && !running) return stageInfo;
+
+  const named = new Set(lines.map(line => str(line.item)));
+  let replaced = 0;
+  if (lines.length) {
+    for (let index = problems.length - 1; index >= 0; index--) {
+      const { stage: of, gapItem } = problems[index];
+      if (of !== stageInfo.id || gapItem === undefined || (gapItem && !named.has(gapItem))) continue;
+      problems.splice(index, 1);
+      replaced++;
+    }
+  }
+  for (const line of lines) {
+    const item = str(line.item);
+    const command = str(line.command);
+    problems.push({
+      severity: 'warning', stage: stageInfo.id, code: 'log-open', detail: str(line.what) || item,
+      ...(item.startsWith('page:') ? { pageId: item.slice(5) } : {}),
+      target: command
+        ? { kind: 'agent', agent: str(line.agent), module: ctx.moduleId, command, file }
+        : { kind: 'file', project: ctx.projectId, path: file },
+    });
+  }
+  const state: StageState = stageInfo.state === 'error' || stageInfo.state === 'unknown' ? stageInfo.state : 'progress';
+  const pending = running ? undefined : (stageInfo.pending === undefined ? 0 : stageInfo.pending - replaced) + lines.length;
+  return { ...stageInfo, state, fraction: Math.min(stageInfo.fraction, 0.9), pending };
 }
 
 /** Which stage a config issue belongs to, by where it is in the module entry. */
@@ -606,8 +652,9 @@ function actorCount(files: Record<string, Json>, moduleId: string, entry: Record
 function buildModule(ctx: ModuleContext): ModuleRow {
   const problems: Problem[] = [];
   const spec = specStage(ctx, problems);
-  const { stage: pages, planned } = pagesStage(ctx, problems);
-  const backend = backendStage(ctx, problems);
+  const { stage: screens, planned } = pagesStage(ctx, problems);
+  const pages = withLog(screens, `l4/${ctx.moduleId}/log_l2.json`, ctx, problems);
+  const backend = withLog(backendStage(ctx, problems), `l4/${ctx.moduleId}/log_l1.json`, ctx, problems);
   configProblems(ctx, problems);
   const routes = routesStage(ctx);
   const tests = testsStage(ctx, problems);

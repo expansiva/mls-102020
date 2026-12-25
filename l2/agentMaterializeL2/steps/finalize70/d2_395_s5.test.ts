@@ -148,7 +148,7 @@ void test('d2_395 s5: a missing page file does not keep the folder (d2_405): the
   delete stor.files[keyOf(pageSourceInfo(identity, pageIds[0], 'mobile'))];
   const last = (await call(finalizeAgent())).at(-1) as mls.msg.AgentIntentUpdateStatus;
   assert.equal(last.status, 'completed');
-  assert.equal(last.traceMsg?.split('\n')[0], `Completed with 1 pending: ${pageIds[0]} mobile.`);
+  assert.equal(last.traceMsg?.split('\n')[0], `Completed with 1 pending: ${pageIds[0]} (mobile).`);
   assert.deepEqual(stor.folder(), []);
 }));
 

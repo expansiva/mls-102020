@@ -86,7 +86,7 @@ void test('d2_395 s3: a complete run removes the agent folder and keeps the Impr
   const stor = await store(true);
   const none: mls.msg.AIResultStep[] = [];
   await finalize('all', {}, none);
-  assert.deepEqual(none, [], 'nothing to say: no new step');
+  assert.deepEqual(none.map(step => step.result), [`agentDefsL2 ${moduleName}: completed.`], 'nothing to warn: only the summary');
   await writeJson(at('pipeline/agentDefsL2', 'pipeline'), { status: 'complete' });
   stor.removed.length = 0;
   const before = stor.contents.get(notebook);
@@ -138,7 +138,7 @@ void test('d2_395 s3: the step text keeps the warnings of the report that goes w
   assert.equal(status.status, 'completed', status.traceMsg);
   assert.equal(results.length, 1);
   assert.equal(results[0].type, 'result');
-  assert.match(results[0].result, /^D2_FINALIZE_NOTE_REFUSED: Improve note of .*\(missing subject\): d$/u);
+  assert.match(results[0].result, /^agentDefsL2 sample: completed\.\nD2_FINALIZE_NOTE_REFUSED: Improve note of .*\(missing subject\): d$/u);
   assert.ok(status.traceMsg!.includes('D2_FINALIZE_NOTE_REFUSED: Improve note of '), status.traceMsg);
   assert.ok(status.traceMsg!.includes('(missing subject): d'), status.traceMsg);
   assert.deepEqual(stor.folder(), []);
