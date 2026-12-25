@@ -6,6 +6,7 @@ import { sha256Text } from '/_102020_/l2/helpers/hash.js';
 import { keepingImproveNotes, withoutImproveNotes } from '/_102020_/l2/helpers/improveNotes.js';
 import { d2LlmModelOf, d2LlmResponseInfo, recordD2LlmResponse, recordD2LlmVerdict, type D2LlmResponseRecord } from '/_102020_/l2/helpers/llmResponses.js';
 import { readD2Input } from '/_102020_/l2/helpers/defsInput/io.js';
+import { d2RegisterPageIds } from '/_102020_/l2/agentDefsL2/helpers/d2RegisterWrite.js';
 import { D2_BFF_PAGE_AGENT_NAME, markD2StepApproved, moduleTokenOk, readD2Pipeline } from '/_102020_/l2/agentDefsL2/helpers/d2Core.js';
 import { d2BffWarningsOf, type D2BffDesign } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
 import { addD2Step, d2Result, updateD2Status } from '/_102020_/l2/agentDefsL2/helpers/d2Intents.js';
@@ -178,7 +179,12 @@ export interface D2BffPromptPort {
 }
 function settlePort(identity: Identity): D2PageSettlePort {
   return {
-    pageIds: async () => { const snapshot = await readD2Input(identity); return snapshot ? [...snapshot.selection.writePageIds].sort() : null; },
+    pageIds: async () => {
+      const snapshot = await readD2Input(identity);
+      if (!snapshot) return null;
+      const registerIds = d2RegisterPageIds(snapshot.selection.pages);
+      return snapshot.selection.writePageIds.filter(pageId => !registerIds.has(pageId)).sort();
+    },
     reusable: pageId => reusableD2Bff(identity, pageId),
     refusal: pageId => readD2BffRefusal(identity, pageId),
   };

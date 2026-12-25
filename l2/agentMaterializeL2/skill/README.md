@@ -140,6 +140,38 @@ Sem a pasta, "materializado" é haver `.ts` de tela. Pôr ou tirar uma língua (
 | tests60 | casos de teste das páginas (no `flow.json` como `planned`: ainda não existe) | — |
 | finalize70 | fecha a rodada: registra no `l5/config.json` o que saiu, tira o que ficou sem tela, apaga a pasta e falha dizendo o que faltou | código |
 
+### Tela de cadastro (página com `registers` no `frontend.json`)
+
+Sai por código (`helpers/registerPage.ts`, l2_d2_409 s6), a partir de `backend.json` e `frontend.json` do L4: o shared e
+as telas de computador e de celular, sem modelo, sem gate e sem review55; compilação no Studio, recibos, `l5`, ajuda,
+menu e línguas como nas outras. Um só trabalhador escreve as duas telas. Falha de compilação fecha a unidade, sem reparo.
+
+- **Salvar ao corrigir:** obrigatório que já veio vazio, ou objeto em que a pessoa não mexeu, não desliga o botão.
+- **Objeto vazio no salvar:** ao incluir vai `null` no objeto; ao corrigir nunca: vai `null` em cada chave que a tela
+  conhece, também no objeto de dentro, para o servidor manter a chave que o grant esconde; objeto opcional em que a pessoa não mexeu vai como veio; num
+  objeto opcional que ela esvaziou e que deixa vazio um obrigatório
+  que não é sim ou não, vai `null` em todas as chaves; fora disso, o "não" de um sim ou não vai `false` se o registro
+  da lista já tinha valor ali (`corrected`, em
+  `helpers/registers/sharedTemplate.ts`).
+- **Língua:** se o módulo tem língua além da do L4 (ou a do L4 não tem as frases fixas), há uma chamada por página, que
+  traduz o catálogo pronto (até quatro tentativas). Língua posta depois é do agente de línguas.
+- **Reaproveitamento:** como em toda página, arquivo no disco está pronto; o materializador não lê hash, data nem
+  recibo. No fluxo completo, o agentDefsL2 apaga o shared e as duas telas de toda página com cadastros que o plano manda
+  escrever (cadastro, texto ou página que muda vira tarefa `register:` ou `page:`); edição feita no arquivo se perde nesse caso, e a que está no histórico do page11 vira o achado
+  `M4_REGISTER_STUDIO_EDITS` (warning). Mudança só no programa ou no design system não refaz: `--force`.
+- **Moléculas:** a cópia do projeto vale ("Personalizar"), depois as das dependências e a biblioteca, como nas outras
+  telas (`m4MoleculeResolver`).
+- Design system sem o token `border-default`: a borda sai na cor do texto a 25% (`border-current/25`), clara ou escura
+  conforme o tema; o mesmo vale quando o token não tem valor.
+- **Obrigatórios:** o rótulo do campo e o título do grupo levam " *" (na edição em linha, o cabeçalho da coluna). Sim ou
+  não fica sem, porque nasce com valor. Data, data e hora e escolha recebem a marca da própria molécula. O catálogo de
+  textos não muda.
+- **Prova sem modelo** (l2_d2_409 s7, `helpers/registerEndToEnd.test.ts`): do plano até as telas pelos passos dos dois
+  agentes. `REGISTER_SCREENS_DIR` grava as telas geradas; `REGISTER_PLAN_DIR` soma as telas de Configurações de um plano
+  gravado; `REGISTER_DESIGN_SYSTEM=<designSystem.ts>` dá ao projeto do teste esse design system.
+- O menu do plano diz em `meta.records` qual página mantém cada registro; a ajuda de "Primeiros passos" acha a tela por
+  ele.
+
 ## 4. O que ele não faz, e de quem é
 
 - **Não muda contrato, shared nem page11** (o agentDefsL2). Defeito neles se corrige lá, não na tela.

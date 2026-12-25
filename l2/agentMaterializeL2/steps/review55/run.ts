@@ -6,6 +6,7 @@
 // blocker/major findings drive one repair round of pages50.
 // The review is reused while the page file and its context are unchanged.
 
+import { readM4Register } from '/_102020_/l2/agentMaterializeL2/helpers/registerPage.js';
 import { displayPath, type Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 import { sha256Text } from '/_102020_/l2/agentMaterializeL2/helpers/hash.js';
 import { parseL2Page11, type L2Page11Device } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
@@ -141,6 +142,8 @@ export async function recordM4Review(context: M4ReviewContext, answer: { summary
 export async function m4ReviewState(identity: M4RunIdentity, pageId: string, device: L2Page11Device, port: M4PagePort = studioPagePort, snapshot?: M4InputSnapshot): Promise<{ settled: boolean; reusable: boolean }> {
   void snapshot;
   const info = reviewReceiptInfo(identity, pageId, device);
+  // a register page is written by code: there is nothing for a model to review
+  if (await readM4Register(identity, pageId, port)) return { settled: true, reusable: true };
   if (!port.exists(info)) return { settled: false, reusable: false };
   const receipt = await port.readJson<M4ReviewReceipt>(info);
   if (!receipt || receipt.schemaVersion !== M4_REVIEW_VERSION) return { settled: false, reusable: false };

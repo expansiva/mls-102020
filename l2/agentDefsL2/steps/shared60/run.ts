@@ -13,6 +13,7 @@ import { d2IntentOpensPage, d2SharedDeriveIssues, deriveD2Shared, type D2SharedD
 import { ns5RuleRecord } from '/_102035_/l2/solution/rulesView.js';
 import type { Ns5RulesAny } from '/_102035_/l2/solution/types.js';
 import { dropGeneratedTs, type D2DropTs } from '/_102020_/l2/agentDefsL2/helpers/dropGeneratedTs.js';
+import { d2RegisterPageIds, writeD2RegisterShared } from '/_102020_/l2/agentDefsL2/helpers/d2RegisterWrite.js';
 import { readD2BffRefusal, readUsableD2Bff } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
 
 /** d2_75: the shared is derived by code from the approved BFF; no LLM call. */
@@ -96,6 +97,8 @@ export interface D2SharedPort {
   load(pageId: string): Promise<D2SharedPage>;
   readExisting(pageId: string): Promise<D2SharedExisting>;
   writer: D2SharedWriter;
+  /** l2_d2_409: writes the shared of a page with registers, by code; null for any other page. */
+  registerPage?(pageId: string): Promise<{ wrote: boolean } | null>;
 }
 
 /**
@@ -108,8 +111,10 @@ export async function executeD2Shared(port: D2SharedPort, identity?: D2RunIdenti
   const skipped: string[] = [];
   const refused: Array<{ pageId: string; diagnostic: string }> = [];
   for (const pageId of await port.pageIds()) {
-    if (await port.upstreamRefusal(pageId)) { skipped.push(pageId); continue; }
     try {
+      const register = await port.registerPage?.(pageId);
+      if (register) { (register.wrote ? wrote : reused).push(pageId); continue; }
+      if (await port.upstreamRefusal(pageId)) { skipped.push(pageId); continue; }
       const result = await approveD2SharedPage(await port.load(pageId), await port.readExisting(pageId), port.writer);
       (result.wrote ? wrote : reused).push(pageId);
     } catch (error) {
@@ -199,8 +204,10 @@ export async function productionSharedPort(identity: D2RunIdentity): Promise<D2S
   const ids = [...snapshot.selection.writePageIds].sort();
   const pairs = new Map<string, Awaited<ReturnType<typeof readPair>>>();
   const pairOf = async (pageId: string) => { if (!pairs.has(pageId)) pairs.set(pageId, await readPair(identity, pageId)); return pairs.get(pageId)!; };
+  const registerIds = d2RegisterPageIds(snapshot.selection.pages);
   return {
     pageIds: async () => ids,
+    registerPage: async pageId => registerIds.has(pageId) ? writeD2RegisterShared(identity, pageId) : null,
     upstreamRefusal: async pageId => (await readD2BffRefusal(identity, pageId))?.diagnostic ?? null,
     load: async pageId => {
       const entities = bundle.artifacts.entities as Record<string, Ns5OntologyAnyEntity>;

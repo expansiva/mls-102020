@@ -17,6 +17,7 @@ import {
   FRONTEND_PLAN_SCHEMA_VERSION,
   TOBE_PLAN_SCHEMA_VERSION,
   planPageItem,
+  planRegisterItem,
   type BackendPlanFile,
   type FrontendPlanFile,
   type PlanAction,
@@ -115,9 +116,17 @@ export function d2InputFromPlan(input: D2FromPlanInput): D2FromPlan {
   const callSets = d2CallSetsByStep(connections);
 
   const tasks = new Map(tobe.tasks.map(task => [task.item, task.do]));
+  // l2_d2_409 (the tasks of the form, section 3): the task of the page wins; without one, any task of a register it
+  // shows changes the page. A register that left is not in the list, and the plan then always brings the page's task.
+  const registerChange = (pageId: string) => {
+    const shown = frontend.pages.find(page => page.pageId === pageId)?.registers ?? [];
+    const items = new Set(shown.map(register => planRegisterItem(register.entity)));
+    return tobe.tasks.find(task => items.has(task.item));
+  };
   const statusOf = (pageId: string): PoolPlanStatus => {
     const task = tasks.get(planPageItem(pageId));
-    return task ? TASK_STATUS[task] : 'done';
+    if (task) return TASK_STATUS[task];
+    return registerChange(pageId) ? 'toUpdate' : 'done';
   };
   const removed = tobe.tasks.filter(task => task.do === 'remove' && task.item.startsWith(planPageItem('')))
     .map(task => task.item.slice(planPageItem('').length));
@@ -293,8 +302,11 @@ export function d2InputFromPlan(input: D2FromPlanInput): D2FromPlan {
     endpoints: [], usecases: [], ports: [], tables: [], removed: [], changes: [], testSupport: [],
     meta: { pages: {}, generatedAt: '', llmCalled: false, unmappedChanges: [] },
   };
-  const changeWhy = Object.fromEntries(tobe.tasks.filter(task => task.do === 'change' && task.item.startsWith(planPageItem('')))
-    .map(task => [task.item.slice(planPageItem('').length), task.why]));
+  const changeWhy = Object.fromEntries([
+    ...live.flatMap(page => { const task = registerChange(page.pageId); return task ? [[page.pageId, task.why]] : []; }),
+    ...tobe.tasks.filter(task => task.do === 'change' && task.item.startsWith(planPageItem('')))
+      .map(task => [task.item.slice(planPageItem('').length), task.why]),
+  ]);
   return {
     menu, needs, effort, backend,
     plan: Object.fromEntries(live.map(page => [page.pageId, page])),

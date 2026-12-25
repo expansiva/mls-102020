@@ -2,6 +2,7 @@
 
 // review55 dispatcher: one review worker per page × device in scope. Planned only with --review.
 
+import { readM4Register } from '/_102020_/l2/agentMaterializeL2/helpers/registerPage.js';
 import type { IAgentAsync, IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
 import {
   M4_REVIEW_AGENT_NAME, M4_REVIEW_PAGE_AGENT_NAME, m4DoneId, m4ScopeDevices, m4ScopeLabel, m4ScopePages, markM4Step, parseM4StepInvocation, type M4RunIdentity, type M4RunScope,
@@ -30,7 +31,11 @@ export function reviewWorkerStep(args: M4ReviewWorkerArgs): mls.msg.AIAgentStep 
 /** Only the pages on disk are reviewed: one that did not come out in this run has no file (d2_405). */
 async function reviewUnits(identity: M4RunIdentity, pages: string[], devices: L2Page11Device[]): Promise<Array<{ pageId: string; device: L2Page11Device }>> {
   const units: Array<{ pageId: string; device: L2Page11Device }> = [];
-  for (const pageId of pages) for (const device of devices) if (await reusableM4Page(identity, pageId, device)) units.push({ pageId, device });
+  for (const pageId of pages) {
+    // a register page is written by code: no review
+    if (await readM4Register(identity, pageId)) continue;
+    for (const device of devices) if (await reusableM4Page(identity, pageId, device)) units.push({ pageId, device });
+  }
   return units;
 }
 

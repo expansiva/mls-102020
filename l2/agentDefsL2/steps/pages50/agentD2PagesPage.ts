@@ -15,6 +15,7 @@ import { d2Page11WriteDuplicates } from '/_102020_/l2/agentDefsL2/helpers/page11
 import { d2LlmModelOf, d2LlmResponseInfo, recordD2LlmResponse, recordD2LlmVerdict, type D2LlmResponseRecord, type D2LlmResponseWriter } from '/_102020_/l2/helpers/llmResponses.js';
 import { buildD2Page11Needs } from '/_102020_/l2/agentDefsL2/helpers/page11Needs.js';
 import { d2Page11Base, d2Page11Hash, parseD2Page11Definition } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
+import { reusableD2RegisterPage } from '/_102020_/l2/agentDefsL2/helpers/d2RegisterWrite.js';
 import { readL4AddedFields } from '/_102020_/l2/agentDefsL2/helpers/l4AddedFields.js';
 import type { D2RecordOpenFacts } from '/_102020_/l2/agentDefsL2/helpers/recordOpens.js';
 import { parseD2SharedV2 } from '/_102020_/l2/helpers/sharedV2/format.js';
@@ -128,6 +129,7 @@ const reusePort: D2PagesReusePort = {
 /** Full receipt and disk check before scheduling either LLM stage. */
 export async function reusableD2Page(identity: { project: number; module: string }, pageId: string, port: D2PagesReusePort = reusePort): Promise<boolean> {
   const receipt = await port.readReceipt(identity, pageId);
+  if ((receipt as { register?: boolean } | null)?.register) return reusableD2RegisterPage(identity, pageId);
   if (!receipt || receipt.schemaVersion !== D2_PAGES_VERSION || receipt.needsVersion !== D2_PAGE11_NEEDS_VERSION
     || receipt.project !== identity.project || receipt.module !== identity.module || receipt.pageId !== pageId
     || !receipt.unitInputHash || !receipt.moleculeGroupAssessments) return false;

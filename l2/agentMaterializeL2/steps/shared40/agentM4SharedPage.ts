@@ -3,6 +3,7 @@
 import type { IAgentAsync, IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
 import { M4_SHARED_PAGE_AGENT_NAME, markM4Step, moduleTokenOk } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { addAgentStep, updateAgentStatus } from '/_102020_/l2/agentMaterializeL2/helpers/intents.js';
+import { readM4Register, writeM4RegisterShared } from '/_102020_/l2/agentMaterializeL2/helpers/registerPage.js';
 import { sharedWorkerStep, type M4SharedWorkerArgs } from '/_102020_/l2/agentMaterializeL2/steps/shared40/agentM4Shared.js';
 import { m4ChainAfterShared, m4ChainDoneIntent, recordM4Failure } from '/_102020_/l2/agentMaterializeL2/steps/shared40/chain.js';
 import {
@@ -29,6 +30,15 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
       const next = (await m4ChainAfterShared(identity, args.pageId, args.scope ?? {})).map(worker => addAgentStep(context, parentStep.stepId, worker));
       const done = next.length ? null : await m4ChainDoneIntent(context, parentStep, identity, args.scope);
       return [...next, ...(done ? [done] : []), updateAgentStatus(context, parentStep, step, hookSequential, 'completed', `Shared ${args.pageId} reused without an LLM call or write.`)];
+    }
+    const register = await readM4Register(identity, args.pageId, studioSharedPort);
+    if (register) {
+      try { await writeM4RegisterShared(identity, register); } catch (error) {
+        return giveUp(context, parentStep, step, hookSequential, args, `${args.pageId}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      const next = (await m4ChainAfterShared(identity, args.pageId, args.scope ?? {})).map(worker => addAgentStep(context, parentStep.stepId, worker));
+      const done = next.length ? null : await m4ChainDoneIntent(context, parentStep, identity, args.scope);
+      return [...next, ...(done ? [done] : []), updateAgentStatus(context, parentStep, step, hookSequential, 'completed', `Shared ${args.pageId} of the registers written by code, without an LLM call.`)];
     }
     const data = await buildM4SharedContext(identity, args.pageId, studioSharedPort);
     // A repair is a focused fix of the refused file (agentFix style), not the generation prompt again.

@@ -11,6 +11,7 @@ import { d2BffAccess, type D2BffDesign, type D2Grant, type D2Menu, type D2NeedPa
 import { buildD2ContractFromBff, type D2ContractFieldOrigin } from '/_102020_/l2/agentDefsL2/helpers/d2ContractV2.js';
 import { parseD2SharedV2 } from '/_102020_/l2/helpers/sharedV2/format.js';
 import { dropGeneratedTs, type D2DropTs } from '/_102020_/l2/agentDefsL2/helpers/dropGeneratedTs.js';
+import { d2RegisterPageIds, writeD2RegisterContract } from '/_102020_/l2/agentDefsL2/helpers/d2RegisterWrite.js';
 import { readD2BffRefusal, readUsableD2Bff } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
 import { readD2PagesReceipt } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
 import { readD2SharedReceipt, readD2SharedRefusal, sharedInfo, D2_SHARED_VERSION, type D2SharedReceipt } from '/_102020_/l2/agentDefsL2/steps/shared60/run.js';
@@ -116,6 +117,8 @@ export interface D2Contracts70Port {
   load(pageId: string): Promise<D2Contracts70Page>;
   readExisting(pageId: string): Promise<D2Contracts70Existing>;
   writer: D2Contracts70Writer;
+  /** l2_d2_409: writes the contract of a page with registers, by code; null for any other page. */
+  registerPage?(pageId: string): Promise<{ wrote: boolean } | null>;
   /** /rederive: a page with no approved BFF or no shared is skipped, not refused. */
   skipUnapproved?: boolean;
 }
@@ -137,8 +140,10 @@ export async function executeD2Contracts70(port: D2Contracts70Port, identity?: D
   const skipped: string[] = [];
   const refused: Array<{ pageId: string; diagnostic: string }> = [];
   for (const pageId of await port.pageIds()) {
-    if (await port.upstreamRefusal?.(pageId)) { skipped.push(pageId); continue; }
     try {
+      const register = await port.registerPage?.(pageId);
+      if (register) { (register.wrote ? wrote : reused).push(pageId); continue; }
+      if (await port.upstreamRefusal?.(pageId)) { skipped.push(pageId); continue; }
       const result = await approveD2Contracts70(await port.load(pageId), await port.readExisting(pageId), port.writer);
       (result.wrote ? wrote : reused).push(pageId);
     } catch (error) {
@@ -191,8 +196,10 @@ export async function productionContractsPort(identity: D2RunIdentity & { scope?
     ? snapshot.selection.pages.map(page => page.pageId)
     : snapshot.selection.writePageIds;
   const ids = [...accepted].sort();
+  const registerIds = d2RegisterPageIds(snapshot.selection.pages);
   return {
     pageIds: async () => ids,
+    registerPage: async pageId => registerIds.has(pageId) ? writeD2RegisterContract(identity, pageId) : null,
     skipUnapproved: identity.scope === 'contracts',
     upstreamRefusal: async pageId => (await readD2BffRefusal(identity, pageId))?.diagnostic ?? await readD2SharedRefusal(identity, pageId),
     load: pageId => loadD2ContractsPage(identity, pageId, identity.scope),

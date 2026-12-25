@@ -450,3 +450,51 @@ describe('d2_398: the model reads the parts, the platform rules, the person of t
     assert.deepEqual(member.fields, [{ path: 'Member.name', type: 'string' }, { path: 'Member.note', type: 'object' }]);
   });
 });
+
+describe('l2_d2_409: the tasks of a page with registers, one case per line of the table of the form', () => {
+  const shows = (value: Club, pageId: string, ...entities: string[]) => {
+    value.pages.find(page => page.pageId === pageId)!.registers = entities
+      .map(entity => ({ entity, title: entity, singular: entity, explain: '', confirm: 'Sure?' }));
+  };
+  const task = (item: string, what: PlanTask['do']): PlanTask => ({ item, do: what, why: `${item} ${what}` });
+  const statuses = async (change: (value: Club) => void) => {
+    const { bundle } = await read(club(change));
+    const screens = (bundle.artifacts.effort as any).screens as Array<{ pageId: string; status: string }>;
+    return Object.fromEntries(screens.map(screen => [screen.pageId, screen.status]));
+  };
+  const page = async (tasks: PlanTask[], entities = ['Implement']) => (await statuses(value => {
+    shows(value, 'settings', ...entities);
+    value.tasks = tasks;
+  })).settings;
+
+  it('data of a register: register change, with or without a task of the page', async () => {
+    assert.equal(await page([task('register:Implement', 'change')]), 'toUpdate');
+    assert.equal(await page([task('register:Other', 'change')]), 'done');
+  });
+
+  it('entered an existing page: register create and page change', async () => {
+    assert.equal(await page([task('register:Implement', 'create'), task('page:settings', 'change')]), 'toUpdate');
+    assert.equal(await page([task('register:Implement', 'create')]), 'toUpdate');
+  });
+
+  it('left the page: register remove and page change; the last one removes the page', async () => {
+    assert.equal(await page([task('register:Borrower', 'remove'), task('page:settings', 'change')]), 'toUpdate');
+    assert.equal(await page([task('register:Implement', 'remove'), task('page:settings', 'remove')], []), 'toRemove');
+  });
+
+  it('only order or texts: page change with no register task', async () => {
+    assert.equal(await page([task('page:settings', 'change')]), 'toUpdate');
+  });
+
+  it('changed profile: register change and the two pages', async () => {
+    const found = await statuses(value => {
+      shows(value, 'returns', 'Implement');
+      value.tasks = [task('register:Implement', 'change'), task('page:settings', 'change'), task('page:returns', 'change')];
+    });
+    assert.deepEqual([found.settings, found.returns], ['toUpdate', 'toUpdate']);
+  });
+
+  it('the task of the page wins: a new page is toCreate even with a register that changed', async () => {
+    assert.equal(await page([task('page:settings', 'create'), task('register:Implement', 'change')]), 'toCreate');
+  });
+});

@@ -8,6 +8,7 @@ import { L2_PRIMARY_GENOME, type L2Page11Device } from '/_102020_/l2/agentMateri
 import type { M4InputSnapshot } from '/_102020_/l2/agentMaterializeL2/steps/input20/run.js';
 import { readM4Snapshot } from '/_102020_/l2/agentMaterializeL2/steps/shared40/run.js';
 import { pageReceiptInfo, reusableM4Page, studioPagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
+import { readM4Register } from '/_102020_/l2/agentMaterializeL2/helpers/registerPage.js';
 import { m4SlotFailure } from '/_102020_/l2/agentMaterializeL2/steps/shared40/chain.js';
 
 export function createAgent(): IAgentAsync {
@@ -77,7 +78,13 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
       const done = await m4PagesDoneIntent(context, parentStep, identity, scope);
       return [...(done ? [done] : []), updateAgentStatus(context, parentStep, step, hookSequential, 'completed', `pages50 reused ${total - failed} page(s) without an LLM call (${m4ScopeLabel(scope)}).${notOut}`)];
     }
-    const workers = pending.map(unit => addAgentStep(context, parentStep.stepId, pageWorkerStep({ ...identity, pageId: unit.pageId, device: unit.device, ...(unit.genome === L2_PRIMARY_GENOME ? {} : { genome: unit.genome }), attempt: 1, scope })));
+    // one worker writes both screens of a register page
+    const asked: M4PageSlot[] = [];
+    for (const unit of pending) {
+      const twin = unit.genome === L2_PRIMARY_GENOME && asked.some(item => item.pageId === unit.pageId && item.genome === L2_PRIMARY_GENOME);
+      if (!twin || !await readM4Register(identity, unit.pageId, studioPagePort)) asked.push(unit);
+    }
+    const workers = asked.map(unit => addAgentStep(context, parentStep.stepId, pageWorkerStep({ ...identity, pageId: unit.pageId, device: unit.device, ...(unit.genome === L2_PRIMARY_GENOME ? {} : { genome: unit.genome }), attempt: 1, scope })));
     return [...workers, updateAgentStatus(context, parentStep, step, hookSequential, 'completed', `Dispatched ${pending.length} page worker(s) [${pending.map(unit => `${unit.pageId}/${unit.device}${unit.genome === L2_PRIMARY_GENOME ? '' : `/${unit.genome}`}`).join(', ')}]; ${total - pending.length - failed} reused (${m4ScopeLabel(scope)}).${notOut}`)];
   } catch (error) {
     const diagnostic = error instanceof Error ? error.message : String(error);

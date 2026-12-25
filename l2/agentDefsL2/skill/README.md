@@ -46,6 +46,32 @@ atualiza este arquivo no mesmo commit.
 
 O contrato é o ponto de troca com o L1: muda só com decisão do Wagner.
 
+**Página de Configurações com cadastros** (`registers` na página do `frontend.json`): os quatro defs saem por código,
+sem modelo (`helpers/d2Register.ts` e `d2RegisterWrite.ts`), da descrição lida direto de `backend.json` (`registers`) e
+`frontend.json` por `l2/helpers/registers/`. Não há desenho de BFF nem pergunta.
+
+- O page11 tem uma seção e um organismo `kind: "register"` por cadastro, na ordem da tela; a molécula diz onde se edita
+  (`ml-inline-edit-table`, na linha; `ml-record-form-table`, ficha) pela primeira da lista, e `molecules` traz todas as
+  que a tela usa (`registerPageMolecules`, de `helpers/registers/pageSource.ts`): o gate das telas não aceita outra.
+  O rascunho de necessidades vai vazio.
+- O contrato tem uma rota por operação do cadastro (a rota do `backend.json`), com os tipos por campo, `<Entidade>Row`,
+  `<Entidade>Refusal` e, em `rules`, as regras próprias da operação. O ator é o do passo do L4; os grants são os dele
+  sobre a entidade.
+- Acesso fechado por padrão (regra combinada com o L1): conta o grant do ator que cita a entidade, tem `dataScope.mode`
+  e não é `aggregateOnly` nem `summaryOnly`. Sem nenhum, ou com algum que não seja `organization` (`public` também não),
+  a página falha com `D2_REGISTER_GRANT` e não grava def.
+- Cada passo grava o seu def e o seu recibo, como nas outras páginas; o mesmo L4 não grava nada de novo.
+- `shared.defs`: a lista é `onLoad`; há um estado por cadastro, com o nome que o programa da tela publica
+  (`helpers/registers/stateNames.ts`, a única fonte dos dois).
+- A tela mostra mais do que os defs dizem (a pergunta de confirmação, o nome da página): no fluxo completo o plano
+  decide. Página com cadastros que a rodada escreve tem o shared e as telas apagados no pages50, tenha o def mudado ou
+  não; a que o plano não escreve, ou sem nenhum cadastro que ainda caiba, fica como está. `/pages` e `/rederive` só apagam quando o def muda.
+- Referência de dentro de objeto entra em `labels` e na `key` de `options` pelo caminho com ponto (`consent.by`).
+- Tarefas: a da página vence (`create` é nova, mesmo com cadastro mudado). Sem tarefa `page:`, qualquer tarefa
+  `register:<Entidade>` de um cadastro que a página mostra a refaz (`helpers/defsInput/fromPlan.ts`).
+- Campo que não cabe sai num passo `result` (`Register warnings`). Página sem nenhum cadastro que caiba falha com
+  `D2_REGISTER_PAGE_EMPTY`.
+
 ## 2. Conceitos (o que é, o que não é, quem escreve, quem lê)
 
 - **Capacidade (capability)** — função de acesso aos dados de uma entidade (`create`, `update`,
@@ -175,8 +201,8 @@ O contrato é o ponto de troca com o L1: muda só com decisão do Wagner.
 |---|---|---|
 | entry10 | lê o pedido (`all`, `/pages`, `/rederive`, `/force`) | código |
 | input20 | monta o retrato da entrada e recalcula as necessidades; problemas vão ao `inputReport.json` | código |
-| pages50 | o page11 de cada página (desktop e mobile) e os rascunhos de necessidades por organismo | **modelo**, com gate e um reparo |
-| bff55 | o desenho do BFF de cada página | **modelo**, com gate e um reparo |
+| pages50 | o page11 de cada página (desktop e mobile) e os rascunhos de necessidades por organismo | **modelo**, com gate e um reparo; página com cadastros: código |
+| bff55 | o desenho do BFF de cada página | **modelo**, com gate e um reparo; página com cadastros não passa |
 | shared60 | o shared de cada página, transcrito do desenho | código |
 | contracts70 | o contrato de cada página, com JSDoc e sem meta | código |
 | finalize80 | compila no Studio (page11 nos dois dispositivos, shared e contrato), registra a posse dos arquivos e grava o caderno do Improve | código |

@@ -20,6 +20,7 @@ import { deleteGeneratedFile, readM4Snapshot, reusableM4Shared, sharedDeclaratio
 import { sharedWorkerStep } from '/_102020_/l2/agentMaterializeL2/steps/shared40/agentM4Shared.js';
 import { pageReceiptInfo, pageSourceInfo, reusableM4Page, studioPagePort, type M4PagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
 import { m4PageSlots, pageWorkerStep } from '/_102020_/l2/agentMaterializeL2/steps/pages50/agentM4Pages.js';
+import { readM4Register } from '/_102020_/l2/agentMaterializeL2/helpers/registerPage.js';
 import { dropFailedM4Review, m4ReviewState } from '/_102020_/l2/agentMaterializeL2/steps/review55/run.js';
 import { reviewWorkerStep } from '/_102020_/l2/agentMaterializeL2/steps/review55/agentM4Review.js';
 
@@ -97,11 +98,18 @@ async function m4ChainPages(identity: M4RunIdentity, pageId: string, scope: M4Ru
   const steps: mls.msg.AIAgentStep[] = [];
   const devices: M4ChainDeviceVerdict[] = [];
   const snap = snapshot ?? await readM4Snapshot(identity, port);
+  // a register page: one worker writes the screens of both devices, with one translation at most
+  const register = await readM4Register(identity, pageId, port);
+  let queued = false;
   for (const slot of m4PageSlots(snap, [pageId], m4ScopeDevices(scope), scope)) {
     const variant = slot.genome === L2_PRIMARY_GENOME ? {} : { genome: slot.genome };
     const base = { ...identity, pageId, device: slot.device, ...variant, scope, chain: true as const };
     if (!await reusableM4Page(identity, pageId, slot.device, port, snap, slot.genome)) {
       devices.push({ device: slot.device, genome: slot.genome, verdict: 'generated' });
+      if (register && slot.genome === L2_PRIMARY_GENOME) {
+        if (queued) continue;
+        queued = true;
+      }
       steps.push(pageWorkerStep({ ...base, attempt: 1 }));
       continue;
     }

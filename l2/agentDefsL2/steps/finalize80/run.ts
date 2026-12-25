@@ -332,7 +332,8 @@ export async function finalizeD2Pages(identity: D2RunIdentity & { scope?: D2Scop
     }
     if (scope !== 'all') continue;
     // d2_76: a page refused in bff55, shared60 or contracts70 has no shared or contract to check; it is listed once.
-    const refusal = await (port.readRefusal || readStageRefusal)(identity, pageId);
+    // A page with registers has no bff55: a design refused in an earlier round says nothing of it (l2_d2_409).
+    const refusal = (receipt as { register?: boolean }).register ? null : await (port.readRefusal || readStageRefusal)(identity, pageId);
     if (refusal) {
       if (refusal.stage === 'bff55') refused.routes.add(pageId);
       pending.push(`${pageId}: ${refusal.stage}: ${refusalCode(refusal.diagnostic)}`);

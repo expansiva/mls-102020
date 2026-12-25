@@ -4,6 +4,7 @@ import type { IAgentAsync, IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
 import { readD2Input } from '/_102020_/l2/helpers/defsInput/io.js';
 import { D2_BFF_AGENT_NAME, D2_BFF_PAGE_AGENT_NAME, markD2StepApproved, markD2StepFailed, parseD2StepInvocation, readD2Pipeline } from '/_102020_/l2/agentDefsL2/helpers/d2Core.js';
 import { addD2Step, d2Result, updateD2Status } from '/_102020_/l2/agentDefsL2/helpers/d2Intents.js';
+import { d2RegisterPageIds } from '/_102020_/l2/agentDefsL2/helpers/d2RegisterWrite.js';
 import { reusableD2Bff } from '/_102020_/l2/agentDefsL2/steps/bff55/agentD2BffPage.js';
 import { loadD2BffContext, readApprovedD2Bff } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
 import { checkD2Bff, type D2BffDesign } from '/_102020_/l2/agentDefsL2/helpers/d2Bff.js';
@@ -67,7 +68,9 @@ export async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.Exec
   try {
     const snapshot = await port.readInput(identity);
     if (!snapshot) throw new Error('D2_BFF_INPUT_MISSING');
-    const ids = [...snapshot.selection.writePageIds].sort();
+    // l2_d2_409: a page with registers has no design to ask: its contract comes from the L4.
+    const registerIds = d2RegisterPageIds(snapshot.selection.pages);
+    const ids = snapshot.selection.writePageIds.filter(pageId => !registerIds.has(pageId)).sort();
     const reusable = new Set<string>();
     const contractKept: string[] = [];
     const missingDesign: string[] = [];

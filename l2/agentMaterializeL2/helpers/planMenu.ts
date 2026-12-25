@@ -12,8 +12,8 @@ export interface M4PlanMenu {
   tree: Array<{ id: string; kind: 'page'; label: string; icon: string }>;
   /** `actor:<id>` → its pages, in the order of the file. */
   authorities: Record<string, string[]>;
-  /** `journeys`: journeyId → the pages whose actions cite a step of it. */
-  meta: { journeys: Record<string, string[]> };
+  /** `journeys`: journeyId → the pages whose actions cite a step of it. `records`: entity → the pages that keep it. */
+  meta: { journeys: Record<string, string[]>; records?: Record<string, string[]> };
 }
 
 export interface M4PlanPort {
@@ -28,18 +28,20 @@ export function frontendPlanInfo(identity: M4RunIdentity): Ns5FileInfo {
 export function m4MenuFromPlan(plan: FrontendPlanFile): M4PlanMenu {
   const authorities: M4PlanMenu['authorities'] = {};
   const journeys: M4PlanMenu['meta']['journeys'] = {};
+  const records: Record<string, string[]> = {};
   const add = (map: Record<string, string[]>, key: string, pageId: string) => {
     const list = (map[key] ??= []);
     if (!list.includes(pageId)) list.push(pageId);
   };
   for (const page of plan.pages) {
     for (const actor of page.actors) add(authorities, `actor:${actor}`, page.pageId);
+    for (const register of page.registers ?? []) add(records, register.entity, page.pageId);
     for (const action of page.does) for (const ref of action.steps) add(journeys, ref.split('.')[0], page.pageId);
   }
   return {
     tree: plan.pages.map(page => ({ id: page.pageId, kind: 'page' as const, label: page.label, icon: page.icon })),
     authorities,
-    meta: { journeys },
+    meta: { journeys, ...(Object.keys(records).length ? { records } : {}) },
   };
 }
 

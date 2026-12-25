@@ -1,13 +1,14 @@
 /// <mls fileReference="_102020_/l2/agentMaterializeL2/steps/pages50/agentM4PagesPage.ts" enhancement="_blank"/>
 
 import type { IAgentAsync, IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
-import { M4_PAGES_PAGE_AGENT_NAME, markM4Step, moduleTokenOk } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
+import { M4_PAGES_PAGE_AGENT_NAME, m4ScopeDevices, markM4Step, moduleTokenOk } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { addAgentStep, updateAgentStatus } from '/_102020_/l2/agentMaterializeL2/helpers/intents.js';
 import { m4PagesDoneIntent, pageWorkerStep, type M4PageWorkerArgs } from '/_102020_/l2/agentMaterializeL2/steps/pages50/agentM4Pages.js';
 import { m4ChainAfterPage, m4ChainDoneIntent, recordM4Failure } from '/_102020_/l2/agentMaterializeL2/steps/shared40/chain.js';
+import { m4RegisterLanguages, m4RegisterTranslation, m4RegisterTranslationPrompt, readM4Register, writeM4RegisterPages, type M4Register } from '/_102020_/l2/agentMaterializeL2/helpers/registerPage.js';
 import { L2_PRIMARY_GENOME } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
 import {
-  M4_PAGE_MAX_ATTEMPTS, M4_PAGE_TOOL, approveM4Page, buildM4PageContext, buildM4PagePrompt, buildM4PageRepairPrompt, m4PageEnvironmentFailure, m4PageToolAnswer, m4PageToolSchema, recordM4PageAttempt, reusableM4Page,
+  M4_PAGE_MAX_ATTEMPTS, M4_PAGE_TOOL, approveM4Page, studioPagePort, buildM4PageContext, buildM4PagePrompt, buildM4PageRepairPrompt, m4PageEnvironmentFailure, m4PageToolAnswer, m4PageToolSchema, recordM4PageAttempt, reusableM4Page,
 } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
 
 export function createAgent(): IAgentAsync {
@@ -41,11 +42,29 @@ async function giveUp(context: mls.msg.ExecutionContext, parentStep: mls.msg.AIA
   const identity = { project: args.project, module: args.module };
   try {
     await recordM4Failure(identity, { pageId: args.pageId, device: args.device, genome: args.genome }, message);
+    // the other screen of a register page was to come from this worker
+    if (!args.genome && await readM4Register(identity, args.pageId)) {
+      for (const device of m4ScopeDevices(args.scope ?? {})) {
+        if (device !== args.device && !await reusableM4Page(identity, args.pageId, device)) await recordM4Failure(identity, { pageId: args.pageId, device }, message);
+      }
+    }
     const done = await (args.chain ? m4ChainDoneIntent : m4PagesDoneIntent)(context, parentStep, identity, args.scope);
     return [...(done ? [done] : []), updateAgentStatus(context, parentStep, step, hookSequential, 'completed', message, 'input')];
   } catch (error) {
     return [updateAgentStatus(context, parentStep, step, hookSequential, 'failed', `${message}\n${error instanceof Error ? error.message : String(error)}`, 'input')];
   }
+}
+
+/** The register page of this unit; a UX variant is not one. */
+async function registerOf(args: M4PageWorkerArgs): Promise<M4Register | null> {
+  return args.genome ? null : readM4Register({ project: args.project, module: args.module }, args.pageId);
+}
+
+async function registerDone(context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, step: mls.msg.AIAgentStep, hookSequential: number, args: M4PageWorkerArgs, register: M4Register, catalogues?: Record<string, Record<string, string>>): Promise<mls.msg.AgentIntent[]> {
+  const identity = { project: args.project, module: args.module };
+  const written = await writeM4RegisterPages(identity, register, m4ScopeDevices(args.scope ?? {}), catalogues);
+  const { next, done } = await afterUnit(context, parentStep, identity, args);
+  return [...next, ...(done ? [done] : []), updateAgentStatus(context, parentStep, step, hookSequential, 'completed', `Screens of the registers of ${args.pageId} written by code${catalogues ? ', with the translated catalogue' : ', without an LLM call'}: ${written.join(', ')}.`)];
 }
 
 async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, step: mls.msg.AIAgentStep, hookSequential: number): Promise<mls.msg.AgentIntent[]> {
@@ -55,6 +74,20 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
     if (args.diagnostic === undefined && await reusableM4Page(identity, args.pageId, args.device, undefined, undefined, genomeOf(args))) {
       const { next, done } = await afterUnit(context, parentStep, identity, args);
       return [...next, ...(done ? [done] : []), updateAgentStatus(context, parentStep, step, hookSequential, 'completed', `Page ${unitLabel(args)} reused without an LLM call or write.`)];
+    }
+    const register = await registerOf(args);
+    if (register) {
+      const languages = await m4RegisterLanguages(identity, studioPagePort);
+      if (!languages.translate.length) {
+        try { return await registerDone(context, parentStep, step, hookSequential, args, register); } catch (error) {
+          return giveUp(context, parentStep, step, hookSequential, args, `${args.pageId}: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+      return [{
+        type: 'prompt_ready', args: step.prompt || '', messageId: context.message.orderAt, threadId: context.message.threadId,
+        taskId: context.task?.PK || '', hookSequential, parentStepId: parentStep.stepId,
+        ...m4RegisterTranslationPrompt(identity, register, languages, args.diagnostic),
+      } as mls.msg.AgentIntent];
     }
     const data = await buildM4PageContext(identity, args.pageId, args.device, undefined, undefined, genomeOf(args));
     // A repair is a focused fix of the refused file (agentFix style), not the generation prompt again.
@@ -79,6 +112,22 @@ async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCon
   try { args = parseArgs(step.prompt || ''); } catch (error) { return [updateAgentStatus(context, parentStep, step, hookSequential, 'failed', String(error))]; }
   const identity = { project: args.project, module: args.module };
   const unit = unitLabel(args);
+  try {
+    const register = await registerOf(args);
+    if (register) {
+      try {
+        const catalogues = m4RegisterTranslation(step.interaction?.payload?.[0], register, await m4RegisterLanguages(identity, studioPagePort));
+        return await registerDone(context, parentStep, step, hookSequential, args, register, catalogues);
+      } catch (error) {
+        const diagnostic = error instanceof Error ? error.message : String(error);
+        if (args.attempt >= M4_PAGE_MAX_ATTEMPTS) return giveUp(context, parentStep, step, hookSequential, args, `M4_PAGE_REPAIR_LIMIT ${unit}: ${diagnostic}`);
+        const repair = pageWorkerStep({ ...identity, pageId: args.pageId, device: args.device, attempt: args.attempt + 1, diagnostic, scope: args.scope, chain: args.chain });
+        return [addAgentStep(context, parentStep.stepId, repair), updateAgentStatus(context, parentStep, step, hookSequential, 'completed', `Repair ${args.attempt} of ${M4_PAGE_MAX_ATTEMPTS - 1} scheduled for ${unit}: ${diagnostic}`)];
+      }
+    }
+  } catch (error) {
+    return [updateAgentStatus(context, parentStep, step, hookSequential, 'failed', error instanceof Error ? error.message : String(error))];
+  }
   let source: unknown;
   let design: unknown = args.design;
   try {
