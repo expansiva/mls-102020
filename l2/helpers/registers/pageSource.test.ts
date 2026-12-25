@@ -65,7 +65,17 @@ const named = (entity: string): RegisterDescription => ({
   operations: operations(`${entity.toLowerCase()}s`, entity, ['list', 'create', 'update', 'delete']),
 });
 const MANY = [kite, spool, named('Reel'), named('Dock'), named('Flag'), named('Knot')];
+/** A person: the country, and the situation in the organization, only seen. */
+const member: RegisterDescription = {
+  entity: 'Member', kind: 'crud', step: 'settings.keepMember', title: 'Members', singular: 'Member', explain: '', confirm: 'Removed?', display: 'name',
+  fields: [field('name', 'text', 'string', { required: true }), field('country', 'country', 'string', { required: true })],
+  readOnly: [field('status', 'select', 'enum', { values: [{ value: 'Active', title: 'Active' }, { value: 'Inactive', title: 'Inactive' }] })],
+  organizationStatus: 'status', search: [], filters: ['country'],
+  operations: operations('members', 'Member', ['list', 'create', 'update', 'delete']),
+  money: false,
+};
 const PAGES = [
+  { pageId: 'members', registers: [member] },
   { pageId: 'kites', registers: [kite] }, { pageId: 'spools', registers: [spool] },
   { pageId: 'pair', registers: MANY.slice(0, 2) }, { pageId: 'four', registers: MANY.slice(0, 4) }, { pageId: 'six', registers: MANY },
 ];
@@ -610,4 +620,86 @@ test('an optional consent with date and time inside: saved without it, never hal
   await settle();
   back.page.edit('Spool', '1');
   assert.equal(back.page.inputValue('Spool', 'consent.consentedAt'), '2026-12-25T10:30:00');
+});
+
+test('a choice shows a value that left the list, as it came, and does not lose it', async () => {
+  const { page, answers, shown } = screen('kites', kite);
+  answers[0]!({ items: [{ ...kiteRow, values: { name: 'Red', lines: 2, size: 'huge', uses: ['sea', 'sky'] } }], page: 1, pageSize: 20, total: 1 });
+  await settle();
+  page.edit('Kite', '1');
+  assert.match(shown(), /<Item value=huge>huge<\/Item>/);
+  assert.match(shown(), /<Item value=sky>sky<\/Item>/);
+});
+
+// ---- the country and the record inactive in the organization (s5b) ----
+
+const person = (id: string, country: string, status = 'Active') => ({ id, version: 1, values: { name: `P${id}`, country, status } });
+const INACTIVE = /This record is inactive in the organization/g;
+
+async function members(device: 'desktop' | 'mobile', ...rows: unknown[]) {
+  const made = screen('members', member, device);
+  made.answers[0]!(list(...rows));
+  await settle();
+  return made;
+}
+
+test('the country is chosen by name and saved by code; a screen without country brings no list', async () => {
+  const { page, answers, sent, shown } = await members('mobile', person('1', 'PT'), person('2', 'Brasil'));
+  assert.match(shown(), />Portugal</);
+  assert.match(shown(), />Brasil</);
+  page.beginNew('Member');
+  assert.match(shown(), /<Item value=BR>Brazil<\/Item>/);
+  assert.ok(shown().indexOf('<Item value=BR>') < shown().indexOf('<Item value=PT>'));
+  page.getMessageKey = () => 'pt-br';
+  assert.match(shown(), /<Item value=BR>Brasil<\/Item>/);
+  page.setValue('Member', 'name', 'Ana');
+  page.setValue('Member', 'country', 'BR');
+  void page.save('Member');
+  assert.equal((sent.at(-1) as any).values.country, 'BR');
+  answers.at(-1)!({ item: person('3', 'BR'), reused: false });
+  const source = filesOf(PAGES.find(item => item.pageId === 'spools')!).get(`${MODULE}/web/desktop/page11/spools.ts`)!;
+  assert.doesNotMatch(source, /COUNTRY_CODES|inactiveInOrganization'\]|"inactiveInOrganization"/);
+});
+
+test('inactive in the organization: said over the table after a save, gone on opening another; no column nor line', async () => {
+  for (const device of DEVICES) {
+    for (const status of ['Inactive', 'Active']) {
+      const { page, answers, shown } = await members(device, person('1', 'BR'));
+      page.beginNew('Member');
+      page.setValue('Member', 'name', 'Ana');
+      page.setValue('Member', 'country', 'BR');
+      void page.save('Member');
+      answers.at(-1)!({ item: person('2', 'BR', status), reused: true });
+      await settle();
+      answers.at(-1)!(list(person('1', 'BR')));
+      await settle();
+      assert.equal(shown().match(INACTIVE)?.length ?? 0, status === 'Active' ? 0 : 1, `${device} ${status}`);
+      assert.doesNotMatch(shown(), /Member\.field\.status|The status|>Inactive</);
+      page.edit('Member', '1');
+      assert.doesNotMatch(shown(), INACTIVE, `${device} ${status}`);
+    }
+  }
+});
+
+test('opening an inactive record says so: inside the form, and over the table when edited in the row', async () => {
+  for (const device of DEVICES) {
+    const { page, shown } = await members(device, person('1', 'BR', 'Inactive'));
+    assert.doesNotMatch(shown(), INACTIVE);
+    page.edit('Member', '1');
+    assert.equal(shown().match(INACTIVE)?.length, 1, device);
+    const [above, table] = shown().split('.editingRows=');
+    assert.equal((device === 'desktop' ? above! : table!).match(INACTIVE)?.length, 1, device);
+  }
+});
+
+test('a country only seen shows its name, with no list of codes on the screen', async () => {
+  const seen: RegisterDescription = { ...spool, readOnly: [field('country', 'country', 'string')], filters: ['country'] };
+  for (const device of DEVICES) {
+    const { answers, shown } = screen('spools', seen, device);
+    answers[0]!(list({ ...spoolRow, values: { ...spoolRow.values, country: 'PT' } }));
+    await settle();
+    if (device === 'desktop') assert.match(shown(), />Portugal</, device);
+    const source = filesOf({ pageId: 'spools', registers: [seen] }).get(`${MODULE}/web/${device}/page11/spools.ts`)!;
+    assert.doesNotMatch(source, /COUNTRY_CODES|ml-combobox/, device);
+  }
 });

@@ -46,6 +46,11 @@ export interface RegisterDescription {
   /** One choice above the list for each of these keys. */
   filters: string[];
   operations: Partial<Record<PlanRegisterOperationName, { operationId: string; route: string }>>;
+  /**
+   * `key` of the field only seen with the situation of the record in the organization: the screen says a sentence
+   * when it is not `Active`, and has no column nor line for it.
+   */
+  organizationStatus?: string;
   /** Some value is money: the list answers `currency`. */
   money: boolean;
 }
@@ -73,6 +78,8 @@ export interface RegisterPageDescription {
   misfits: RegisterScreenMisfit[];
 }
 
+const STATUS_PATH = /\.details\.identification\.status$/u;
+
 /** A page without `registers` gives both lists empty. */
 export function readRegisterPage(
   backend: Pick<BackendPlanFile, 'registers'> | null | undefined,
@@ -92,7 +99,9 @@ export function readRegisterPage(
     const { fields: readOnly } = describeFields(register.entity, register.readOnly, true, out.misfits);
     const shownKeys = new Set([...fields, ...readOnly].map(field => field.key));
     if (filledIn.blocked || !fields.length || !shownKeys.has(register.display)) continue;
+    const status = register.readOnly.find(field => STATUS_PATH.test(field.field) && shownKeys.has(field.key))?.key;
     out.registers.push({
+      ...(status ? { organizationStatus: status } : {}),
       entity: register.entity,
       kind: register.kind,
       step: register.step,

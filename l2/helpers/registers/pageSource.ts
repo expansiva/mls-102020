@@ -7,9 +7,10 @@ import type { RegisterDescription, RegisterFieldDescription } from '/_102020_/l2
 import { REGISTER_TABLE_MOLECULES, registerForm, registerLayout, type RegisterDevice, type RegisterForm, type RegisterLayout } from '/_102020_/l2/helpers/registers/layout.js';
 import { REGISTER_MOLECULES, type RegisterWidget } from '/_102020_/l2/helpers/registers/widgets.js';
 import { registerScreenTexts, registerSingularInButton } from '/_102020_/l2/helpers/registers/texts.js';
+import { planRegisterTexts } from '/_102035_/l2/solution/plan/registerTexts.js';
 import { registerSharedClassName } from '/_102020_/l2/helpers/registers/sharedSource.js';
 import {
-  REGISTER_PAGE_CONTROLS, REGISTER_PAGE_IN_USE, REGISTER_PAGE_PROGRAM, REGISTER_PAGE_REMOVAL, REGISTER_PAGE_SEARCH, REGISTER_PAGE_TABLE,
+  REGISTER_PAGE_CONTROLS, REGISTER_PAGE_COUNTRIES, REGISTER_PAGE_IN_USE, REGISTER_PAGE_PROGRAM, REGISTER_PAGE_REMOVAL, REGISTER_PAGE_SEARCH, REGISTER_PAGE_TABLE,
 } from '/_102020_/l2/helpers/registers/pageProgram.js';
 
 export interface RegisterPageInput {
@@ -71,7 +72,11 @@ function filterField(field: RegisterFieldDescription): ScreenField {
 
 function filtersOf(register: RegisterDescription): ScreenField[] {
   const all = [...register.fields, ...register.readOnly];
-  return register.filters.map(key => filterField(all.find(field => field.key === key)!)).filter(field => field.widget !== 'group');
+  return register.filters.map(key => {
+    const field = all.find(item => item.key === key)!;
+    // a country only seen shows its name and brings no list of codes: its filter stays as text
+    return filterField(field.widget === 'country' && register.readOnly.includes(field) ? { ...field, widget: 'text' } : field);
+  }).filter(field => field.widget !== 'group');
 }
 
 /** The widgets the screen really renders: of the fields to fill in, inside objects too, and of the filters. */
@@ -104,6 +109,10 @@ export function registerPageMolecules(register: RegisterDescription, device: Reg
 export function registerPageCatalogue(registers: readonly RegisterDescription[], locale: string, title?: string): Record<string, string> {
   const { add, ...texts } = registerScreenTexts(locale);
   const out: Record<string, string> = { ...texts, pageTitle: title || registers.map(register => register.title).join(', ') };
+  // the sentence of the plan, copied: the module never imports it
+  if (registers.some(register => register.organizationStatus)) {
+    out.inactiveInOrganization = planRegisterTexts(locale).inactiveInOrganization;
+  }
   for (const register of registers) {
     const at = `${register.entity}.`;
     out[`${at}add`] = add.replace('{singular}', registerSingularInButton(register.singular));
@@ -133,7 +142,7 @@ const RECORD_COLUMNS: Readonly<Record<RegisterDevice, number>> = { desktop: 6, m
 
 /** In the row every field is a column; in the form, the name first, no object nor long text, and only a few. */
 function columnsOf(register: RegisterDescription, device: RegisterDevice): string[] {
-  const all = [...register.fields, ...register.readOnly];
+  const all = [...register.fields, ...register.readOnly].filter(field => field.key !== register.organizationStatus);
   if (registerForm(register, device) === 'inline') return all.map(field => field.key);
   const others = all.filter(field => field.key !== register.display && field.widget !== 'group' && field.widget !== 'multiline');
   return [register.display, ...others.map(field => field.key)].slice(0, RECORD_COLUMNS[device]);
@@ -141,8 +150,9 @@ function columnsOf(register: RegisterDescription, device: RegisterDevice): strin
 
 function screenOf(register: RegisterDescription, device: RegisterDevice): Record<string, unknown> {
   const fields = register.fields.map(screenField);
-  const readOnly = register.readOnly.map(screenField);
+  const readOnly = register.readOnly.filter(field => field.key !== register.organizationStatus).map(screenField);
   return {
+    ...(register.organizationStatus ? { status: register.organizationStatus } : {}),
     kind: register.kind,
     inline: registerForm(register, device) === 'inline',
     search: register.search.length > 0,
@@ -255,7 +265,8 @@ export function registerPageSource(input: RegisterPageInput): string {
     .replace('__SEARCH__', () => (registers.some(register => register.search.length) ? REGISTER_PAGE_SEARCH : ''))
     .replace('__IN_USE__', () => (registers.some(register => register.kind === 'crudDeactivate') ? REGISTER_PAGE_IN_USE : ''))
     .replace('__REMOVAL__', () => removal)
-    .replace('__CONTROLS__', () => controls);
+    .replace('__CONTROLS__', () => controls)
+    .replace('__COUNTRIES__', () => (pieces.has('country') ? REGISTER_PAGE_COUNTRIES : ''));
   const molecules = [...new Set(registers.flatMap(register => registerPageMolecules(register, device).map(item => item.preferred)))];
   const imports = molecules.map(tag => {
     const [group, name] = tag.split('--');
@@ -275,7 +286,7 @@ export function registerPageSource(input: RegisterPageInput): string {
     '/// **collab_i18n_end**',
     '',
     'type ScreenField = { key: string; widget: string; required: boolean; reference?: boolean; values?: string[]; maxLength?: number; fields?: ScreenField[] };',
-    'type Screen = { kind: string; inline: boolean; search: boolean; fields: ScreenField[]; readOnly: ScreenField[]; columns: string[]; display: ScreenField; filters: ScreenField[] };',
+    'type Screen = { kind: string; inline: boolean; search: boolean; fields: ScreenField[]; readOnly: ScreenField[]; columns: string[]; display: ScreenField; filters: ScreenField[]; status?: string };',
     `const SCREENS: { [entity: string]: Screen } = ${JSON.stringify(screens, null, 2)};`,
     '',
     program,

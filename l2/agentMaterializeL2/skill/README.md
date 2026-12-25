@@ -158,6 +158,17 @@ Sai por código (`helpers/registerPage.ts`, l2_d2_409 s6), a partir de `backend.
 as telas de computador e de celular, sem modelo, sem gate e sem review55; compilação no Studio, recibos, `l5`, ajuda,
 menu e línguas como nas outras. Um só trabalhador escreve as duas telas. Falha de compilação fecha a unidade, sem reparo.
 
+- **Escolha:** campo com `values` é escolha, seja qual for o tipo (número vai como número). Valor gravado que saiu da
+  lista aparece como veio e volta como veio se a pessoa não mexer.
+- **`default: "now"`** (data, ou data e hora): o momento em que o "Incluir" abre; ao corrigir não preenche.
+- **Objeto opcional ao incluir:** o que a pessoa não mexeu (igual ao rascunho de abertura) vai `null`, mesmo com data ou
+  outro padrão preenchido, e não segura o Salvar.
+- **País** (campo que termina em `details.identification.countryCode`; só visto, mostra o nome, sem a lista nem combobox; a preencher): `ml-combobox` com os códigos ISO de
+  duas letras, nome pelo `Intl.DisplayNames` na língua da pessoa, em ordem alfabética; grava o código. Os códigos vão no
+  arquivo só quando a tela tem o campo; não entram em `values`, contrato nem catálogo.
+- **Inativo na organização** (`details.identification.status` em `readOnly`, `organizationStatus` na descrição): não vira
+  coluna nem linha; valor diferente de `Active` mostra `inactiveInOrganization` (de `planRegisterTexts`, copiada no
+  catálogo) em cima da tabela depois de salvar, e dentro da ficha ao abrir (na linha, em cima da tabela).
 - **Salvar ao corrigir:** obrigatório que já veio vazio, ou objeto em que a pessoa não mexeu, não desliga o botão.
 - **Objeto vazio no salvar:** ao incluir vai `null` no objeto; ao corrigir nunca: vai `null` em cada chave que a tela
   conhece, também no objeto de dentro, para o servidor manter a chave que o grant esconde; objeto opcional em que a pessoa não mexeu vai como veio; num

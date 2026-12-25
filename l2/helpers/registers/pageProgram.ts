@@ -56,7 +56,7 @@ export const REGISTER_PAGE_CONTROLS = {
         return html´<groupselectone--ml-select-dropdown .value=§{String(bind.value ?? '')} .error=§{bind.error} .required=§{field.required}
           @change=§{(e: CustomEvent<{ value: string | null }>) => bind.set(e.detail.value, e.currentTarget)}>§{label}
           §{bind.empty ? html´<Item value="">§{bind.empty}</Item>´ : nothing}
-          §{(field.values ?? []).map(value => html´<Item value=§{value}>§{this.text(bind.entity + '.value.' + bind.path + '.' + value)}</Item>´)}
+          §{this.choices(field, bind).map(item => html´<Item value=§{item.id}>§{item.label}</Item>´)}
         </groupselectone--ml-select-dropdown>´;`),
   multiSelect: code(String.raw`
       case 'multiSelect':
@@ -65,6 +65,15 @@ export const REGISTER_PAGE_CONTROLS = {
           @change=§{(e: CustomEvent<{ value: string }>) => bind.set(e.detail.value, e.currentTarget)}>§{label}
           §{this.choices(field, bind).map(item => html´<Item value=§{item.id}>§{item.label}</Item>´)}
         </groupselectmany--ml-multi-select-dropdown>´;`),
+  // the combobox filters by what is typed
+  country: code(String.raw`
+      case 'country': {
+        const chosen = bind.value ? String(bind.value) : null;
+        return html´<groupselectone--ml-combobox .value=§{chosen} .clearable=§{!field.required} .error=§{bind.error} .required=§{field.required}
+          @change=§{(e: CustomEvent<{ value: string | null }>) => bind.set(e.detail.value, e.currentTarget)}>§{label}
+          §{countryChoices(this.locale, chosen).map(item => html´<Item value=§{item.id}>§{item.label}</Item>´)}
+        </groupselectone--ml-combobox>´;
+      }`),
   reference: code(String.raw`
       case 'reference':
         return html´<groupselectone--ml-combobox .value=§{bind.value ? String(bind.value) : null} .clearable=§{!field.required} .error=§{bind.error} .required=§{field.required}
@@ -90,6 +99,25 @@ export const REGISTER_PAGE_IN_USE = code(String.raw`
         <Item value="inUse">§{this.msg.inUse}</Item>
         <Item value="notInUse">§{this.msg.outOfUse}</Item>
       </groupselectone--ml-segmented-control>´ : nothing}`);
+
+/** ISO 3166-1, two letters: only a screen with a country field carries them. */
+export const REGISTER_PAGE_COUNTRIES = code(String.raw`const COUNTRY_CODES = ('AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ '
+  + 'CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR '
+  + 'GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP '
+  + 'KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ '
+  + 'NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW '
+  + 'SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ '
+  + 'UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW').split(' ');
+
+const COUNTRY_LISTS: { [locale: string]: { id: string; label: string }[] } = {};
+
+/** every country by its name in the language of the person, in order; a code of before comes as it is */
+function countryChoices(locale: string, chosen: string | null): { id: string; label: string }[] {
+  const all = COUNTRY_LISTS[locale] ??= COUNTRY_CODES.map(id => ({ id, label: countryName(locale, id) }))
+    .sort((a, b) => a.label.localeCompare(b.label, locale || 'en'));
+  return chosen && !COUNTRY_CODES.includes(chosen) ? [{ id: chosen, label: chosen }, ...all] : all;
+}
+`);
 
 /** The row action that takes a record out, discreet in the row, with its question in the window that brings its own button. */
 const confirmed = (name: 'deactivate' | 'delete', confirm: string, call: string): string => code(String.raw`
@@ -185,6 +213,15 @@ function requiredMark(field: ScreenField): string {
 /** these molecules draw the mark of §{'required'} beside their label themselves */
 const SELF_MARKED = ['date', 'datetime', 'select'];
 
+/** the name of a country in that language; what is no code with a name shows as it came */
+function countryName(locale: string, value: string): string {
+  try {
+    return new Intl.DisplayNames([locale || 'en'], { type: 'region' }).of(value) ?? value;
+  } catch {
+    return value;
+  }
+}
+__COUNTRIES__
 /** the same tone as the borders of the tables; a design system without that token leaves the border with no color */
 const BORDER = __BORDER__;
 
@@ -275,7 +312,17 @@ __INITIAL__
         §{state.editing ? html´<grouptriggeraction--ml-button-standard data-variant="ghost" @action=§{() => void this.reloadRecord(entity)}><Label>§{this.msg.reload}</Label></grouptriggeraction--ml-button-standard>´ : nothing}
       </div>´ : nothing}
       §{state.actionError ? html´<div role="alert" class="ml-error-text">§{state.actionError.message || this.msg.saveFailed}</div>´ : nothing}
-      §{state.reused ? html´<div role="status">§{this.msg.reused}</div>´ : nothing}´;
+      §{state.reused ? html´<div role="status">§{this.msg.reused}</div>´ : nothing}
+      §{this.renderInactive(entity, SCREENS[entity]!.inline && state.editing ? state.items.find(item => item.id === state.editing) : state.savedRow)}´;
+  }
+
+  /** the record is not active in the organization, whatever "in use" says here */
+  private renderInactive(entity: string, row: RegisterRow | null | undefined) {
+    const key = SCREENS[entity]!.status;
+    const status = key ? row?.values[key] : undefined;
+    return typeof status === 'string' && status !== '' && status !== 'Active'
+      ? html´<p role="alert" class="ml-error-text">§{this.text('inactiveInOrganization')}</p>´
+      : nothing;
   }
 
   /** the sentence of a refusal that names no field of the form */
@@ -351,7 +398,8 @@ __TABLES__
   private renderForm(entity: string, state: RegisterState, row?: RegisterRow) {
     const screen = SCREENS[entity]!;
     const error = this.generalError(entity, state);
-    return html´§{error ? html´<p role="alert" class="ml-error-text">§{error}</p>´ : nothing}
+    return html´§{row ? this.renderInactive(entity, row) : nothing}
+      §{error ? html´<p role="alert" class="ml-error-text">§{error}</p>´ : nothing}
       §{screen.fields.map(field => this.renderField(entity, state, field, field.key, true, row))}
       §{row ? screen.readOnly.map(field => this.renderPair(entity, field, field.key, row)) : nothing}´;
   }
@@ -387,7 +435,13 @@ __TABLES__
 
   /** the choices of a list: the values of the ontology, or what the server offers plus the one already chosen */
   private choices(field: ScreenField, bind: RegisterBind & { row?: RegisterRow }): { id: string; label: string }[] {
-    if (!field.reference) return (field.values ?? []).map(value => ({ id: value, label: this.text(bind.entity + '.value.' + bind.path + '.' + value) }));
+    if (!field.reference) {
+      // a value of before that left the list is offered as it came, so the choice shows it and does not erase it
+      const listed = field.values ?? [];
+      const held = String(bind.value ?? '');
+      const gone = (field.widget === 'multiSelect' ? held.split(',') : [held]).filter(value => value && !listed.includes(value));
+      return [...listed, ...gone].map(value => ({ id: value, label: this.text(bind.entity + '.value.' + bind.path + '.' + value) || value }));
+    }
     const offered = this.table(bind.entity).options[bind.path] ?? [];
     const chosen = String(bind.value ?? '');
     const name = bind.row?.labels?.[bind.path];
@@ -413,6 +467,7 @@ __TABLES__
     const value: unknown = valueAt(row.values, path);
     if (value === null || value === undefined || value === '') return '—';
     if (Array.isArray(value)) return value.map(item => this.text(entity + '.value.' + path + '.' + String(item)) || String(item)).join(', ');
+    if (field.widget === 'country') return countryName(this.locale, String(value));
     if (field.widget === 'boolean') return value === true ? this.msg.yes : this.msg.no;
     if (field.widget === 'select') return this.text(entity + '.value.' + path + '.' + String(value)) || String(value);
     // an id with no name is not shown to the person

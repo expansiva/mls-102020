@@ -415,3 +415,85 @@ test('correcting only the name keeps a key the server does not show, inside the 
   const after = merge(stored, await sent('1', {}, { name: 'Blue' }));
   assert.deepEqual([after.name, after.extra?.secret, after.extra?.deep?.pin], ['Blue', 's', 'p']);
 });
+
+// ---- consent of a person (s5c) ----
+
+const consent = (required: boolean) => registerSharedSource({ projectId: 102020, moduleName: 'toyShop', pageId: 'settings', registers: [{ ...kite, fields: [
+  text('name'),
+  { key: 'born', title: 'Born', type: 'date', required: false, default: 'now', widget: 'date' },
+  { key: 'size', title: 'Size', type: 'integer', required: false, widget: 'select', values: [{ value: '1', title: 'One' }, { value: '2', title: 'Two' }] },
+  { key: 'consent', title: 'Consent', type: 'object', required, widget: 'group', fields: [
+    { key: 'at', title: 'At', type: 'timestamp', required: true, default: 'now', widget: 'datetime' },
+    { key: 'version', title: 'Version', type: 'string', required: true, widget: 'text' },
+    { key: 'channel', title: 'Channel', type: 'string', required: true, widget: 'select', values: [{ value: 'paper', title: 'Paper' }] },
+  ] },
+] }] });
+
+async function opened(source: string) {
+  const context = page({ source });
+  context.calls[0]!.answer(list());
+  await settle();
+  context.calls.length = 0;
+  context.shared.beginNew('Kite');
+  return context;
+}
+
+test('"include" opens with the moment of now; correcting fills nothing in', async () => {
+  const before = Date.now();
+  const { shared } = await opened(consent(false));
+  const at = Date.parse(shared.table('Kite').draft.consent.at);
+  assert.ok(at > before - 120_000 && at <= Date.now());
+  assert.match(shared.table('Kite').draft.born, /^\d{4}-\d\d-\d\d$/);
+  const context = page({ source: consent(false) });
+  context.calls[0]!.answer(list(row('1', 'Red')));
+  await settle();
+  context.shared.edit('Kite', '1');
+  assert.deepEqual([context.shared.table('Kite').draft.consent, context.shared.table('Kite').draft.born], [undefined, undefined]);
+});
+
+test('an optional object the person did not touch goes as null, with its filled date; half filled holds the save', async () => {
+  const { shared, calls } = await opened(consent(false));
+  shared.setValue('Kite', 'name', 'Blue');
+  assert.equal(shared.canSave('Kite'), true);
+  shared.setValue('Kite', 'consent.version', 'v1');
+  assert.equal(shared.canSave('Kite'), false);
+  shared.setValue('Kite', 'consent.version', '');
+  shared.setValue('Kite', 'size', '2');
+  void shared.save('Kite');
+  const { values } = calls[0]!.input;
+  assert.deepEqual([values.consent, values.size], [null, 2]);
+});
+
+test('a touched consent goes whole; a required one holds the save until filled; only the date is not a consent', async () => {
+  const { shared, calls } = await opened(consent(false));
+  shared.setValue('Kite', 'name', 'Blue');
+  shared.setValue('Kite', 'consent.at', '2026-03-01T10:00:00');
+  assert.equal(shared.canSave('Kite'), false);
+  shared.setValue('Kite', 'consent.at', '');
+  assert.equal(shared.canSave('Kite'), true);
+  shared.setValue('Kite', 'consent.version', 'v1');
+  shared.setValue('Kite', 'consent.channel', 'paper');
+  shared.setValue('Kite', 'consent.at', '2026-03-01T10:00:00');
+  void shared.save('Kite');
+  assert.deepEqual(calls[0]!.input.values.consent, { at: new Date('2026-03-01T10:00:00').toISOString(), version: 'v1', channel: 'paper' });
+  const strict = await opened(consent(true));
+  strict.shared.setValue('Kite', 'name', 'Blue');
+  assert.equal(strict.shared.canSave('Kite'), false);
+});
+
+test('correcting a consent: the form of the version refused, the date erased, a value that left the list', async () => {
+  const stored = { at: '2026-03-01T13:00:00.000Z', version: 'v1', channel: 'fax' };
+  const context = page({ source: consent(false) });
+  context.calls[0]!.answer(list({ ...row('1', 'Red'), values: { name: 'Red', born: null, size: null, consent: stored } }));
+  await settle();
+  context.calls.length = 0;
+  context.shared.edit('Kite', '1');
+  context.shared.setValue('Kite', 'name', 'Blue');
+  void context.shared.save('Kite');
+  assert.deepEqual(context.calls[0]!.input.values.consent, stored);
+  context.calls[0]!.fail('REGISTER_INVALID', { key: 'consent.version' });
+  await settle();
+  assert.equal(context.shared.table('Kite').saveError.key, 'consent.version');
+  context.shared.setValue('Kite', 'consent.at', '');
+  assert.equal(context.shared.canSave('Kite'), false);
+});

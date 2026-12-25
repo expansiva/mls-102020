@@ -58,6 +58,8 @@ function setupField(field: RegisterFieldDescription): Record<string, unknown> {
     widget: field.widget,
     required: field.required,
     ...(field.default === undefined ? {} : { default: field.default }),
+    // a choice of numbers: the molecule gives text and the contract takes a number
+    ...(field.values && (field.type === 'integer' || field.type === 'number') ? { numeric: true } : {}),
     ...(field.fields ? { fields: field.fields.map(setupField) } : {}),
   };
 }

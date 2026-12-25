@@ -11,7 +11,7 @@ export type RegisterOption = { id: string; label: string };
 export type RequestStatus = 'idle' | 'loading' | 'success' | 'error';
 export type ErrorState = { code: string; message: string; key?: string; details?: { name: string } } | null;
 export type InUseFilter = 'all' | 'inUse' | 'notInUse';
-export type RegisterField = { key: string; widget: string; required: boolean; default?: string | number | boolean; fields?: RegisterField[] };
+export type RegisterField = { key: string; widget: string; required: boolean; default?: string | number | boolean; numeric?: boolean; fields?: RegisterField[] };
 export type RegisterSetup = {
   kind: 'crud' | 'crudDeactivate';
   display: string;
@@ -50,6 +50,8 @@ export type RegisterState = {
   acting: string;
   actionError: { id: string; code: string; message: string; details?: { name: string } } | null;
   reused: boolean;
+  /** the record as the server answered the last save, until another is opened */
+  savedRow: RegisterRow | null;
   /** records included in this visit: a screen can tell that a new one went in */
   options: { [path: string]: RegisterOption[] };
 };
@@ -64,7 +66,7 @@ function emptyState(): RegisterState {
   return {
     status: 'idle', error: null, items: [], total: 0, page: 1, pageSize: PAGE_SIZE, currency: null,
     search: '', filters: {}, inUse: 'all', editing: '', draft: null, original: null, version: 0,
-    saveKey: '', saveStatus: 'idle', saveError: null, changed: false, acting: '', actionError: null, reused: false, options: {},
+    saveKey: '', saveStatus: 'idle', saveError: null, changed: false, acting: '', actionError: null, reused: false, savedRow: null, options: {},
   };
 }
 
@@ -81,10 +83,11 @@ function clean(field: RegisterField, raw: unknown): RegisterValue {
   if (field.widget === 'boolean') return raw === true || raw === 'true';
   if (field.widget === 'multiSelect') {
     const list = (Array.isArray(raw) ? raw.map(String) : String(raw).split(',')).map(item => item.trim()).filter(Boolean);
-    return list.length ? list : null;
+    return list.length ? (field.numeric ? list.map(Number) as unknown as string[] : list) : null;
   }
   const text = String(raw);
   if (!text.trim()) return null;
+  if (field.numeric) return Number(text);
   if (field.widget === 'integer' || field.widget === 'number' || field.widget === 'money') {
     if (!Number.isFinite(Number(text))) return null;
     return field.widget === 'money' ? text : Number(text);
@@ -124,17 +127,36 @@ function seen(field: RegisterField, raw: unknown): unknown {
   return field.widget === 'money' && value !== null ? Number(value) : value;
 }
 
+function untouched(field: RegisterField, raw: unknown, had: unknown): boolean {
+  return JSON.stringify(seen(field, raw)) === JSON.stringify(seen(field, had));
+}
+
 /**
- * No required field left empty. When correcting (stored: the record as it came in the list), what the person did not
- * touch does not count: a field of the record, or an object, that was already like that does not hold the save.
+ * The value of a new record. An optional object the person did not touch goes as null, whatever it was born with (a
+ * date, a default): opened is the draft as it opened.
  */
-function complete(fields: RegisterField[], draft: RegisterValues, stored: RegisterValues | null): boolean {
+function created(field: RegisterField, raw: unknown, opened: unknown): RegisterValue {
+  if (!field.fields) return clean(field, raw);
+  if (!field.required && untouched(field, raw, opened)) return null;
+  const inside = (raw ?? {}) as { [key: string]: unknown };
+  const out: RegisterValues = {};
+  for (const child of field.fields) out[child.key] = created(child, inside[child.key], (opened as RegisterValues | null | undefined)?.[child.key]);
+  return Object.values(out).every(value => value === null || (!field.required && value === false)) ? null : out;
+}
+
+/**
+ * No required field left empty. What the person did not touch does not count: when correcting, a field of the record,
+ * or an object, that was already like that; in a new record, an optional object still as it opened. original is the
+ * record as it opened.
+ */
+function complete(fields: RegisterField[], draft: RegisterValues, original: RegisterValues | null, creating: boolean): boolean {
   const filled = (field: RegisterField, raw: unknown, had: unknown, top: boolean): boolean => {
-    if (stored && (top || field.fields) && JSON.stringify(seen(field, raw)) === JSON.stringify(seen(field, had))) return true;
+    const skips = creating ? !!field.fields && !field.required : top || !!field.fields;
+    if (skips && untouched(field, raw, had)) return true;
     if (clean(field, raw) === null) return !field.required;
     return !field.fields || field.fields.every(child => filled(child, (raw as RegisterValues | null)?.[child.key], (had as RegisterValues | null | undefined)?.[child.key], false));
   };
-  return fields.every(field => filled(field, draft[field.key], stored?.[field.key], true));
+  return fields.every(field => filled(field, draft[field.key], original?.[field.key], true));
 }
 
 /** The value as it came in the list, in each key the screen knows. */
@@ -156,7 +178,7 @@ function corrected(field: RegisterField, raw: unknown, stored: unknown): Registe
   const inside = (raw ?? {}) as { [key: string]: unknown };
   const empty = clean(field, raw) === null;
   const out: RegisterValues = {};
-  if (!field.required && JSON.stringify(seen(field, raw)) === JSON.stringify(seen(field, stored))) return asCame(field, stored);
+  if (!field.required && untouched(field, raw, stored)) return asCame(field, stored);
   if (empty && !field.required && field.fields.some(child => child.required && child.widget !== 'boolean'
     && clean(child, inside[child.key]) === null)) return nulls(field);
   for (const child of field.fields) {
@@ -178,11 +200,19 @@ function comparable(fields: RegisterField[], draft: RegisterValues): string {
   return JSON.stringify(fields.map(field => one(field, values[field.key] ?? null)));
 }
 
+/** default 'now' of a date or a date and time: the moment the new record opens, to the minute. */
+function born(field: RegisterField): RegisterValue {
+  if (field.default !== 'now' || (field.widget !== 'date' && field.widget !== 'datetime')) return field.default ?? null;
+  const at = new Date();
+  at.setSeconds(0, 0);
+  return field.widget === 'date' ? localTime(at.toISOString()).slice(0, 10) : at.toISOString();
+}
+
 function blank(fields: RegisterField[]): RegisterValues {
   const out: RegisterValues = {};
   for (const field of fields) {
     out[field.key] = field.fields ? blank(field.fields)
-      : field.default ?? (field.widget === 'boolean' && field.required ? false : null);
+      : born(field) ?? (field.widget === 'boolean' && field.required ? false : null);
   }
   return out;
 }
@@ -307,7 +337,7 @@ export class __CLASS__ extends StateLitElement {
   public canSave(entity: string): boolean {
     const state = this.table(entity);
     const fields = REGISTERS[entity]?.fields ?? [];
-    return state.saveStatus !== 'loading' && !!state.draft && this.isDirty(entity) && complete(fields, state.draft, state.editing === 'new' ? null : state.original);
+    return state.saveStatus !== 'loading' && !!state.draft && this.isDirty(entity) && complete(fields, state.draft, state.original, state.editing === 'new');
   }
   /** decimal places of the money of the list's currency */
   public moneyDecimals(entity: string): number {
@@ -470,7 +500,7 @@ export class __CLASS__ extends StateLitElement {
     if (!setup || !this.canSave(entity)) return;
     const state = this.table(entity);
     const key = state.editing;
-    const values = key === 'new' ? cleanAll(setup.fields, state.draft!)
+    const values = key === 'new' ? Object.fromEntries(setup.fields.map(field => [field.key, created(field, state.draft![field.key], state.original?.[field.key])]))
       : Object.fromEntries(setup.fields.map(field => [field.key, corrected(field, state.draft![field.key], state.original?.[field.key])]));
     const visit = this.visit;
     this.patch(entity, { saveKey: key, saveStatus: 'loading', saveError: null, changed: false, reused: false });
@@ -478,7 +508,7 @@ export class __CLASS__ extends StateLitElement {
       const reply = await call<{ item: RegisterRow; reused: boolean }>(setup.routes.create, { values }, WRITE_TIMEOUT_MS);
       if (visit !== this.visit) return;
       if (reply.ok && reply.data) {
-        this.saved(entity, { reused: reply.data.reused });
+        this.saved(entity, { reused: reply.data.reused, savedRow: reply.data.item });
         await this.load(entity);
       } else if (reply.error?.code === 'REGISTER_ALREADY_HERE') {
         await this.alreadyHere(entity, reply.error);
@@ -494,7 +524,7 @@ export class __CLASS__ extends StateLitElement {
       return;
     }
     this.replaceRow(entity, reply.data.item);
-    this.saved(entity, {});
+    this.saved(entity, { savedRow: reply.data.item });
     this.reloadIfLoading(entity);
   }
 
@@ -531,7 +561,7 @@ export class __CLASS__ extends StateLitElement {
     const row = state.items.find(item => item.id === id);
     if (!route || !row || state.acting) return;
     const visit = this.visit;
-    this.patch(entity, { acting: id, actionError: null, reused: false });
+    this.patch(entity, { acting: id, actionError: null, reused: false, savedRow: null });
     const reply = await call<{ item?: RegisterRow }>(route, { id, version: row.version }, WRITE_TIMEOUT_MS);
     if (visit !== this.visit) return;
     if (!reply.ok || !reply.data) {
@@ -570,7 +600,7 @@ export class __CLASS__ extends StateLitElement {
           this.patch(entity, { saveStatus: 'error', saveError: failure(reply.error) });
           return;
         }
-        this.saved(entity, {});
+        this.saved(entity, { savedRow: reply.data!.item });
         await this.load(entity);
         return;
       }
@@ -602,7 +632,7 @@ export class __CLASS__ extends StateLitElement {
   private open(entity: string, key: string, values: RegisterValues, version: number): void {
     this.patch(entity, {
       editing: key, draft: { ...values }, original: { ...values }, version,
-      saveKey: '', saveStatus: 'idle', saveError: null, changed: false, actionError: null, reused: false,
+      saveKey: '', saveStatus: 'idle', saveError: null, changed: false, actionError: null, reused: false, savedRow: null,
     });
   }
 

@@ -95,6 +95,11 @@ test('each type has its molecule', () => {
     [field('a', 'money'), 'ml-currency-input'], [field('a', 'boolean'), 'ml-toggle-switch'],
     [field('a', 'date'), 'ml-date-picker'], [field('a', 'timestamp'), 'ml-datetime-picker'],
     [field('a', 'enum', { values: options }), 'ml-select-dropdown'],
+    [field('a', 'string', { field: 'Kite.details.identification.countryCode', pattern: '^[A-Z]{2}$' }), 'ml-combobox'],
+    // with values, whatever the type: a choice
+    [field('a', 'string', { values: options }), 'ml-select-dropdown'],
+    [field('a', 'integer', { values: options }), 'ml-select-dropdown'],
+    [field('a', 'string', { values: options, list: true }), 'ml-multi-select-dropdown'],
     [field('a', 'enum', { values: options, list: true }), 'ml-multi-select-dropdown'],
     [field('a', 'record', { refersTo }), 'ml-combobox'],
     [field('a', 'record', { refersTo, list: true }), 'ml-multi-select-dropdown'],
@@ -218,4 +223,15 @@ test('what planRegisters writes is read whole', () => {
   assert.deepEqual(page.misfits, []);
   assert.deepEqual(page.registers[0].fields.map(row => row.widget), ['text', 'money']);
   assert.ok(page.registers[0].operations.delete);
+});
+
+test('the country, filled in or only seen; the situation in the organization is kept for the contract and named', () => {
+  const country = field('country', 'string', { field: 'Coach.details.identification.countryCode' });
+  const status = field('status', 'enum', { field: 'Coach.details.identification.status', values: options });
+  const [register] = read([{ ...coach, fields: [...coach.fields, country], readOnly: [status], filters: ['country'] }]).registers;
+  assert.equal(register.fields.at(-1)!.widget, 'country');
+  assert.equal(register.organizationStatus, 'status');
+  assert.deepEqual(register.readOnly.map(row => row.key), ['status']);
+  const [seen] = read([{ ...coach, readOnly: [country] }]).registers;
+  assert.deepEqual([seen.readOnly[0]!.widget, seen.organizationStatus], ['country', undefined]);
 });
