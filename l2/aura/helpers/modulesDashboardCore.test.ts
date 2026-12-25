@@ -7,8 +7,10 @@ import {
   contractProblems,
   moduleIds,
   pipelineFileModule,
+  reportedLayers,
   UNREADABLE,
   type DashboardInput,
+  type GapsAnswer,
 } from '/_102020_/l2/aura/helpers/modulesDashboardCore.js';
 import { validateConfig } from '/_102020_/l2/aura/helpers/appConfigSections.js';
 import type { RouteRow } from '/_102020_/l2/aura/helpers/l2ContractRoutes.js';
@@ -290,4 +292,102 @@ test('a module only in the config is new; an empty project has no modules', () =
   const empty = buildDashboard(input({ config: undefined, configIssues: [], files: {} }));
   assert.deepEqual(empty.modules, []);
   assert.equal(empty.percent, 0);
+});
+
+// ── no materializer report: the product decides (d2_407) ─────────────────────
+
+const ID = moduleEntry().moduleId;
+// A screen gap is named `<pageId> <part>` and its item is the page.
+const gap = (name: string, path: string) => ({ item: name.includes(' ') ? `page:${name.split(' ')[0]}` : name, name, path, reason: 'not generated' });
+
+/** A module whose run folders are gone, and whose config never had `backendControllers`. */
+function cleaned(gaps: { l1?: GapsAnswer; l2?: GapsAnswer }, files: Record<string, unknown> = {}) {
+  const cfg = config([moduleEntry({ backendControllers: undefined })]);
+  const [module] = buildDashboard(input({ config: cfg, configIssues: validateConfig(cfg, 102047, {}), files, gaps: { [ID]: gaps } })).modules;
+  const of = (stage: string) => [
+    module.stages[stage as 'pages' | 'backend'].state,
+    module.stages[stage as 'pages' | 'backend'].fraction,
+    module.problems.filter(problem => problem.stage === stage).map(problem => `${problem.severity} ${problem.code} ${problem.detail ?? ''}`.trim()),
+  ];
+  return { module, backend: of('backend'), pages: of('pages') };
+}
+
+const defsRuns = () => ({
+  [`l1/${ID}/pipeline/agentDefsL1/pipeline.json`]: defsL1(),
+  [`l2/${ID}/pipeline/agentDefsL2/pipeline.json`]: defsL2(),
+});
+
+test('reportedLayers: the report of each materializer, not the defs run', () => {
+  assert.deepEqual(reportedLayers(completeFiles(), ID), { l1: true, l2: true });
+  assert.deepEqual(reportedLayers(defsRuns(), ID), { l1: false, l2: false });
+  assert.deepEqual(reportedLayers({ [`l2/${ID}/pipeline/agentMaterializeL2/finalize70.json`]: UNREADABLE }, ID), { l1: false, l2: true });
+});
+
+test('no report: no defs is not started, nothing missing is done, in both layers', () => {
+  const none = cleaned({ l1: null, l2: null });
+  assert.deepEqual([none.backend, none.pages], [['none', 0, []], ['none', 0, []]]);
+  const done = cleaned({ l1: [], l2: [] });
+  assert.deepEqual([done.backend, done.pages], [['done', 1, []], ['done', 1, []]], 'and no warning about the config field');
+});
+
+test('no report: each item missing is a warning with its name and path, and the stage is in progress', () => {
+  const { module, backend, pages } = cleaned({
+    l1: [gap('painel.load', 'http_controllers/painel.ts'), gap('seeds', 'persistence/seeds.ts')],
+    l2: [gap('painel mobile', 'mobile/page11/painel.ts')],
+  });
+  assert.deepEqual(backend, ['progress', 0.5, [
+    'warning missing-unit painel.load · http_controllers/painel.ts',
+    'warning missing-unit seeds · persistence/seeds.ts',
+  ]]);
+  assert.deepEqual(pages, ['progress', 0.5, ['warning page-not-approved painel mobile · mobile/page11/painel.ts']]);
+  assert.deepEqual(module.problems[0].target, { kind: 'agent', agent: 'agentMaterializeL2', module: ID });
+  assert.deepEqual(module.pages.map(page => [page.pageId, page.state]), [['inicio', 'done'], ['painel', 'warning']]);
+});
+
+test('no report: a page of the plan with no def is one row, one problem and one item', () => {
+  const { module, pages } = cleaned({ l1: [], l2: [gap('nova shared', 's.ts'), gap('nova desktop', 'd.ts'), gap('nova mobile', 'm.ts')] });
+  assert.deepEqual(pages[2], ['warning page-not-approved nova shared · s.ts; nova desktop · d.ts; nova mobile · m.ts']);
+  assert.deepEqual(module.pages.filter(page => page.pageId === 'nova').map(page => [page.materialized, page.problems]), [[false, 1]]);
+  assert.deepEqual([module.stages.pages.pending, module.pending], [1, 1]);
+});
+
+test('no report but the defs run is there: "not materialized" only when the product does not say otherwise', () => {
+  const files = defsRuns();
+  const done = cleaned({ l1: [], l2: [] }, files);
+  assert.deepEqual([done.backend, done.pages], [['done', 1, []], ['done', 1, []]]);
+  const lacking = cleaned({ l1: [gap('seeds', 'seeds.ts')], l2: null }, files);
+  assert.deepEqual(lacking.backend, ['progress', 0.75, ['warning missing-unit seeds · seeds.ts', 'warning not-materialized']]);
+  assert.deepEqual(lacking.pages, ['progress', 0.5, ['warning not-materialized inicio, painel']]);
+});
+
+test('the function could not be asked: unknown, never done nor not started', () => {
+  const alone = cleaned({ l1: 'unavailable', l2: 'unavailable' });
+  assert.deepEqual([alone.backend, alone.pages], [['unknown', 0, []], ['unknown', 0, []]]);
+  const withDefs = cleaned({ l1: 'unavailable' }, { [`l1/${ID}/pipeline/agentDefsL1/pipeline.json`]: defsL1() });
+  assert.deepEqual(withDefs.backend, ['unknown', 0.5, []]);
+});
+
+test('with the report in the folder, what the product says changes nothing', () => {
+  const files = completeFiles();
+  files[`l1/${ID}/pipeline/agentMaterializeL1/report.json`] = reportL1({ status: 'partial', missing: ['usecases/a'] });
+  files[`l2/${ID}/pipeline/agentMaterializeL2/finalize70.json`] = finalizeL2(['painel']);
+  const gaps = { [ID]: { l1: [gap('b', 'b.ts')], l2: null } };
+  assert.deepEqual(buildDashboard(input({ files, gaps })), buildDashboard(input({ files })));
+});
+
+test('controllers are counted in both folders of the module', () => {
+  const paths = [...PATHS, ...['ts', 'defs.ts', 'test.ts'].map(extension => `l1/${ID}/layer_1_external/http_controllers/resumo.${extension}`)];
+  assert.equal(buildDashboard(input({ paths })).modules[0].controllers, 3);
+});
+
+test('no report: the module sums what its stages miss, unless one of them is still being worked on', () => {
+  const count = (gaps: Parameters<typeof cleaned>[0], files?: Record<string, unknown>) => {
+    const { module } = cleaned(gaps, files);
+    return [module.stages.backend.pending, module.stages.pages.pending, module.pending];
+  };
+  const l1 = [gap('seeds', 'seeds.ts')];
+  assert.deepEqual(count({ l1, l2: [gap('painel mobile', 'm.ts'), gap('inicio mobile', 'n.ts')] }), [1, 2, 3]);
+  assert.deepEqual(count({ l1, l2: null }), [1, undefined, 1], 'a stage not started does not hide the count');
+  const running = { [`l1/${ID}/pipeline/agentDefsL1/pipeline.json`]: { ...defsL1(), status: 'inProgress' } };
+  assert.deepEqual(count({ l1, l2: [] }, running), [undefined, undefined, undefined]);
 });

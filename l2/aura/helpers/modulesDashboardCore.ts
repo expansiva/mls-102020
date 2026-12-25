@@ -13,9 +13,13 @@
 // No rule is repeated: the route and menu problems are the App Config's (validateConfig, passed in),
 // and the contract ones are serviceL2Validator's (l2ContractRoutes, passed in). Everything is driven
 // by the files: no module, page or project id is named here.
+//
+// A materializer removes its run folder at the end of a run, so a layer with no report there is decided by
+// the product: the answer of that layer's `moduleGaps`, which the plugin asks for and passes in.
 
 import { clientKey, getAt, isObject, pathKey, type Issue, type Json, type Path } from '/_102020_/l2/aura/helpers/appConfigSections.js';
 import type { RouteRow } from '/_102020_/l2/aura/helpers/l2ContractRoutes.js';
+import type { ModuleGap } from '/_102020_/l2/helpers/moduleGaps.js';
 
 // ── files and shapes ──────────────────────────────────────────────────────────
 
@@ -82,6 +86,8 @@ export interface Stage {
   steps: StepInfo[];
   /** Check warnings that do not make a problem (the spec finalize warnings). */
   checkWarnings: number;
+  /** In a layer with no report and no defs run under way: how many items the product says are missing. */
+  pending?: number;
 }
 
 export type Target =
@@ -136,6 +142,8 @@ export interface ModuleRow {
   configPath?: Path;
   /** Whether the contract check ran for it (heavy, on demand). */
   contractChecked: boolean;
+  /** Missing items of every stage, for a module in progress with no stage still being worked on. */
+  pending?: number;
 }
 
 export interface Dashboard {
@@ -147,6 +155,11 @@ export interface Dashboard {
   stageMix: Record<'done' | 'progress' | 'error' | 'none', number>;
   totals: { pages: number; controllers: number; errors: number; warnings: number };
 }
+
+/** What `moduleGaps` of a layer answers for a module: null = no defs; 'unavailable' = it could not be asked. */
+export type GapsAnswer = ModuleGap[] | null | 'unavailable';
+/** Server (l1) and screens (l2). A layer with a materializer report has none (see `reportedLayers`). */
+export interface ProductGaps { l1?: GapsAnswer; l2?: GapsAnswer }
 
 export interface DashboardInput {
   projectId: number;
@@ -160,6 +173,8 @@ export interface DashboardInput {
   paths: string[];
   /** Contract rows per module, for the modules whose check ran. */
   contracts?: Record<string, RouteRow[]>;
+  /** Per module, what the product lacks. */
+  gaps?: Record<string, ProductGaps>;
 }
 
 // ── reading a flow ────────────────────────────────────────────────────────────
@@ -257,6 +272,7 @@ interface ModuleContext {
   entryPath?: Path;
   issues: Issue[];
   contracts?: RouteRow[];
+  gaps?: ProductGaps;
 }
 
 function stage(id: StageId, state: StageState, fraction: number, steps: StepInfo[] = [], checkWarnings = 0): Stage {
@@ -294,15 +310,64 @@ function plannedPages(flow: Flow): string[] {
   return isObject(step) ? list(step.artifactPaths).map(String).filter(path => path.endsWith('.json')).map(baseName) : [];
 }
 
+const materializeL2File = (moduleId: string, name: 'pipeline' | 'finalize70'): string => `l2/${moduleId}/pipeline/agentMaterializeL2/${name}.json`;
+
+/** Whether the run folder of each materializer still tells about the module. */
+export function reportedLayers(files: Record<string, Json>, moduleId: string): { l1: boolean; l2: boolean } {
+  return {
+    l1: latestL1Report(files, moduleId).read !== 'missing',
+    l2: files[materializeL2File(moduleId, 'pipeline')] !== undefined || files[materializeL2File(moduleId, 'finalize70')] !== undefined,
+  };
+}
+
+/**
+ * The stage of a layer with no report: nothing missing is done, something missing is in progress, no defs is not
+ * started. The defs run still counts, but only an empty answer (or none) keeps its "done" from meaning "not materialized".
+ */
+function productStage(id: 'pages' | 'backend', ctx: ModuleContext, defs: Flow, answer: GapsAnswer, problems: Problem[], planned: string[] = []): Stage {
+  const agent = id === 'pages' ? AGENTS.materializeL2 : AGENTS.materializeL1;
+  const target: Extract<Target, { kind: 'agent' }> = { kind: 'agent', agent, module: ctx.moduleId };
+  const gaps = Array.isArray(answer) ? answer : [];
+  // One thing missing per item: the files of a page are the same one. A layer may still answer without `item`.
+  const items = new Map<string, ModuleGap[]>();
+  for (const gap of gaps) {
+    const key = gap.item ?? gap.name;
+    items.set(key, [...items.get(key) ?? [], gap]);
+  }
+  for (const [key, parts] of items) {
+    problems.push({
+      severity: 'warning', stage: id, code: id === 'pages' ? 'page-not-approved' : 'missing-unit', detail: parts.map(gap => `${gap.name} · ${gap.path}`).join('; '), target,
+      // A screen item is `page:<pageId>`.
+      ...(id === 'pages' ? { pageId: key.slice(key.indexOf(':') + 1) } : {}),
+    });
+  }
+  if (flowState(defs) === 'done' && (answer === null || gaps.length)) {
+    problems.push({ severity: 'warning', stage: id, code: 'not-materialized', detail: planned.join(', ') || undefined, target: { ...target, file: defs.file } });
+  }
+  const materialized: StageState = answer === 'unavailable' ? 'unknown' : answer === null ? 'none' : gaps.length ? 'progress' : 'done';
+  const own = materialized === 'done' ? 1 : materialized === 'progress' ? 0.5 : 0;
+  const pending = items.size && (defs.read === 'missing' || flowState(defs) === 'done') ? { pending: items.size } : {};
+  if (defs.read === 'missing') return { ...stage(id, materialized, own, defs.steps), ...pending };
+  const state = combine(flowState(defs), materialized);
+  return { ...stage(id, state, state === 'done' ? 1 : 0.5 * flowFraction(defs) + 0.5 * own, defs.steps), ...pending };
+}
+
 function pagesStage(ctx: ModuleContext, problems: Problem[]): { stage: Stage; planned: string[] } {
   const { moduleId, files } = ctx;
   const defs = readFlow(files, `l2/${moduleId}/pipeline/agentDefsL2/pipeline.json`, SCHEMAS.defsL2, AGENTS.defsL2);
-  const materialize = readFlow(files, `l2/${moduleId}/pipeline/agentMaterializeL2/pipeline.json`, SCHEMAS.materializeL2, AGENTS.materializeL2);
-  const finalize = readFile(files, `l2/${moduleId}/pipeline/agentMaterializeL2/finalize70.json`, SCHEMAS.finalizeL2);
+  const materialize = readFlow(files, materializeL2File(moduleId, 'pipeline'), SCHEMAS.materializeL2, AGENTS.materializeL2);
+  const finalize = readFile(files, materializeL2File(moduleId, 'finalize70'), SCHEMAS.finalizeL2);
   const routed = configPages(ctx.entry).length;
   const steps = [...defs.steps, ...materialize.steps];
   const planned = plannedPages(defs);
   problems.push(...failedSteps(defs, 'pages', moduleId), ...failedSteps(materialize, 'pages', moduleId));
+
+  if (ctx.gaps?.l2 !== undefined && !reportedLayers(files, moduleId).l2) {
+    const product = productStage('pages', ctx, defs, ctx.gaps.l2, problems, planned);
+    // A page the product lacks has a row, even when the defs run did not plan it.
+    const lacking = problems.flatMap(problem => problem.stage === 'pages' && problem.code === 'page-not-approved' && problem.pageId ? [problem.pageId] : []);
+    return { stage: product, planned: [...new Set([...planned, ...lacking])] };
+  }
 
   // Pages made before these flows wrote files: what the config routes is what exists.
   if (defs.read === 'missing' && materialize.read === 'missing') {
@@ -317,7 +382,7 @@ function pagesStage(ctx: ModuleContext, problems: Problem[]): { stage: Stage; pl
     });
   }
   if (finalize.read === 'ok') {
-    const file = `l2/${moduleId}/pipeline/agentMaterializeL2/finalize70.json`;
+    const file = materializeL2File(moduleId, 'finalize70');
     for (const pageId of list(finalize.data.notApproved).map(String)) {
       problems.push({ severity: 'warning', stage: 'pages', code: 'page-not-approved', pageId, detail: pageId, target: { kind: 'agent', agent: AGENTS.materializeL2, module: moduleId, file } });
     }
@@ -353,6 +418,8 @@ function backendStage(ctx: ModuleContext, problems: Problem[]): Stage {
   const agent = (file: string, stepId?: string): Target => ({ kind: 'agent', agent: AGENTS.materializeL1, module: moduleId, ...(stepId ? { stepId } : {}), file });
   const reportFile = `${report.folder}/report.json`;
   problems.push(...failedSteps(defs, 'backend', moduleId));
+
+  if (ctx.gaps?.l1 !== undefined && !reportedLayers(files, moduleId).l1) return productStage('backend', ctx, defs, ctx.gaps.l1, problems);
 
   if (defs.read === 'missing' && report.read === 'missing') {
     return stage('backend', controllers ? 'done' : 'none', controllers ? 1 : 0);
@@ -488,6 +555,12 @@ function moduleStatus(stages: Stage[]): ModuleStatus {
   return 'progress';
 }
 
+/** The count of "with N pending items": a stage in progress without one is someone's work, not a list of items. */
+function pendingCount(status: ModuleStatus, stages: Stage[]): number | undefined {
+  if (status !== 'progress' || stages.some(item => item.state === 'progress' && !item.pending)) return undefined;
+  return stages.reduce((sum, item) => sum + (item.pending ?? 0), 0) || undefined;
+}
+
 function pageRows(ctx: ModuleContext, planned: string[], problems: Problem[]): PageRow[] {
   const rows: PageRow[] = configPages(ctx.entry).map(page => ({
     pageId: str(page.pageId),
@@ -545,20 +618,22 @@ function buildModule(ctx: ModuleContext): ModuleRow {
   const settled = [spec, pages, backend, routes, tests].map(item => settle(item, problems));
   const stages = Object.fromEntries(settled.map(item => [item.id, item])) as Record<StageId, Stage>;
   const percent = Math.round(100 * settled.reduce((sum, item) => sum + item.fraction, 0) / settled.length);
-  const controllerDir = `l1/${ctx.moduleId}/layer_1_external/adapters/http/controllers/`;
+  const status = moduleStatus(settled);
+  const controllerDirs = ['http_controllers', 'adapters/http/controllers'].map(folder => `l1/${ctx.moduleId}/layer_1_external/${folder}/`);
   return {
     moduleId: ctx.moduleId,
     basePath: str(ctx.entry?.basePath) || undefined,
-    status: moduleStatus(settled),
+    status,
     percent,
     stages,
     problems,
     pages: pageRows(ctx, planned, problems),
     actors: actorCount(ctx.files, ctx.moduleId, ctx.entry),
-    controllers: ctx.paths.filter(path => path.startsWith(controllerDir) && !path.slice(controllerDir.length).includes('/') && /^[^.]+\.ts$/.test(path.slice(controllerDir.length))).length,
+    controllers: ctx.paths.filter(path => controllerDirs.some(dir => path.startsWith(dir) && /^[^./]+\.ts$/.test(path.slice(dir.length)))).length,
     lastUpdated: lastUpdated(settled, ctx.files, ctx.moduleId),
     configPath: ctx.entryPath,
     contractChecked,
+    pending: pendingCount(status, settled),
   };
 }
 
@@ -587,6 +662,7 @@ export function buildDashboard(input: DashboardInput): Dashboard {
       entryPath: index >= 0 ? ['projects', client, 'modules', index] : undefined,
       issues: input.configIssues,
       contracts: input.contracts?.[moduleId],
+      gaps: input.gaps?.[moduleId],
     });
   });
   modules.sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || a.moduleId.localeCompare(b.moduleId));

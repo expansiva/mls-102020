@@ -9,7 +9,8 @@
 // are the App Config's (validateConfig) and the contract ones are serviceL2Validator's
 // (l2ContractRoutes): this file reads the stor, renders, and takes a click to the cause.
 //
-// The cheap files build the whole screen on open. The contract check reads every contract, shared and
+// The cheap files build the whole screen on open; for a module with no materializer report, `moduleGaps`
+// of that layer also reads its sources. The contract check reads every contract, shared and
 // controller of a module, so it runs when the module is opened (or on "Check all") and is kept until
 // one of those files changes.
 
@@ -21,24 +22,29 @@ import { createModel } from '/_102027_/l2/libModel.js';
 import { ensureProjectLoaded, readConfig, storValidationEnv } from '/_102020_/l2/aura/plugins/helpers/configIo.js';
 import { navigateAppToPage } from '/_102020_/l2/aura/helpers/pageNavigation.js';
 import { validateConfig, type Issue, type Json } from '/_102020_/l2/aura/helpers/appConfigSections.js';
-import { checkContractRoutes, type ContractSource, type RouteRow } from '/_102020_/l2/aura/helpers/l2ContractRoutes.js';
+import { checkContractRoutes, controllerDefsOf, type ContractSource, type RouteRow } from '/_102020_/l2/aura/helpers/l2ContractRoutes.js';
 import {
   buildDashboard,
   contractSignature,
+  moduleIds,
   PIPELINE_FILE,
+  reportedLayers,
   STAGE_IDS,
   UNREADABLE,
   type Dashboard,
+  type GapsAnswer,
   type ModuleRow,
   type ModuleStatus,
   type PageRow,
   type Problem,
   type ProblemCode,
+  type ProductGaps,
   type Stage,
   type StageId,
   type StageState,
   type Target,
 } from '/_102020_/l2/aura/helpers/modulesDashboardCore.js';
+import { moduleGaps as screenGaps } from '/_102020_/l2/helpers/moduleGaps.js';
 
 /// **collab_i18n_start**
 const message_en = {
@@ -57,6 +63,7 @@ const message_en = {
   statusOne: { complete: 'complete', progress: 'in progress', error: 'with errors', new: 'new' } as Record<ModuleStatus, string>,
   stage: { spec: 'Spec', pages: 'Pages', backend: 'Backend', routes: 'Routes', tests: 'Tests' } as Record<StageId, string>,
   state: { done: 'done', progress: 'in progress', error: 'error', none: 'not started', unknown: 'unknown format' } as Record<StageState, string>,
+  pending: (count: number) => `with ${count} pending item${count === 1 ? '' : 's'}`,
   pagesCount: (count: number) => `${count} page${count === 1 ? '' : 's'}`,
   actorsCount: (count: number) => `${count} actor${count === 1 ? '' : 's'}`,
   errorsCount: (count: number) => `${count} error${count === 1 ? '' : 's'}`,
@@ -140,6 +147,7 @@ const messages: Record<string, MessageType> = {
     statusOne: { complete: 'completo', progress: 'em andamento', error: 'com erro', new: 'novo' } as Record<ModuleStatus, string>,
     stage: { spec: 'Spec', pages: 'Páginas', backend: 'Backend', routes: 'Rotas', tests: 'Testes' } as Record<StageId, string>,
     state: { done: 'pronto', progress: 'em andamento', error: 'erro', none: 'não começou', unknown: 'formato desconhecido' } as Record<StageState, string>,
+    pending: (count: number) => `com ${count} pendência${count === 1 ? '' : 's'}`,
     pagesCount: (count: number) => `${count} página${count === 1 ? '' : 's'}`,
     actorsCount: (count: number) => `${count} ator${count === 1 ? '' : 'es'}`,
     errorsCount: (count: number) => `${count} erro${count === 1 ? '' : 's'}`,
@@ -252,6 +260,18 @@ const APP_CONFIG = '_102020_/l2/aura/plugins/pluginAppConfig';
 
 interface ContractCache { signature: string; rows: RouteRow[] }
 
+/** The server side is of another project: loaded when asked, so the panel opens without it. Same form as `screenGaps`. */
+const SERVER_GAPS = '/_102021_/l2/helpers/moduleGaps.js';
+
+async function askGaps(module: string, stage: StageId, ask: () => ReturnType<typeof screenGaps>): Promise<GapsAnswer> {
+  try {
+    return await ask();
+  } catch (error) {
+    console.warn(`[modules dashboard] ${module}: ${stage} is unknown: ${error instanceof Error ? error.message : String(error)}`);
+    return 'unavailable';
+  }
+}
+
 @customElement('aura--plugins--plugin-modules-dashboard-102020')
 export class PluginModulesDashboard extends PluginBaseModule {
 
@@ -278,6 +298,7 @@ export class PluginModulesDashboard extends PluginBaseModule {
   private _config: Json = undefined;
   private _issues: Issue[] = [];
   private _files: Record<string, Json> = {};
+  private _gaps: Record<string, ProductGaps> = {};
   private _paths: string[] = [];
   private _contracts = new Map<string, ContractCache>();
   private _resize: ResizeObserver | undefined;
@@ -356,6 +377,7 @@ export class PluginModulesDashboard extends PluginBaseModule {
         this._issues = [];
         this._configUnreadable = true;
       }
+      this._gaps = await this._readGaps();
       this._rebuild();
     } catch (error) {
       this._error = error instanceof Error ? error.message : String(error);
@@ -363,6 +385,18 @@ export class PluginModulesDashboard extends PluginBaseModule {
       this._loading = false;
       requestAnimationFrame(() => requestAnimationFrame(() => { this._filled = true; }));
     }
+  }
+
+  /** What the product lacks, asked only for the layers of a module with no materializer report. */
+  private async _readGaps(): Promise<Record<string, ProductGaps>> {
+    return Object.fromEntries(await Promise.all(moduleIds(this._config, this._projectId, this._files).map(async module => {
+      const reported = reportedLayers(this._files, module);
+      const identity = { project: this._projectId, module };
+      const gaps: ProductGaps = {};
+      if (!reported.l1) gaps.l1 = await askGaps(module, 'backend', async () => ((await import(SERVER_GAPS)) as { moduleGaps: typeof screenGaps }).moduleGaps(identity));
+      if (!reported.l2) gaps.l2 = await askGaps(module, 'pages', () => screenGaps(identity));
+      return [module, gaps] as const;
+    })));
   }
 
   /** The dashboard from what is loaded, with the contract rows still valid for their files. */
@@ -373,7 +407,7 @@ export class PluginModulesDashboard extends PluginBaseModule {
       else this._contracts.delete(moduleId);
     }
     this._dashboard = buildDashboard({
-      projectId: this._projectId, config: this._config, configIssues: this._issues, files: this._files, paths: this._paths, contracts,
+      projectId: this._projectId, config: this._config, configIssues: this._issues, files: this._files, paths: this._paths, contracts, gaps: this._gaps,
     });
   }
 
@@ -386,7 +420,7 @@ export class PluginModulesDashboard extends PluginBaseModule {
     return {
       contracts: under(2, 'web/contracts', '.defs.ts'),
       shared: under(2, 'web/shared', '.ts'),
-      controllers: under(1, 'layer_1_external/adapters/http/controllers', '.defs.ts'),
+      controllers: controllerDefsOf(files, moduleId),
     };
   }
 
@@ -544,13 +578,17 @@ export class PluginModulesDashboard extends PluginBaseModule {
     return format.format(Math.round(days / 30), 'month');
   }
 
+  private _stateLabel(stage: Stage): string {
+    return stage.state === 'progress' && stage.pending ? this.msg.pending(stage.pending) : this.msg.state[stage.state];
+  }
+
   /** Tooltip of a trail point: the stage, its state and its steps (`module10 ✓ · ontology30 ◐ …`). */
   private _stageTitle(stage: Stage): string {
     const stepIcon = (status: string) => status === 'approved' ? ICON.done : status === 'failed' || status === 'unavailable' ? ICON.error : ICON.progress;
     const steps = stage.steps.map(step => `${step.id} ${stepIcon(step.status)}`).join(' · ');
     const last = stage.steps.map(step => step.updatedAt ?? '').filter(Boolean).sort().pop();
     return [
-      `${this.msg.stage[stage.id]} — ${this.msg.state[stage.state]}`,
+      `${this.msg.stage[stage.id]} — ${this._stateLabel(stage)}`,
       steps,
       stage.checkWarnings ? this.msg.checkWarnings(stage.checkWarnings) : '',
       last ? `${this.msg.lastChange}: ${new Date(last).toLocaleString()}` : '',
@@ -660,7 +698,7 @@ export class PluginModulesDashboard extends PluginBaseModule {
     const names = !compact && this._width !== 'narrow';
     const stages = STAGE_IDS.map(id => module.stages[id]);
     return html`
-      <ol class="flex items-start w-full" aria-label=${STAGE_IDS.map(id => `${this.msg.stage[id]}: ${this.msg.state[module.stages[id].state]}`).join(', ')}>
+      <ol class="flex items-start w-full" aria-label=${STAGE_IDS.map(id => `${this.msg.stage[id]}: ${this._stateLabel(module.stages[id])}`).join(', ')}>
         ${stages.map((stage, index) => {
           const tone = toneOf(stage.state);
           const next = stages[index + 1];
@@ -670,7 +708,7 @@ export class PluginModulesDashboard extends PluginBaseModule {
             <li class="flex items-start ${next ? 'flex-1' : ''}" title=${this._stageTitle(stage)}>
               <div class="flex flex-col items-center gap-1 shrink-0">
                 <span class="relative inline-flex items-center justify-center ${compact ? 'w-4 h-4 text-[9px]' : 'w-6 h-6 text-xs'} rounded-full border-2 font-bold ${DOT[tone]}">
-                  ${stage.state === 'progress' ? html`<span class="absolute inset-0 rounded-full bg-amber-400/60 animate-ping [animation-duration:2.4s]"></span>` : nothing}
+                  ${stage.state === 'progress' && !stage.pending ? html`<span class="absolute inset-0 rounded-full bg-amber-400/60 animate-ping [animation-duration:2.4s]"></span>` : nothing}
                   <span class="relative">${stage.state === 'unknown' ? '?' : ICON[tone]}</span>
                 </span>
                 ${names ? html`<span class="text-[10px] ${stage.state === 'none' ? 'text-gray-400 dark:text-gray-500' : 'text-gray-600 dark:text-gray-300'}">${this.msg.stage[stage.id]}</span>` : nothing}
@@ -688,7 +726,7 @@ export class PluginModulesDashboard extends PluginBaseModule {
     return html`
       <span class="inline-flex items-center gap-1 text-xs ${TEXT[tone]}">
         <span class="inline-flex items-center justify-center w-4 h-4 rounded-full border text-[10px] ${DOT[tone]}">${ICON[tone]}</span>
-        ${this.msg.statusOne[module.status]}
+        ${module.pending ? this.msg.pending(module.pending) : this.msg.statusOne[module.status]}
       </span>
       <span class="text-sm font-semibold tabular-nums w-11 text-right">${module.percent}%</span>
     `;

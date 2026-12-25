@@ -81,6 +81,15 @@ export function callsRoute(sharedContent: string, route: string): boolean {
     return new RegExp(`[(,]\\s*['"\`]${escaped}['"\`]`).test(sharedContent);
 }
 
+/** Where the controller defs live under `<module>/layer_1_external`: the current shape and the older one. */
+const CONTROLLER_FOLDERS = ['http_controllers', 'adapters/http/controllers'];
+
+/** The controller `.defs.ts` of a module, among any files of the project. */
+export function controllerDefsOf<T extends { level: number; folder: string; extension: string }>(files: T[], moduleId: string): T[] {
+    const folders = CONTROLLER_FOLDERS.map((folder) => `${moduleId}/layer_1_external/${folder}`);
+    return files.filter((file) => file.level === 1 && file.extension === '.defs.ts' && folders.includes(file.folder));
+}
+
 const pathOf = (file: ContractSource): string => `${file.folder}/${file.shortName}${file.extension}`;
 
 /**
@@ -88,15 +97,15 @@ const pathOf = (file: ContractSource): string => `${file.folder}/${file.shortNam
  *
  * @param contracts the `.defs.ts` of `<module>/web/contracts`
  * @param shared the `.ts` of `<module>/web/shared`, matched to a contract by shortName
- * @param controllerDefs the `.defs.ts` of the L1 controllers, whose `handlers[].route` are the backend routes
+ * @param controllerDefs the `.defs.ts` of the L1 controllers, whose `routes[].route` (current shape) or
+ *   `handlers[].route` (older one) are the backend routes
  */
 export function checkContractRoutes(contracts: ContractSource[], shared: ContractSource[], controllerDefs: ContractSource[]): RouteRow[] {
     const backendRoutes = new Map<string, { path: string; project: number }>();
     for (const file of controllerDefs) {
         const data = parseArtifactData(file.content);
-        const handlers = Array.isArray((data as { handlers?: unknown } | undefined)?.handlers)
-            ? (data as { handlers: Array<Record<string, unknown>> }).handlers
-            : [];
+        const list = data?.routes ?? data?.handlers;
+        const handlers = Array.isArray(list) ? list as Array<Record<string, unknown>> : [];
         for (const handler of handlers) {
             // The route is declared in the controller's .defs.ts, but the link opens the controller
             // itself: serviceSourceL1 only opens the .ts of a file.

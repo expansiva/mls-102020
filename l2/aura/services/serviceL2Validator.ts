@@ -4,7 +4,7 @@ import { html, nothing } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { ServiceBase, IService, IToolbarContent, IServiceMenu } from '/_102027_/l2/serviceBase.js';
 import { createModel } from '/_102027_/l2/libModel.js';
-import { checkContractRoutes, type ContractSource, type RouteRow } from '/_102020_/l2/aura/helpers/l2ContractRoutes.js';
+import { checkContractRoutes, controllerDefsOf, type ContractSource, type RouteRow } from '/_102020_/l2/aura/helpers/l2ContractRoutes.js';
 
 // ─── i18n ─────────────────────────────────────────────────────────────
 /// **collab_i18n_start**
@@ -219,7 +219,7 @@ export class ServiceL2Validator102020 extends ServiceBase {
 
         const contractFiles = under(2, 'web/contracts').filter((f) => f.extension === '.defs.ts');
         const sharedFiles = under(2, 'web/shared').filter((f) => f.extension === '.ts');
-        const controllerDefs = under(1, 'layer_1_external/adapters/http/controllers').filter((f) => f.extension === '.defs.ts');
+        const controllerDefs = controllerDefsOf(all, moduleId);
         const desktopFiles = all.filter((f) => f.level === 2 && f.extension === '.ts' && new RegExp(`^${moduleId}/web/desktop/page\\d+$`).test(f.folder));
 
         const rows = await this._checkRoutes(contractFiles, sharedFiles, controllerDefs);
