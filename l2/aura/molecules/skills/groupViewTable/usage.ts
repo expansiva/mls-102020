@@ -70,10 +70,12 @@ from another.
 | \`rowClick\` | \`{ index: number }\` | Row clicked. Not from selection or a row action; echo the choice through \`value\` or the row stays unmarked |
 | \`edit\` | \`{ key }\` | Optional. Row entered edit mode |
 | \`save\` | \`{ key }\` · draft: \`{ key, isNew: true }\` | Optional. Molecule closed the row, unless it carries \`save-status\` (below); YOU persist the value |
-| \`cancel\` | \`{ key }\` · draft: \`{ key, isNew: true }\` | Optional. Molecule closed the row; YOU discard the draft |
+| \`cancel\` | \`{ key }\` · draft: \`{ key, isNew: true }\` | Optional. YOU discard the draft. In the form of \`ml-record-form-table\`, back while editing emits it too, and \`event.preventDefault()\` keeps the form open: with unsaved changes, ask there with \`window.confirm\` |
 | \`delete\` | \`{ key }\` | Optional. Does NOT close the row; removal is yours |
 | \`newRecord\` | \`{}\` | Optional. Draft opened, or requested with none supplied |
 | \`rowAction\` | \`{ key, action }\` | Optional. Generic route for \`action\` outside the vocabulary |
+
+On \`ml-inline-edit-table\`, \`event.preventDefault()\` on \`edit\`, \`newRecord\` or \`pageChange\` keeps the open row as it is.
 
 ---
 

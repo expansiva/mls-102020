@@ -230,7 +230,7 @@ cell text silently orders by nothing — same helper as §7.1: \`cellSortKey(cel
 | \`rowClick\` | \`{ index: number }\` | ✓ | Row clicked (not from selection or a row action) |
 | \`edit\` | \`{ key }\` | ✓ | **Optional** row-lifecycle event — row entered edit mode |
 | \`save\` | \`{ key }\` · draft: \`{ key, isNew: true }\` | ✓ | **Optional.** Row or draft saved |
-| \`cancel\` | \`{ key }\` · draft: \`{ key, isNew: true }\` | ✓ | **Optional.** Row or draft cancelled |
+| \`cancel\` | \`{ key }\` · draft: \`{ key, isNew: true }\` | ✓ | **Optional.** Row or draft cancelled; cancelable while \`Detail\` is open |
 | \`delete\` | \`{ key }\` | ✓ | **Optional.** Delete requested, does NOT change mode |
 | \`newRecord\` | \`{}\` | ✓ | **Optional.** Draft opened, or requested with no \`NewRecordRow\` |
 | \`rowAction\` | \`{ key, action }\` | ✓ | **Optional.** Generic route for \`action\` outside the vocabulary |
