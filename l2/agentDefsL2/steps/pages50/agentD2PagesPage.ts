@@ -22,6 +22,7 @@ import { approveD2PagesUnit, assertD2PagesIssues, buildD2PagesDecisionPrompt, d2
 import { addGroupAssessment, type D2UncoveredCreateField } from '/_102020_/l2/agentDefsL2/helpers/d2FieldOrigins.js';
 import { D2_FIELD_ORIGINS_SYSTEM_PROMPT, D2_FIELD_ORIGINS_TOOL, d2FieldOriginsPrompt, d2FieldOriginsSchema, parseD2FieldOrigins, partitionD2FieldOrigins, type D2FieldOriginAnswers } from '/_102020_/l2/agentDefsL2/steps/pages50/fieldOrigins.js';
 import type { D2MoleculeGroup } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeContext.js';
+import type { D2PlanAnswer } from '/_102020_/l2/helpers/defsInput/contracts.js';
 import { organismPlanExtras } from '/_102020_/l2/agentDefsL2/steps/pages50/organismPlanFields.js';
 import type { Ns5JourneyArtifact, Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 
@@ -43,12 +44,12 @@ function parseArgs(raw: string): Args {
   if (args.stage === 'origins' && (!args.decision || typeof args.decision !== 'object' || Array.isArray(args.decision))) throw new Error('D2_PAGES_ORIGINS_DECISION_MISSING');
   return args;
 }
-export function organismSources(page: D2PagesContext['page'], entities: Record<string, Ns5OntologyAnyEntity> = {}): Array<{ id: string; kind: string; text: string }> {
+export function organismSources(page: D2PagesContext['page'], entities: Record<string, Ns5OntologyAnyEntity> = {}, answers?: D2PlanAnswer[]): Array<{ id: string; kind: string; text: string }> {
   return page.organisms.map((raw, index) => {
     const item = raw as { kind?: string; text?: string };
     const base = { id: `organism${index + 1}`, kind: item.kind ?? '', text: item.text ?? '' };
     if (!page.plan) return base;
-    return { ...base, ...organismPlanExtras(page.plan, page.blockActions?.[index] ?? [], entities) };
+    return { ...base, ...organismPlanExtras(page.plan, page.blockActions?.[index] ?? [], entities, answers) };
   });
 }
 function toolPayload(value: unknown, name: string): unknown {
@@ -264,7 +265,7 @@ export async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.Exec
       return [promptReady(context, parentStep, step, hookSequential, D2_FIELD_ORIGINS_SYSTEM_PROMPT, humanPrompt, D2_FIELD_ORIGINS_TOOL, 'Say where each required create field the form does not edit comes from', d2FieldOriginsSchema(ask.asked, ask.groups))];
     }
     const decision = isGroups ? null : buildD2PagesDecisionPrompt(data, args.diagnostic ? { diagnostic: args.diagnostic, previous: args.previous } : undefined, approved);
-    const humanPrompt = isGroups ? `${moleculeGroupPrompt(data.inventory, organismSources(data.page, data.artifacts.entities as Record<string, Ns5OntologyAnyEntity>), data.knownTemplate)}${args.diagnostic ? `\nRepair: ${JSON.stringify({ diagnostic: args.diagnostic, previous: args.previous })}` : ''}` : decision!.prompt;
+    const humanPrompt = isGroups ? `${moleculeGroupPrompt(data.inventory, organismSources(data.page, data.artifacts.entities as Record<string, Ns5OntologyAnyEntity>, data.artifacts.answers?.[data.page.pageId]), data.knownTemplate)}${args.diagnostic ? `\nRepair: ${JSON.stringify({ diagnostic: args.diagnostic, previous: args.previous })}` : ''}` : decision!.prompt;
     const systemPrompt = isGroups ? GROUPS_SYSTEM_PROMPT : `${data.prompt}\n${data.skill}`;
     if (systemPrompt.length + humanPrompt.length > D2_PAGES_PROMPT_LIMIT_CHARS) throw new Error(`D2_PAGE11_PROMPT_LIMIT: ${systemPrompt.length + humanPrompt.length}`);
     const name = isGroups ? 'submitD2MoleculeGroups' : 'submitD2Pages';
@@ -333,7 +334,7 @@ export async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.Execu
       const selectedGroups = result.selected;
       await readD2MoleculeShortlist(d2MoleculeCatalogPort, data.inventory, selectedGroups);
       await recordD2LlmVerdict(recorded.info, recorded.record, 'accepted', ports.llmWriter);
-      const repairPromptChars = args.diagnostic ? GROUPS_SYSTEM_PROMPT.length + moleculeGroupPrompt(data.inventory, organismSources(data.page, data.artifacts.entities as Record<string, Ns5OntologyAnyEntity>), data.knownTemplate).length + JSON.stringify({ diagnostic: args.diagnostic, previous: args.previous }).length + '\nRepair: '.length : 0;
+      const repairPromptChars = args.diagnostic ? GROUPS_SYSTEM_PROMPT.length + moleculeGroupPrompt(data.inventory, organismSources(data.page, data.artifacts.entities as Record<string, Ns5OntologyAnyEntity>, data.artifacts.answers?.[data.page.pageId]), data.knownTemplate).length + JSON.stringify({ diagnostic: args.diagnostic, previous: args.previous }).length + '\nRepair: '.length : 0;
       return [next(context, parentStep, { ...args, stage: 'decision', selectedGroups, groupAssessments: result.assessments, diagnostic: undefined, previous: undefined, repairPromptChars }),
         updateD2Status(context, parentStep, step, hookSequential, 'completed', `Molecule shortlist ready for ${args.pageId}.`)];
     }

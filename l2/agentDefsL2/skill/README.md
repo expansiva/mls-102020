@@ -88,6 +88,10 @@ O contrato é o ponto de troca com o L1: muda só com decisão do Wagner.
     lhe deu em `meta.records` (tenha ou não jornada), conforme as capacidades.
   - Um cadastro (`writer: crud`) com capacidade de alterar, fora de `meta.records`, que nenhuma página alteraria e que uma jornada cria, ganha o `update` na primeira página com formulário dessa jornada, com origem `organism:form`.
   - Transição com `by` vazio é movida por um processo: nenhuma página a dispara.
+- **`refuses` na pergunta dos grupos** (pages50, a primeira) — em página com plano e `backend.json`, cada bloco leva a
+  lista `{ when, says }` do que o servidor recusa nos atos dele, sem repetir, e o `how` do bloco diz o que ela é. Serve
+  para o modelo não esquecer o grupo que mostra o aviso à pessoa. Bloco sem recusa vai sem a chave e sem a frase. Fica
+  fora da chave da página.
 - **page11** — o rascunho da página por dispositivo: intenção, seções, organismos e moléculas. **Não** traz
   campo, rota nem regra; isso fica no page11Needs (interno) e no BFF. O modelo recebe a lista das relações que o
   formulário pode escolher (por exemplo, o fornecedor de um produto).
