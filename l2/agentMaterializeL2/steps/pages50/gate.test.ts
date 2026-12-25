@@ -203,17 +203,46 @@ test('scenes: the default may follow the selection, and leaving the record view 
   assert.ok(!codes.includes('M4_PAGE_SCENARY_BUBBLE'));
 });
 
-test('scenes: a default computed in a local variable is refused, and the same expression inside .value passes (d2_118 s1)', () => {
-  const local = `const inicial = this.scenary || (this.selectedLista !== null ? 'editar' : 'fechado');\n${mobileReference}`;
-  const issues = gateM4PageSource(local, mobileTarget()).filter(item => item.code === 'M4_PAGE_SCENARY_CUSTOM');
-  assert.ok(issues.length >= 1 && issues.every(item => item.always === true));
-  assert.match(issues[0].message, /this\.selected/u);
+test('scenes: with a host, reading this.scenary in a variable or in the .value expression passes (d2_408 s3, was d2_118 s1)', () => {
+  const local = mobileReference.replace(/^(import .*\n)(?!import)/mu, "$1const inicial = (page: { scenary?: string }) => page.scenary;\n")
+    .replace(/(\n\s*render\(\)\s*\{)/u, "$1\n    const view = this.scenary || (this.selectedLista !== null ? 'editar' : 'fechado');");
+  assert.match(local, /const view = this\.scenary/u);
+  assert.ok(!gateM4PageSource(local, mobileTarget()).some(item => item.code === 'M4_PAGE_SCENARY_CUSTOM'));
   const inside = mobileReference.replace(
     ".value=${this.scenary || 'base'}",
-    ".value=${this.scenary || (this.selectedLista !== null ? 'editar' : 'fechado')}",
+    ".value=${this.scenary || (this.selectedLista !== null ? 'editar' : 'fechado')} ?hidden=${this.scenary === 'x'} data-view=\"v-${this.scenary}\"",
   );
   assert.notEqual(inside, mobileReference);
   assert.ok(!gateM4PageSource(inside, mobileTarget()).some(item => item.code === 'M4_PAGE_SCENARY_CUSTOM'));
+});
+
+test('scenes: with a host, this.scenary deciding a piece of the drawing is still a hand-made switch (d2_408 s3)', () => {
+  for (const piece of ["${this.scenary === 'x' ? html`<p>a</p>` : nothing}", "${this.items.map(() => html`<p>${this.scenary}</p>`)}", "<p>${this.renderView(this.scenary)}</p>"]) {
+    const page = mobileReference.replace('</molecules--ml-scenary-102020>', `</molecules--ml-scenary-102020>\n${piece}`);
+    assert.notEqual(page, mobileReference);
+    assert.ok(gateM4PageSource(page, mobileTarget()).some(item => item.code === 'M4_PAGE_SCENARY_CUSTOM' && item.always), piece);
+  }
+});
+
+test('scenes: the host guard is read in the whole handler, at any distance (d2_408 s3)', () => {
+  const guarded = '@change=${(e: CustomEvent<{ value: string }>) => { if (e.target === e.currentTarget) this.setScenario(e.detail.value); }}';
+  const ask = `if (e.detail.value === 'base' && !window.confirm('${'x'.repeat(300)}')) { return; }`;
+  const codes = (handler: string) => {
+    const page = mobileReference.replace(guarded, `@change=\${(e: CustomEvent<{ value: string }>) => { ${handler} }}`);
+    assert.notEqual(page, mobileReference);
+    return gateM4PageSource(page, mobileTarget()).map(item => item.code).filter(code => code.startsWith('M4_PAGE_SCENARY'));
+  };
+  const set = 'this.setScenario(e.detail.value);';
+  assert.deepEqual(codes(`if (e.target === e.currentTarget) { ${ask} ${set} }`), []);
+  assert.deepEqual(codes(`if (e.target !== e.currentTarget) return; ${ask} ${set}`), []);
+  assert.deepEqual(codes(`if (e.target !== e.currentTarget) { return; } ${set}`), []);
+  assert.deepEqual(codes(`e.target === e.currentTarget && ${set}`), []);
+  const refused = ['M4_PAGE_SCENARY_BUBBLE'];
+  assert.deepEqual(codes(`${ask} ${set}`), refused);
+  assert.deepEqual(codes(`if (e.target === e.currentTarget) { ${ask} } ${set}`), refused);
+  assert.deepEqual(codes(`if (e.target !== e.currentTarget && x) return; ${set}`), refused);
+  assert.deepEqual(codes(`if (e.target !== ev.currentTarget) return; ${set}`), refused);
+  assert.deepEqual(codes(`${set} if (e.target !== e.currentTarget) return;`), refused);
 });
 
 test('scenes: the host guard may name its parameter freely and keep other statements (d2_118, tarefas desktop listas)', () => {

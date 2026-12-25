@@ -1,5 +1,7 @@
 # pages50 — CHANGELOG
 
+- 2026-12-25: **the two view checks stop refusing correct pages** (d2_408 s3). `M4_PAGE_SCENARY_BUBBLE` reads the whole `@change` of each host (no distance limit; `if (x.target !== x.currentTarget) return` counts), and so does the "must call setScenario" check. `M4_PAGE_SCENARY_CUSTOM`, on a page with a host, refuses only `this.scenary` inside a template `${…}` that is not the value of an attribute or binding; a variable or a function may read it. Message and `promptRepair.md` follow.
+
 - 2026-12-24: **the page receives what the route says it takes** (d2_399 s3). In the form fields section, after the lines of each command, `  what it takes: <jsdoc.input of the route>` (a route without it adds nothing): it names the parts of a platform type and the accepted values. `prompt.md`: a code is never typed and a date uses a date control; a step, form or view is never kept open on a command's `success`; the options of a filter or picker are loaded by it or by its region. Template `calendarScheduling/page21`: items at the same or close times never cover each other. `m4FormFields`, receipt signatures, `dataHash` and gates are unchanged; only the recorded `contextHash` differs.
 
 - 2026-12-24: **the files decide, never the receipt** (d2_395). Without `--force` a page file on disk is done and a missing one is generated; nothing on disk is compiled or repaired again. Undoes the d2_371 check.

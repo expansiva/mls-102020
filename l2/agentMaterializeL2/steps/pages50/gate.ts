@@ -332,8 +332,15 @@ export function m4BoundEvents(code: string, tag: string): string[] {
  * Harmless forms pass: `if (x.target !== x.currentTarget) return;` and `if (x.target === x.currentTarget) <acts>`.
  */
 export function m4OwnEventDrops(code: string): Array<{ tag: string; event: string; handler: string }> {
-  const found: Array<{ tag: string; event: string; handler: string }> = [];
-  for (const match of code.matchAll(/<(group[a-z]+--ml-[a-z0-9-]+)(?![\w-])/gu)) {
+  return m4EventHandlers(code, /<(group[a-z]+--ml-[a-z0-9-]+)(?![\w-])/gu)
+    .filter(item => dropsOwnEvent(item.expression))
+    .map(({ tag, event, expression }) => ({ tag, event, handler: expression.replace(/\s+/gu, ' ').trim().slice(0, 160) }));
+}
+
+/** The whole `@event=${…}` expressions on the opening tags that `opening` matches (group 1 = the tag). */
+function m4EventHandlers(code: string, opening: RegExp): Array<{ tag: string; event: string; expression: string }> {
+  const found: Array<{ tag: string; event: string; expression: string }> = [];
+  for (const match of code.matchAll(opening)) {
     let i = (match.index ?? 0) + match[0].length;
     let quote = '';
     for (; i < code.length; i += 1) {
@@ -357,7 +364,7 @@ export function m4OwnEventDrops(code: string): Array<{ tag: string; event: strin
         else if (c === '}') depth -= 1;
       }
       const expression = code.slice(start, j - 1);
-      if (binding && dropsOwnEvent(expression)) found.push({ tag: match[1], event: binding[1], handler: expression.replace(/\s+/gu, ' ').trim().slice(0, 160) });
+      if (binding) found.push({ tag: match[1], event: binding[1], expression });
       i = j - 1;
     }
   }
@@ -372,6 +379,58 @@ function dropsOwnEvent(handler: string): boolean {
   const rest = handler.slice((inverse.index ?? 0) + inverse[0].length);
   const consequent = rest.startsWith('{') ? rest.slice(1, Math.max(1, rest.indexOf('}'))) : rest.slice(0, Math.max(0, rest.indexOf(';')) || rest.length);
   return !/^\s*return\b/u.test(consequent) && /\bthis\./u.test(consequent);
+}
+
+/**
+ * True when the first `this.setScenario(` of the host's @change only runs for the host's own event: inside
+ * `if (x.target === x.currentTarget)` (or `x.target === x.currentTarget && …`), or after
+ * `if (x.target !== x.currentTarget) return`. Both sides name the same parameter; the distance does not matter.
+ */
+function m4GuardsBubbling(handler: string, at: number): boolean {
+  if (/\b([A-Za-z_$][\w$]*)\.target\s*===\s*\1\.currentTarget\s*(?:&&|\?)\s*$/u.test(handler.slice(0, at))) return true;
+  for (const match of handler.slice(0, at).matchAll(/\bif\s*\(/gu)) {
+    const open = match.index + match[0].length - 1;
+    const end = skipBalanced(handler, open);
+    const condition = handler.slice(open + 1, end - 1);
+    const start = skipSpaceAndComments(handler, end);
+    if (!condition.includes('||') && /\b([A-Za-z_$][\w$]*)\.target\s*===\s*\1\.currentTarget\b/u.test(condition)) {
+      if (handler[start] === '{' ? at < skipBalanced(handler, start) : !/[;}]/u.test(handler.slice(start, at))) return true;
+    }
+    if (!condition.includes('&&') && /\b([A-Za-z_$][\w$]*)\.target\s*!==\s*\1\.currentTarget\b/u.test(condition)
+      && /^\{?\s*return\s*(?:;|\})/u.test(handler.slice(start))) return true;
+  }
+  return false;
+}
+
+/**
+ * True when `this.scenary` decides a piece of the drawing: it is read inside a template `${…}` that is not the value of
+ * an attribute or binding (`.x=`, `?x=`, `x=`, `@x=`). A read in a variable or a function is not one.
+ */
+function m4ScenaryDrawn(code: string): boolean {
+  type Frame = { template: boolean; text: string; depth: number; drawn: boolean };
+  const frame = (template: boolean, drawn: boolean): Frame => ({ template, text: '', depth: 0, drawn });
+  const stack = [frame(false, false)];
+  for (let i = 0; i < code.length; i += 1) {
+    const top = stack[stack.length - 1];
+    const ch = code[i];
+    if (top.template) {
+      if (ch === '\\') i += 1;
+      else if (ch === '`') stack.pop();
+      else if (ch === '$' && code[i + 1] === '{') {
+        const bound = /<[A-Za-z](?:"[^"]*"|'[^']*'|[^<>"'])*?\s[.?@]?[\w:-]+\s*=\s*(?:"[^"]*|'[^']*)?$/u.test(top.text);
+        stack.push(frame(false, !bound));
+        i += 1;
+      } else top.text += ch;
+    } else if (ch === '\'' || ch === '"') {
+      for (i += 1; i < code.length && code[i] !== ch && code[i] !== '\n'; i += 1) if (code[i] === '\\') i += 1;
+    } else if (ch === '`') stack.push(frame(true, false));
+    else if (ch === '{') top.depth += 1;
+    else if (ch === '}') {
+      if (top.depth) top.depth -= 1;
+      else if (stack.length > 1) stack.pop();
+    } else if (top.drawn && /^this\.scenary(?![\w$])/u.test(code.slice(i, i + 13))) return true;
+  }
+  return false;
 }
 
 /**
@@ -678,9 +737,8 @@ export function gateM4PageSource(source: string, target: M4PageTarget): M4PageIs
   const hosts = code.split(`<${M4_SCENARY_TAG}`).length - 1;
   // Views switch ONLY through the host (Guilherme, 02/10/2026: a page switched views by hand, without
   // ml-scenary). Enforced even while the rest of the gate is off.
-  const scenaryReads = code.replace(/\.value=\$\{\s*this\.scenary\b/gu, '').match(/\bthis\.scenary\b/gu)?.length ?? 0;
-  if (scenaryReads > 0) {
-    issues.push({ code: 'M4_PAGE_SCENARY_CUSTOM', severity: 'error', always: true, message: `The page switches views by hand (this.scenary is read outside the host's .value). Views switch only through <${M4_SCENARY_TAG}>: wrap each view in a <Scene value="…" title=…>, bind the default inside the host's .value itself, never in a local variable or a getter: .value=\${this.scenary || '<first>'}, or, when the page already chooses the default by its selection, keep that condition there: .value=\${this.scenary || (this.selected<X> !== null ? '<view of the record>' : '<first>')}, and @change → this.setScenario(e.detail.value), import '${M4_SCENARY_IMPORT}', and remove the conditional rendering.` });
+  if (hosts === 0 ? /\bthis\.scenary\b/u.test(code) : m4ScenaryDrawn(code)) {
+    issues.push({ code: 'M4_PAGE_SCENARY_CUSTOM', severity: 'error', always: true, message: `The page switches views by hand (this.scenary decides what is drawn, or is read with no scene host). Views switch only through <${M4_SCENARY_TAG}>: wrap each view in a <Scene value="…" title=…>, bind the default in the host's .value: .value=\${this.scenary || '<first>'}, or, when the page already chooses the default by its selection, keep that condition there: .value=\${this.scenary || (this.selected<X> !== null ? '<view of the record>' : '<first>')}, and @change → this.setScenario(e.detail.value), import '${M4_SCENARY_IMPORT}', and remove the conditional rendering.` });
   }
   if (hosts === 0 && /\bthis\.setScenario\s*\(/u.test(code)) {
     issues.push({ code: 'M4_PAGE_SCENARY_CUSTOM', severity: 'error', always: true, message: `The page calls this.setScenario(…) but has no <${M4_SCENARY_TAG}>: views switch only through the scene host. Put the views in <Scene> elements inside it.` });
@@ -696,10 +754,13 @@ export function gateM4PageSource(source: string, target: M4PageTarget): M4PageIs
     // Only what makes the host work (05/10/2026: the rest was design opinion and is gone).
     if (!imported.has(M4_SCENARY_IMPORT)) push('M4_PAGE_SCENARY', `The scene host needs import '${M4_SCENARY_IMPORT}';`);
     if (!/\.value=\$\{\s*this\.scenary\b/u.test(code)) push('M4_PAGE_SCENARY', "Bind the host value to the shared state: .value=${this.scenary || '<first scene id>'}.");
-    if (!/@change=\$\{[\s\S]{0,240}?\bthis\.setScenario\s*\(/u.test(code)) push('M4_PAGE_SCENARY', 'The host @change must call this.setScenario(e.detail.value).');
+    const changes = m4EventHandlers(code, new RegExp(`<(${M4_SCENARY_TAG})(?![\\w-])`, 'gu'))
+      .flatMap(item => item.event === 'change' ? [{ handler: item.expression, at: item.expression.search(/\bthis\.setScenario\s*\(/u) }] : [])
+      .filter(item => item.at >= 0);
+    if (!changes.length) push('M4_PAGE_SCENARY', 'The host @change must call this.setScenario(e.detail.value).');
     // `change` of a molecule inside a scene bubbles (composed) to the host: unguarded, a Tab out of
     // ml-number-input (change on blur) set the scene to the typed number and went back (produtos, 02/10/2026).
-    else if (!/@change=\$\{[\s\S]{0,240}?\b([A-Za-z_$][\w$]*)\.target\s*===\s*\1\.currentTarget[\s\S]{0,80}?\bthis\.setScenario\s*\(/u.test(code)) {
+    else if (changes.some(item => !m4GuardsBubbling(item.handler, item.at))) {
       issues.push({ code: 'M4_PAGE_SCENARY_BUBBLE', severity: 'error', always: true, message: "The host @change must ignore the change events that bubble from the molecules inside its scenes: @change=${(e: CustomEvent<{ value: string }>) => { if (e.target === e.currentTarget) this.setScenario(e.detail.value); }} (any parameter name; keep the other statements of the handler inside the guard)." });
     }
   } else if (/<Scene\b/u.test(code)) {
