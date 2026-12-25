@@ -136,8 +136,8 @@ on every click — the double-anchor defect family, here alternating with the mo
 > ⚠️ **Emit the event FIRST, change mode AFTER — always.** The consumer must rely on the order, not
 > guess it.
 
-**Molecule owns MODE, never VALUE.** \`editingRows\` (attr \`editing-rows\`) hands the mode to the
-consumer when present — present-and-empty means "no row open". Absent ⇒ molecule owns it, no round
+**Molecule owns MODE, never VALUE.** \`editingRows\` (attr \`editing-rows\`, or \`.editingRows=\${…}\`) hands the mode to the
+consumer when present — \`''\` means no row open. Absent ⇒ molecule owns it, no round
 trip. Values stay the consumer's, always — what makes "cancel without touching anything" work.
 
 Opening a row is only half of it: **the open row's cells must receive \`is-editing\`** (§6) or the
@@ -183,7 +183,7 @@ cell text silently orders by nothing — same helper as §7.1: \`cellSortKey(cel
 |----------|------|---------|-----------|-------------|
 | \`selectable\` | \`boolean\` | \`false\` | \`@propertyDataSource\` | Enable row selection with checkboxes |
 | \`isEditing\` | \`boolean\` | \`false\` | \`@propertyDataSource\` | Propagates \`is-editing\` to web components inside cells |
-| \`editingRows\` | \`string\` | unset | \`@propertyDataSource\` | **Optional.** Attr \`editing-rows\`: row keys open, comma-separated. Presence decides who owns the mode — see **Row Actions & Draft Row** |
+| \`editingRows\` | \`string\` | unset | \`@propertyDataSource\` | **Optional.** Attr \`editing-rows\` or \`.editingRows=\${…}\`: row keys open, comma-separated. Presence of either decides who owns the mode (\`''\` = none) — see **Row Actions & Draft Row** |
 | \`page\` | \`number\` | \`1\` | \`@propertyDataSource\` | Current page number (1-based) |
 | \`pageSize\` | \`number\` | \`0\` | \`@propertyDataSource\` | Rows per page (0 = show all) |
 | \`totalItems\` | \`number\` | \`0\` | \`@propertyDataSource\` | Total items, for the page count |

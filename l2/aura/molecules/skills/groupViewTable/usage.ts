@@ -36,7 +36,7 @@ export const skill = `
 | \`error\` | \`string\` | \`''\` | Error message; empty means no error |
 | \`selectable\` | \`boolean\` | \`false\` | Renders the checkbox column. Does NOT gate the highlight |
 | \`is-editing\` | \`boolean\` | \`false\` | Propagates \`is-editing\` to web components inside the cells of each editing row (the whole table when set) |
-| \`editing-rows\` | \`string\` | unset | Optional. Row keys YOU want open, comma-separated. **Presence hands you the mode** — empty-but-present is valid. Omit it and the molecule owns the mode — see below |
+| \`editing-rows\` | \`string\` | unset | Optional. Row keys YOU want open, comma-separated. **Presence of \`editing-rows\` or \`.editingRows=\${…}\` hands you the mode** — \`''\` is no row open. Omit both and the molecule owns the mode — see below |
 | \`page\` | \`number\` | \`1\` | Current page (1-based) |
 | \`page-size\` | \`number\` | \`0\` | Rows per page (0 = no pagination) |
 | \`total-items\` | \`number\` | \`0\` | Total items. **Leaving it at 0 selects INTERNAL mode** — see below |
@@ -84,14 +84,14 @@ both sides; it's what makes "cancel without changing anything" work.
 
 |  | **you** own the mode | **the molecule** owns the mode |
 |---|---|---|
-| declare | pass \`editing-rows\` | omit it; put \`<RowAction action="edit">\` in the row |
-| opens the row | you, rewriting \`editing-rows\` | the molecule, on click — no round trip |
+| declare | pass \`editing-rows\` or \`.editingRows=\${…}\` (\`''\` = none) | omit both; put \`<RowAction action="edit">\` in the row |
+| opens the row | you, rewriting \`editing-rows\` or \`.editingRows\` | the molecule, on click — no round trip |
 | you write per row | action column in a \`<TableCell>\`, ternary | \`<RowActions>\` with one \`<RowAction>\` per action |
 | track state | you already know | from the \`edit\`/\`save\`/\`cancel\` events |
 
-**Pick ONE per instance.** \`editing-rows\` **and** \`<RowAction action="edit">\` in the same table do
-not add up: with the attribute present the molecule reads the mode from it, so the click only emits
-and the row never opens.
+**Pick ONE per instance.** \`editing-rows\` or \`.editingRows=\${…}\` **and** \`<RowAction action="edit">\` in the same table do
+not add up: with either present the molecule reads the mode from it (\`''\` = none open), so the click only emits
+and the row never opens. A column of actions in \`<TableCell>\` next to a \`<NewRecordRow>\` with \`<RowActions>\` shows two action columns.
 
 \`action\` vocabulary: \`edit\` (opens), \`delete\` (no mode change), \`save\`/\`cancel\` (close), \`new\`
 (footer, opens the draft); \`when\` (\`view\`\\|\`edit\`\\|\`always\`) infers from \`action\` when omitted.
