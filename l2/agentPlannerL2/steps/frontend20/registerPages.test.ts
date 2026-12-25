@@ -113,6 +113,14 @@ function addSettings(host: Host, actorRef: string, steps: object[], extra: objec
     business: { actorRef, title: 'Manter os cadastros da frota', goal: 'Manter os cadastros.', entry: { mode: 'coldStart' }, steps, outcome: { statement: 's', evidence: [] } },
   });
   edit(host, 'journeys/index.defs.ts', value => value.journeys.push({ journeyId, actorRef, title: 'Manter os cadastros da frota' }));
+  // Who keeps a register sees the whole organization, or the plan builds no screen for it.
+  for (const row of steps as { kind: string; entity: string }[]) {
+    if (!row.kind.startsWith('crud')) continue;
+    edit(host, 'access.defs.ts', value => value.grants.push({
+      grantId: `${actorRef}Keeps${row.entity}`, actorRef, entityRefs: [row.entity],
+      dataScope: { mode: 'organization' }, disclosure: { mode: 'fullRecord' },
+    }));
+  }
   return journeyId;
 }
 
