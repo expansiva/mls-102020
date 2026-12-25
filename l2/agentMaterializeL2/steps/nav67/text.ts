@@ -4,7 +4,7 @@
 // tool answer, decides the one repair, and shapes navigation.json. No live model.
 // The user-language text is written by this code, never taken from the model.
 
-import { createHash } from 'node:crypto';
+import { sha256Text } from '/_102020_/l2/agentMaterializeL2/helpers/hash.js';
 import type { Nav67List } from '/_102020_/l2/agentMaterializeL2/steps/nav67/list.js';
 
 import { blockHasUntranslatedMarker, readPageMessageConsts } from '/_102020_/l2/agentMaterializeL2/helpers/addLanguageBlock.js';
@@ -99,7 +99,7 @@ export function nav67RepairHuman(input: NavModelInput, diagnostic: string, refus
 
 export async function nav67DataHash(input: NavModelInput, promptText: string): Promise<string> {
   const body = JSON.stringify({ input, promptText });
-  return createHash('sha256').update(body).digest('hex');
+  return sha256Text(body);
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
