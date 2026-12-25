@@ -15,9 +15,9 @@ Show exactly one named scene of page content at a time, keeping every other scen
 # Responsibilities
 - Accept content areas named \`Scene\` with required unique \`value\`, already-translated \`title\`, optional \`nav="back"\`, optional \`backTo\`, and optional \`disabled\`.
 - Keep every Scene in the DOM; inactive scenes receive \`hidden\` rather than being unrendered, so returning does not rebuild nested widgets (scroll, filters, partial forms).
-- Honour host \`value\` as the active scene (first enabled Scene when the value is missing or points at a disabled scene). Setting \`value\` from outside does not emit \`change\`.
+- Honour host \`value\` as the active scene (first enabled Scene when the value is missing or points at a disabled scene). Setting \`value\` from outside does not emit \`change\`. When the page owns \`value\` (set as a property, no \`value\` attribute), internal navigation holds the new value only while \`change\` is dispatched and then restores it: the view switches only when the page changes \`value\`.
 - In \`mode="tabs"\` (and more than one Scene): render a tablist of Scene titles with tab/tabpanel roles, ArrowLeft/ArrowRight skipping disabled tabs, Enter/Space activating the focused tab.
-- In \`mode="scenary"\` (and more than one Scene): render no tab bar; a Scene with \`nav="back"\` renders a back control labelled by host \`backLabel\` that navigates to \`backTo\` or the first enabled Scene; move focus to the scene heading after an internal change; label the visible region with the Scene title.
+- In \`mode="scenary"\` (and more than one Scene): render no tab bar; a Scene with \`nav="back"\` renders a back control labelled by host \`backLabel\` that navigates to \`backTo\` or the first enabled Scene; move focus to the scene heading when the scene asked for internally is shown; label the visible region with the Scene title.
 - With a single Scene: render that Scene's content with no tab bar, no back control, and no visual chrome.
 - When \`revealall\` is true: ignore \`value\`, emit no events, and stack every Scene with a discrete badge of \`value\` + \`title\`.
 - Dispatch bubbling, composed \`change\` with \`{ value, previous, title }\` only on internal navigation (tab click/keyboard, back control).

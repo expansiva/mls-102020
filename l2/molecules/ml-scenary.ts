@@ -54,6 +54,9 @@ export class MlScenaryMolecule extends MoleculeAuraElement {
 
   private pendingFocus: string | null = null;
 
+  /** Last value the molecule set by itself; any other value came from the page. */
+  private ownValue: string | null = null;
+
   private scenes(): SceneRecord[] {
     return parseScenes(readSceneElements(this));
   }
@@ -90,13 +93,18 @@ export class MlScenaryMolecule extends MoleculeAuraElement {
       next,
     })) return;
     const detail = changeDetail(scenes, previous, next as string);
-    this.value = detail.value;
+    // Page-owned value: hold the new one only while announcing it; the view switches when the page sets it.
+    const byPage = !this.hasAttribute('value') && this.value !== null && this.value !== this.ownValue;
+    const before = this.value;
     this.pendingFocus = detail.value;
+    if (!byPage) this.ownValue = detail.value;
+    this.value = detail.value;
     this.dispatchEvent(new CustomEvent('change', {
       bubbles: true,
       composed: true,
       detail,
     }));
+    if (byPage && this.value === detail.value) this.value = before;
   }
 
   private handleTabClick(scene: SceneRecord, active: string | null) {
@@ -140,19 +148,14 @@ export class MlScenaryMolecule extends MoleculeAuraElement {
 
   updated(changed: Map<string | number | symbol, unknown>): void {
     super.updated(changed);
-    if (!this.pendingFocus && changed.has('value')) {
-      const focused = document.activeElement as HTMLElement | null;
-      const hiddenPanel = focused?.closest('.ml-scenary-panel[hidden]');
-      if (focused && hiddenPanel && this.contains(focused)) {
-        const active = resolveActive(this.scenes(), this.value);
-        if (active) (this.querySelector(`#${this.headingId(active)}`) as HTMLElement | null)?.focus();
-      }
-    }
-    if (!this.pendingFocus) return;
-    const target = this.pendingFocus;
+    // A value put and taken back draws once with nothing changed: keep the pending focus.
+    if (!changed.has('value') || changed.get('value') === this.value) return;
+    const pending = this.pendingFocus;
     this.pendingFocus = null;
-    const heading = this.querySelector(`#${this.headingId(target)}`) as HTMLElement | null;
-    heading?.focus();
+    const focused = document.activeElement as HTMLElement | null;
+    const stranded = !!focused?.closest?.('.ml-scenary-panel[hidden]') && this.contains(focused);
+    const active = resolveActive(this.scenes(), this.value);
+    if (active && (pending === active || stranded)) (this.querySelector(`#${this.headingId(active)}`) as HTMLElement | null)?.focus();
   }
 
   private renderBack(scene: SceneRecord): TemplateResult {

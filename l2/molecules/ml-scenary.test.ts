@@ -208,6 +208,169 @@ test('readSceneElements only takes direct Scene children and reads backTo', () =
   assert.equal(inputs[1].nav, 'back');
 });
 
+// The real class in node with a fake host. Lit's own update cycle draws it and calls `updated`;
+// only the commit of the template to a DOM is left out (node has none).
+async function moleculeHost(attrs: Record<string, string> = {}) {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+  const folder = mkdtempSync(path.join(tmpdir(), 'ml-scenary-node-'));
+  const g = globalThis as any;
+  delete g.document; // lit picks its DOM stub when there is no document
+  g.window = globalThis;
+  g.mls = { actualProject: 102020 };
+  try {
+    const outfile = path.join(folder, 'molecule.mjs');
+    await build({ entryPoints: [path.join(root, 'mls-102020/l2/molecules/ml-scenary.ts')], outfile, bundle: true, platform: 'node', format: 'esm', logLevel: 'silent', tsconfigRaw: { compilerOptions: { experimentalDecorators: true, useDefineForClassFields: false } }, plugins: [{ name: 'mls-paths', setup(build) { build.onResolve({ filter: /^\/_\d+_\// }, args => { const match = /^\/_([0-9]+)_\/(.+)$/.exec(args.path)!; const raw = path.join(root, `mls-${match[1]}`, match[2]); const source = raw.endsWith('.js') && existsSync(raw.slice(0, -3) + '.ts') ? raw.slice(0, -3) + '.ts' : raw; return { path: source }; }); } }] });
+    const mod = await import(outfile);
+    const host = new mod.MlScenaryMolecule();
+    const body = { closest: () => null };
+    const doc = { body, activeElement: body as unknown, documentElement: { lang: 'en' } };
+    g.document = doc;
+    g.window = { collabPluginMonitor: { reportStart() {}, reportDone() {} } }; // the base class reports its first draw
+    g.requestAnimationFrame = () => 0; // the base class schedules slot work after an update
+    const focused: string[] = [];
+    const drawn: (string | null)[] = [];
+    Object.defineProperty(host, 'children', { value: [
+      fake('SCENE', { value: 'list', title: 'List' }),
+      fake('SCENE', { value: 'detail', title: 'Detail', nav: 'back', backTo: 'list' }),
+    ] });
+    host.querySelector = (selector: string) => ({ focus: () => focused.push(selector.split('-heading-')[1]) });
+    host.contains = () => true;
+    Object.defineProperty(host, 'tagName', { value: 'MOLECULES--ML-SCENARY-102020' });
+    let reactive = Object.getPrototypeOf(host);
+    while (!Object.hasOwn(reactive, 'scheduleUpdate')) reactive = Object.getPrototypeOf(reactive);
+    host.update = (changed: unknown) => {
+      host.render();
+      drawn.push(resolveActive(parseScenes(readSceneElements(host)), host.value));
+      reactive.update.call(host, changed); // closes Lit's cycle, so the next change draws again
+    };
+    for (const [name, value] of Object.entries(attrs)) host.setAttribute(name, value);
+    const asked: string[] = [];
+    host.addEventListener('change', (event: CustomEvent<{ value: string }>) => asked.push(event.detail.value));
+    const scenes = () => parseScenes(readSceneElements(host));
+    host.enableUpdating();
+    const settle = async () => { await new Promise(done => setTimeout(done)); await host.updateComplete; };
+    await settle();
+    return {
+      host, doc, focused, drawn, asked, settle,
+      shown: () => resolveActive(scenes(), host.value),
+      click: (value: string) => host.handleTabClick(scenes().find(scene => scene.value === value), resolveActive(scenes(), host.value)),
+      back: () => host.handleBack(scenes()[1], 'detail'),
+    };
+  } finally { rmSync(folder, { recursive: true, force: true }); }
+}
+
+// A page with `.value=${this.scenary}`: like Lit, it writes the element only when its own value changed, later.
+function bindPage(host: any, initial: string) {
+  let state = initial;
+  let committed = initial;
+  host.value = initial;
+  return (value: string) => {
+    state = value;
+    queueMicrotask(() => { if (state !== committed) host.value = committed = state; });
+  };
+}
+
+test('a page that accepts inside the change event switches the view and gets the focus', async () => {
+  for (const initial of ['list', '']) {
+    const page = await moleculeHost();
+    page.host.mode = 'tabs';
+    const setScenario = bindPage(page.host, initial);
+    page.host.addEventListener('change', (event: CustomEvent<{ value: string }>) => setScenario(event.detail.value));
+    await page.settle();
+    page.click('detail');
+    await page.settle();
+    assert.equal(page.shown(), 'detail');
+    assert.deepEqual(page.focused, ['detail']);
+    page.back();
+    await page.settle();
+    assert.equal(page.shown(), 'list');
+    assert.deepEqual(page.focused, ['detail', 'list']);
+  }
+});
+
+test('a page that refuses keeps the view, and the empty draw does not move the focus', async () => {
+  const page = await moleculeHost();
+  page.host.mode = 'tabs';
+  bindPage(page.host, 'list');
+  await page.settle();
+  const draws = page.drawn.length;
+  page.click('detail');
+  await page.settle();
+  assert.deepEqual(page.asked, ['detail']);
+  assert.equal(page.shown(), 'list');
+  assert.deepEqual(page.drawn.slice(draws), ['list']);
+  assert.deepEqual(page.focused, []);
+});
+
+test('a page that answers later switches when the value arrives', async () => {
+  const page = await moleculeHost();
+  page.host.mode = 'tabs';
+  const setScenario = bindPage(page.host, 'detail');
+  await page.settle();
+  page.back(); // a dialog opens; nothing changes yet
+  await page.settle();
+  page.host.disabled = true; // another draw while the person decides
+  await page.settle();
+  assert.equal(page.shown(), 'detail');
+  assert.deepEqual(page.focused, []);
+  setScenario('list');
+  await page.settle();
+  assert.equal(page.shown(), 'list');
+  assert.deepEqual(page.focused, ['list']);
+});
+
+test('a page that reads the element value inside the event gets the requested one', async () => {
+  const page = await moleculeHost();
+  page.host.mode = 'tabs';
+  const setScenario = bindPage(page.host, 'detail');
+  const read: string[] = [];
+  page.host.addEventListener('change', (event: any) => {
+    read.push(event.target.value, event.currentTarget.value);
+    setScenario(event.currentTarget.value);
+  });
+  await page.settle();
+  page.back();
+  await page.settle();
+  assert.deepEqual(read, ['list', 'list']);
+  assert.equal(page.shown(), 'list');
+});
+
+test('a different value set by the page during the event stays', async () => {
+  const page = await moleculeHost();
+  page.host.mode = 'tabs';
+  page.host.value = 'list';
+  page.host.addEventListener('change', () => { page.host.value = 'other'; });
+  await page.settle();
+  page.click('detail');
+  assert.equal(page.host.value, 'other');
+});
+
+test('without a page value, or with a value attribute, the molecule switches by itself', async () => {
+  const attributes: Record<string, string>[] = [{}, { value: 'list' }];
+  for (const attrs of attributes) {
+    const page = await moleculeHost(attrs);
+    page.host.mode = 'tabs';
+    for (const [value, how] of [['detail', 'click'], ['list', 'back'], ['detail', 'click']]) {
+      if (how === 'back') page.back();
+      else page.click(value);
+      await page.settle();
+      assert.equal(page.shown(), value);
+    }
+    assert.deepEqual(page.focused, ['detail', 'list', 'detail']);
+  }
+});
+
+test('keyboard activation asks the page the same way', async () => {
+  const page = await moleculeHost();
+  page.host.mode = 'tabs';
+  bindPage(page.host, 'list');
+  page.doc.activeElement = { closest: () => null, getAttribute: () => 'detail' };
+  page.host.handleKeyDown({ key: 'Enter', preventDefault: () => {} });
+  await page.settle();
+  assert.deepEqual(page.asked, ['detail']);
+  assert.equal(page.shown(), 'list');
+});
+
 const browserDomTest = process.env.D2_BROWSER_DOM_TEST === '1' ? test : test.skip;
 browserDomTest('real ml-scenary mounts in Chrome and preserves inactive Scene DOM while switching', async () => {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
