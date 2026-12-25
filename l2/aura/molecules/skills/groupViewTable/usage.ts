@@ -23,7 +23,7 @@ export const skill = `
 | \`Loading\` | Content shown during loading state |
 | \`Detail\` | Shown when a record expands, inside \`<TableRow>\`. Optional \`label\` names it for a scene. Only expansion-capable molecules read it |
 | \`RowActions\` | Optional, row-lifecycle only. Child of a body \`<TableRow>\`, or of \`<NewRecordRow>\` |
-| \`RowAction\` | Optional. Inside \`RowActions\`, or direct child of \`TableFooter\` (new-record trigger) |
+| \`RowAction\` | Optional. Inside \`RowActions\`, or direct child of \`TableFooter\`/\`TableCaption\` (new-record trigger) |
 | \`NewRecordRow\` | Optional. Draft row for creating a record, one at a time |
 
 ---
@@ -116,10 +116,10 @@ The molecule injects the actions column, only when some row/\`<NewRecordRow>\` s
 
 **Draft row**: \`<NewRecordRow key="...">\`, one editable \`<TableCell>\` per column, its own
 \`<RowActions>\` (\`save\`/\`cancel\`); trigger in the footer:
-\`<TableFooter><RowAction action="new">…</RowAction></TableFooter>\`. One at a time, not sorted,
+\`<TableFooter><RowAction action="new">…</RowAction></TableFooter>\` or \`<TableCaption>\`, to keep it above the rows. One at a time, not sorted,
 paginated or selectable. \`newRecord\` fires even with none supplied.
 On \`ml-record-form-table\`, \`<NewRecordRow>\` may hold a \`<Detail>\` as a direct child (optional \`label\`). \`new\` then replaces the list with that form. Without \`<Detail>\`, the draft stays a row.
-\`save-status\` on a body \`<TableRow>\` or on \`<NewRecordRow>\` is optional and receives the status of the save command (\`idle\`, \`loading\`, \`success\`, \`error\`). \`ml-inline-edit-table\` and \`ml-record-form-table\` read it. With it, the row or the form stays open until the status goes \`loading\` and then \`success\`; \`error\` keeps it open. Without the attribute, nothing changes: save still closes the row or the form.
+\`save-status\` on a body \`<TableRow>\` or on \`<NewRecordRow>\` is optional and receives the status of the save command (\`idle\`, \`loading\`, \`success\`, \`error\`). \`ml-inline-edit-table\` and \`ml-record-form-table\` read it. With it, the row or the form stays open until the status changes to \`success\`; \`error\` keeps it open. Without the attribute, nothing changes: save still closes the row or the form.
 
 ### Mapping \`rowActions[]\` to \`action\`
 
