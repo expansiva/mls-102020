@@ -140,6 +140,8 @@ Falha não grava o arquivo da volta.
 - Se sobrar passo de Configurações que não é cadastro, o modelo o planeja como antes; os `registers` entram na tela dele, com o
   `label` do código.
 - Na revisão e nas voltas 2 e 3, o modelo não vê a tela do código nem, na revisão, a mudança que é só de cadastro.
+- Depois do plano, a tarefa `register:<Entidade>` de um cadastro que a página mostra põe a página em `toUpdate` nos
+  defs; a tarefa da própria página vence (`helpers/defsInput/fromPlan.ts`).
 
 **Forma do plano** (d2_392, l4_p4_444): a tela tem `explain: { short, more }` (sem `description` nem `help`); `shows` é
 `entity` + `fields`; a ação não tem texto nem ator, que vêm do passo citado em `steps`, e tem `order` (campos do L4) e
