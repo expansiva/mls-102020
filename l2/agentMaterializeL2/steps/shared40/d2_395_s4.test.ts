@@ -37,6 +37,7 @@ async function studio() {
   for (const [step, name] of [['shared40', 'prompt'], ['pages50', 'prompt']]) {
     put({ project: 102020, level: 2, folder: `agentMaterializeL2/steps/${step}`, shortName: name, extension: '.md' }, local(`../${step}/${name}.md`));
   }
+  put({ project: 102020, level: 4, folder: 'collabux', shortName: 'forms', extension: '.md' }, '# form guide');
   put({ project: 102034, level: 1, folder: 'mdm/defs', shortName: 'ontology', extension: '.ts' }, real('mls-102034/l1/mdm/defs/ontology.ts'));
   for (const group of new Set(fixture.knownMolecules.map(tag => tag.split('--')[0]))) {
     const index = real(`mls-102040/l2/molecules/${group}/index.defs.ts`);

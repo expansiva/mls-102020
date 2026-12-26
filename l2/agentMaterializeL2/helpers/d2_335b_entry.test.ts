@@ -97,6 +97,9 @@ test('the prompt receives choiceParams as data and keeps the carry line', async 
     unitInputHash: 'fixture',
     prompt: 'system',
     l4: '',
+    formGuide: '# form guide',
+    templateCategory: 'inventoryControl',
+    templateText: '',
     sources: { contract, shared: sharedOf('origem', {}), desktop },
     target: {
       ...location,

@@ -144,7 +144,7 @@ Sem a pasta, "materializado" é haver `.ts` de tela. Pôr ou tirar uma língua (
 |---|---|---|
 | entry10 | lê o pedido (`--page`, `--device`, `--genome`, `--force`, `--review`) e abre o pipeline | código |
 | input20 | descobre as páginas, confere os quatro defs de cada uma, recorta o L4, grava `input.json`; se recusa tudo, apaga a pasta e falha | código |
-| shared40 | o shared de cada página, e encadeia as páginas dela | **modelo** por página, com gate e compilação |
+| shared40 | o shared de cada página, e encadeia as páginas dela; o prompt leva o guia de formulário e o template da página | **modelo** por página, com gate e compilação |
 | pages50 | a tela desktop e mobile de cada página; no pedido, cada comando de formulário leva os campos do contrato e a frase "Entrada" do comentário da rota (partes de um tipo e valores aceitos) | **modelo** por página e dispositivo, com gate e compilação |
 | review55 | (só com `--review`) revisão de cada tela contra o template; só relatório | modelo |
 | help65 | o texto de ajuda dos passos `explain` | código liga; **modelo** escreve (uma chamada, um reparo) |

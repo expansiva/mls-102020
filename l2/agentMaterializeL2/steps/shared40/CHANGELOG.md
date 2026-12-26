@@ -1,5 +1,6 @@
 # shared40 — CHANGELOG
 
+- 2026-12-26: the generation prompt, after the L4, carries the form guide and the page template. A missing guide fails with its path; a missing template is named as not found. Draft rules say starting draft. The visit-reset message says drafts return to their starting values. Reuse and the unit hash are unchanged.
 - 2026-12-24: **the files decide, never the receipt** (d2_395). Without `--force` a shared file on disk is done and a missing one is generated; nothing on disk is compiled or repaired again. Undoes the d2_371 check.
 
 - 2026-12-08: **a command reloads the queries its request lists in `refreshes`.** After a successful command, the shared calls those query methods with the current params, before setting `success`. The route comment no longer decides the reload. No new gate; the prompt is not part of the Materialize hash.

@@ -712,6 +712,7 @@ async function materialize(stor: Stor): Promise<{ asked: string[]; card: string 
   const BASE = new URL('../../../../', import.meta.url);
   const real = (file: string) => readFileSync(new URL(file, BASE), 'utf8');
   for (const folder of ['shared40', 'pages50', 'help65']) for (const name of ['prompt', 'promptRepair']) stor.add({ project: 102020, level: 2, folder: `agentMaterializeL2/steps/${folder}`, shortName: name, extension: '.md' }, real(`mls-102020/l2/agentMaterializeL2/steps/${folder}/${name}.md`));
+  stor.add({ project: 102020, level: 4, folder: 'collabux', shortName: 'forms', extension: '.md' }, '# form guide');
   stor.add({ project: 102034, level: 1, folder: 'mdm/defs', shortName: 'ontology', extension: '.ts' }, real('mls-102034/l1/mdm/defs/ontology.ts'));
   for (const group of ['groupviewtable']) stor.add({ project: 102040, level: 2, folder: `molecules/${group}`, shortName: 'index', extension: '.defs.ts' }, real(`mls-102040/l2/molecules/${group}/index.defs.ts`));
   if (!(globalThis as any).mls.stor.files[`${PROJECT}_5_/config.json`]) stor.add({ project: PROJECT, level: 5, folder: '', shortName: 'config', extension: '.json' }, JSON.stringify({ projects: { [PROJECT]: { modules: [{ moduleId: 'toolClub' }] } } }));

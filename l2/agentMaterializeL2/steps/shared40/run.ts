@@ -16,7 +16,7 @@ import { parseL2Page11 } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page
 import { defsWithoutHistory } from '/_102020_/l2/helpers/defsHistory/defsHistory.js';
 import { m4OwnedFile, type M4RunIdentity } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import type { M4InputSnapshot } from '/_102020_/l2/agentMaterializeL2/steps/input20/run.js';
-import { m4DefsInfo } from '/_102020_/l2/agentMaterializeL2/steps/input20/io.js';
+import { m4DefsInfo, templateInfo } from '/_102020_/l2/agentMaterializeL2/steps/input20/io.js';
 import { readL4Module, renderL4Slice, resolveL4Refs } from '/_102020_/l2/agentMaterializeL2/helpers/l4/context.js';
 import { m4RequestMethod } from '/_102020_/l2/agentMaterializeL2/helpers/requestMethod.js';
 import { contractProjectionCarryField, gateM4SharedSource, m4ContractImport, m4FillStateJsdoc, m4SharedClassName, m4SharedPath, type M4SharedTarget } from '/_102020_/l2/agentMaterializeL2/steps/shared40/gate.js';
@@ -46,6 +46,11 @@ export interface M4SharedContext {
   sources: { contract: string; shared: string; desktop: string };
   /** The L4 slice of the page, rendered for the prompt ('' when the module has no L4). */
   l4: string;
+  /** `l4/collabux/forms.md`, read for the prompt. Missing fails with its path, the same way the prompt does. */
+  formGuide: string;
+  /** The page11 template category, and its text ('' when the file is not there). */
+  templateCategory: string;
+  templateText: string;
 }
 /** A gap of the defs the LLM completed (V5): a named finding for the L2 planner. */
 export interface M4Finding { code: string; message: string }
@@ -109,6 +114,7 @@ export const studioSharedPort: M4SharedPort = {
 };
 
 export const promptInfo: Ns5FileInfo = { project: 102020, level: 2, folder: 'agentMaterializeL2/steps/shared40', shortName: 'prompt', extension: '.md' };
+export const formGuideInfo: Ns5FileInfo = { project: 102020, level: 4, folder: 'collabux', shortName: 'forms', extension: '.md' };
 export const repairPromptInfo: Ns5FileInfo = { ...promptInfo, shortName: 'promptRepair' };
 export function sharedSourceInfo(identity: M4RunIdentity, pageId: string): Ns5FileInfo {
   return { project: identity.project, level: 2, folder: `${identity.module}/web/shared`, shortName: pageId, extension: '.ts' };
@@ -142,11 +148,12 @@ export async function buildM4SharedContext(identity: M4RunIdentity, pageId: stri
   if (!page || page.status !== 'accepted') throw new Error(`M4_SHARED_PAGE_NOT_ACCEPTED: ${pageId}`);
   const unit = page.units.find(item => item.kind === 'shared');
   if (!unit) throw new Error(`M4_SHARED_UNIT_MISSING: ${pageId}`);
-  const [contract, shared, desktop, prompt] = await Promise.all([
+  const [contract, shared, desktop, prompt, formGuide] = await Promise.all([
     port.read(m4DefsInfo(identity, 'contract', pageId)),
     port.read(m4DefsInfo(identity, 'shared', pageId)),
     port.read(m4DefsInfo(identity, 'desktop', pageId)),
     port.read(promptInfo),
+    port.read(formGuideInfo),
   ]);
   for (const [kind, text] of [['contract', contract], ['shared', shared], ['desktop', defsWithoutHistory(desktop)]] as const) {
     // input20 records the page11 without its Studio edit history: an edit in the Studio is no change for the shared.
@@ -164,7 +171,10 @@ export async function buildM4SharedContext(identity: M4RunIdentity, pageId: stri
   };
   const l4Context = page.l4 ? await readL4Module(identity.project, identity.module, { listDefs: (project, folder) => port.listDefs(project, folder, 4), exists: port.exists, read: port.read }) : null;
   const l4 = l4Context && page.l4 ? renderL4Slice(resolveL4Refs(l4Context, page.l4)) : '';
-  return { identity, pageId, unitInputHash: unit.inputHash, prompt, target, sources: { contract, shared, desktop }, l4 };
+  const page11 = parseL2Page11(desktop).definition;
+  const template = templateInfo(page11.template.category);
+  const templateText = template && port.exists(template) ? await port.read(template) : '';
+  return { identity, pageId, unitInputHash: unit.inputHash, prompt, target, sources: { contract, shared, desktop }, l4, formGuide, templateCategory: page11.template.category, templateText };
 }
 
 export async function buildM4SharedPrompt(context: M4SharedContext, port: Pick<M4SharedPort, 'declarations'> = studioSharedPort): Promise<{ systemPrompt: string; humanPrompt: string }> {
@@ -196,6 +206,12 @@ export async function buildM4SharedPrompt(context: M4SharedContext, port: Pick<M
     '',
     '# Business context (L4)',
     context.l4 || '(the module has no L4 context)',
+    '',
+    '# Form guide',
+    context.formGuide.trim(),
+    '',
+    `# Template — ${context.templateCategory}`,
+    context.templateText.trim() || '(template not found)',
     '',
     '# Notes on the defs',
     ...rulesLines(target),

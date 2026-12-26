@@ -77,6 +77,7 @@ async function studio() {
   }
   add(at(2, `${identity.module}/pipeline/agentDefsL2`, 'pipeline', '.json'), JSON.stringify({ status: 'complete' }));
   for (const step of ['shared40', 'pages50', 'help65']) add(at(2, `agentMaterializeL2/steps/${step}`, 'prompt', '.md', 102020), local(`../${step}/prompt.md`));
+  add(at(4, 'collabux', 'forms', '.md', 102020), '# form guide');
   add(at(1, 'mdm/defs', 'ontology', '.ts', 102034), real('mls-102034/l1/mdm/defs/ontology.ts'));
   for (const group of new Set(fixture.knownMolecules.map(tag => tag.split('--')[0]))) {
     const index = real(`mls-102040/l2/molecules/${group}/index.defs.ts`);

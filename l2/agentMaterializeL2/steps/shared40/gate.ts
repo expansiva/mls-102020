@@ -134,7 +134,7 @@ export function gateM4SharedSource(source: string, target: M4SharedTarget): M4Sh
   const entry = reachableBody(code, 'connectedCallback');
   const transient = [...Object.keys(target.shared.requests).flatMap(id => [`${id}Status`, `${id}Error`]), 'scenary'];
   const notReset = transient.filter(member => !new RegExp(`['"\`]${member}['"\`]`, 'u').test(entry));
-  if (entry && notReset.length) push('M4_SHARED_VISIT_RESET', `Entering the page must reset the transient members of the previous visit, from connectedCallback (directly or through a method it calls): ${notReset.join(', ')} (statuses to 'idle', errors to null, scenary to '', drafts to empty). Hydrate only the data members.`);
+  if (entry && notReset.length) push('M4_SHARED_VISIT_RESET', `Entering the page must reset the transient members of the previous visit, from connectedCallback (directly or through a method it calls): ${notReset.join(', ')} (statuses to 'idle', errors to null, scenary to '', drafts to their starting values). Hydrate only the data members.`);
 
   // Within a visit (Guilherme, 09/10/2026): an old "Item lançado" or an old error stayed on screen while the person
   // edited the next item, picked another record or changed scene. When the person changes what a command acts on,

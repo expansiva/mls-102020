@@ -41,6 +41,7 @@ async function studio(compileErrors: string[] = []) {
   }
   put({ project: identity.project, level: 2, folder: `${identity.module}/pipeline/agentDefsL2`, shortName: 'pipeline', extension: '.json' }, JSON.stringify({ status: 'complete' }));
   put({ project: 102020, level: 4, folder: 'collabux/templates/inventoryControl', shortName: 'page21', extension: '.md' }, '# template');
+  put({ project: 102020, level: 4, folder: 'collabux', shortName: 'forms', extension: '.md' }, '# form guide');
   for (const tag of fixture.knownMolecules) {
     const info = { project: 102040, level: 2, folder: `molecules/${tag.split('--')[0]}`, shortName: 'index', extension: '.defs.ts' };
     put(info, `${files.get(key(info)) ?? ''}{ tag: '${tag}' },\n`);
@@ -120,6 +121,38 @@ test('the prompt carries target, contract, shared, organisms, the methods the pa
   assert.deepEqual(port.declared[0], M4_SHARED_RUNTIME_REFS);
 });
 
+test('the prompt carries the form guide and then the template of the page category', async () => {
+  const port = await studio();
+  const { humanPrompt } = await buildM4SharedPrompt(await buildM4SharedContext(identity, 'produtos', port), port);
+  const guideAt = humanPrompt.indexOf('# Form guide\n# form guide');
+  const templateAt = humanPrompt.indexOf('# Template — _102020_/l4/collabux/templates/inventoryControl/page21.md\n# template');
+  assert.ok(guideAt >= 0, 'form guide');
+  assert.ok(templateAt > guideAt, 'the category template follows the form guide');
+});
+
+test('a missing template is named and a missing form guide fails with its path', async () => {
+  const port = await studio();
+  port.files.delete('102020/l4/collabux/templates/inventoryControl/page21.md');
+  const missingTemplate = await buildM4SharedPrompt(await buildM4SharedContext(identity, 'produtos', port), port);
+  assert.ok(missingTemplate.humanPrompt.includes('# Form guide\n# form guide'));
+  assert.ok(missingTemplate.humanPrompt.includes('# Template — _102020_/l4/collabux/templates/inventoryControl/page21.md\n(template not found)'));
+
+  const bare = await studio();
+  bare.files.delete('102020/l4/collabux/forms.md');
+  await assert.rejects(buildM4SharedContext(identity, 'produtos', bare), /102020\/l4\/collabux\/forms\.md/u);
+});
+
+test('an existing shared stays reused when the form guide changes, without reading it', async () => {
+  const port = await studio();
+  await approveM4Shared(await buildM4SharedContext(identity, 'produtos', port), reference, 1, port);
+  port.files.set('102020/l4/collabux/forms.md', '# form guide\nchanged');
+  let reads = 0;
+  const read = port.read.bind(port);
+  port.read = async info => { reads += 1; return read(info); };
+  assert.equal(await reusableM4Shared(identity, 'produtos', port), true);
+  assert.equal(reads, 0);
+});
+
 test('an Id param is carried from the item; a navigation without one stays the plain line', async () => {
   const root = new URL('../finalize70/fixtures/agents/l2/agents/web/', import.meta.url);
   const pageId = 'agents';
@@ -136,7 +169,7 @@ test('an Id param is carried from the item; a navigation without one stays the p
   navigations.push({ method: 'openPlain', organism: 'agentsList', to: 'tool_catalog', targetParams: ['page'], requiredIdParams: [] });
   const identityAgents = { project: 102047, module: 'agents' };
   const context = {
-    identity: identityAgents, pageId, unitInputHash: 'fixture', prompt: promptText, l4: '',
+    identity: identityAgents, pageId, unitInputHash: 'fixture', prompt: promptText, l4: '', formGuide: '# form guide', templateCategory: 'none', templateText: '',
     sources: { contract, shared, desktop },
     target: {
       ...identityAgents, pageId, className: 'AgentsAgentsShared', rules: [],

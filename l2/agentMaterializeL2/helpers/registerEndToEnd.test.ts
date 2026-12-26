@@ -192,6 +192,7 @@ function studio(plan: Case) {
   l4('backend.json', JSON.stringify(plan.backend));
   l4('tobe_frontend.json', JSON.stringify({ schemaVersion: '2026-12-23-tobe-v1', moduleName: plan.module, notes: [], tasks: plan.frontend.pages.map(page => ({ item: `page:${page.pageId}`, do: 'create', why: 'new' })) }));
   for (const step of ['shared40', 'pages50', 'help65']) for (const name of ['prompt', 'promptRepair']) add(at(2, `agentMaterializeL2/steps/${step}`, name, '.md', 102020), real(`mls-102020/l2/agentMaterializeL2/steps/${step}/${name}.md`));
+  add(at(4, 'collabux', 'forms', '.md', 102020), '# form guide');
   add(at(1, 'mdm/defs', 'ontology', '.ts', 102034), real('mls-102034/l1/mdm/defs/ontology.ts'));
   add(at(5, '', 'config', '.json'), `${JSON.stringify({ projects: { [PROJECT]: { modules: [{ moduleId: plan.module }] } } }, null, 2)}\n`);
   const read = (info: Ns5FileInfo) => contents.get(keyOf(info));

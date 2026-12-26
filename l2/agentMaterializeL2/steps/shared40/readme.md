@@ -3,7 +3,8 @@
 **Input:** `input.json` from input20. For each accepted page:
 - the `shared` unit fingerprint (it includes the L4 slice), the notes and the `methods` table;
 - the contract `.defs.ts` (types, and the comment of each route: purpose, input, processing, output), the shared `.defs.ts` and the desktop page11 (organism prose);
-- the L4 slice of the page, rebuilt from the ids in `input.json`: entities and field titles, rule texts, journeys, actors.
+- the L4 slice of the page, rebuilt from the ids in `input.json`: entities and field titles, rule texts, journeys, actors;
+- the form guide `l4/collabux/forms.md` (a missing file fails with its path) and the page template the screen reads (a missing file is named as not found).
 
 **Output per page:**
 - `web/shared/<pageId>.ts`: class `<Module><Page>Shared extends StateLitElement`;

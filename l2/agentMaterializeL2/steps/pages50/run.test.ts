@@ -61,6 +61,7 @@ async function studio(compileErrors: string[] = []) {
   put({ project: 102020, level: 2, folder: 'molecules', shortName: 'ml-scenary', extension: '.defs.ts' }, real('mls-102020/l2/molecules/ml-scenary.defs.ts'));
   put({ project: 102034, level: 1, folder: 'mdm/defs', shortName: 'ontology', extension: '.ts' }, real('mls-102034/l1/mdm/defs/ontology.ts'));
   put({ project: 102020, level: 2, folder: 'agentMaterializeL2/steps/shared40', shortName: 'prompt', extension: '.md' }, real('mls-102020/l2/agentMaterializeL2/steps/shared40/prompt.md'));
+  put({ project: 102020, level: 4, folder: 'collabux', shortName: 'forms', extension: '.md' }, '# form guide');
   // The real L4 of the module, as the Studio serves it (level 4).
   const l4Root = new URL(`mls-102047/l4/${identity.module}/`, BASE);
   for (const sub of ['', 'ontology/', 'journeys/']) {
