@@ -35,6 +35,7 @@ com lista, filtros, ação primária clara e painel lateral para criar/editar.
 - [known_system_styles.md](./known_system_styles.md)
 - [governance_and_ip.md](./governance_and_ip.md)
 - [acceptance_criteria.md](./acceptance_criteria.md)
+- [forms.md](./forms.md)
 
 ## Organização
 
