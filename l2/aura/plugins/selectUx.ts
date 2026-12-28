@@ -311,6 +311,22 @@ export class PluginSelectUx extends StateLitElement {
         `;
     }
 
+    /** Names the panel already lists, in knob order, plus the add slot. A hole or a blank name stays out. */
+    private _uxNavOptions(max: number) {
+        const byValue = new Map<number, string>();
+        for (const opt of this._uxOptions) byValue.set(opt.value, opt.layout.name ?? String(opt.value));
+        const options: { value: number; label: string }[] = [];
+        for (let value = 0; value <= max; value++) {
+            const label = value === 0 ? this.msg.allTitle : value === this._addValue ? this.msg.addTitle : byValue.get(value);
+            if (typeof label !== 'string' || label.trim() === '') {
+                if (byValue.has(value)) console.warn(`selectUx: position ${value} has no name`);
+                continue;
+            }
+            options.push({ value, label });
+        }
+        return options;
+    }
+
     /** `renameable` is the selected UX: only it can be renamed from the navigator (not "every UX" nor "+"). */
     private _renderHeader(value: number, max: number, itemName: string, desc: string, renameable?: IUxOption) {
         return html`
@@ -324,6 +340,7 @@ export class PluginSelectUx extends StateLitElement {
                     .value=${value}
                     .min=${0}
                     .max=${max}
+                    .options=${this._uxNavOptions(max)}
                     .editable=${!!renameable}
                     .editLabel=${this.msg.renameLabel}
                     .editHint=${this.msg.nameHint}

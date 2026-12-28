@@ -632,6 +632,11 @@ export class PluginSelectMolecule extends StateLitElement {
         `;
     }
 
+    /** Positions 1..N, the same `shortName` the header shows for the current file. */
+    private _moleculeOptions() {
+        return this.files.map((file, index) => ({ value: index + 1, label: file.shortName }));
+    }
+
     private _renderHeader(value: number, max: number, itemName: string = '') {
         return html`
             <div class="flex items-start gap-1.5">
@@ -644,6 +649,7 @@ export class PluginSelectMolecule extends StateLitElement {
                     .value=${value}
                     .min=${1}
                     .max=${max}
+                    .options=${this._moleculeOptions()}
                     @nav-change=${(e: CustomEvent) => this._dispatchSelect(e.detail.value)}
                 ></aura--plugins--nav-header-102020>
                 <collab-tour-help-102027 .tour=${MOLECULES_TOUR}></collab-tour-help-102027>

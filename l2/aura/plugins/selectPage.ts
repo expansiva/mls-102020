@@ -42,6 +42,7 @@ import '/_102020_/l2/aura/studio/pageVersionsPanel.js';
 import type { StudioTheme } from '/_102033_/l2/cbe/studioTheme.js';
 import type { StudioDevice } from '/_102033_/l2/cbe/studioDevice.js';
 import '/_102020_/l2/aura/plugins/navHeader.js';
+import { optionsFromLabels } from '/_102020_/l2/aura/plugins/helpers/navHeaderList.js';
 
 // ─── i18n ─────────────────────────────────────────────────────────────
 /// **collab_i18n_start**
@@ -1181,10 +1182,23 @@ export class PluginSelectPage extends StateLitElement {
         }
     }
 
-    private _dispatchConfig() {
+    /** Knob labels: 0 = All, each page, last = +. The same record feeds `page-config` and the list. */
+    private _pageLabels(): Record<number, string> {
         const labels: Record<number, string> = { 0: 'All' };
         this._pages.forEach((p, i) => { labels[i + 1] = p.name; });
         labels[this._pages.length + 1] = '+';
+        return labels;
+    }
+
+    private _pageOptions(max: number) {
+        return optionsFromLabels(0, max, this._pageLabels(), {
+            all: this.msg.allTitle,
+            plus: this.msg.customTitle,
+        });
+    }
+
+    private _dispatchConfig() {
+        const labels = this._pageLabels();
         this.dispatchEvent(new CustomEvent('page-config', {
             detail: {
                 min: 0,
@@ -1229,6 +1243,7 @@ export class PluginSelectPage extends StateLitElement {
                 .value=${value}
                 .min=${0}
                 .max=${max}
+                .options=${this._pageOptions(max)}
                 @nav-change=${(e: CustomEvent) => this._dispatchSelect(e.detail.value)}
             ></aura--plugins--nav-header-102020>
         `;
@@ -1249,6 +1264,7 @@ export class PluginSelectPage extends StateLitElement {
                         .value=${this.value ?? 0}
                         .min=${0}
                         .max=${max}
+                        .options=${this._pageOptions(max)}
                         @nav-change=${(e: CustomEvent) => this._dispatchSelect(e.detail.value)}
                     ></aura--plugins--nav-header-102020>
                     ${page?.exists ? html`
@@ -3232,6 +3248,7 @@ export class PluginSelectPage extends StateLitElement {
                     .value=${0}
                     .min=${0}
                     .max=${max}
+                    .options=${this._pageOptions(max)}
                     @nav-change=${(e: CustomEvent) => this._dispatchSelect(e.detail.value)}
                 ></aura--plugins--nav-header-102020>
 
@@ -3296,6 +3313,7 @@ export class PluginSelectPage extends StateLitElement {
                     .value=${max}
                     .min=${0}
                     .max=${max}
+                    .options=${this._pageOptions(max)}
                     @nav-change=${(e: CustomEvent) => this._dispatchSelect(e.detail.value)}
                 ></aura--plugins--nav-header-102020>
                 <div class="rounded-lg border border-amber-200 dark:border-amber-800/40 bg-amber-50 dark:bg-amber-900/10 px-3 py-2.5">
