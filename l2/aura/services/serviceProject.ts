@@ -25,6 +25,7 @@ import { ensureProjectLoaded, tryReadConfig } from '/_102020_/l2/aura/plugins/he
 import '/_102020_/l2/aura/plugins/selectAssetsComponents.js';
 import '/_102020_/l2/aura/plugins/selectAssetsPlugins.js';
 import '/_102020_/l2/aura/plugins/selectAssetsMedia.js';
+import { optionsFromLabels, type INavOption } from '/_102020_/l2/aura/plugins/helpers/navHeaderList.js';
 
 // ─── i18n ─────────────────────────────────────────────────────────────
 // Display-only: the "designSystem" knob reads UI (full name on the tooltip). Internally
@@ -618,13 +619,27 @@ export class ServiceProject102020 extends ServiceBase {
         }
     }
 
+    /** The three asset names already on the knob, in the same order, for each panel's list. */
+    private _assetsOptions(): INavOption[] {
+        const options = optionsFromLabels(ASSETS_CONFIG.min, ASSETS_CONFIG.max, ASSETS_CONFIG.labels, {
+            all: 'All',
+            plus: '+',
+        });
+        if (options.length !== ASSETS_CONFIG.max - ASSETS_CONFIG.min + 1) {
+            console.warn('serviceProject: assets list is missing a knob name');
+        }
+        return options;
+    }
+
     private _renderAssetsPanel() {
+        const options = this._assetsOptions();
         switch (this._assetsValue) {
             case 1:
                 return html`
                     <aura--plugins--select-assets-media-102020
                         .selectedModule=${this._selectedModule}
                         .device=${this._deviceValue}
+                        .options=${options}
                     ></aura--plugins--select-assets-media-102020>
                 `;
             case 2:
@@ -632,6 +647,7 @@ export class ServiceProject102020 extends ServiceBase {
                     <aura--plugins--select-assets-components-102020
                         .selectedModule=${this._selectedModule}
                         .device=${this._deviceValue}
+                        .options=${options}
                     ></aura--plugins--select-assets-components-102020>
                 `;
             case 3:
@@ -639,6 +655,7 @@ export class ServiceProject102020 extends ServiceBase {
                     <aura--plugins--select-assets-plugins-102020
                         .selectedModule=${this._selectedModule}
                         .device=${this._deviceValue}
+                        .options=${options}
                     ></aura--plugins--select-assets-plugins-102020>
                 `;
             default:

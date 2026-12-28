@@ -10,6 +10,7 @@ import { convertFileToTag } from '/_102020_/l2/utils';
 import { getAuraState } from '/_102020_/l2/aura/helpers/auraState.js';
 
 import '/_102020_/l2/aura/plugins/navHeader.js';
+import type { INavOption } from '/_102020_/l2/aura/plugins/helpers/navHeaderList.js';
 
 // ─── i18n ─────────────────────────────────────────────────────────────
 /// **collab_i18n_start**
@@ -73,6 +74,8 @@ export class PluginSelectAssetsComponents extends StateLitElement {
 
     @property({ attribute: false }) selectedModule: IModule | null = null;
     @property({ attribute: false }) device: number | null = null;
+    /** Media, Components, Plugins — the same three names as the Assets knob. */
+    @property({ attribute: false }) options: INavOption[] = [];
 
     @state() private _selected: string | null = null;
     @state() private _filterCategory: SkillCategory | '' = '';
@@ -117,6 +120,7 @@ export class PluginSelectAssetsComponents extends StateLitElement {
                     .value=${MY_SLOT}
                     .min=${ASSETS_MIN}
                     .max=${ASSETS_MAX}
+                    .options=${this.options}
                     @nav-change=${(e: CustomEvent) => this._dispatchSelect(e.detail.value)}
                 ></aura--plugins--nav-header-102020>
 

@@ -4,6 +4,7 @@ import { html } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { StateLitElement } from '/_102029_/l2/stateLitElement.js';
 import '/_102020_/l2/aura/plugins/navHeader.js';
+import type { INavOption } from '/_102020_/l2/aura/plugins/helpers/navHeaderList.js';
 
 // ─── i18n ─────────────────────────────────────────────────────────────
 /// **collab_i18n_start**
@@ -49,6 +50,8 @@ export class PluginSelectAssetsPlugins extends StateLitElement {
 
     @property({ attribute: false }) selectedModule: IModule | null = null;
     @property({ attribute: false }) device: number | null = null;
+    /** Media, Components, Plugins — the same three names as the Assets knob. */
+    @property({ attribute: false }) options: INavOption[] = [];
 
     private get msg(): MessageType {
         const lang = this.getMessageKey(messages);
@@ -67,6 +70,7 @@ export class PluginSelectAssetsPlugins extends StateLitElement {
                     .value=${MY_SLOT}
                     .min=${ASSETS_MIN}
                     .max=${ASSETS_MAX}
+                    .options=${this.options}
                     @nav-change=${(e: CustomEvent) => this._dispatchSelect(e.detail.value)}
                 ></aura--plugins--nav-header-102020>
                 <div class="

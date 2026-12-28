@@ -12,6 +12,7 @@ import {
     type IAssetsLocation, type MediaCategory,
 } from '/_102020_/l2/aura/plugins/helpers/assetsMediaCore.js';
 import '/_102020_/l2/aura/plugins/navHeader.js';
+import type { INavOption } from '/_102020_/l2/aura/plugins/helpers/navHeaderList.js';
 import { offerTour } from '/_102027_/l2/tour/tour.js';
 import '/_102027_/l2/tour/tourHelp.js';
 import { ASSETS_TOUR } from '/_102020_/l2/aura/tour/tours.js';
@@ -164,6 +165,8 @@ export class PluginSelectAssetsMedia extends StateLitElement {
     /** Passed by the Assets knob like its sibling tabs; media is per project, so it is not used here. */
     @property({ attribute: false }) selectedModule: IModule | null = null;
     @property({ attribute: false }) device: number | null = null;
+    /** Media, Components, Plugins — the same three names as the Assets knob. */
+    @property({ attribute: false }) options: INavOption[] = [];
 
     @state() private _files: IMediaFile[] = [];
     @state() private _search: string = '';
@@ -280,6 +283,7 @@ export class PluginSelectAssetsMedia extends StateLitElement {
                         .value=${MY_SLOT}
                         .min=${ASSETS_MIN}
                         .max=${ASSETS_MAX}
+                        .options=${this.options}
                         @nav-change=${(e: CustomEvent) => this._dispatchSelect(e.detail.value)}
                     ></aura--plugins--nav-header-102020>
                     <collab-tour-help-102027 .tour=${ASSETS_TOUR}></collab-tour-help-102027>
