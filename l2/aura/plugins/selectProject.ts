@@ -9,6 +9,7 @@ import { convertFileToTag } from '/_102020_/l2/utils';
 import { getPath } from '/_102027_/l2/utils';
 
 import '/_102020_/l2/aura/plugins/navHeader.js';
+import type { INavOption } from '/_102020_/l2/aura/plugins/helpers/navHeaderList.js';
 
 // ─── i18n ─────────────────────────────────────────────────────────────
 /// **collab_i18n_start**
@@ -239,6 +240,7 @@ export class PluginSelectProject extends StateLitElement {
                     .value=${this.value ?? 0}
                     .min=${this.locked ? (this.value ?? 0) : 0}
                     .max=${max}
+                    .options=${this._navOptions(max)}
                     @nav-change=${(e: CustomEvent) => this._dispatchSelect(e.detail.value)}
                 ></aura--plugins--nav-header-102020>
                 ${project
@@ -430,6 +432,7 @@ export class PluginSelectProject extends StateLitElement {
                     .value=${0}
                     .min=${0}
                     .max=${max}
+                    .options=${this._navOptions(max)}
                     @nav-change=${(e: CustomEvent) => this._dispatchSelect(e.detail.value)}
                 ></aura--plugins--nav-header-102020>
                 <button
@@ -481,6 +484,7 @@ export class PluginSelectProject extends StateLitElement {
                     .value=${max}
                     .min=${0}
                     .max=${max}
+                    .options=${this._navOptions(max)}
                     @nav-change=${(e: CustomEvent) => this._dispatchSelect(e.detail.value)}
                 ></aura--plugins--nav-header-102020>
             </div>
@@ -488,6 +492,15 @@ export class PluginSelectProject extends StateLitElement {
     }
 
     // ─── Shared helpers ───────────────────────────────────────────────
+
+    /** 0 is every project, 1..N are project names, and the last position is the new-project slot. Locked keeps the single current name, so the list stays closed. Choosing an item only moves the knob; the real switch stays on the select button. */
+    private _navOptions(max: number): INavOption[] {
+        if (this.locked) return [{ value: this.value ?? 0, label: this._selectedProject?.name ?? '' }];
+        const options: INavOption[] = [{ value: 0, label: this.msg.allTitle }];
+        (this.selectedOrg?.projects ?? []).forEach((project, index) => options.push({ value: index + 1, label: project.name }));
+        options.push({ value: max, label: this.msg.customTitle });
+        return options;
+    }
 
     private _renderHeader(title: string, description: string) {
         return html`

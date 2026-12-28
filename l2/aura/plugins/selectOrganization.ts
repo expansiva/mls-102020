@@ -8,6 +8,7 @@ import '/_102020_/l2/aura/plugins/navHeader.js';
 import { offerTour } from '/_102027_/l2/tour/tour.js';
 import '/_102027_/l2/tour/tourHelp.js';
 import { ORGANIZATIONS_TOUR } from '/_102020_/l2/aura/tour/tours.js';
+import type { INavOption } from '/_102020_/l2/aura/plugins/helpers/navHeaderList.js';
 
 // ─── i18n ─────────────────────────────────────────────────────────────
 /// **collab_i18n_start**
@@ -144,6 +145,15 @@ export class PluginSelectOrganization extends StateLitElement {
         `;
     }
 
+    /** 0 is every organization, 1..N are organization names, and the last position is the new-organization slot. Locked keeps the single current name, so the list stays closed. */
+    private _navOptions(max: number): INavOption[] {
+        if (this.locked) return [{ value: this.value ?? 0, label: this._selectedOrg?.name ?? '' }];
+        const options: INavOption[] = [{ value: 0, label: this.msg.allTitle }];
+        this.orgs.forEach((org, index) => options.push({ value: index + 1, label: org.name }));
+        options.push({ value: max, label: this.msg.customTitle });
+        return options;
+    }
+
     /** The navigator of every view, with the "?" that reopens the tour. */
     private _renderNav(itemName: string, desc: string, value: number, min: number, max: number) {
         return html`
@@ -157,6 +167,7 @@ export class PluginSelectOrganization extends StateLitElement {
                     .value=${value}
                     .min=${min}
                     .max=${max}
+                    .options=${this._navOptions(max)}
                     @nav-change=${(e: CustomEvent) => this._dispatchSelect(e.detail.value)}
                 ></aura--plugins--nav-header-102020>
                 <collab-tour-help-102027 .tour=${ORGANIZATIONS_TOUR}></collab-tour-help-102027>
