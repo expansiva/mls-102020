@@ -26,6 +26,7 @@ import { getThreadByName } from '/_102025_/l2/collabMessagesIndexedDB.js';
 import { getTemporaryContext } from '/_102027_/l2/aiAgentHelper.js';
 import { dispatchThreadOpen } from '/_102025_/l2/collabMessagesEvents.js';
 import { modulePositionCount, hasNs5ControlToken, canSubmitNewModule, newModuleCommand, newModuleTaskFailure, threadTaskId } from './newModuleCore.js';
+import type { INavOption } from '/_102020_/l2/aura/plugins/helpers/navHeaderList.js';
 import type { CatalogCopySelection } from '/_102035_/l2/newRelease/widgets/catalog/browser.js';
 
 import '/_102020_/l2/aura/widgets/auraSelectKnob.js';
@@ -579,12 +580,33 @@ export class ServiceBehavior102020 extends ServiceBase {
         `;
     }
 
-    private _selectedLabel(): string {
-        if (this._selectedKnob === 'project') return this._project ? String(this._project) : '—';
-        if (this._selectedKnob === 'module') return this._isNewModule ? this.msg.newModule : this._module?.title ?? '—';
-        if (this._version === 'tobe') return this.msg.tobe;
-        const release = this._releases.find(item => item.version === this._version);
+    /** Label of one knob position. The visible name uses the same rule. */
+    private _labelAt(position: number): string {
+        if (this._selectedKnob === 'project') {
+            const project = this._projects[position - 1] ?? 0;
+            return project ? String(project) : '—';
+        }
+        if (this._selectedKnob === 'module') {
+            const last = modulePositionCount(this._modules.length, this._projectEligible);
+            if (position === last && last > this._modules.length) return this.msg.newModule;
+            return this._modules[position - 1]?.title ?? '—';
+        }
+        const version = this._versions[position - 1];
+        if (version === 'tobe') return this.msg.tobe;
+        const release = this._releases.find(item => item.version === version);
         return release ? this.msg.history.replace('{{id}}', release.baseId).replace('{{date}}', new Date(release.createdAt).toLocaleDateString(document.documentElement.lang || 'en-US')) : this.msg.current;
+    }
+
+    private _selectedLabel(): string {
+        return this._labelAt(this._knobConfig(this._selectedKnob).value);
+    }
+
+    /** Positions of the selected knob, in knob order. */
+    private _navigatorOptions(): INavOption[] {
+        const config = this._knobConfig(this._selectedKnob);
+        const options: INavOption[] = [];
+        for (let value = config.min; value <= config.max; value += 1) options.push({ value, label: this._labelAt(value) });
+        return options;
     }
 
     private _selectedDescription(): string {
@@ -605,6 +627,7 @@ export class ServiceBehavior102020 extends ServiceBase {
                     .value=${config.value}
                     .min=${config.min}
                     .max=${config.max}
+                    .options=${this._navigatorOptions()}
                     @nav-change=${(event: CustomEvent) => void this._setKnobValue(this._selectedKnob, event.detail.value)}
                 ></aura--plugins--nav-header-102020>
             </div>

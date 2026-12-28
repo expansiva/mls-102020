@@ -22,6 +22,7 @@ import '/_102027_/l2/tour/tourHelp.js';
 import { MODULE_TOUR } from '/_102020_/l2/aura/tour/tours.js';
 import { tryReadConfig } from '/_102020_/l2/aura/plugins/helpers/configIo.js';
 import { findModuleEntry, readModuleMenu } from '/_102020_/l2/aura/plugins/helpers/menuConfigCore.js';
+import type { INavOption } from '/_102020_/l2/aura/plugins/helpers/navHeaderList.js';
 
 /** Tag of the menu editor the Menu section opens in the details area (it defines itself on import). */
 const MENU_EDITOR_TAG = 'aura--plugins--plugin-menu-editor-102020';
@@ -784,6 +785,14 @@ export class PluginSelectModule extends StateLitElement {
 
     // ─── Shared helpers ───────────────────────────────────────────────
 
+    /** 0 is every module, 1..N are module names, and the last position is the new-module slot. */
+    private _navOptions(max: number): INavOption[] {
+        const options: INavOption[] = [{ value: 0, label: this.msg.allTitle }];
+        this.modules.forEach((module, index) => options.push({ value: index + 1, label: module.name }));
+        options.push({ value: max, label: this.msg.customTitle });
+        return options;
+    }
+
     /** The navigator of every view, with the "?" that reopens the tour. */
     private _renderNav(itemName: string, desc: string, value: number, max: number) {
         return html`
@@ -797,6 +806,7 @@ export class PluginSelectModule extends StateLitElement {
                     .value=${value}
                     .min=${0}
                     .max=${max}
+                    .options=${this._navOptions(max)}
                     @nav-change=${(e: CustomEvent) => this._dispatchSelect(e.detail.value)}
                 ></aura--plugins--nav-header-102020>
                 <collab-tour-help-102027 .tour=${MODULE_TOUR}></collab-tour-help-102027>
