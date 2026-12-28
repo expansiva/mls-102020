@@ -44,6 +44,7 @@ import { readRawSource } from '/_102020_/l2/aura/helpers/storFileIo.js';
 import { designSystemNames } from '/_102020_/l2/aura/plugins/helpers/dsConfigList.js';
 import { readThemes } from '/_102020_/l2/aura/helpers/dsMatch/buildDesignSystemTs.js';
 import '/_102020_/l2/aura/plugins/navHeader.js';
+import { optionsFromLabels } from '/_102020_/l2/aura/plugins/helpers/navHeaderList.js';
 import '/_102020_/l2/aura/plugins/pluginHeaderEditor.js';
 import { offerTour } from '/_102027_/l2/tour/tour.js';
 import '/_102027_/l2/tour/tourHelp.js';
@@ -193,12 +194,16 @@ export class PluginSelectHeader extends StateLitElement {
   }
 
   /** Tells the knob how many slots there are (0=All, 1..N, last='+'), like the DS panel does. */
-  private _emitConfig(): void {
+  private _knobLabels(): Record<number, string> {
     const labels: Record<number, string> = { 0: 'All' };
     this._entries.forEach((entry, i) => { labels[i + 1] = entry.variant || this.msg.defaultName; });
     labels[this._entries.length + 1] = '+';
+    return labels;
+  }
+
+  private _emitConfig(): void {
     this.dispatchEvent(new CustomEvent('header-config', {
-      detail: { min: 0, max: this._entries.length + 1, labels },
+      detail: { min: 0, max: this._entries.length + 1, labels: this._knobLabels() },
       bubbles: true,
       composed: true,
     }));
@@ -296,6 +301,7 @@ export class PluginSelectHeader extends StateLitElement {
           .value=${value}
           .min=${0}
           .max=${this._entries.length + 1}
+          .options=${optionsFromLabels(0, this._entries.length + 1, this._knobLabels(), { all: this.msg.allTitle, plus: this.msg.addTitle })}
           @nav-change=${(e: CustomEvent) => this._select(e.detail.value)}
         ></aura--plugins--nav-header-102020>
         <collab-tour-help-102027 .tour=${HEADER_TOUR}></collab-tour-help-102027>

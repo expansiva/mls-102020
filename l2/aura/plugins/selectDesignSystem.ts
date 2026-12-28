@@ -50,6 +50,7 @@ import {
 import { baseName, colorRowsToMap, countByKind, diffTokens, tokenStatus, valueRowsToMap, type ChangeKind, type KeyChange, type TokenMaps, type TokenSection } from '/_102020_/l2/aura/plugins/helpers/dsDiff.js';
 import { parseTokenQuery, rowMatchesQuery, type SearchableRow } from '/_102020_/l2/aura/plugins/helpers/dsTokenSearch.js';
 import '/_102020_/l2/aura/plugins/navHeader.js';
+import type { INavOption } from '/_102020_/l2/aura/plugins/helpers/navHeaderList.js';
 import { offerTour } from '/_102027_/l2/tour/tour.js';
 import '/_102027_/l2/tour/tourHelp.js';
 import { DESIGN_SYSTEM_TOUR } from '/_102020_/l2/aura/tour/tours.js';
@@ -4340,6 +4341,36 @@ export class PluginSelectDesignSystem extends StateLitElement {
     }
 
     // ── shared chrome ───────────────────────────────────────────────────
+    /** 0 = All, each design system at its own key (holes stay empty), `_maxValue` = Add. */
+    private _dsNavOptions(): INavOption[] {
+        const max = this._maxValue;
+        if (!Number.isInteger(max)) {
+            console.warn(`[selectDesignSystem] knob list skipped: max is ${String(max)}`);
+            return [];
+        }
+        const options: INavOption[] = [{ value: 0, label: this.msg.allTitle }];
+        const seen = new Set<number>();
+        for (const entry of this._entries) {
+            if (!Number.isInteger(entry.key) || entry.key <= 0 || entry.key >= max) {
+                console.warn(`[selectDesignSystem] knob skip: key ${String(entry.key)} is not a design-system position`);
+                continue;
+            }
+            if (seen.has(entry.key)) {
+                console.warn(`[selectDesignSystem] knob skip: duplicate key ${entry.key}`);
+                continue;
+            }
+            const name = entry.name.trim();
+            if (!name) {
+                console.warn(`[selectDesignSystem] knob skip: design system ${entry.key} has no name`);
+                continue;
+            }
+            seen.add(entry.key);
+            options.push({ value: entry.key, label: name });
+        }
+        options.push({ value: max, label: this.msg.addTitle });
+        return options;
+    }
+
     private _navHeader(itemName: string, desc: string, value: number) {
         return html`
             <div class="flex items-start gap-1.5">
@@ -4352,6 +4383,7 @@ export class PluginSelectDesignSystem extends StateLitElement {
                     .value=${value}
                     .min=${0}
                     .max=${this._maxValue}
+                    .options=${this._dsNavOptions()}
                     @nav-change=${(e: CustomEvent) => this._dispatchSelect(e.detail.value)}
                 ></aura--plugins--nav-header-102020>
                 <collab-tour-help-102027 .tour=${DESIGN_SYSTEM_TOUR}></collab-tour-help-102027>
