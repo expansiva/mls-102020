@@ -5,6 +5,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import Module from 'node:module';
+import os from 'node:os';
 import path from 'node:path';
 import { register } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -382,7 +383,7 @@ function printTable(reports: PageReport[]): void {
 }
 
 function writeReports(moduleName: string, reports: PageReport[]): string {
-  const dir = path.join('/tmp/sharedRunner-out', moduleName);
+  const dir = path.join(os.tmpdir(), 'sharedRunner-out', moduleName);
   fs.mkdirSync(dir, { recursive: true });
   for (const report of reports) {
     fs.writeFileSync(path.join(dir, `${report.page}.json`), `${JSON.stringify(report, null, 2)}\n`);

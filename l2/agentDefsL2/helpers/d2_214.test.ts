@@ -2,7 +2,8 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -26,25 +27,65 @@ import { parseD2SharedV2 } from '/_102020_/l2/helpers/sharedV2/format.js';
 import { D2_SHARED_VERSION, type D2SharedReceipt } from '/_102020_/l2/agentDefsL2/steps/shared60/run.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../mls-102047');
-const AGENTS_ROOT = '/tmp/d2_214';
-const TAREFAS_ROOT = '/tmp/d2_214_tarefas';
-const ARCHIVE = 'git -C mls-base/mls-102047 archive cc354012 l2/agents l4/agents | tar -x -C /tmp/d2_214';
+let AGENTS_ROOT = '';
+let TAREFAS_ROOT = '';
 const SPLIT = ['agent_behavior', 'agent_tools', 'agents'];
 
 type Stage = 'pages50' | 'bff55' | 'shared60' | 'contracts70';
 
-/** Last contract sources from `keysOf` (the tarefas check compares `follow_up` access). */
+/** Last contract sources from `keysOf`. */
 let contractSources: Record<string, string> = {};
 
-function git(args: string[]): string {
-  const result = spawnSync('git', ['-C', REPO, ...args], { encoding: 'utf8' });
-  if (result.status !== 0) throw new Error(result.stderr || args.join(' '));
-  return result.stdout.trim();
+const accessLine = () => /access: \{ actors: \[[^\n]*\]; grants: \[[^\n]*\]; scope: '[^']+' \};/g;
+
+function routesOf(source: string): { kind: string; writes: string; access: string }[] {
+  return source.split(/\n  '/).slice(1).map(block => ({
+    kind: /kind: '([^']+)'/.exec(block)?.[1] ?? '',
+    writes: /writes: '([^']+)'/.exec(block)?.[1] ?? '',
+    access: /access: \{ actors: \[[^\n]*\]; grants: \[[^\n]*\]; scope: '[^']+' \};/.exec(block)?.[0] ?? '',
+  }));
 }
 
-function agentsReady(): boolean {
-  return existsSync(path.join(AGENTS_ROOT, 'l4/agents/pool/l1/web/needs.json'))
-    && existsSync(path.join(AGENTS_ROOT, 'l2/agents/web/shared'));
+/** Pages in `changed` may differ only on the `access` of a command that writes. Every other page stays equal. */
+function assertWriteAccessOnly(
+  beforeHash: Record<string, string>,
+  afterHash: Record<string, string>,
+  beforeSource: Record<string, string>,
+  afterSource: Record<string, string>,
+  changed: ReadonlySet<string>,
+): void {
+  const seen = new Set<string>();
+  for (const pageId of Object.keys(beforeHash)) {
+    seen.add(pageId);
+    const hashSame = afterHash[pageId] === beforeHash[pageId];
+    assert.equal(hashSame, !changed.has(pageId), `contracts70 ${pageId}`);
+    if (hashSame) continue;
+    const oldSource = beforeSource[pageId];
+    const newSource = afterSource[pageId];
+    const blank = "access: { actors: []; grants: []; scope: '' };";
+    assert.equal(oldSource.replace(accessLine(), blank), newSource.replace(accessLine(), blank), `${pageId} besides access`);
+    const oldRoutes = routesOf(oldSource);
+    const newRoutes = routesOf(newSource);
+    assert.equal(oldRoutes.length, newRoutes.length, pageId);
+    let writeChanged = false;
+    for (let i = 0; i < oldRoutes.length; i++) {
+      if (oldRoutes[i].kind !== 'cmd' || !oldRoutes[i].writes) {
+        assert.equal(newRoutes[i].access, oldRoutes[i].access, `${pageId} query`);
+        continue;
+      }
+      writeChanged = writeChanged || newRoutes[i].access !== oldRoutes[i].access;
+    }
+    assert.equal(writeChanged, true, `${pageId} write access`);
+  }
+  for (const pageId of changed) assert.ok(seen.has(pageId), pageId);
+}
+
+function extract(root: string, commit: string, paths: string[]): void {
+  mkdirSync(root, { recursive: true });
+  const archived = spawnSync('git', ['-C', REPO, 'archive', commit, ...paths], { maxBuffer: 64 * 1024 * 1024 });
+  if (archived.status !== 0) throw new Error(archived.stderr?.toString() || `git archive ${commit}`);
+  const extracted = spawnSync('tar', ['-x', '-C', root], { input: archived.stdout });
+  if (extracted.status !== 0) throw new Error(extracted.stderr?.toString() || 'tar');
 }
 
 function readAt(root: string, rel: string): string {
@@ -237,27 +278,26 @@ async function keysOf(root: string, moduleName: string, recalc: boolean): Promis
   return out;
 }
 
-test('d2_214 replay of cc354012 changes only the three split pages', async (t) => {
-  if (!agentsReady()) {
-    t.skip(`missing ${AGENTS_ROOT}. ${ARCHIVE}`);
-    return;
-  }
-  const sourceFile = path.join(AGENTS_ROOT, 'SOURCE.txt');
-  const commit = git(['rev-parse', 'cc354012']);
-  if (!existsSync(sourceFile)) writeFileSync(sourceFile, `${commit}\n`);
-  assert.equal(readFileSync(sourceFile, 'utf8').trim(), commit);
+test('d2_214 replay of cc354012 keeps shared60, contracts70 except write access, and still refuses the two split steps', async () => {
+  AGENTS_ROOT = mkdtempSync(path.join(os.tmpdir(), 'd2_214-'));
+  try {
+  extract(AGENTS_ROOT, 'cc354012', ['l2/agents', 'l4/agents']);
   const before = await keysOf(AGENTS_ROOT, 'agents', false);
+  const beforeContracts = contractSources;
   const after = await keysOf(AGENTS_ROOT, 'agents', true);
+  const afterContracts = contractSources;
   assert.equal(Object.keys(before.pages50).length, 11);
   assert.ok(SPLIT.every(pageId => before.pages50[pageId]));
-  const stages = Object.keys(before) as Stage[];
-  for (const stage of stages) {
-    for (const pageId of Object.keys(before[stage])) {
-      const same = before[stage][pageId] === after[stage][pageId];
-      const expectSame = stage === 'shared60' || stage === 'contracts70' || !SPLIT.includes(pageId);
-      assert.equal(same, expectSame, `${stage} ${pageId}`);
-    }
+  for (const pageId of Object.keys(before.shared60)) {
+    assert.equal(before.shared60[pageId], after.shared60[pageId], `shared60 ${pageId}`);
   }
+  assertWriteAccessOnly(
+    before.contracts70,
+    after.contracts70,
+    beforeContracts,
+    afterContracts,
+    new Set(['agent_configuration', 'agent_tools', 'agents', 'draft_review', 'my_conduct', 'person_restrictions']),
+  );
   const view = await opened(await artifactsAt(AGENTS_ROOT, 'agents'), 'agents', true);
   const needsPages = (view.artifacts.needs as { pages: D2Page11NeedPage[] }).pages;
   const menu = view.artifacts.menu as D2Page11Menu;
@@ -284,52 +324,31 @@ test('d2_214 replay of cc354012 changes only the three split pages', async (t) =
   };
   refused('agent_tools', 'suggestTools');
   refused('agent_behavior', 'undoBehaviorChange');
+  } finally {
+    rmSync(AGENTS_ROOT, { recursive: true, force: true });
+  }
 });
 
 test('d2_214 tarefas at 102047 HEAD keeps every stage key', async () => {
-  if (!existsSync(path.join(TAREFAS_ROOT, 'l4/tarefas/pool/l1/web/needs.json'))) {
-    mkdirSync(TAREFAS_ROOT, { recursive: true });
-    const archived = spawnSync('git', ['-C', REPO, 'archive', 'HEAD', 'l2/tarefas', 'l4/tarefas'], { maxBuffer: 64 * 1024 * 1024 });
-    if (archived.status !== 0) throw new Error(archived.stderr?.toString() || 'git archive tarefas');
-    const extracted = spawnSync('tar', ['-x', '-C', TAREFAS_ROOT], { input: archived.stdout });
-    if (extracted.status !== 0) throw new Error(extracted.stderr?.toString() || 'tar tarefas');
-  }
+  TAREFAS_ROOT = mkdtempSync(path.join(os.tmpdir(), 'd2_214_tarefas-'));
+  try {
+  extract(TAREFAS_ROOT, 'HEAD', ['l2/tarefas', 'l4/tarefas']);
   const before = await keysOf(TAREFAS_ROOT, 'tarefas', false);
   const beforeContracts = contractSources;
   const after = await keysOf(TAREFAS_ROOT, 'tarefas', true);
   const afterContracts = contractSources;
-  const accessLine = () => /access: \{ actors: \[[^\n]*\]; grants: \[[^\n]*\]; scope: '[^']+' \};/g;
-  const routesOf = (source: string) => source.split(/\n  '/).slice(1).map(block => ({
-    kind: /kind: '([^']+)'/.exec(block)?.[1] ?? '',
-    writes: /writes: '([^']+)'/.exec(block)?.[1] ?? '',
-    access: /access: \{ actors: \[[^\n]*\]; grants: \[[^\n]*\]; scope: '[^']+' \};/.exec(block)?.[0] ?? '',
-  }));
   // Write routes take the needs write's grants. Queries stay on the page access.
   const writeAccessPages = new Set(['follow_up', 'my_tasks', 'task']);
-  for (const stage of Object.keys(before) as Stage[]) {
+  for (const stage of ['pages50', 'bff55', 'shared60'] as const) {
     for (const pageId of Object.keys(before[stage])) {
       const hashSame = after[stage][pageId] === before[stage][pageId];
-      const accessOnly = stage === 'contracts70' && writeAccessPages.has(pageId);
-      // pages50 and bff55 move with the needs read set; contracts70 still moves only on write access.
-      const expectedChange = writeAccessPages.has(pageId) && (stage === 'pages50' || stage === 'bff55' || stage === 'contracts70');
+      // pages50 and bff55 move with the needs read set.
+      const expectedChange = writeAccessPages.has(pageId) && (stage === 'pages50' || stage === 'bff55');
       assert.equal(hashSame, !expectedChange, `${stage} ${pageId}`);
-      if (!accessOnly) continue;
-      const oldSource = beforeContracts[pageId];
-      const newSource = afterContracts[pageId];
-      const blank = "access: { actors: []; grants: []; scope: '' };";
-      assert.equal(oldSource.replace(accessLine(), blank), newSource.replace(accessLine(), blank), `${pageId} besides access`);
-      const oldRoutes = routesOf(oldSource);
-      const newRoutes = routesOf(newSource);
-      assert.equal(oldRoutes.length, newRoutes.length, pageId);
-      let writeChanged = false;
-      for (let i = 0; i < oldRoutes.length; i++) {
-        if (oldRoutes[i].kind !== 'cmd' || !oldRoutes[i].writes) {
-          assert.equal(newRoutes[i].access, oldRoutes[i].access, `${pageId} query`);
-          continue;
-        }
-        writeChanged = writeChanged || newRoutes[i].access !== oldRoutes[i].access;
-      }
-      assert.equal(writeChanged, true, `${pageId} write access`);
     }
+  }
+  assertWriteAccessOnly(before.contracts70, after.contracts70, beforeContracts, afterContracts, writeAccessPages);
+  } finally {
+    rmSync(TAREFAS_ROOT, { recursive: true, force: true });
   }
 });

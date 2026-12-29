@@ -90,6 +90,7 @@ test('selected state and the whole draft are not rule c', () => {
 
 test('an opaque selection used by the command is not measured and sends nothing', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shared-runner-opaque-'));
+  try {
   const file = path.join(dir, 'form.ts');
   fs.writeFileSync(file, [
     'export class SampleFormShared {',
@@ -115,6 +116,9 @@ test('an opaque selection used by the command is not measured and sends nothing'
   assert.equal(report.sent, null);
   assert.match(report.note ?? '', /rascunho_nao_deduzido: selectedItem/);
   assert.deepEqual(sent, []);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('a literal union takes the first literal', () => {

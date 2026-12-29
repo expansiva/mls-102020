@@ -155,8 +155,9 @@ function kinds(report: { commands: { method: string | null; findings: { kind: st
 
 test('the normal runner entry reaches every command, entry and navigation result', { timeout: 180000 }, () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'd346-entrada-'));
+  const out = path.join(os.tmpdir(), 'sharedRunner-out', MODULE);
+  try {
   fixture(root);
-  const out = path.join('/tmp/sharedRunner-out', MODULE);
   fs.rmSync(out, { recursive: true, force: true });
   const result = spawnSync(process.execPath, [
     '--import', 'tsx',
@@ -229,4 +230,10 @@ test('the normal runner entry reaches every command, entry and navigation result
   assert.equal(salvar?.sent, null);
   assert.match(salvar?.note ?? '', /rascunho_nao_deduzido: selectedItem/);
   assert.deepEqual(salvar?.findings ?? [], []);
+  } finally {
+    fs.rmSync(out, { recursive: true, force: true });
+    const sharedOut = path.dirname(out);
+    if (fs.existsSync(sharedOut) && fs.readdirSync(sharedOut).length === 0) fs.rmdirSync(sharedOut);
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

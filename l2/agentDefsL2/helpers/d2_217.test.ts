@@ -2,7 +2,8 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -20,14 +21,12 @@ import { bffUnitInputHash, d2BffApproved, d2BffContextFrom, D2_BFF_VERSION, type
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../mls-102047');
 const BASE = path.dirname(REPO);
-const AGENTS_ROOT = '/tmp/d2_217';
-const TAREFAS_ROOT = '/tmp/d2_217_tarefas';
+let AGENTS_ROOT = '';
+let TAREFAS_ROOT = '';
 // the bff55 prompt that made the saved receipts (their promptHash); a later prompt edit does not move them (d2_246)
 const PROMPT = readFileSync(new URL('./fixtures/d2_217/bff55PromptRecorded.md', import.meta.url), 'utf8');
 
 function extract(root: string, commit: string, paths: string[]): void {
-  const moduleName = paths[0].slice(paths[0].lastIndexOf('/') + 1);
-  if (existsSync(path.join(root, 'l4', moduleName, 'pool/l1/web/needs.json'))) return;
   mkdirSync(root, { recursive: true });
   const archived = spawnSync('git', ['-C', REPO, 'archive', commit, ...paths], { maxBuffer: 64 * 1024 * 1024 });
   if (archived.status !== 0) throw new Error(archived.stderr?.toString() || `git archive ${commit}`);
@@ -142,6 +141,9 @@ function approvedPages(root: string, moduleName: string): string[] {
 }
 
 test('d2_217 the separate-step gate applies only on the page that sends', async () => {
+  AGENTS_ROOT = mkdtempSync(path.join(os.tmpdir(), 'd2_217-'));
+  TAREFAS_ROOT = mkdtempSync(path.join(os.tmpdir(), 'd2_217_tarefas-'));
+  try {
   extract(AGENTS_ROOT, 'de260e47', ['l2/agents', 'l4/agents']);
   extract(TAREFAS_ROOT, 'HEAD', ['l2/tarefas', 'l4/tarefas']);
   const agents = d2ArtifactsWithCurrentNeeds(await artifactsAt(AGENTS_ROOT, 'agents')).artifacts;
@@ -184,5 +186,9 @@ test('d2_217 the separate-step gate applies only on the page that sends', async 
     // d2_398: these pages have a grant anchor and an actor who is a record, now in the request, so the unit key moved.
     assert.notEqual(await bffUnitInputHash(context), receipt.unitInputHash, pageId);
     assert.equal(await sha256Text(JSON.stringify(design)), receipt.designHash, pageId);
+  }
+  } finally {
+    rmSync(AGENTS_ROOT, { recursive: true, force: true });
+    rmSync(TAREFAS_ROOT, { recursive: true, force: true });
   }
 });
