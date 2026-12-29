@@ -20,6 +20,7 @@ import { logD2Pages, stopD2Log } from '/_102020_/l2/agentDefsL2/helpers/d2Log.js
 import { readD2PagesRefusal, writeD2PagesRefusal, type D2PagesRefusal } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
 import { reusableD2RegisterPage } from '/_102020_/l2/agentDefsL2/helpers/d2RegisterWrite.js';
 import { readL4AddedFields } from '/_102020_/l2/agentDefsL2/helpers/l4AddedFields.js';
+import { readPageL4Changes } from '/_102020_/l2/agentDefsL2/helpers/l4Changes.js';
 import type { D2RecordOpenFacts } from '/_102020_/l2/agentDefsL2/helpers/recordOpens.js';
 import { parseD2SharedV2 } from '/_102020_/l2/helpers/sharedV2/format.js';
 import { approveD2PagesUnit, assertD2PagesIssues, buildD2PagesDecisionPrompt, d2ChosenMolecules, d2PageChoiceEnums, d2PageIssues, d2PagesDraft, d2PagesPromptSlice, d2PagesUncoveredFields, menuOrigins, isD2DraftPage, type D2ApprovedPage11, type D2PreviousPage11, type D2PageChoiceEnums, type D2PagesDraft, needsInfo, pageUnitInputHash, readD2PagesReceipt, sourceInfo, D2_PAGES_VERSION, D2_PAGE11_NEEDS_VERSION, type D2PagesContext, type D2PagesReceipt, type D2PagesResponse, type D2PagesWriter, D2_PAGES_PROMPT_LIMIT_CHARS } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
@@ -82,9 +83,10 @@ export async function contextFor(args: Args): Promise<D2PagesContext> {
   const shortlist = await readD2MoleculeShortlist(d2MoleculeCatalogPort, inventory, selectedGroups);
   const recordOpenFacts = await recordOpenFactsFor(identity, bundle.artifacts, snapshot.selection.pages.map(item => item.pageId));
   const l4AddedFields = await readL4AddedFields(args.project, args.module);
+  const l4Changes = await readPageL4Changes(args.project, args.module, { status: page.status, why: page.why });
   const knownTemplate = await d2KnownPageTemplate(template, { pageId: page.pageId, does: page.plan?.does ?? [] }, Object.values(bundle.artifacts.journeys) as Ns5JourneyArtifact[], isD2DraftPage(page));
   return { identity, snapshot, artifacts: bundle.artifacts, page, template, ...(knownTemplate ? { knownTemplate } : {}), inventory, selectedGroups, groupAssessments: args.groupAssessments,
-    groups: shortlist.groups, moleculeHashes: shortlist.hashes, skill, prompt, recordOpenFacts, l4AddedFields };
+    groups: shortlist.groups, moleculeHashes: shortlist.hashes, skill, prompt, recordOpenFacts, l4AddedFields, ...(l4Changes.length ? { l4Changes } : {}) };
 }
 
 /** Shared params on disk. A missing file is the first generation of that page. */

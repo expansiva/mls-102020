@@ -312,7 +312,7 @@ const cannot = (answerId: string): PlanAnswer => ({
 });
 
 const nothing = { pages: [], removePages: [], withoutScreen: [], replies: [] };
-const unchanged = { pages: [], removePages: [], removeActs: [], withoutScreen: [] };
+const unchanged = { pages: [], removePages: [], removeActs: [], withoutScreen: [], newRules: [] };
 const revision = { ...first, file: 'l2/frontend20/changes-1.json' };
 const ruleChange: L4DiffItem = {
   changeId: 'c1', kind: 'rule', op: 'changed', entity: 'Abastecimento', source: 'rules.defs.ts',
@@ -715,6 +715,34 @@ test('the revision asks for the plan as a whole in the rules and only for new ro
   ].join('\n')), systemPrompt);
 });
 
+test('an added rule is in the round file and its acts are in changed; without one the key is absent', async () => {
+  const host = installHost();
+  const plan = await complete([vehicles, fuelLogs]);
+  seedPlanBefore(host, plan);
+  changesFile(host, [{ changeId: 'rule:km', kind: 'rule', op: 'added', entity: '', source: 'rules.defs.ts' }]);
+  const acts = [
+    { pageId: 'fuelLogs', actionId: 'listFuelLogs', why: 'A busca não traz o lançamento sem km.' },
+    { pageId: 'fuelLogs', actionId: 'registerFuelLog', why: 'O lançamento grava o km.' },
+  ];
+  const done = statusOf(await answerWith(frontendStep('frontend20', revision), flexible({ ...unchanged, newRules: [{ ruleId: 'km', acts }] })));
+  assert.equal(done.status, 'completed', done.trace);
+  const round = roundOf(host, 1);
+  assert.deepEqual(round.changed, ['web.fuelLogs.listFuelLogs', 'web.fuelLogs.registerFuelLog']);
+  assert.deepEqual(round.newRules, [{
+    ruleId: 'km',
+    reaches: acts.map(act => ({ answerId: `web.fuelLogs.${act.actionId}`, why: act.why })),
+  }]);
+  assert.equal(JSON.stringify(round.plan.pages), JSON.stringify(plan.pages));
+
+  host.writes.length = 0;
+  changesFile(host, [ruleChange]);
+  const same = statusOf(await answerWith(frontendStep('frontend20', revision), flexible(unchanged)));
+  assert.equal(same.status, 'completed', same.trace);
+  const quiet = roundOf(host, 1);
+  assert.equal(Object.hasOwn(quiet, 'newRules'), false);
+  assert.deepEqual(quiet.changed, []);
+});
+
 test('an empty list of changes and a plan with no error writes the round file with no call', async () => {
   const host = installHost();
   const plan = await complete([vehicles, fuelLogs]);
@@ -742,7 +770,7 @@ test('a screen and an act taken out in a revision leave the plan and are in remo
   const removePages = [{ pageId: 'vehicles', why: 'Os veículos passam a vir de fora.' }];
   const removeActs = [{ pageId: 'fuelLogs', actionId: 'registerFuelLog', why: 'O lançamento passou a vir de fora.' }];
   const done = statusOf(await answerWith(frontendStep('frontend20', revision), flexible({
-    pages: [left], removePages, removeActs, withoutScreen: rows,
+    pages: [left], removePages, removeActs, withoutScreen: rows, newRules: [],
   })));
   assert.equal(done.status, 'completed', done.trace);
   assert.deepEqual(roundOf(host, 1).plan.pages.map(page => page.pageId), ['fuelLogs']);

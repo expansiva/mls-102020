@@ -75,8 +75,8 @@ O planejamento vive só no pool: nada é escrito em `l2/<mod>/web/`.
   `menu.json`, onde os ids são os finais. Com telas no `l5`, só elas valem.
 - **Diff do L4** — só no `/candidate`, com ou sem telas: depois das telas atuais ou do menu aceito, o menu20 manda a
   seção `## The l4 diff of this release` com os `items` do `l4diff.json` da revisão, como estão. Fica fora da chave de
-  reaproveitamento. Sem arquivo ou sem itens, não há seção. Fora do `/candidate` o arquivo não é lido: o que sobra no
-  módulo vigente é de uma rodada antiga. **Quem escreve:** o What. **Quem lê:** menu20 e effort40.
+  reaproveitamento. Sem arquivo ou sem itens, não há seção. Fora do `/candidate` o arquivo não é lido pelo menu: o que sobra no
+  módulo vigente é de uma rodada antiga. O agentDefsL2, numa tela `toUpdate`, lê os itens que o `why` cita e manda o antes e o depois ao desenho e às rotas, também fora da chave. **Quem escreve:** o What. **Quem lê:** menu20, effort40 e o agentDefsL2.
 - **Candidatos** — hubs, páginas (entidade × ator), `recordsKept` e o que o ator precisa ver além das
   jornadas, calculados por código e mostrados ao modelo como **sugestão, não resposta**.
 - **Capacidade** — função de acesso aos dados, com id do catálogo da plataforma. O planner **não vê a frase**:

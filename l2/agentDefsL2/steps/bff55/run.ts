@@ -20,6 +20,7 @@ import { d2SharedDeriveIssues, deriveD2Shared } from '/_102020_/l2/agentDefsL2/h
 import { d2JourneyUnserved } from '/_102020_/l2/agentDefsL2/helpers/d2SharedV2.js';
 import { readD2PagesReceipt, isD2DraftPage } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
 import type { D2FieldOriginRecord } from '/_102020_/l2/agentDefsL2/steps/pages50/fieldOrigins.js';
+import { readPageL4Changes, type D2L4Change } from '/_102020_/l2/agentDefsL2/helpers/l4Changes.js';
 
 export const D2_BFF_VERSION = '2026-10-04-agent-defs-l2-bff-v2' as const;
 export const D2_BFF_REFUSAL_VERSION = '2026-10-04-agent-defs-l2-bff-refusal' as const;
@@ -64,6 +65,8 @@ export interface D2BffContext {
   actorPersons?: D2BffActorPerson[];
   /** d2_397: the contract on disk of a changed page that has no approved design. Outside `unitInput`. */
   previousContract?: string;
+  /** L4 changes the page task names. Absent or empty: the prompt carries no `changes`. Outside `unitInput`. */
+  l4Changes?: D2L4Change[];
 }
 
 /** The record the signed-in person of an actor is. */
@@ -116,6 +119,8 @@ function pageWrites(need: D2NeedPage): Array<{ key: string; operation: string; t
 const BFF_PLAN_HOW = 'What was decided for this page. The query of a `see` takes every row the `see` `informs` as a filter or a search, even when the page does not mention it; `order` is the order it returns. A command takes what its act `informs`, plus what the write asks for. When one command serves two acts, it asks as required only what every one of them requires, so that each act can be done alone. A list that points to another record brings the field that names it. A field with "shape" keeps its parts: never a yes or no in its place, and never an invented value for a part. "actorPersons" says which record the signed-in person is; the session gives it. The act that registers a contact takes it as "contacts", in the parts of "contactChannel", never the summary that a read returns; the act that ends one takes its value as text. "platformRules" is what the platform does by itself.';
 
 const BFF_PREVIOUS_HOW = 'previousContract is the contract of this page before the change. Keep the route ids, the type names and the field names of everything the change does not reach.';
+
+const BFF_CHANGES_HOW = 'changes gives what the L4 said before and what it says after. The current contract is previousContract, or approved. Change in it only what repeats the before or must obey the after. Add an added rule to the rules of each route that obeys it, and say in the route what it does. Put an added field in the output of each route that brings its record, when plan.shows lists it, and in the input of the command whose act in plan.does informs it. Take a removed item out of every route, with what it said. Copy every other route, type and sentence word for word.';
 
 /** The instruction of the page, as receipt and recorded answer prove it: `prompt.md`, and with a plan also the text that goes with the plan. */
 export function d2BffPromptHash(context: Pick<D2BffContext, 'prompt' | 'plan'>): Promise<string> {
@@ -190,7 +195,7 @@ function submitAsksOf(context: D2BffContext): Array<{ intentId: string; organism
 
 export function buildD2BffPrompt(context: D2BffContext, repair?: { diagnostic: string; previous: unknown }): { systemPrompt: string; humanPrompt: string; chars: number } {
   const systemPrompt = `${D2_BFF_SYSTEM_PREFIX}\n\n${context.prompt}`;
-  const humanPrompt = JSON.stringify({ ...unitInput(context), submitAsks: submitAsksOf(context), ...(context.request ? { request: context.request } : {}), ...(context.previousContract ? { previousContract: context.previousContract, previousContractHow: BFF_PREVIOUS_HOW } : {}), approved: context.approved, repair: repair ?? null });
+  const humanPrompt = JSON.stringify({ ...unitInput(context), submitAsks: submitAsksOf(context), ...(context.request ? { request: context.request } : {}), ...((context.approved || context.previousContract) && context.l4Changes?.length ? { changes: context.l4Changes, changesHow: BFF_CHANGES_HOW } : {}), ...(context.previousContract ? { previousContract: context.previousContract, previousContractHow: BFF_PREVIOUS_HOW } : {}), approved: context.approved, repair: repair ?? null });
   const chars = systemPrompt.length + humanPrompt.length;
   if (chars > D2_BFF_PROMPT_LIMIT_CHARS) throw new Error(`D2_BFF_PROMPT_LIMIT: ${chars}`);
   return { systemPrompt, humanPrompt, chars };
@@ -440,6 +445,9 @@ export async function loadD2BffContext(identity: D2RunIdentity, pageId: string):
   const approved = isD2DraftPage(selected) ? null : await readApprovedD2Bff(identity, pageId);
   // contracts70 only replaces the contract after this step: what is there is the one before the change.
   const previousContract = !approved && selected?.status === 'toUpdate' ? await readPreviousContract(identity, pageId) : '';
+  const l4Changes = approved || previousContract
+    ? await readPageL4Changes(identity.project, identity.module, { status: selected?.status ?? '', why: selected?.why })
+    : [];
   return {
     ...d2BffContextFrom({
       pageId, page11Text: { desktop: texts[0], mobile: texts[1] }, drafts: { desktop: drafts[0], mobile: drafts[1] },
@@ -451,6 +459,7 @@ export async function loadD2BffContext(identity: D2RunIdentity, pageId: string):
     identity, inputHash: snapshot.snapshotHash, prompt,
     approved,
     ...(previousContract ? { previousContract } : {}),
+    ...(l4Changes.length ? { l4Changes } : {}),
     ...(fieldOrigins?.length ? { fieldOrigins } : {}),
     registration: d2NormalizeFactsFrom(artifacts, pageId)?.registration,
   };

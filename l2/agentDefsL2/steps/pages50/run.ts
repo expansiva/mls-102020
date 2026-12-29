@@ -5,6 +5,7 @@ import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 import { grantShowsPath } from '/_102020_/l2/helpers/defsInput/grantDisclosure.js';
 import { formChoicesFor } from '/_102020_/l2/agentDefsL2/helpers/formChoices.js';
 import { l4AddedFieldLines, type L4AddedField } from '/_102020_/l2/agentDefsL2/helpers/l4AddedFields.js';
+import type { D2L4Change } from '/_102020_/l2/agentDefsL2/helpers/l4Changes.js';
 import { opensRecordPagesFor, type D2RecordOpenFacts } from '/_102020_/l2/agentDefsL2/helpers/recordOpens.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
 import { originalRequestOf } from '/_102020_/l2/helpers/improveNotes.js';
@@ -74,7 +75,11 @@ export interface D2PagesContext {
   recordOpenFacts?: D2RecordOpenFacts;
   /** Fields `l4diff.json` added. Absent or empty: the regeneration reason does not mention them. Outside the page hash. */
   l4AddedFields?: L4AddedField[];
+  /** L4 changes the page task names. Absent or empty: the regeneration carries no `changes`. Outside the page hash. */
+  l4Changes?: D2L4Change[];
 }
+
+const PAGES_CHANGES_HOW = 'changes gives each L4 change named in reason, with what the L4 said before and what it says after. Rewrite in approved every sentence that repeats the before or depends on it, so that it says the after. An added item has only after. An added field goes into the text and the needs of each organism where page.plan shows it or asks for it. An added rule goes into the text of each organism where the person meets it, saying what no longer appears, what is refused or what is calculated, unless the text already says so. A removed item has only before: what it said leaves the page. Copy everything else from approved word for word. When a change asks nothing of this page, return approved as it is.';
 
 function record(value: unknown): Record<string, unknown> { return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}; }
 function text(value: unknown): string { return typeof value === 'string' ? value.trim() : ''; }
@@ -348,7 +353,11 @@ export function buildD2PagesDecisionPrompt(context: D2PagesContext, repair?: { d
     ...(context.knownTemplate ? { template: d2MoleculeTemplateBrief(context.knownTemplate) } : {}),
     // d2_71: a regeneration starts from the approved page11 and changes only what the reason asks.
     approved: approved ? { desktop: { definition: approved.definitions.desktop, needs: approved.needs?.desktop }, mobile: { definition: approved.definitions.mobile, needs: approved.needs?.mobile } } : null,
-    regeneration: approved ? { reason: d2RegenerationReason(context, approved) } : null,
+    regeneration: approved ? {
+      reason: d2RegenerationReason(context, approved),
+      // Outside `pageUnitInputHash`. Absent when the page task names no L4 item.
+      ...(context.l4Changes?.length ? { changes: context.l4Changes, changesHow: PAGES_CHANGES_HOW } : {}),
+    } : null,
     repair: repair ?? null,
     // d2_380: only the question carries it; `pageUnitInputHash` does not read this object.
     ...(request ? { request } : {}),

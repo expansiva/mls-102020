@@ -21,14 +21,40 @@ import {
   L4_PLAN_WARN_ONLY,
   type L4PlanIssue,
 } from '/_102035_/l2/solution/plan/check.js';
-import type { FrontendPlanDraft, PlanWarning } from '/_102035_/l2/solution/plan/types.js';
+import { planAnswerId, type FrontendPlanDraft, type PlanFrontendRound, type PlanWarning } from '/_102035_/l2/solution/plan/types.js';
 import type { L4DiffItem } from '/_102035_/l2/solution/poolPlan.js';
 
 export const FRONTEND_REVISION_TOOL_NAME = 'submitP2FrontendRevision';
 
+/** One act the model says must obey a rule added to the L4. */
+export interface RevisionNewRuleAct {
+  pageId: string;
+  actionId: string;
+  why: string;
+}
+
+/** The model's row. `acts` empty means the rule passes through no screen. */
+export interface RevisionNewRule {
+  ruleId: string;
+  acts: RevisionNewRuleAct[];
+}
+
+/** One row of `PlanFrontendRound.newRules`, the shape the What side reads. */
+export type P2NewRule = NonNullable<PlanFrontendRound['newRules']>[number];
+
 /** `pages` only the ones that change, whole; `withoutScreen` only a new row or a new reason. */
 export interface FrontendRevisionAnswer extends FrontendScreenChanges {
   removeActs: { pageId: string; actionId: string; why: string }[];
+  newRules: RevisionNewRule[];
+}
+
+/** What `revisionNewRules` keeps. `newRules` is absent when the version added no rule. */
+export interface RevisionNewRules {
+  newRules?: P2NewRule[];
+  /** Warnings only: they do not send the question back. */
+  dropped: PlanWarning[];
+  /** `answerId` of each act that stays, once. */
+  reachIds: string[];
 }
 
 /** `revise.md`, `rules.md` and the two schema files, as read by the caller. */
@@ -90,6 +116,74 @@ export function applyRevision(
   const gone = goneRows(problems);
   const next: FrontendPlanDraft = { ...merged, withoutScreen: merged.withoutScreen.filter(row => !gone.has(row.from)) };
   return { ok: true, plan: next, changed: changedPlanActions(plan.pages, next.pages, frontend, entitiesOf) };
+}
+
+const NEW_RULE = 'P2_REVISION_NEW_RULE';
+
+/** The id of a rule the diff added: `rule:<id>`, or the `changeId` when it has no prefix. */
+function addedRuleId(change: L4DiffItem): string | undefined {
+  if (change.kind !== 'rule' || change.op !== 'added') return undefined;
+  const id = change.changeId.startsWith('rule:') ? change.changeId.slice('rule:'.length) : change.changeId;
+  return id || undefined;
+}
+
+/**
+ * Keeps a row only for a rule the diff added, and an act only when the plan after the answer still has it.
+ * An act that is not there, a rule that is not new, and a new rule with no row are warnings. An empty `acts`
+ * stays, with `reaches` empty. A row whose acts are all missing does not stay: the model named screens, with
+ * the wrong names. A new rule the model left out gets no row.
+ */
+export function revisionNewRules(
+  changes: readonly L4DiffItem[],
+  rows: readonly RevisionNewRule[],
+  plan: FrontendPlanDraft,
+  frontend: string,
+): RevisionNewRules {
+  const added: string[] = [];
+  for (const change of changes) {
+    const id = addedRuleId(change);
+    if (id && !added.includes(id)) added.push(id);
+  }
+  const has = (pageId: string, actionId: string): boolean =>
+    (plan.pages.find(page => page.pageId === pageId)?.does ?? []).some(action => action.actionId === actionId);
+
+  const dropped: PlanWarning[] = [];
+  const warn = (where: string, message: string): void => { dropped.push({ code: NEW_RULE, where, message }); };
+  const kept: P2NewRule[] = [];
+  const seen = new Set<string>();
+
+  rows.forEach((row, index) => {
+    const where = `newRules[${index}]`;
+    if (!added.includes(row.ruleId)) {
+      warn(where, `rule '${row.ruleId}' is not a rule added to the L4.`);
+      return;
+    }
+    if (seen.has(row.ruleId)) {
+      warn(where, `rule '${row.ruleId}' already has a row. Keep one.`);
+      return;
+    }
+    seen.add(row.ruleId);
+    const reaches: P2NewRule['reaches'] = [];
+    const acts = new Set<string>();
+    for (const act of row.acts) {
+      const at = `${where}.acts[${act.pageId}.${act.actionId}]`;
+      if (!has(act.pageId, act.actionId)) {
+        warn(at, `the plan has no act '${act.actionId}' in page '${act.pageId}'.`);
+        continue;
+      }
+      const answerId = planAnswerId(frontend, act.pageId, act.actionId);
+      if (acts.has(answerId)) continue;
+      acts.add(answerId);
+      reaches.push({ answerId, why: act.why });
+    }
+    if (row.acts.length === 0 || reaches.length > 0) kept.push({ ruleId: row.ruleId, reaches });
+  });
+
+  for (const ruleId of added) {
+    if (!seen.has(ruleId)) warn('newRules', `rule '${ruleId}' was added to the L4 and has no row in newRules.`);
+  }
+  const reachIds = [...new Set(kept.flatMap(row => row.reaches.map(reach => reach.answerId)))];
+  return added.length ? { newRules: kept, dropped, reachIds } : { dropped, reachIds: [] };
 }
 
 /** A returned page keeps every act it had, unless `removeActs` says why it left. A removed page has its `why`. */

@@ -207,7 +207,9 @@ etapa fica "em andamento", sem número; log ilegível deixa a etapa como formato
   `approved` são os dois page11 do disco, sem `needs`; o `why` da tarefa `change` (ou o da tela retirada) é o primeiro
   motivo, e as gravações de antes saem de `requests` do `web/shared/<p>.defs.ts`. No bff55, sem desenho aprovado, o
   pedido leva `previousContract` (o `web/contracts/<p>.defs.ts` do disco) e a frase que manda manter os nomes; fica
-  fora da chave de reuso.
+  fora da chave de reuso. Quando o `why` da tela `toUpdate` cita itens do `l4diff.json`, o pages50 põe `changes` e
+  `changesHow` ao lado de `reason` na regeração, e o bff55 põe as mesmas chaves ao lado de `previousContract`, fora
+  do `unitInput`. Tela nova e `why` sem item não levam as chaves. Sem o def de agora também não há `changes`. O reparo usa a mesma função.
 - **Def que muda apaga o `.ts`** gerado dele, antes de o def ser gravado: o page11 apaga a tela daquele aparelho;
   shared ou contrato apagam o shared, o `Dts.txt` e todas as telas da página. Texto igual não apaga nada.
 - **Tela refeita sozinha não perde quem a abre** (shared60): quando uma tela pronta, fora da rodada, tem `navigate`
