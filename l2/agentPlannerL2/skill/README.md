@@ -9,6 +9,8 @@ arquivo no mesmo commit.
 
 `helpers/needs` também exporta `pushRead`, `pushWrite` e `finishPage` para `helpers/defsInput/fromPlan.ts`, que monta
 a entrada dos defs a partir do `frontend.json` (d2_393). O que o planner faz não mudou.
+Desde a d2_415 essa entrada não lê o `backend.json` do L4 (`l4/<mod>/backend.json`); o planner também não mudou. O
+`backend.json` citado abaixo é o do pool (`pool/l2/web/`), que o L1 manda.
 
 ## 1. O que recebe e o que escreve
 
