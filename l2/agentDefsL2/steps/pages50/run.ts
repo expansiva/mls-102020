@@ -9,7 +9,7 @@ import { opensRecordPagesFor, type D2RecordOpenFacts } from '/_102020_/l2/agentD
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
 import { originalRequestOf } from '/_102020_/l2/helpers/improveNotes.js';
 import { d2NormalizeWriteKey, d2WriteKey, type D2Write } from '/_102020_/l2/helpers/defsInput/writeKey.js';
-import type { D2InputSnapshot, D2InputArtifacts, D2SelectedPage, D2RunIdentity, D2PlanAnswer } from '/_102020_/l2/helpers/defsInput/contracts.js';
+import type { D2InputSnapshot, D2InputArtifacts, D2SelectedPage, D2RunIdentity } from '/_102020_/l2/helpers/defsInput/contracts.js';
 import { buildD2Page11WithExperience, parseD2Page11TemplateReference, gateD2Page11, gateD2Page11Pair, type D2Page11GateSources, type D2Page11Menu, type D2Page11NeedPage } from '/_102020_/l2/agentDefsL2/helpers/page11Gate.js';
 import { d2Page11Hash, d2Page11KeepingHistory, renderD2Page11Definition, type D2Page11Definition, type D2Page11Device } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
 import { buildD2Page11Needs, type D2Page11Needs } from '/_102020_/l2/agentDefsL2/helpers/page11Needs.js';
@@ -104,11 +104,11 @@ function writesForPrompt(writes: unknown): unknown {
   });
 }
 
-const PAGES_PLAN_HOW = 'What was decided for this page. The organism that does an act edits what the act `informs`, no more and no less; a row of `informs` with no field is the text typed to search. The list of a `see` offers a search or a filter for every row the `see` `informs`, however short the list, and its text says so. `order` is how a list opens and `detail` is what the screen does beyond its step. The list and the form of an entity with maintenance CRUD are one grid. A record that another one points to is shown by the field that names it, never by its id. The intent of the page says what `explain` says. A field with "shape" is an object: the organism that edits it asks for each required part, and its text names them. A part that the person cannot know and nothing else gives goes in the notes; never invent its value. "answers" is what the plan already approved for the server side of each act: what it brings, does and refuses. The texts of the screen say the same. "contactChannel" is what is stored when an act registers a contact: when the act already names the kind, the screen does not ask it. "platformRules" is what the platform does by itself; where it and the answer differ, follow the answer.';
+const PAGES_PLAN_HOW = 'What was decided for this page. The organism that does an act edits what the act `informs`, no more and no less; a row of `informs` with no field is the text typed to search. The list of a `see` offers a search or a filter for every row the `see` `informs`, however short the list, and its text says so. `order` is how a list opens and `detail` is what the screen does beyond its step. The list and the form of an entity with maintenance CRUD are one grid. A record that another one points to is shown by the field that names it, never by its id. The intent of the page says what `explain` says. A field with "shape" is an object: the organism that edits it asks for each required part, and its text names them. A part that the person cannot know and nothing else gives goes in the notes; never invent its value. "contactChannel" is what is stored when an act registers a contact: when the act already names the kind, the screen does not ask it. "platformRules" is what the platform does by itself.';
 
 /** d2_393: the decision of `frontend.json`, with its instruction in the data (like `opensRecordPages`). */
-function d2PagesPlan(plan: NonNullable<D2SelectedPage['plan']>, answers: D2PlanAnswer[] | undefined): Record<string, unknown> {
-  return { explain: plan.explain, shows: plan.shows, does: plan.does, ...(answers?.length ? { answers } : {}), how: PAGES_PLAN_HOW };
+function d2PagesPlan(plan: NonNullable<D2SelectedPage['plan']>): Record<string, unknown> {
+  return { explain: plan.explain, shows: plan.shows, does: plan.does, how: PAGES_PLAN_HOW };
 }
 
 /** The `page` object of the pages50 decision prompt. Prompt and unit hash share this. */
@@ -118,7 +118,7 @@ export function d2PagesPromptPage(context: D2PagesContext): Record<string, unkno
     ancestors: page.ancestors, organisms: menuOrigins(page), reads: page.reads, writes: writesForPrompt(page.writes), writeKeys: d2PageWriteKeys(page),
     journeys: Object.fromEntries(page.journeyRefs.map(id => [id, artifacts.journeys[id]])),
     userLanguage: text(record(artifacts.menu).userLanguage) || 'en',
-    ...(page.plan ? { plan: d2PagesPlan(page.plan, artifacts.answers?.[page.pageId]) } : {}) };
+    ...(page.plan ? { plan: d2PagesPlan(page.plan) } : {}) };
   let result: Record<string, unknown> = body;
   if (context.recordOpenFacts) {
     const opensRecordPages = opensRecordPagesFor(page.pageId, artifacts.menu, artifacts.needs, artifacts.access, context.recordOpenFacts);
@@ -150,7 +150,7 @@ function pathGrants(access: unknown): PathGrant[] {
 }
 
 /** The L4 slice of the pages50 decision prompt. All entities go in: a rule linked by one the page does not touch stays out. */
-function d2PagesPromptSlice(context: D2PagesContext): ReturnType<typeof d2BffL4Slice> {
+export function d2PagesPromptSlice(context: D2PagesContext): ReturnType<typeof d2BffL4Slice> {
   const { page, artifacts } = context;
   return d2BffL4Slice(
     artifacts.entities as Record<string, Ns5OntologyAnyEntity>,

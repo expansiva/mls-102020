@@ -46,9 +46,10 @@ export function d2MoleculeTemplateBrief(template: D2KnownMoleculeTemplate): D2Mo
   return { experience: template.experience, text: template.content, how: TEMPLATE_HOW };
 }
 
-export function moleculeGroupPrompt(inventory: D2MoleculeInventory, organisms: Array<{ id: string; kind: string; text: string }>, template?: D2KnownMoleculeTemplate): string {
+export function moleculeGroupPrompt(inventory: D2MoleculeInventory, organisms: Array<{ id: string; kind: string; text: string }>, template?: D2KnownMoleculeTemplate, rules?: Record<string, string>): string {
   return JSON.stringify({ organisms, groups: inventory.groups, instruction: 'For each organism, return only the relevant catalog group ids. Omit the organism or return an empty list when none apply. Do not return a reason. Do not infer from group name. No match is valid.',
-    ...(template ? { template: d2MoleculeTemplateBrief(template) } : {}) });
+    ...(template ? { template: d2MoleculeTemplateBrief(template) } : {}),
+    ...(rules && Object.keys(rules).length ? { rules } : {}) });
 }
 
 /** Phase two reads only selected indexes and usage contracts. */

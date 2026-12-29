@@ -1,10 +1,9 @@
 /// <mls fileReference="_102020_/l2/helpers/registers/describe.ts" enhancement="_blank"/>
 
-// The description of a Settings page with registers, read straight from the L4 (l2_d2_409 s1): the registers of
-// `backend.json` and their texts in `frontend.json`. Both L2 agents read it. Pure: the files come in as objects.
+// The description of a Settings page with registers, read straight from the L4 (l2_d2_409 s1): the registers
+// `planRegisters` built and their texts in `frontend.json`. Both L2 agents read it. Pure: the lists come in as objects.
 
 import type {
-  BackendPlanFile,
   FrontendPlanFile,
   PlanPageRegister,
   PlanRegister,
@@ -57,7 +56,7 @@ export interface RegisterDescription {
 
 export interface RegisterScreenMisfit {
   entity: string;
-  /** `noRegister`: the page names it and `backend.json` has none. `badForm`: it does not follow the form. */
+  /** `noRegister`: the page names it and the register list has none. `badForm`: it does not follow the form. */
   reason: RegisterFieldMisfit | 'noRegister' | 'badForm';
   /** The field with no place, when the reason is one: where it is saved and its name to the person. */
   field?: string;
@@ -82,7 +81,7 @@ const STATUS_PATH = /\.details\.identification\.status$/u;
 
 /** A page without `registers` gives both lists empty. */
 export function readRegisterPage(
-  backend: Pick<BackendPlanFile, 'registers'> | null | undefined,
+  registers: readonly PlanRegister[] | null | undefined,
   frontend: Pick<FrontendPlanFile, 'pages'> | null | undefined,
   pageId: string,
 ): RegisterPageDescription {
@@ -90,7 +89,7 @@ export function readRegisterPage(
   const out: RegisterPageDescription = { pageId, ...(planned?.label ? { label: planned.label } : {}), registers: [], misfits: [] };
   const shown = planned?.registers ?? [];
   for (const texts of shown) {
-    const register = backend?.registers?.find(row => row.entity === texts.entity && row.pageId === pageId);
+    const register = registers?.find(row => row.entity === texts.entity && row.pageId === pageId);
     if (!register) { out.misfits.push({ entity: texts.entity, reason: 'noRegister' }); continue; }
     const detail = formProblem(register, texts);
     if (detail) { out.misfits.push({ entity: texts.entity, reason: 'badForm', detail }); continue; }

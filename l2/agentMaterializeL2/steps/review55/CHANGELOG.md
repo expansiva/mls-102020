@@ -1,5 +1,6 @@
 # review55 — CHANGELOG
 
+- 2026-12-28: **the L4 field line names its limits** (l2_d2_415). In the slice the model receives, a field line adds `min`, `max` and `max length` when the ontology has them (`helpers/l4/context.ts`).
 - 2026-10-05: created (Guilherme: a review LLM after the page; off by default, enabled with `--review`). It reports only.
   - The reviewer judges the page against its template and intent, and every finding must quote its basis.
   - Severities are blocker, major and minor.

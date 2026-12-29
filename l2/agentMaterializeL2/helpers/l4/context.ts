@@ -13,7 +13,7 @@ import { filledOutsideForm, type FilledBy } from '/_102020_/l2/helpers/defsInput
 
 /** How the screen treats the value of a field after it is saved (the `display` mark of the L4 field). */
 export type L4FieldDisplay = 'onRequest' | 'never';
-export interface L4Field { path: string; type: string; title: string; description: string; derived: boolean; required: boolean; secret: boolean; display?: L4FieldDisplay; filledBy?: FilledBy }
+export interface L4Field { path: string; type: string; title: string; description: string; derived: boolean; required: boolean; secret: boolean; display?: L4FieldDisplay; filledBy?: FilledBy; min?: number; max?: number; maxLength?: number }
 export interface L4Entity { entityId: string; title: string; description: string; displayField: string; fields: L4Field[]; rules: string[] }
 export interface L4JourneyStep { stepId: string; kind: string; entity: string; title: string; description: string }
 export interface L4Journey { journeyId: string; actorRef: string; title: string; goal: string; steps: L4JourneyStep[] }
@@ -175,7 +175,7 @@ export function renderL4Slice(slice: L4PageSlice): string {
       lines.push(`- **${entity.entityId}** — ${entity.title}: ${entity.description}${entity.displayField ? ` (shown by \`${entity.displayField}\`)` : ''}`);
       if (slice.wide) continue;
       for (const field of entity.fields.filter(item => item.title)) {
-        lines.push(`  - \`${field.path}\` (${field.type}${field.derived ? ', computed by the backend' : ''}${filledByNote(field.filledBy)}${field.required ? ', required' : ''}${field.secret ? ', secret' : ''}${fieldDisplayNote(field.display)}) — ${field.title}${field.description ? `: ${field.description}` : ''}`);
+        lines.push(`  - \`${field.path}\` (${field.type}${field.derived ? ', computed by the backend' : ''}${filledByNote(field.filledBy)}${field.required ? ', required' : ''}${field.secret ? ', secret' : ''}${fieldDisplayNote(field.display)}${fieldLimitNote(field)}) — ${field.title}${field.description ? `: ${field.description}` : ''}`);
       }
     }
   }
@@ -189,6 +189,16 @@ export function renderL4Slice(slice: L4PageSlice): string {
     }
   }
   return lines.join('\n');
+}
+
+/** The slice-line note of a numeric limit. `min: 0` is a limit. Nothing when the ontology omits the number. */
+function fieldLimitNote(field: L4Field): string {
+  const parts = [
+    ...(field.min !== undefined ? [`min ${field.min}`] : []),
+    ...(field.max !== undefined ? [`max ${field.max}`] : []),
+    ...(field.maxLength !== undefined ? [`max length ${field.maxLength}`] : []),
+  ];
+  return parts.length ? `, ${parts.join(', ')}` : '';
 }
 
 /** The slice-line note of a `display` mark; nothing without one. */
@@ -211,7 +221,10 @@ function flattenFields(fields: Record<string, unknown>, prefix = ''): L4Field[] 
     const row = record(value);
     const path = prefix ? `${prefix}.${name}` : name;
     const filledBy: FilledBy | undefined = filledOutsideForm(row.filledBy) ? row.filledBy as FilledBy : undefined;
-    out.push({ path, type: str(row.type), title: str(row.title), description: str(row.description), derived: row.derived === true, required: row.required === true, secret: row.secret === true, ...(row.display === 'onRequest' || row.display === 'never' ? { display: row.display } : {}), ...(filledBy ? { filledBy } : {}) });
+    const min = num(row.min);
+    const max = num(row.max);
+    const maxLength = num(row.maxLength);
+    out.push({ path, type: str(row.type), title: str(row.title), description: str(row.description), derived: row.derived === true, required: row.required === true, secret: row.secret === true, ...(row.display === 'onRequest' || row.display === 'never' ? { display: row.display } : {}), ...(filledBy ? { filledBy } : {}), ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}), ...(maxLength !== undefined ? { maxLength } : {}) });
     if (row.fields && typeof row.fields === 'object') out.push(...flattenFields(record(row.fields), path));
   }
   return out;
@@ -221,4 +234,5 @@ function record(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 function str(value: unknown): string { return typeof value === 'string' ? value : ''; }
+function num(value: unknown): number | undefined { return typeof value === 'number' ? value : undefined; }
 function strings(value: unknown): string[] { return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []; }

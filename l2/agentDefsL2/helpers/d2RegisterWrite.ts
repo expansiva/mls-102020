@@ -4,10 +4,11 @@
 // its own, as for any page: pages50 the page11, shared60 the shared, contracts70 the contract. No model is asked.
 
 import { fileExists, readJson, readSourceText, writeJson, writeSourceText, type Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
-import type { BackendPlanFile, FrontendPlanFile } from '/_102035_/l2/solution/plan/types.js';
+import type { FrontendPlanFile, PlanRegister } from '/_102035_/l2/solution/plan/types.js';
 import type { Ns5JourneyArtifact } from '/_102035_/l2/solution/types.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
 import { readRegisterPage, type RegisterPageDescription, type RegisterScreenMisfit } from '/_102020_/l2/helpers/registers/describe.js';
+import { registersFromL4, type RegistersFromL4Input } from '/_102020_/l2/helpers/registers/fromL4.js';
 import { assertD2InputSourcesStable, readD2Input, readD2InputBundle } from '/_102020_/l2/helpers/defsInput/io.js';
 import type { D2RunIdentity, D2SelectedPage } from '/_102020_/l2/helpers/defsInput/contracts.js';
 import { renderD2SharedV2 } from '/_102020_/l2/helpers/sharedV2/format.js';
@@ -50,10 +51,34 @@ export interface D2RegisterPage {
   misfits: RegisterScreenMisfit[];
 }
 
+/** The registers `planRegisters` builds from the L4 the bundle already holds, in index order. Pages come from the whole `frontend.json`. */
+function registersOfBundle(
+  moduleName: string,
+  artifacts: Awaited<ReturnType<typeof readD2InputBundle>>['artifacts'],
+  frontend: FrontendPlanFile,
+): PlanRegister[] {
+  return registersFromL4({
+    moduleName,
+    frontend,
+    access: artifacts.access as RegistersFromL4Input['access'],
+    journeyIndex: artifacts.journeyIndex as RegistersFromL4Input['journeyIndex'],
+    journeys: artifacts.journeys as RegistersFromL4Input['journeys'],
+    ontologyIndex: artifacts.ontologyIndex as RegistersFromL4Input['ontologyIndex'],
+    entities: artifacts.entities as RegistersFromL4Input['entities'],
+  });
+}
+
+async function readFrontendFile(identity: D2RunIdentity): Promise<FrontendPlanFile> {
+  const frontend = await readJson<FrontendPlanFile>({ project: identity.project, level: 4, folder: identity.module, shortName: 'frontend', extension: '.json' });
+  if (!frontend) throw new Error(`L4_REGISTER_UNREADABLE: l4/${identity.module}/frontend.json`);
+  return frontend;
+}
+
 /** What the screen can show of the registers of a page; also when none fits and there is nothing to load. */
 export async function readD2RegisterDescription(identity: D2RunIdentity, pageId: string): Promise<RegisterPageDescription> {
-  const planFile = (shortName: string): Ns5FileInfo => ({ project: identity.project, level: 4, folder: identity.module, shortName, extension: '.json' });
-  return readRegisterPage(await readJson<BackendPlanFile>(planFile('backend')), await readJson<FrontendPlanFile>(planFile('frontend')), pageId);
+  const { artifacts } = await readD2InputBundle(identity);
+  const frontend = await readFrontendFile(identity);
+  return readRegisterPage(registersOfBundle(identity.module, artifacts, frontend), frontend, pageId);
 }
 
 export async function loadD2RegisterPage(identity: D2RunIdentity, pageId: string): Promise<D2RegisterPage> {
@@ -61,14 +86,12 @@ export async function loadD2RegisterPage(identity: D2RunIdentity, pageId: string
   if (!snapshot) throw new Error('D2_REGISTER_INPUT_MISSING');
   const bundle = await readD2InputBundle(identity);
   await assertD2InputSourcesStable(bundle);
-  const planFile = (shortName: string): Ns5FileInfo => ({ project: identity.project, level: 4, folder: identity.module, shortName, extension: '.json' });
-  const backend = await readJson<BackendPlanFile>(planFile('backend'));
-  const frontend = await readJson<FrontendPlanFile>(planFile('frontend'));
-  const description = readRegisterPage(backend, frontend, pageId);
+  const frontend = await readFrontendFile(identity);
+  const registers = registersOfBundle(identity.module, bundle.artifacts, frontend);
+  const description = readRegisterPage(registers, frontend, pageId);
   const moduleArtifact = bundle.artifacts.module as { userLanguage?: string } | null;
   const defs = buildD2RegisterDefs({
     module: identity.module, pageId, userLanguage: moduleArtifact?.userLanguage || 'en', description,
-    registers: backend?.registers ?? [],
     journeys: Object.values(bundle.artifacts.journeys).filter(Boolean) as Ns5JourneyArtifact[],
     grants: (bundle.artifacts.access as { grants?: D2RegisterGrant[] } | null)?.grants ?? [],
   });

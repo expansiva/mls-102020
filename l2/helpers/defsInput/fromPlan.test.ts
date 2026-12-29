@@ -368,7 +368,7 @@ describe('d2_398: the model reads the parts, the platform rules, the person of t
         pageId: 'lend', page11Text: { desktop: screen('desktop'), mobile: screen('mobile') }, drafts: { desktop: { organisms: {} }, mobile: { organisms: {} } },
         need: (artifacts.needs as any).pages.find((item: any) => item.pageId === 'lend'), menu: artifacts.menu as any, module: artifacts.module,
         entities: artifacts.entities as any, access: artifacts.access, rules: artifacts.rules, journeys: artifacts.journeys,
-        plan: artifacts.plan?.lend, answers: artifacts.answers?.lend,
+        plan: artifacts.plan?.lend,
       }),
       identity, inputHash: snapshot.snapshotHash, prompt: '', approved: null,
     } as D2BffContext;
@@ -377,23 +377,23 @@ describe('d2_398: the model reads the parts, the platform rules, the person of t
   const SHAPE_TEXT = 'A field with "shape" is an object: the organism that edits it asks for each required part';
   const ANSWERS_TEXT = '"answers" is what the plan already approved for the server side of each act';
 
-  it('takes the operations of the page from backend.json, in pages50 and bff55, out of the input snapshot', async () => {
+  it('leaves backend.json out of the page plan, in pages50 and bff55, and out of the input snapshot', async () => {
     const value = club();
     const without = await contextsOf(planFiles(value));
     const withPlan = await contextsOf({ ...planFiles(value), 'backend.json': backend('Lends it.') });
-    const answers = [{ actionId: 'lend', does: 'Lends it.', refuses: [{ when: 'Out.', says: 'Not here.' }] }];
-    assert.deepEqual(withPlan.sent.plan.answers, answers);
-    assert.deepEqual((d2PagesPromptPage(withPlan.pages).plan as any).answers, answers);
-    assert.ok(withPlan.sent.plan.how.includes(ANSWERS_TEXT) && withPlan.sent.plan.how.includes('"actorPersons" says'));
-    assert.ok(String((d2PagesPromptPage(withPlan.pages).plan as any).how).endsWith('where it and the answer differ, follow the answer.'));
+    assert.equal('answers' in withPlan.sent.plan, false);
+    assert.equal('answers' in (d2PagesPromptPage(withPlan.pages).plan as any), false);
+    assert.equal(withPlan.sent.plan.how.includes(ANSWERS_TEXT), false);
+    assert.ok(withPlan.sent.plan.how.includes('"actorPersons" says'));
+    assert.ok(String((d2PagesPromptPage(withPlan.pages).plan as any).how).endsWith('"platformRules" is what the platform does by itself.'));
+    assert.ok(String(withPlan.sent.plan.how).endsWith('"platformRules" is what the platform does by itself.'));
     assert.equal('answers' in without.sent.plan, false);
-    assert.equal('answers' in (d2PagesPromptPage(without.pages).plan as object), false);
     assert.equal(withPlan.snapshot.snapshotHash, without.snapshot.snapshotHash);
-    assert.ok(withPlan.bundle.files.some(file => file.digest.path === 'l4/toolClub/backend.json'));
+    assert.equal(withPlan.bundle.files.some(file => file.digest.path === 'l4/toolClub/backend.json'), false);
     const other = await contextsOf({ ...planFiles(value), 'backend.json': backend('Lends it for a week.') });
-    assert.notEqual(await bffUnitInputHash(other.bff), await bffUnitInputHash(withPlan.bff));
-    assert.notEqual(await pageUnitInputHash(other.pages), await pageUnitInputHash(withPlan.pages));
-    await assert.rejects(contextsOf({ ...planFiles(value), 'backend.json': backend('x', 'otherClub') }), /D2_PLAN_MODULE: backend\.json/);
+    assert.equal(await bffUnitInputHash(other.bff), await bffUnitInputHash(withPlan.bff));
+    assert.equal(await pageUnitInputHash(other.pages), await pageUnitInputHash(withPlan.pages));
+    await contextsOf({ ...planFiles(value), 'backend.json': backend('x', 'otherClub') });
   });
 
   it('gives a module of the pool no answers and none of the new texts', async () => {
@@ -403,7 +403,7 @@ describe('d2_398: the model reads the parts, the platform rules, the person of t
       'pool/l2/web/menu.json': JSON.stringify(planned.menu), 'pool/l1/web/needs.json': JSON.stringify(planned.needs),
       'pool/l2/web/backend.json': JSON.stringify(planned.backend), 'pool/l2/web/effort.json': JSON.stringify(planned.effort),
     });
-    assert.equal(pooled.bundle.artifacts.answers, undefined);
+    assert.equal('answers' in pooled.bundle.artifacts, false);
     assert.equal('plan' in pooled.sent, false);
     assert.equal('plan' in d2PagesPromptPage(pooled.pages), false);
     for (const text of [SHAPE_TEXT, ANSWERS_TEXT]) assert.equal(JSON.stringify([pooled.sent, d2PagesPromptPage(pooled.pages)]).includes(JSON.stringify(text).slice(1, -1)), false);

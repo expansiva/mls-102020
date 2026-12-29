@@ -28,6 +28,7 @@ import { readD2InputBundle } from '/_102020_/l2/helpers/defsInput/io.js';
 import { d2PagesPromptPage, type D2PagesContext } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
 import { buildD2BffPrompt, type D2BffContext } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
 import { planFromAnswer, type FrontendAnswerPage } from '/_102020_/l2/agentPlannerL2/steps/frontend20/plan.js';
+import { registersFromL4, type RegistersFromL4Input } from '/_102020_/l2/helpers/registers/fromL4.js';
 import { BACKEND_PLAN_SCHEMA_VERSION, type PlanRegister, type PlanRegisterField, type PlanRegisterOperationName } from '/_102035_/l2/solution/plan/types.js';
 import type { Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 
@@ -73,6 +74,66 @@ function registers(): PlanRegister[] {
 
 interface Options { registers?: PlanRegister[]; others?: boolean; does?: unknown[]; tasks?: Array<{ item: string; do: string; why: string }> }
 
+/** One ontology field, from the register field `planRegisters` will read back. */
+function ontologyField(item: PlanRegisterField, filled = false): Record<string, unknown> {
+  return {
+    type: item.type, title: item.title,
+    ...(item.required ? { required: true } : {}),
+    ...(item.list ? { collection: true } : {}),
+    ...(item.values ? { values: item.values } : {}),
+    ...(item.refersTo ? { to: [item.refersTo.entity] } : {}),
+    ...(filled ? { filledBy: 'system' } : {}),
+    ...(item.fields ? { fields: Object.fromEntries(item.fields.map(child => [child.key, ontologyField(child)])) } : {}),
+  };
+}
+
+/** The path inside the record. The handwritten fields name `Implement` even on the other register. */
+function recordPath(item: PlanRegisterField): string {
+  return item.field.split('.').slice(1).join('.');
+}
+
+/** Writes the registers into the L4 `planRegisters` reads: steps, and the record of each entity. */
+function paintRegisters(l4: Record<string, any>, rows: PlanRegister[]): void {
+  if (!rows.length) return;
+  l4['journeys/settingsKeeper.defs.ts'].business.steps = rows.map(register => ({
+    stepId: register.step.split('.')[1], kind: register.kind, entity: register.entity, title: `${register.entity}s`, description: 'Keeps them.',
+  }));
+  for (const register of rows) {
+    const entity = l4[`ontology/${register.entity}.defs.ts`];
+    const shown = [...register.fields, ...register.readOnly].find(item => item.key === register.display);
+    entity.displayField = shown ? recordPath(shown) : register.display;
+    if (register.store.in === 'module') entity.storage.table = register.store.table;
+    const details: Record<string, unknown> = {};
+    for (const item of [...register.fields, ...register.readOnly]) {
+      const parts = recordPath(item).split('.');
+      const name = parts[0] === 'details' ? parts[1] : parts[0];
+      details[name] = ontologyField(item, register.readOnly.includes(item));
+    }
+    entity.record.fields = {
+      id: { type: 'uuid', required: true, title: 'Id', derived: true },
+      version: { type: 'integer', required: true, derived: true },
+      details: { type: 'object', required: true, title: 'Details', fields: details },
+    };
+  }
+}
+
+/** The registers `planRegisters` builds from the files of one run. */
+function registersOf(files: Record<string, string>): PlanRegister[] {
+  const data = (name: string): any => JSON.parse(/export const data = (.*) as const;\n/u.exec(files[name])![1]);
+  const journeyIndex = data('journeys/index.defs.ts');
+  const ontologyIndex = data('ontology/index.defs.ts');
+  const journeys: RegistersFromL4Input['journeys'] = {};
+  for (const row of journeyIndex.journeys) journeys[row.journeyId] = data(`journeys/${row.journeyId}.defs.ts`);
+  const entities: RegistersFromL4Input['entities'] = {};
+  for (const row of ontologyIndex.entities) entities[row.entityId] = data(`ontology/${row.entityId}.defs.ts`);
+  return registersFromL4({
+    moduleName: 'toolClub',
+    frontend: JSON.parse(files['frontend.json']),
+    access: data('access.defs.ts'),
+    journeyIndex, journeys, ontologyIndex, entities,
+  });
+}
+
 /** The L4 of the tool club, with `settings` showing the two registers and no act of its own. */
 function moduleFiles(options: Options = {}): Record<string, string> {
   const l4 = json('l4.json');
@@ -81,9 +142,7 @@ function moduleFiles(options: Options = {}): Record<string, string> {
   const { grants } = l4['access.defs.ts'];
   grants.push({ ...grants.find((grant: any) => grant.grantId === 'keeperImplement'), grantId: 'keeperBorrower', entityRefs: ['Borrower'] });
   const rows = options.registers ?? registers();
-  if (rows.length) l4['journeys/settingsKeeper.defs.ts'].business.steps = rows.map(register => ({
-    stepId: register.step.split('.')[1], kind: register.kind, entity: register.entity, title: `${register.entity}s`, description: 'Keeps them.',
-  }));
+  paintRegisters(l4, rows);
   const planned = planFromAnswer(json('answer.json').pages as FrontendAnswerPage[]).pages;
   const settings: any = {
     ...planned.find(page => page.pageId === 'settings')!, actors: ['keeper'], shows: [], does: options.does ?? [],
@@ -189,7 +248,7 @@ test('a page with registers gets its four defs without any call to a model, and 
   ]);
   assert.deepEqual(Object.keys(shared.requests).sort(), contract.routes.map(route => route.route.split('.')[2]).sort());
   for (const route of contract.routes) assert.deepEqual(route.access.actors, ['keeper'], route.route);
-  assert.deepEqual(contract.routes.find(route => route.route.endsWith('createImplement'))!.rules, ['heavyNeedsNote']);
+  assert.deepEqual(contract.routes.find(route => route.route.endsWith('createImplement'))!.rules, []);
   assert.deepEqual(contract.routes[0].access.grants, shared.access.grants.filter(id => contract.routes[0].access.grants.includes(id)));
 
   const { status } = await run(finalizeAgent(compiles as never));
@@ -266,7 +325,7 @@ test('a second run writes no def; a register that changes rewrites it, even with
   const changed = registers();
   changed[0].fields.push(field('colour', 'string'));
   const next = moduleFiles({ registers: changed, tasks: [{ item: 'register:Implement', do: 'change', why: 'a new field' }] });
-  for (const name of ['backend.json', 'tobe_frontend.json']) stor.put(name, next[name]);
+  for (const name of ['ontology/Implement.defs.ts', 'tobe_frontend.json']) stor.put(name, next[name]);
   await defs();
   assert.match(stor.content(CONTRACT)!, /colour: string \| null/u);
   assert.notEqual(stor.content(CONTRACT), before);
@@ -278,9 +337,9 @@ const GENERATED: Array<[string, string, string]> = [
 ];
 
 test('a whole run writes again the screens of every register page the plan writes, whether a def changes or not', async () => {
-  const changes: Array<{ name: string; item: string; apply(l4: { frontend: any; backend: any }): void }> = [
+  const changes: Array<{ name: string; item: string; apply(l4: { frontend: any; implement: any }): void }> = [
     { name: 'confirm', item: 'register:Implement', apply: ({ frontend }) => { frontend.pages[0].registers[0].confirm = 'Take it out?'; } },
-    { name: 'field title', item: 'register:Implement', apply: ({ backend }) => { backend.registers[0].fields[1].title = 'Remarks'; } },
+    { name: 'field title', item: 'register:Implement', apply: ({ implement }) => { implement.record.fields.details.fields.notes.title = 'Remarks'; } },
     { name: 'label', item: 'page:settings', apply: ({ frontend }) => { frontend.pages[0].label = 'Club settings'; } },
     // nothing in the L4: a line left open, tried again after the generator was fixed
     { name: 'task only', item: 'page:settings', apply: () => undefined },
@@ -293,10 +352,10 @@ test('a whole run writes again the screens of every register page the plan write
     const before = stor.content(SHARED)!;
     assert.doesNotMatch(before, /register-source/u);
 
-    const l4 = { frontend: JSON.parse(files['frontend.json']), backend: JSON.parse(files['backend.json']) };
-    change.apply(l4);
-    stor.put('frontend.json', JSON.stringify(l4.frontend));
-    stor.put('backend.json', JSON.stringify(l4.backend));
+    const packed = { frontend: JSON.parse(files['frontend.json']), implement: JSON.parse(/export const data = (.*) as const;\n/u.exec(files['ontology/Implement.defs.ts'])![1]) };
+    change.apply(packed);
+    stor.put('frontend.json', JSON.stringify(packed.frontend));
+    stor.put('ontology/Implement.defs.ts', `export const data = ${JSON.stringify(packed.implement)} as const;\n`);
     stor.put('tobe_frontend.json', moduleFiles({ tasks: [{ item: change.item, do: 'change', why: change.name }] })['tobe_frontend.json']);
     await defs();
     assert.deepEqual(GENERATED.filter(([folder, shortName, extension]) => stor.stored[`${PROJECT}_2_toolClub/${folder}/${shortName}${extension}`]), [], change.name);
@@ -352,7 +411,7 @@ test('what does not fit is named: an optional field leaves alone, a required one
   const lines = JSON.parse(stor.log_l2()).lines as Array<{ item: string; why: string }>;
   assert.deepEqual(lines.map(line => [line.item, line.why]), [
     ['register:Implement', 'pages50: Implement.details.extra: json'],
-    ['register:Borrower', 'pages50: Implement.details.raw: json'],
+    ['register:Borrower', 'pages50: Borrower.details.raw: json'],
   ]);
   assert.deepEqual(Object.keys(parseD2Page11Definition(stor.content(PAGE11('desktop'))!).definition.organisms), ['registerImplement']);
 });
@@ -377,7 +436,8 @@ test('the other pages keep their workers and their requests byte for byte', asyn
   const frontend = JSON.parse(plain['frontend.json']);
   delete frontend.pages.find((page: any) => page.pageId === 'settings').registers;
   plain['frontend.json'] = JSON.stringify(frontend);
-  delete plain['backend.json'];
+  const keeper = json('l4.json')['journeys/settingsKeeper.defs.ts'];
+  plain['journeys/settingsKeeper.defs.ts'] = `export const data = ${JSON.stringify(keeper)} as const;\n`;
   const [a, b] = [await contextOf(withRegisters), await contextOf(plain)];
   assert.equal(JSON.stringify(d2PagesPromptPage(a)), JSON.stringify(d2PagesPromptPage(b)));
   assert.equal(bffPrompt(a), bffPrompt(b));
@@ -397,7 +457,7 @@ test('the list loads on opening, and the states are the ones the screen program 
   const shared = parseD2SharedV2(stor.content(SHARED)!).definition;
   assert.equal(shared.requests.listImplement.trigger, 'onLoad');
   assert.equal(shared.requests.listBorrower.trigger, 'onLoad');
-  const description = readRegisterPage(JSON.parse(files['backend.json']), JSON.parse(files['frontend.json']), 'settings');
+  const description = readRegisterPage(registersOf(files), JSON.parse(files['frontend.json']), 'settings');
   const program = registerSharedSource({ projectId: PROJECT, moduleName: 'toolClub', pageId: 'settings', registers: description.registers });
   const names = JSON.parse(/const STATE_NAMES[^=]*= (\{.*\});/u.exec(program)![1]) as Record<string, string>;
   assert.deepEqual(Object.keys(shared.states), Object.values(names));
@@ -417,11 +477,11 @@ test('a reference inside an object goes by its dotted path, in labels and in opt
 
 test('a register is served only with grants of its actor that all reach the organization', () => {
   const files = moduleFiles();
-  const description = readRegisterPage(JSON.parse(files['backend.json']), JSON.parse(files['frontend.json']), 'settings');
+  const description = readRegisterPage(registersOf(files), JSON.parse(files['frontend.json']), 'settings');
   const grant = (grantId: string, mode?: string, extra: Partial<D2RegisterGrant> = {}): D2RegisterGrant =>
     ({ grantId, actorRef: 'keeper', entityRefs: ['Implement', 'Borrower'], dataScope: { mode }, disclosure: { mode: 'fullRecord' }, ...extra });
   const build = (grants: D2RegisterGrant[]) => buildD2RegisterDefs({
-    module: 'toolClub', pageId: 'settings', userLanguage: 'en', description, registers: registers(), grants,
+    module: 'toolClub', pageId: 'settings', userLanguage: 'en', description, grants,
     journeys: [{ journeyId: 'settingsKeeper', business: { actorRef: 'keeper', steps: [{ stepId: 'keepImplement' }, { stepId: 'keepBorrower' }] } }] as never,
   });
   const refused = (grants: D2RegisterGrant[], why: string) =>
@@ -451,7 +511,7 @@ test('a register is served only with grants of its actor that all reach the orga
   }
 });
 
-test('a page with a register without a grant gets no def', async () => {
+test('a page with a register without a grant keeps the one that has a grant', async () => {
   const files = moduleFiles();
   const access = JSON.parse(/export const data = (.*) as const;/u.exec(files['access.defs.ts'])![1]!);
   access.grants.find((grant: any) => grant.grantId === 'keeperBorrower').actorRef = 'desk';
@@ -461,7 +521,20 @@ test('a page with a register without a grant gets no def', async () => {
   await run(inputAgent());
   const { status } = await run(pagesAgent());
   assert.equal(status.status, 'completed', status.traceMsg);
-  // l2_d2_410: the refusal is the line of the page, and the step goes on.
-  assert.deepEqual((JSON.parse(stor.log_l2()).lines as Array<{ item: string; why: string }>).map(line => [line.item, line.why]), [['page:settings', 'pages50: D2_REGISTER_GRANT']]);
+  assert.deepEqual((JSON.parse(stor.log_l2()).lines as Array<{ item: string; why: string }>).map(line => [line.item, line.why]), [['register:Borrower', 'pages50: noRegister']]);
+  assert.deepEqual(Object.keys(parseD2Page11Definition(stor.content(PAGE11('desktop'))!).definition.organisms), ['registerImplement']);
+});
+
+test('a page whose registers all lack a grant gets no def', async () => {
+  const files = moduleFiles();
+  const access = JSON.parse(/export const data = (.*) as const;/u.exec(files['access.defs.ts'])![1]!);
+  for (const grantId of ['keeperImplement', 'keeperBorrower']) access.grants.find((grant: any) => grant.grantId === grantId).actorRef = 'desk';
+  files['access.defs.ts'] = `export const data = ${JSON.stringify(access)} as const;\n`;
+  const stor = store(files);
+  await run(entryAgent());
+  await run(inputAgent());
+  const { status } = await run(pagesAgent());
+  assert.equal(status.status, 'completed', status.traceMsg);
+  assert.deepEqual((JSON.parse(stor.log_l2()).lines as Array<{ item: string }>).map(line => line.item).sort(), ['register:Borrower', 'register:Implement']);
   for (const file of [PAGE11('desktop'), PAGE11('mobile'), SHARED, CONTRACT]) assert.equal(stor.content(file), undefined, file);
 });

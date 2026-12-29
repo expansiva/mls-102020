@@ -19,6 +19,7 @@ import { linkExplainSteps } from '/_102020_/l2/agentMaterializeL2/steps/help65/p
 import { buildD2RegisterDefs, renderD2RegisterContract } from '/_102020_/l2/agentDefsL2/helpers/d2Register.js';
 import { renderD2Page11Definition } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
 import { renderD2SharedV2 } from '/_102020_/l2/helpers/sharedV2/format.js';
+import { readM4Register } from '/_102020_/l2/agentMaterializeL2/helpers/registerPage.js';
 import { readRegisterPage } from '/_102020_/l2/helpers/registers/describe.js';
 import { sourceWithoutLanguage } from '/_102020_/l2/aura/agentManageLanguages/helpers/removeLanguagePages.js';
 
@@ -45,9 +46,26 @@ function addRegisterPage(add: (info: Ns5FileInfo, content: string) => unknown, o
   const write = (name: string, value: unknown) => add(at(4, identity.module, name, '.json'), JSON.stringify(value));
   write('backend', backend);
   write('frontend', frontend);
+  const access = {
+    actors: [{ actorId: 'operador', title: 'Operador' }],
+    grants: [{ grantId: 'operadorPipa', actorRef: 'operador', entityRefs: ['Pipa'], dataScope: { mode: 'organization' }, disclosure: { mode: 'fullRecord' } }],
+  };
+  const settingsJourney = {
+    journeyId: 'settings', group: 'settings',
+    business: { actorRef: 'operador', steps: [{ stepId: 'keepPipa', kind: 'crud', entity: 'Pipa', title: 'Pipas', description: 'As pipas do clube.' }] },
+  };
+  const pipa = {
+    entityId: 'Pipa', kind: 'entity', displayField: 'nome', relationships: {},
+    storage: { target: 'moduleDatabase', table: 'pipa' },
+    record: { fields: { nome: { type: 'string', title: 'Nome', required: true, maxLength: 40 } } },
+  };
+  add(at(4, identity.module, 'access', '.defs.ts'), literal('accessDefs', access));
+  add(at(4, `${identity.module}/journeys`, 'index', '.defs.ts'), literal('journeysIndex', { journeys: [{ journeyId: 'settings' }] }));
+  add(at(4, `${identity.module}/journeys`, 'settings', '.defs.ts'), literal('settingsJourney', settingsJourney));
+  add(at(4, `${identity.module}/ontology`, 'index', '.defs.ts'), literal('ontologyIndex', { entities: [{ entityId: 'Pipa' }] }));
+  add(at(4, `${identity.module}/ontology`, 'Pipa', '.defs.ts'), literal('pipaEntity', pipa));
   const made = buildD2RegisterDefs({
-    module: identity.module, pageId: KITES, userLanguage: 'pt-BR', description: readRegisterPage(backend as never, frontend as never, KITES),
-    registers: backend.registers as never,
+    module: identity.module, pageId: KITES, userLanguage: 'pt-BR', description: readRegisterPage((backend as { registers: never }).registers, frontend as never, KITES),
     grants: [{ grantId: 'operadorPipa', actorRef: 'operador', entityRefs: ['Pipa'], dataScope: { mode: 'organization' } }],
     journeys: [{ journeyId: 'settings', business: { actorRef: 'operador', steps: [{ stepId: 'keepPipa' }] } }] as never,
   });
@@ -271,6 +289,15 @@ function parses(source: string): void {
   const out = ts.transpileModule(source, { reportDiagnostics: true, compilerOptions: { target: ts.ScriptTarget.ES2022, experimentalDecorators: true } });
   assert.deepEqual(out.diagnostics, []);
 }
+
+void test('readM4Register returns the register through studioPagePort, which filters defs by level', () => withStudio(async () => {
+  const register = await readM4Register(identity, KITES);
+  assert.equal(register?.pageId, KITES);
+  assert.equal(register?.registers.length, 1);
+  assert.equal(register?.registers[0]?.entity, 'Pipa');
+  assert.equal(register?.registers[0]?.kind, 'crud');
+  assert.equal(register?.registers[0]?.step, 'settings.keepPipa');
+}));
 
 void test('the register page is written with no model call, registered like any page; the common page is asked as before', () => withStudio(async stor => {
   fresh(stor);

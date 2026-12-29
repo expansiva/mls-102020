@@ -72,6 +72,46 @@ function registers(): PlanRegister[] {
 
 interface Options { registers?: PlanRegister[]; others?: boolean; tasks?: Array<{ item: string; do: string; why: string }> }
 
+/** One ontology field, from the register field `planRegisters` will read back. */
+function ontologyField(item: PlanRegisterField, filled = false): Record<string, unknown> {
+  return {
+    type: item.type, title: item.title,
+    ...(item.required ? { required: true } : {}),
+    ...(item.list ? { collection: true } : {}),
+    ...(item.values ? { values: item.values } : {}),
+    ...(item.refersTo ? { to: [item.refersTo.entity] } : {}),
+    ...(filled ? { filledBy: 'system' } : {}),
+    ...(item.fields ? { fields: Object.fromEntries(item.fields.map(child => [child.key, ontologyField(child)])) } : {}),
+  };
+}
+
+/** The path inside the record. The handwritten fields name `Implement` even on the other register. */
+function recordPath(item: PlanRegisterField): string {
+  return item.field.split('.').slice(1).join('.');
+}
+
+/** Writes the registers into the L4 `planRegisters` reads: steps, and the record of each entity. */
+function paintRegisters(l4: Record<string, any>, rows: PlanRegister[]): void {
+  if (!rows.length) return;
+  l4['journeys/settingsKeeper.defs.ts'].business.steps = rows.map(register => ({
+    stepId: register.step.split('.')[1], kind: register.kind, entity: register.entity, title: `${register.entity}s`, description: 'Keeps them.',
+  }));
+  for (const register of rows) {
+    const entity = l4[`ontology/${register.entity}.defs.ts`];
+    const shown = [...register.fields, ...register.readOnly].find(item => item.key === register.display);
+    entity.displayField = shown ? recordPath(shown) : register.display;
+    if (register.store.in === 'module') entity.storage.table = register.store.table;
+    const fields = entity.record.fields as Record<string, any>;
+    const details = { ...(fields.details?.fields ?? {}) };
+    for (const item of [...register.fields, ...register.readOnly]) {
+      const parts = recordPath(item).split('.');
+      const name = parts[0] === 'details' ? parts[1] : parts[0];
+      details[name] = ontologyField(item, register.readOnly.includes(item));
+    }
+    fields.details = { type: 'object', required: true, title: 'Details', fields: details };
+  }
+}
+
 /** The L4 of the tool club, with `settings` showing the two registers and no act of its own. */
 function moduleFiles(options: Options = {}): Record<string, string> {
   const l4 = json('l4.json');
@@ -80,9 +120,7 @@ function moduleFiles(options: Options = {}): Record<string, string> {
   const { grants } = l4['access.defs.ts'];
   grants.push({ ...grants.find((grant: any) => grant.grantId === 'keeperImplement'), grantId: 'keeperBorrower', entityRefs: ['Borrower'] });
   const rows = options.registers ?? registers();
-  if (rows.length) l4['journeys/settingsKeeper.defs.ts'].business.steps = rows.map(register => ({
-    stepId: register.step.split('.')[1], kind: register.kind, entity: register.entity, title: `${register.entity}s`, description: 'Keeps them.',
-  }));
+  paintRegisters(l4, rows);
   const planned = planFromAnswer(json('answer.json').pages as FrontendAnswerPage[]).pages;
   const settings: any = {
     ...planned.find(page => page.pageId === 'settings')!, actors: ['keeper'], shows: [], does: [],
@@ -190,7 +228,7 @@ test('a field with no place is one line of its register; the card counts the lin
   assert.deepEqual(log.running, []);
   assert.ok(stor.content(SHARED));
 
-  stor.put('backend.json', moduleFiles()['backend.json']);
+  stor.put('ontology/Implement.defs.ts', moduleFiles()['ontology/Implement.defs.ts']);
   stor.put('tobe_frontend.json', moduleFiles({ tasks: [] })['tobe_frontend.json']);
   await full('passed');
   assert.deepEqual(logOf(stor).lines, []);
@@ -357,7 +395,7 @@ async function workingScreen(): Promise<{ stor: Stor; was: Array<string | undefi
   rows[0].fields.push(field('colour', 'string'));
   rows[0].rules.push({ ruleId: 'colourAsked', on: ['create'], when: 'No colour', says: 'Say it.' });
   const next = moduleFiles({ registers: rows, tasks: [{ item: 'register:Implement', do: 'change', why: 'a new field' }] });
-  for (const name of ['backend.json', 'tobe_frontend.json']) stor.put(name, next[name]);
+  for (const name of ['ontology/Implement.defs.ts', 'tobe_frontend.json']) stor.put(name, next[name]);
   return { stor, was };
 }
 
@@ -560,17 +598,13 @@ test('s4: two screens giving up at the same time keep both lines, and asking aga
   assert.equal(again.length, workers.length);
 });
 
-test('without backend.json a plan with a register page stops at input20 with a line of the module; without one it goes on', async () => {
+test('without backend.json the register screen still comes out', async () => {
   const files = moduleFiles({ others: true });
   delete files['backend.json'];
   const stor = store(files);
-  await steps([entryAgent()]);
-  const out = await run(inputAgent());
-  assert.equal(out.status.status, 'failed', out.status.traceMsg);
-  assert.match(out.status.traceMsg!, /D2_INPUT_BACKEND_MISSING/u);
-  assert.deepEqual(logOf(stor).lines.map(line => [line.id, line.type, line.todo]), [['agentDefsL2:module', 'error', 'l4']]);
-  assert.match(logOf(stor).lines[0].why, /D2_INPUT_BACKEND_MISSING/u);
-  assert.deepEqual(logOf(stor).running, []);
+  await steps([entryAgent(), inputAgent(), pagesAgent()]);
+  assert.equal(logOf(stor).lines.length, 0);
+  assert.ok(stor.content('web/desktop/page11/settings.defs.ts'));
 
   const plain = moduleFiles({ registers: [], others: true });
   assert.equal(plain['backend.json'], undefined);
@@ -756,7 +790,7 @@ async function materialize(stor: Stor): Promise<{ asked: string[]; card: string 
   } finally { ports.forEach((port, index) => Object.assign(port, saved[index])); }
 }
 
-test('a register page without a grant is one line, todo l4, and the common page goes on to its screens; with the grant back it is made', async () => {
+test('a register page without a grant is one line, generator and register:Borrower, and the common page goes on to its screens; with the grant back it is made', async () => {
   const files = grantModule();
   const withGrant = files['access.defs.ts'];
   const access = JSON.parse(/export const data = (.*) as const;/u.exec(withGrant)![1]!);
@@ -765,27 +799,28 @@ test('a register page without a grant is one line, todo l4, and the common page 
   const stor = store(files);
   const screens = (pageId: string) => [`web/shared/${pageId}.ts`, `web/desktop/page11/${pageId}.ts`, `web/mobile/page11/${pageId}.ts`].map(file => stor.content(file) !== undefined);
   const defsOf = (pageId: string) => DEFS.map(file => stor.content(`web/${file.replace('settings', pageId)}`) !== undefined);
-  const lines = () => logOf(stor).lines.filter(line => line.item.startsWith('page:')).map(line => [line.agent, line.item, line.type, line.todo, line.why]);
-  const refused = [['agentDefsL2', 'page:settings', 'error', 'l4', 'pages50: D2_REGISTER_GRANT']];
+  const lines = () => logOf(stor).lines.map(line => [line.agent, line.item, line.type, line.todo, line.why]);
+  const refused = [['agentDefsL2', 'register:Borrower', 'error', 'generator', 'pages50: noRegister']];
+  const help = ['agentMaterializeL2', 'help', 'warning', 'l4', 'M4_HELP_STEPS_WITHOUT_PAGE'];
 
   const added = await defsAnswered(stor);
-  assert.deepEqual([defsOf('welcome'), defsOf('settings')], [[true, true, true, true], [false, false, false, false]]);
-  assert.deepEqual([logOf(stor).running, logOf(stor).lines.length, lines()], [[], 1, refused]);
+  assert.deepEqual([defsOf('welcome'), defsOf('settings')], [[true, true, true, true], [true, true, true, true]]);
+  assert.deepEqual([logOf(stor).running, lines()], [[], refused]);
   assert.equal(logPendingCount([logOf(stor) as never]), 1);
-  assert.deepEqual(texts(added), ['agentDefsL2 toolClub: completed with 1 pending: Settings.']);
+  assert.deepEqual(texts(added), ['agentDefsL2 toolClub: completed with 1 pending: Borrowers.']);
 
   const first = await materialize(stor);
   assert.deepEqual(first.asked, ['desktop welcome', 'mobile welcome', 'shared welcome']);
-  assert.deepEqual([screens('welcome'), screens('settings')], [[true, true, true], [false, false, false]]);
-  assert.deepEqual([logOf(stor).running, lines()], [[], refused]);
+  assert.deepEqual([screens('welcome'), screens('settings')], [[true, true, true], [true, true, true]]);
+  assert.deepEqual([logOf(stor).running, lines()], [[], [...refused, help]]);
 
   stor.put('access.defs.ts', withGrant);
   stor.put('tobe_frontend.json', JSON.stringify({ schemaVersion: '2026-12-23-tobe-v1', moduleName: 'toolClub', tasks: [], notes: [] }));
   const again = await defsAnswered(stor);
   assert.deepEqual(defsOf('settings'), [true, true, true, true]);
-  assert.deepEqual(lines(), []);
+  assert.deepEqual(lines(), [help]);
   assert.deepEqual(texts(again), ['agentDefsL2 toolClub: completed.']);
   const second = await materialize(stor);
   assert.deepEqual(second.asked, [], 'the register page is written by code');
-  assert.deepEqual([screens('settings'), lines()], [[true, true, true], []]);
+  assert.deepEqual([screens('settings'), lines()], [[true, true, true], [help]]);
 });

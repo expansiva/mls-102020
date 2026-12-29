@@ -43,7 +43,7 @@ const texts = (entity: string): PlanPageRegister =>
   ({ entity, title: `${entity}s`, singular: entity, explain: 'What the club keeps.', confirm: 'Sure?' });
 
 const read = (registers: PlanRegister[] | undefined, shown = (registers ?? []).map(row => texts(row.entity))) =>
-  readRegisterPage({ registers }, {
+  readRegisterPage(registers, {
     pages: [{ pageId: 'settings', registers: shown } as never],
   }, 'settings');
 
@@ -67,7 +67,7 @@ test('a plan or a page without registers gives nothing', () => {
   const empty = { pageId: 'settings', registers: [], misfits: [] };
   assert.deepEqual(read(undefined), empty);
   assert.deepEqual(readRegisterPage(null, null, 'settings'), empty);
-  assert.deepEqual(readRegisterPage({ registers: [room] }, { pages: [{ pageId: 'settings' } as never] }, 'settings'), empty);
+  assert.deepEqual(readRegisterPage([room], { pages: [{ pageId: 'settings' } as never] }, 'settings'), empty);
 });
 
 test('1 to 7 registers, on the two devices', () => {
@@ -219,7 +219,7 @@ test('what planRegisters writes is read whole', () => {
     } as never,
   });
   const pageId = made.registers[0].pageId;
-  const page = readRegisterPage(made, { pages: [{ pageId, registers: [texts('Room')] } as never] }, pageId);
+  const page = readRegisterPage(made.registers, { pages: [{ pageId, registers: [texts('Room')] } as never] }, pageId);
   assert.deepEqual(page.misfits, []);
   assert.deepEqual(page.registers[0].fields.map(row => row.widget), ['text', 'money']);
   assert.ok(page.registers[0].operations.delete);

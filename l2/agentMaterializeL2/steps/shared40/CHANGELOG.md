@@ -1,5 +1,6 @@
 # shared40 — CHANGELOG
 
+- 2026-12-28: **the register page comes from the L4 registers** (l2_d2_415). `registersFromL4` supplies them; `backend.json` is not read. In the L4 slice the model receives, a field line adds `min`, `max` and `max length` when the ontology has them (`helpers/l4/context.ts`).
 - 2026-12-26: the generation prompt, after the L4, carries the form guide and the page template. A missing guide fails with its path; a missing template is named as not found. Draft rules say starting draft. The visit-reset message says drafts return to their starting values. Reuse and the unit hash are unchanged.
 - 2026-12-24: **the files decide, never the receipt** (d2_395). Without `--force` a shared file on disk is done and a missing one is generated; nothing on disk is compiled or repaired again. Undoes the d2_371 check.
 

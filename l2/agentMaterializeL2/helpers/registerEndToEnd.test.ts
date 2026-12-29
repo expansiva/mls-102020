@@ -57,11 +57,32 @@ const MODULE = 'aeroclube';
 const ENTITIES = ['Socio', 'Carretel', 'Sede', 'Modelo', 'Fabricante', 'Turma'] as const;
 const PAGES = [['trio', 3], ['quarteto', 4], ['quinteto', 5], ['sexteto', 6]] as const;
 
-function registerOf(entity: string, pageId: string): PlanRegister {
+/** One name per page: `planRegisters` keeps a single register of each entity. */
+const entityOf = (base: string, pageId: string) => `${base}${pageId.charAt(0).toUpperCase()}${pageId.slice(1)}`;
+
+/** One ontology field, the shape `planRegisters` reads back from a register field. */
+function ontologyFields(items: readonly PlanRegisterField[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const item of items) {
+    out[item.key] = {
+      type: item.type, title: item.title,
+      ...(item.required ? { required: true } : {}),
+      ...(item.list ? { collection: true } : {}),
+      ...(item.values ? { values: item.values } : {}),
+      ...(item.refersTo ? { to: [item.refersTo.entity] } : {}),
+      ...(item.maxLength === undefined ? {} : { maxLength: item.maxLength }),
+      ...(item.fields ? { fields: ontologyFields(item.fields) } : {}),
+    };
+  }
+  return out;
+}
+
+function registerOf(base: string, pageId: string): PlanRegister {
+  const entity = entityOf(base, pageId);
   const field = (key: string, title: string, type: string, extra: Partial<PlanRegisterField> = {}): PlanRegisterField =>
     ({ key, field: `${entity}.details.${key}`, title, type, required: false, ...extra });
-  const member = entity === 'Socio';
-  const kind = member || entity === 'Turma' ? 'crudDeactivate' : 'crud';
+  const member = base === 'Socio';
+  const kind = member || base === 'Turma' ? 'crudDeactivate' : 'crud';
   const fields = member ? [
     field('name', 'Nome', 'string', { required: true, maxLength: 80 }), field('notes', 'Observações', 'text'),
     field('flights', 'Voos', 'integer', { required: true }), field('weight', 'Peso', 'number'), field('fee', 'Mensalidade', 'money', { required: true }),
@@ -69,7 +90,7 @@ function registerOf(entity: string, pageId: string): PlanRegister {
     field('checked', 'Última vistoria', 'timestamp', { required: true }),
     field('level', 'Nível', 'enum', { required: true, values: [{ value: 'novice', title: 'Novato' }, { value: 'pilot', title: 'Piloto' }] }),
     field('winds', 'Ventos', 'enum', { list: true, values: [{ value: 'sea', title: 'Mar' }, { value: 'hill', title: 'Serra' }] }),
-    field('tutor', 'Instrutor', 'record', { required: true, refersTo: { entity: 'Carretel', display: 'name' } }),
+    field('tutor', 'Instrutor', 'record', { required: true, refersTo: { entity: entityOf('Carretel', pageId), display: 'name' } }),
     field('consent', 'Consentimento de privacidade', 'object', { fields: [
       field('consentedAt', 'Data e hora do consentimento', 'timestamp', { required: true }),
       field('consentVersion', 'Versão da política', 'string', { required: true }),
@@ -87,7 +108,7 @@ function registerOf(entity: string, pageId: string): PlanRegister {
   } as PlanRegister;
 }
 
-/** The L4 around the registers of a plan: one journey per page, one grant of the organization per register. */
+/** The L4 around the registers of a plan: one actor and one journey per page, one grant of the organization per register. */
 function aroundThePlan(moduleName: string, registers: PlanRegister[], actorOf: (register: PlanRegister) => string) {
   const actors = [...new Set(registers.map(actorOf))];
   const entities = [...new Set(registers.map(register => register.entity))];
@@ -102,29 +123,36 @@ function aroundThePlan(moduleName: string, registers: PlanRegister[], actorOf: (
 }
 
 function inventedCase(languages: string[] = ['pt-BR']): Case {
-  const registers = PAGES.flatMap(([pageId, count]) => ENTITIES.slice(0, count).map(entity => registerOf(entity, pageId)));
-  const journeys = PAGES.map(([pageId, count]) => ({
-    schemaVersion: '2026-09-10-ns5-journey-v1', journeyId: `settings_${pageId}`, group: 'settings', tables: ENTITIES.slice(0, count).map(entity => ({ entity, maintenance: 'CRUD' })),
-    business: { actorRef: 'keeper', title: `settings_${pageId}`, goal: 'x', entry: { mode: 'coldStart' },
-      steps: registers.filter(row => row.pageId === pageId).map(row => ({ stepId: `keep${row.entity}`, kind: row.kind, entity: row.entity, title: row.entity, description: 'x' })) },
+  const registers = PAGES.flatMap(([pageId, count]) => ENTITIES.slice(0, count).map(base => registerOf(base, pageId)));
+  const ofPage = (pageId: string) => registers.filter(row => row.pageId === pageId);
+  const journeys = PAGES.map(([pageId]) => ({
+    schemaVersion: '2026-09-10-ns5-journey-v1', journeyId: `settings_${pageId}`, group: 'settings', tables: ofPage(pageId).map(row => ({ entity: row.entity, maintenance: 'CRUD' })),
+    business: { actorRef: pageId, title: `settings_${pageId}`, goal: 'x', entry: { mode: 'coldStart' },
+      steps: ofPage(pageId).map(row => ({ stepId: `keep${row.entity}`, kind: row.kind, entity: row.entity, title: row.entity, description: 'x' })) },
   }));
   const l4: Record<string, string> = {
-    ...aroundThePlan(MODULE, registers, () => 'keeper'),
+    ...aroundThePlan(MODULE, registers, register => register.pageId),
     'module.defs.ts': defsText({ schemaVersion: '2026-09-10-ns5-module-v2', moduleName: MODULE, title: 'Aeroclube', userLanguage: 'pt-BR', productLanguages: languages, defaultLanguage: 'pt-BR', sourcePrompt: 'Um clube.' }),
     'workflows.defs.ts': defsText({ schemaVersion: '2026-09-17-ns5-workflows-v3', moduleName: MODULE, processes: [], journeyDecisions: [] }),
-    'journeys/index.defs.ts': defsText({ schemaVersion: '2026-09-10-ns5-journey-v1', moduleName: MODULE, journeys: journeys.map(row => ({ journeyId: row.journeyId, actorRef: 'keeper', title: row.journeyId })) }),
-    'ontology/index.defs.ts': defsText({ schemaVersion: '2026-09-17-ns5-ontology-v3.1', moduleName: MODULE, businessDomain: 'A club.', entities: ENTITIES.map(entityId => ({ entityId, kind: 'entity', class: 'core' })), relationships: [] }),
+    'journeys/index.defs.ts': defsText({ schemaVersion: '2026-09-10-ns5-journey-v1', moduleName: MODULE, journeys: journeys.map(row => ({ journeyId: row.journeyId, actorRef: row.business.actorRef, title: row.journeyId })) }),
+    'ontology/index.defs.ts': defsText({ schemaVersion: '2026-09-17-ns5-ontology-v3.1', moduleName: MODULE, businessDomain: 'A club.', entities: registers.map(row => ({ entityId: row.entity, kind: 'entity', class: 'core' })), relationships: [] }),
   };
   for (const journey of journeys) l4[`journeys/${journey.journeyId}.defs.ts`] = defsText(journey);
-  for (const entityId of ENTITIES) l4[`ontology/${entityId}.defs.ts`] = defsText({
-    schemaVersion: '2026-09-17-ns5-ontology-v3.1', moduleName: MODULE, entityId, title: entityId, description: entityId, displayField: 'name', relationships: {},
-    capabilities: { create: 'create', update: 'update' }, rules: [], kind: 'entity', class: 'core', storage: { target: 'moduleDatabase', table: `${MODULE}_${entityId.toLowerCase()}`, kind: 'relational' },
-    record: { fields: { id: { type: 'uuid', required: true, title: 'Id', derived: true }, version: { type: 'integer', required: true, derived: true }, name: { type: 'string', required: true, title: 'Nome' } } },
-  });
-  const pages: PlanPageFile[] = PAGES.map(([pageId, count]) => ({
-    pageId, label: 'Configurações', icon: 'box', actors: ['keeper'], explain: { short: 'Cadastros do clube.', more: 'Use para manter os registros do clube.' }, shows: [], does: [],
+  for (const row of registers) {
+    l4[`ontology/${row.entity}.defs.ts`] = defsText({
+      schemaVersion: '2026-09-17-ns5-ontology-v3.1', moduleName: MODULE, entityId: row.entity, title: row.entity, description: row.entity, displayField: 'details.name', relationships: {},
+      capabilities: { create: 'create', update: 'update' }, rules: [], kind: 'entity', class: 'core', storage: { target: 'moduleDatabase', table: `${MODULE}_${row.entity.toLowerCase()}`, kind: 'relational' },
+      record: { fields: {
+        id: { type: 'uuid', required: true, title: 'Id', derived: true },
+        version: { type: 'integer', required: true, derived: true },
+        details: { type: 'object', required: true, title: 'Details', fields: ontologyFields(row.fields) },
+      } },
+    });
+  }
+  const pages: PlanPageFile[] = PAGES.map(([pageId]) => ({
+    pageId, label: 'Configurações', icon: 'box', actors: [pageId], explain: { short: 'Cadastros do clube.', more: 'Use para manter os registros do clube.' }, shows: [], does: [],
     contract: `l2/${MODULE}/web/contracts/${pageId}.defs.ts`,
-    registers: ENTITIES.slice(0, count).map(entity => ({ entity, title: `${entity}s`, singular: entity, explain: `Os registros de ${entity}.`, confirm: `Confirma em ${entity}?` })),
+    registers: ofPage(pageId).map(row => ({ entity: row.entity, title: `${row.entity}s`, singular: row.entity, explain: `Os registros de ${row.entity}.`, confirm: `Confirma em ${row.entity}?` })),
   }));
   return { module: MODULE, l4, frontend: { schemaVersion: '2026-12-23-frontend-v2', moduleName: MODULE, frontend: 'web', pages, withoutScreen: [] },
     backend: { schemaVersion: BACKEND_PLAN_SCHEMA_VERSION, moduleName: MODULE, operations: [], tables: [], registers } };
@@ -416,7 +444,7 @@ void test('s7: a second language from the start: one recorded translation per pa
   compile(stor);
   for (const { pageId } of stor.plan.frontend.pages) for (const device of DEVICES) {
     const source = stor.read(stor.web(pageId, `${device}/page11`))!;
-    assert.match(source, /"Socio\.field\.consent\.consentedAt": "\[es-es\] Data e hora do consentimento"/u);
+    assert.match(source, new RegExp(`"${entityOf('Socio', pageId)}\\.field\\.consent\\.consentedAt": "\\[es-es\\] Data e hora do consentimento"`, 'u'));
     assert.doesNotMatch(sourceWithoutLanguage(source, 'es-ES', 'pt-BR'), /es-es|es_es/u);
   }
 });
@@ -439,21 +467,21 @@ void test('s7: the language agent puts a language on the screens written and tak
   }
 });
 
-void test('s7: a register without a grant of the organization takes its page out, and the other pages go all the way', async () => {
+void test('s7: a register without a grant of the organization is dropped, and its page and the other pages go all the way', async () => {
   const plan = inventedCase();
   // only the page with six registers has this one
-  plan.l4['access.defs.ts'] = plan.l4['access.defs.ts']!.replace('"grantId":"keeperTurma"', '"grantId":"keeperTurma","disclosure_":0').replace(/("grantId":"keeperTurma"[^{]*?)\{"mode":"organization"/u, '$1{"mode":"own"');
+  const turma = entityOf('Turma', 'sexteto');
+  const grantId = `sexteto${turma}`;
+  plan.l4['access.defs.ts'] = plan.l4['access.defs.ts']!.replace(`"grantId":"${grantId}"`, `"grantId":"${grantId}","disclosure_":0`).replace(new RegExp(`("grantId":"${grantId}"[^{]*?)\\{"mode":"organization"`, 'u'), '$1{"mode":"own"');
   const stor = studio(plan);
   await define(stor);
-  assert.equal(stor.has(stor.web('sexteto', 'shared', '.defs.ts')), false);
   const log = JSON.parse(stor.read(at(4, plan.module, 'log_l2', '.json'))!) as { lines: Array<{ item: string; why: string; todo: string }> };
-  assert.deepEqual(log.lines.map(line => [line.item, line.todo]), [['page:sexteto', 'l4']]);
-  assert.match(log.lines[0]!.why, /D2_REGISTER_GRANT/u);
-  plan.frontend.pages = plan.frontend.pages.filter(page => page.pageId !== 'sexteto');
+  assert.deepEqual(log.lines.map(line => [line.item, line.why, line.todo]), [[`register:${turma}`, 'pages50: noRegister', 'generator']]);
+  assert.equal(stor.has(stor.web('sexteto', 'shared', '.defs.ts')), true);
   addMolecules(stor);
   const run = await materialize(stor);
   assert.equal(run.status, 'completed', run.text);
-  assert.equal(stor.has(stor.web('sexteto', 'desktop/page11')), false);
+  assert.ok(stor.has(stor.web('sexteto', 'desktop/page11')));
   assert.ok(stor.has(stor.web('quinteto', 'desktop/page11')));
 });
 

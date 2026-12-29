@@ -4,7 +4,7 @@
 // shared and the contract, in the grammar of every other page. No model. Pure: the L4 comes in as objects.
 
 import { planActionActors } from '/_102035_/l2/solution/plan/actors.js';
-import type { PlanRegister, PlanRegisterOperationName } from '/_102035_/l2/solution/plan/types.js';
+import type { PlanRegisterOperationName } from '/_102035_/l2/solution/plan/types.js';
 import type { Ns5JourneyArtifact } from '/_102035_/l2/solution/types.js';
 import type { RegisterDescription, RegisterFieldDescription, RegisterPageDescription } from '/_102020_/l2/helpers/registers/describe.js';
 import type { RegisterDevice } from '/_102020_/l2/helpers/registers/layout.js';
@@ -38,8 +38,6 @@ export interface D2RegisterInput {
   pageId: string;
   userLanguage: string;
   description: RegisterPageDescription;
-  /** The `registers` of `backend.json`: the rules of each one are not in the description. */
-  registers: readonly PlanRegister[];
   journeys: readonly Ns5JourneyArtifact[];
   grants: readonly D2RegisterGrant[];
 }
@@ -57,7 +55,6 @@ interface Row {
   organismId: string;
   actor: string;
   access: { actors: string[]; grants: string[]; scope: string };
-  rules: PlanRegister['rules'];
 }
 
 const ORDER: readonly PlanRegisterOperationName[] = ['list', 'options', 'create', 'update', 'deactivate', 'reactivate', 'delete'];
@@ -101,7 +98,6 @@ function rowOf(input: D2RegisterInput, register: RegisterDescription): Row {
     register, actor,
     organismId: `register${register.entity}`,
     access: { actors: [actor], grants: unique(grants.map(grant => grant.grantId)), scope: 'organization' },
-    rules: input.registers.find(item => item.entity === register.entity && item.pageId === input.pageId)?.rules ?? [],
   };
 }
 
@@ -169,7 +165,7 @@ function sharedOf(input: D2RegisterInput, rows: readonly Row[]): D2SharedV2Defin
     requests,
     states,
     journeys: rows.map(row => ({ step: row.register.step.replace('.', '/'), organisms: [row.organismId] })),
-    rules: unique(rows.flatMap(row => row.rules.map(rule => rule.ruleId))),
+    rules: [],
     access: { actors: unique(rows.flatMap(row => row.access.actors)), grants: unique(rows.flatMap(row => row.access.grants)) },
   });
 }
@@ -283,7 +279,7 @@ function contractOf(input: D2RegisterInput, rows: readonly Row[]): D2ContractV2D
       route, kind: query ? 'qry' : 'cmd', ...(query ? {} : { writes: `${register.entity}.${name}` }),
       input: inputOf(register, name), output: outputOf(register, name),
       meta: { output: {}, lists: {}, params: {} },
-      rules: row.rules.filter(rule => (rule.on as string[]).includes(name)).map(rule => rule.ruleId),
+      rules: [],
       access: row.access,
       jsdoc: { raw: [texts.purpose, texts.input, texts.processing, texts.output].map((text, index) => `${labels[index]}: ${text}`).join('\n'), ...texts },
     };

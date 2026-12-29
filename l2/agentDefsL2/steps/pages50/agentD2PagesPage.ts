@@ -22,11 +22,10 @@ import { reusableD2RegisterPage } from '/_102020_/l2/agentDefsL2/helpers/d2Regis
 import { readL4AddedFields } from '/_102020_/l2/agentDefsL2/helpers/l4AddedFields.js';
 import type { D2RecordOpenFacts } from '/_102020_/l2/agentDefsL2/helpers/recordOpens.js';
 import { parseD2SharedV2 } from '/_102020_/l2/helpers/sharedV2/format.js';
-import { approveD2PagesUnit, assertD2PagesIssues, buildD2PagesDecisionPrompt, d2ChosenMolecules, d2PageChoiceEnums, d2PageIssues, d2PagesDraft, d2PagesUncoveredFields, menuOrigins, isD2DraftPage, type D2ApprovedPage11, type D2PreviousPage11, type D2PageChoiceEnums, type D2PagesDraft, needsInfo, pageUnitInputHash, readD2PagesReceipt, sourceInfo, D2_PAGES_VERSION, D2_PAGE11_NEEDS_VERSION, type D2PagesContext, type D2PagesReceipt, type D2PagesResponse, type D2PagesWriter, D2_PAGES_PROMPT_LIMIT_CHARS } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
+import { approveD2PagesUnit, assertD2PagesIssues, buildD2PagesDecisionPrompt, d2ChosenMolecules, d2PageChoiceEnums, d2PageIssues, d2PagesDraft, d2PagesPromptSlice, d2PagesUncoveredFields, menuOrigins, isD2DraftPage, type D2ApprovedPage11, type D2PreviousPage11, type D2PageChoiceEnums, type D2PagesDraft, needsInfo, pageUnitInputHash, readD2PagesReceipt, sourceInfo, D2_PAGES_VERSION, D2_PAGE11_NEEDS_VERSION, type D2PagesContext, type D2PagesReceipt, type D2PagesResponse, type D2PagesWriter, D2_PAGES_PROMPT_LIMIT_CHARS } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
 import { addGroupAssessment, type D2UncoveredCreateField } from '/_102020_/l2/agentDefsL2/helpers/d2FieldOrigins.js';
 import { D2_FIELD_ORIGINS_SYSTEM_PROMPT, D2_FIELD_ORIGINS_TOOL, d2FieldOriginsPrompt, d2FieldOriginsSchema, parseD2FieldOrigins, partitionD2FieldOrigins, type D2FieldOriginAnswers } from '/_102020_/l2/agentDefsL2/steps/pages50/fieldOrigins.js';
 import type { D2MoleculeGroup } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeContext.js';
-import type { D2PlanAnswer } from '/_102020_/l2/helpers/defsInput/contracts.js';
 import { organismPlanExtras } from '/_102020_/l2/agentDefsL2/steps/pages50/organismPlanFields.js';
 import type { Ns5JourneyArtifact, Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 
@@ -48,12 +47,12 @@ function parseArgs(raw: string): Args {
   if (args.stage === 'origins' && (!args.decision || typeof args.decision !== 'object' || Array.isArray(args.decision))) throw new Error('D2_PAGES_ORIGINS_DECISION_MISSING');
   return args;
 }
-export function organismSources(page: D2PagesContext['page'], entities: Record<string, Ns5OntologyAnyEntity> = {}, answers?: D2PlanAnswer[]): Array<{ id: string; kind: string; text: string }> {
+export function organismSources(page: D2PagesContext['page'], entities: Record<string, Ns5OntologyAnyEntity> = {}): Array<{ id: string; kind: string; text: string }> {
   return page.organisms.map((raw, index) => {
     const item = raw as { kind?: string; text?: string };
     const base = { id: `organism${index + 1}`, kind: item.kind ?? '', text: item.text ?? '' };
     if (!page.plan) return base;
-    return { ...base, ...organismPlanExtras(page.plan, page.blockActions?.[index] ?? [], entities, answers) };
+    return { ...base, ...organismPlanExtras(page.plan, page.blockActions?.[index] ?? [], entities) };
   });
 }
 function toolPayload(value: unknown, name: string): unknown {
@@ -270,7 +269,7 @@ export async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.Exec
       return [promptReady(context, parentStep, step, hookSequential, D2_FIELD_ORIGINS_SYSTEM_PROMPT, humanPrompt, D2_FIELD_ORIGINS_TOOL, 'Say where each required create field the form does not edit comes from', d2FieldOriginsSchema(ask.asked, ask.groups))];
     }
     const decision = isGroups ? null : buildD2PagesDecisionPrompt(data, args.diagnostic ? { diagnostic: args.diagnostic, previous: args.previous } : undefined, approved);
-    const humanPrompt = isGroups ? `${moleculeGroupPrompt(data.inventory, organismSources(data.page, data.artifacts.entities as Record<string, Ns5OntologyAnyEntity>, data.artifacts.answers?.[data.page.pageId]), data.knownTemplate)}${args.diagnostic ? `\nRepair: ${JSON.stringify({ diagnostic: args.diagnostic, previous: args.previous })}` : ''}` : decision!.prompt;
+    const humanPrompt = isGroups ? `${groupsPrompt(data)}${args.diagnostic ? `\nRepair: ${JSON.stringify({ diagnostic: args.diagnostic, previous: args.previous })}` : ''}` : decision!.prompt;
     const systemPrompt = isGroups ? GROUPS_SYSTEM_PROMPT : `${data.prompt}\n${data.skill}`;
     if (systemPrompt.length + humanPrompt.length > D2_PAGES_PROMPT_LIMIT_CHARS) throw new Error(`D2_PAGE11_PROMPT_LIMIT: ${systemPrompt.length + humanPrompt.length}`);
     const name = isGroups ? 'submitD2MoleculeGroups' : 'submitD2Pages';
@@ -325,6 +324,12 @@ async function settlePages(context: mls.msg.ExecutionContext, parentStep: mls.ms
   await markD2StepApproved(identity, 'pages50', settlement.pageIds.map(pageId => `l2/${identity.module}/pipeline/agentDefsL2/pages50/${pageId}.json`), snapshot.snapshotHash);
   return [addD2Step(context, parentStep.stepId, d2Result('Pages ready', '', 'pages50-done')),
     updateD2Status(context, parentStep, step, hookSequential, 'completed', `${trace}; ${settlement.pageIds.length} of ${ids.length} pages ready, next ${d2PagesNextStep(args.scope === 'all' ? 'all' : 'pages')}.`)];
+}
+
+/** The group question. `rules` is the same list the decision prompt already carries, once, and only for a page that has a plan. */
+function groupsPrompt(data: D2PagesContext): string {
+  const rules = data.page.plan ? d2PagesPromptSlice(data).rules : undefined;
+  return moleculeGroupPrompt(data.inventory, organismSources(data.page, data.artifacts.entities as Record<string, Ns5OntologyAnyEntity>), data.knownTemplate, rules);
 }
 
 function promptReady(context: mls.msg.ExecutionContext, parentStep: mls.msg.AIAgentStep, step: mls.msg.AIAgentStep, hookSequential: number, systemPrompt: string, humanPrompt: string, name: string, description: string, parameters: unknown): mls.msg.AgentIntentPromptReady {
@@ -388,7 +393,7 @@ export async function afterPromptStep(_agent: IAgentMeta, context: mls.msg.Execu
       const selectedGroups = result.selected;
       await readD2MoleculeShortlist(d2MoleculeCatalogPort, data.inventory, selectedGroups);
       await recordD2LlmVerdict(recorded.info, recorded.record, 'accepted', ports.llmWriter);
-      const repairPromptChars = args.diagnostic ? GROUPS_SYSTEM_PROMPT.length + moleculeGroupPrompt(data.inventory, organismSources(data.page, data.artifacts.entities as Record<string, Ns5OntologyAnyEntity>, data.artifacts.answers?.[data.page.pageId]), data.knownTemplate).length + JSON.stringify({ diagnostic: args.diagnostic, previous: args.previous }).length + '\nRepair: '.length : 0;
+      const repairPromptChars = args.diagnostic ? GROUPS_SYSTEM_PROMPT.length + groupsPrompt(data).length + JSON.stringify({ diagnostic: args.diagnostic, previous: args.previous }).length + '\nRepair: '.length : 0;
       return [next(context, parentStep, { ...args, stage: 'decision', selectedGroups, groupAssessments: result.assessments, diagnostic: undefined, previous: undefined, repairPromptChars }),
         updateD2Status(context, parentStep, step, hookSequential, 'completed', `Molecule shortlist ready for ${args.pageId}.`)];
     }

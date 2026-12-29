@@ -1754,6 +1754,7 @@ export function d2BffL4Slice(entities: Record<string, Ns5OntologyAnyEntity>, rul
           path, type: field.type ?? '', ...(field.required ? { required: true } : {}), ...(field.derived ? { derived: true } : {}),
           ...(filledOutsideForm(field.filledBy) ? { filledBy: field.filledBy } : {}),
           ...(field.values?.length ? { values: field.values.map(d2EnumValue) } : {}),
+          ...(field.min !== undefined ? { min: field.min } : {}), ...(field.max !== undefined ? { max: field.max } : {}), ...(field.maxLength !== undefined ? { maxLength: field.maxLength } : {}),
           ...(field.title ? { title: field.title } : {}), ...(field.description ? { description: field.description } : {}),
           ...(field.type === 'object' && field.of && field.of in mdmTypeTable()
             // A field the platform fills is read, never typed: its parts stay out.
@@ -1779,7 +1780,7 @@ export function d2BffL4Slice(entities: Record<string, Ns5OntologyAnyEntity>, rul
   return { entities: out, rules: Object.fromEntries([...reached].filter(id => id in rules).sort().map(id => [id, rules[id]])) };
 }
 
-interface SliceField { type?: string; required?: boolean; derived?: boolean; filledBy?: FilledBy; title?: string; description?: string; values?: Array<string | { value: string }>; of?: string; collection?: boolean; fields?: Record<string, SliceField> }
+interface SliceField { type?: string; required?: boolean; derived?: boolean; filledBy?: FilledBy; title?: string; description?: string; min?: number; max?: number; maxLength?: number; values?: Array<string | { value: string }>; of?: string; collection?: boolean; fields?: Record<string, SliceField> }
 
 /** Scalar paths the ontology lists under an object node, at any depth. Undefined when `path` is not an object node. */
 function ontologyLeaves(entity: Ns5OntologyAnyEntity | undefined, path: string): string[] | undefined {

@@ -93,10 +93,10 @@ test('a secret field is marked in the slice line; a slice with no secret field i
   assert.equal(flagged.length, 1, 'exactly the one edited field is secret');
   assert.ok(plain.entities.every(entity => entity.fields.every(field => field.secret === false)));
   const text = (l4: typeof plain) => renderL4Slice({ ...l4, journeys: [], actors: [], wide: false });
-  const withSecret = text(marked).split('\n').filter(line => line.includes(', secret)'));
+  const withSecret = text(marked).split('\n').filter(line => line.includes(', secret'));
   assert.equal(withSecret.length, 1);
   assert.equal(text(plain).includes('secret'), false, 'no secret field: no mention in the context');
-  assert.equal(text(marked).replace(', secret)', ')'), text(plain), 'the only difference is the word secret on that line');
+  assert.equal(text(marked).replace(', secret', ''), text(plain), 'the only difference is the word secret on that line');
 });
 
 test('the display mark of a field is written in the slice line; no mark: the line is unchanged; a value outside the two is ignored', async () => {
@@ -115,14 +115,14 @@ test('the display mark of a field is written in the slice line; no mark: the lin
   };
   const onRequest = await lineOf('"display": "onRequest",');
   assert.deepEqual(onRequest.flagged, ['onRequest']);
-  assert.equal(onRequest.text.split('\n').filter(line => line.includes(', shown on request)')).length, 1);
+  assert.equal(onRequest.text.split('\n').filter(line => line.includes(', shown on request')).length, 1);
   assert.equal(onRequest.text.includes('secret'), false, 'shown on request does not mention secret');
-  assert.equal(onRequest.text.replace(', shown on request)', ')'), text(plain), 'the only difference is the note on that line');
+  assert.equal(onRequest.text.replace(', shown on request', ''), text(plain), 'the only difference is the note on that line');
   const never = await lineOf('"display": "never",');
-  assert.equal(never.text.split('\n').filter(line => line.includes(', never shown after saving)')).length, 1);
-  assert.equal(never.text.replace(', never shown after saving)', ')'), text(plain));
+  assert.equal(never.text.split('\n').filter(line => line.includes(', never shown after saving')).length, 1);
+  assert.equal(never.text.replace(', never shown after saving', ''), text(plain));
   const both = await lineOf('"secret": true, "display": "never",');
-  assert.equal(both.text.split('\n').filter(line => line.includes(', secret, never shown after saving)')).length, 1);
+  assert.equal(both.text.split('\n').filter(line => line.includes(', secret, never shown after saving')).length, 1);
   const ignored = await lineOf('"display": "always",');
   assert.deepEqual(ignored.flagged, []);
   assert.equal(ignored.text, text(plain), 'a value outside the two is ignored');

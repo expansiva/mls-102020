@@ -13,12 +13,10 @@ import { d2CallSetsByStep, d2CallsForFrom, type D2CallConnection } from '/_10202
 import { planActionActors } from '/_102035_/l2/solution/plan/actors.js';
 import { isReadOnlyCapability } from '/_102035_/l2/solution/plan/capabilities.js';
 import {
-  BACKEND_PLAN_SCHEMA_VERSION,
   FRONTEND_PLAN_SCHEMA_VERSION,
   TOBE_PLAN_SCHEMA_VERSION,
   planPageItem,
   planRegisterItem,
-  type BackendPlanFile,
   type FrontendPlanFile,
   type PlanAction,
   type PlanPage,
@@ -41,7 +39,6 @@ import {
   type PoolNeedsRead,
   type PoolPlanStatus,
 } from '/_102035_/l2/solution/poolPlan.js';
-import type { D2PlanAnswer } from '/_102020_/l2/helpers/defsInput/contracts.js';
 
 export interface D2FromPlanInput {
   frontend: unknown;
@@ -75,20 +72,6 @@ interface FromTarget {
 }
 
 const TASK_STATUS: Record<PlanTaskDo, PoolPlanStatus> = { create: 'toCreate', change: 'toUpdate', remove: 'toRemove' };
-
-/** d2_398: the `web.<page>.<action>` operations of `backend.json`, by page. PURE. */
-export function d2PlanAnswers(value: unknown, moduleName: string): Record<string, D2PlanAnswer[]> {
-  const backend = value as BackendPlanFile;
-  if (backend?.schemaVersion !== BACKEND_PLAN_SCHEMA_VERSION) throw new Error(`D2_PLAN_VERSION: backend.json is '${text(backend?.schemaVersion)}', expected ${BACKEND_PLAN_SCHEMA_VERSION}`);
-  if (backend.moduleName !== moduleName) throw new Error(`D2_PLAN_MODULE: backend.json is of '${text(backend.moduleName)}', expected '${moduleName}'`);
-  const out: Record<string, D2PlanAnswer[]> = {};
-  for (const operation of backend.operations) {
-    const [frontend, pageId, actionId, ...rest] = operation.operationId.split('.');
-    if (frontend !== 'web' || !pageId || !actionId || rest.length) continue;
-    (out[pageId] ??= []).push({ actionId, does: operation.does, refuses: operation.refuses });
-  }
-  return out;
-}
 
 export function d2InputFromPlan(input: D2FromPlanInput): D2FromPlan {
   const frontend = input.frontend as FrontendPlanFile;

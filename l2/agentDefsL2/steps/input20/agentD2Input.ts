@@ -37,12 +37,6 @@ async function beforePromptStep(_agent: IAgentMeta, context: mls.msg.ExecutionCo
       await readyPageLinks(identity, bundle.artifacts, ready),
     );
     await assertD2InputSourcesStable(bundle);
-    // l2_d2_410: the registers of a page come from backend.json. Without it there is no plan to read.
-    const registerPages = snapshot.selection.pages.filter(page => page.plan?.registers?.length).map(page => page.pageId);
-    if (registerPages.length && !fileExists({ project: identity.project, level: 4, folder: identity.module, shortName: 'backend', extension: '.json' })) {
-      throw new D2InputValidationError([{ severity: 'error', code: 'D2_INPUT_BACKEND_MISSING', file: `l4/${identity.module}/backend.json`,
-        message: `no plan to read: backend.json is missing and these pages show registers: ${registerPages.join(', ')}` }]);
-    }
     // l2_d2_410 s1b: kept before any step writes, and before input.json makes the page part of an open run.
     // A page that changes, that was ready and is taken again, or that still has what was generated from it.
     if (parsed.scope === 'all') for (const page of snapshot.selection.pages) {

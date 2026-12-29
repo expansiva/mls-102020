@@ -22,9 +22,8 @@ atualiza este arquivo no mesmo commit.
     sozinho mantém a chave sem sufixo. `tobe_`:
     `create`, `change`, `remove`; sem tarefa, a página está pronta se os quatro defs dela existem. A página do plano vai no pedido do pages50 e do bff55
     (chave `plan`);
-  - com o `frontend.json`, o `l4/<mod>/backend.json`, quando existe ao lado, é lido para o pages50 e o bff55: a página leva em
-    `plan.answers` as operações dela (`web.<página>.<ação>`: `actionId`, `does`, `refuses`). Ele não entra no retrato
-    da entrada (`input.json`); entra na chave do pages50 e do bff55, dentro do pedido;
+  - com o `frontend.json`, o L2 não abre `l4/<mod>/backend.json`. A forma do cadastro sai do L4, por `planRegisters`
+    (`registersFromL4`). `does` e `refuses` não entram no pedido do pages50 nem do bff55;
   - **sem ele**: `l4/<mod>/pool/l2/web/menu.json` (páginas, árvore do menu, `meta.journeys`, `meta.records`,
     `meta.processes`), `needs.json`, `backend.json` e `effort.json`;
 - numa mudança do L4 planejada no pool, `l4/<mod>/pool/l2/web/l4diff.json`: os campos que o L4 ganhou (só para dizer ao
@@ -47,15 +46,15 @@ atualiza este arquivo no mesmo commit.
 O contrato é o ponto de troca com o L1: muda só com decisão do Wagner.
 
 **Página de Configurações com cadastros** (`registers` na página do `frontend.json`): os quatro defs saem por código,
-sem modelo (`helpers/d2Register.ts` e `d2RegisterWrite.ts`), da descrição lida direto de `backend.json` (`registers`) e
-`frontend.json` por `l2/helpers/registers/`. Não há desenho de BFF nem pergunta.
+sem modelo (`helpers/d2Register.ts` e `d2RegisterWrite.ts`), da descrição lida dos `registers` que `planRegisters` monta
+(`registersFromL4`) e do `frontend.json`, por `l2/helpers/registers/`. Não há desenho de BFF nem pergunta.
 
 - O page11 tem uma seção e um organismo `kind: "register"` por cadastro, na ordem da tela; a molécula diz onde se edita
   (`ml-inline-edit-table`, na linha; `ml-record-form-table`, ficha) pela primeira da lista, e `molecules` traz todas as
   que a tela usa (`registerPageMolecules`, de `helpers/registers/pageSource.ts`): o gate das telas não aceita outra.
   O rascunho de necessidades vai vazio.
-- O contrato tem uma rota por operação do cadastro (a rota do `backend.json`), com os tipos por campo, `<Entidade>Row`,
-  `<Entidade>Refusal` e, em `rules`, as regras próprias da operação. O ator é o do passo do L4; os grants são os dele
+- O contrato tem uma rota por operação do cadastro (a rota que `planRegisters` monta), com os tipos por campo, `<Entidade>Row`
+  e `<Entidade>Refusal`. `rules` da rota e do shared da página de cadastro ficam `[]`. O ator é o do passo do L4; os grants são os dele
   sobre a entidade.
 - Acesso fechado por padrão (regra combinada com o L1): conta o grant do ator que cita a entidade, tem `dataScope.mode`
   e não é `aggregateOnly` nem `summaryOnly`. Sem nenhum, ou com algum que não seja `organization` (`public` também não),
@@ -93,8 +92,7 @@ dá por pronta a página com linha aberta, então pedir de novo a refaz. Só o p
 `/rederive`) leva texto em `result`, e a primeira linha conta as linhas do log. O agente só para sem L4 ou plano, sem
 os passos da rodada ou sem conseguir gravar (linha `module`, quando dá para gravar). `helpers/d2Log.ts`; o que o
 materializador pode usar está em `l2/helpers/moduleLogL2.ts`.
-Com página de cadastro no plano e sem `backend.json` não há plano para ler: o input20 para (`D2_INPUT_BACKEND_MISSING`,
-linha `module`, `todo: l4`). Sem página de cadastro, o `backend.json` segue opcional.
+O L2 não exige `l4/<mod>/backend.json`. Com página de cadastro no plano, a tela sai sem esse arquivo. `D2_INPUT_BACKEND_MISSING` saiu.
 
 O painel dos módulos (`aura/helpers/modulesDashboardCore.ts`) conta por esse log, e pelo `log_l1.json`: cada linha
 `error` ou `abend` é uma pendência da etapa, no lugar das faltas do `moduleGaps` do mesmo `item` (falta sem `item`
@@ -143,10 +141,8 @@ etapa fica "em andamento", sem número; log ilegível deixa a etapa como formato
     lhe deu em `meta.records` (tenha ou não jornada), conforme as capacidades.
   - Um cadastro (`writer: crud`) com capacidade de alterar, fora de `meta.records`, que nenhuma página alteraria e que uma jornada cria, ganha o `update` na primeira página com formulário dessa jornada, com origem `organism:form`.
   - Transição com `by` vazio é movida por um processo: nenhuma página a dispara.
-- **`refuses` na pergunta dos grupos** (pages50, a primeira) — em página com plano e `backend.json`, cada bloco leva a
-  lista `{ when, says }` do que o servidor recusa nos atos dele, sem repetir, e o `how` do bloco diz o que ela é. Serve
-  para o modelo não esquecer o grupo que mostra o aviso à pessoa. Bloco sem recusa vai sem a chave e sem a frase. Fica
-  fora da chave da página.
+- **`rules` na pergunta dos grupos** (pages50, a primeira) — em página com plano, a pergunta leva a chave `rules` uma vez,
+  a mesma lista que o desenho já recebe. Sem regra, sem chave. Sem frase nova. `refuses` saiu da pergunta.
 - **page11** — o rascunho da página por dispositivo: intenção, seções, organismos e moléculas. **Não** traz
   campo, rota nem regra; isso fica no page11Needs (interno) e no BFF. O modelo recebe a lista das relações que o
   formulário pode escolher (por exemplo, o fornecedor de um produto).

@@ -1,6 +1,6 @@
 /// <mls fileReference="_102020_/l2/helpers/defsInput/contracts.ts" enhancement="_blank"/>
 
-import type { PlanOperation, PlanPage } from '/_102035_/l2/solution/plan/types.js';
+import type { PlanPage } from '/_102035_/l2/solution/plan/types.js';
 import type { PoolPlanStatus } from '/_102035_/l2/solution/poolPlan.js';
 
 export interface D2RunIdentity { project: number; module: string }
@@ -136,9 +136,6 @@ export interface D2CatalogGap {
   message: string;
 }
 
-/** What `backend.json` says of one act of a page (d2_398). */
-export interface D2PlanAnswer extends Pick<PlanOperation, 'does' | 'refuses'> { actionId: string }
-
 export interface D2InputArtifacts {
   sources: D2SourceDigest[];
   module: unknown;
@@ -160,8 +157,6 @@ export interface D2InputArtifacts {
   blockActions?: Record<string, string[][]>;
   /** d2_397: the `why` of each `change` task of a page, by `pageId`. Absent on a module planned in the pool. */
   changeWhy?: Record<string, string>;
-  /** `backend.json` operations by `pageId`. Absent on a module planned in the pool, or with no `backend.json`. */
-  answers?: Record<string, D2PlanAnswer[]>;
   /** Catalog source by `connectionId`. Set only when the module has an `external` entity. */
   catalogs?: Record<string, string>;
   /** Distinct refusals by `connectionId`. Set only when the module has an `external` entity. */

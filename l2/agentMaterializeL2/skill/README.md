@@ -154,7 +154,7 @@ Sem a pasta, "materializado" é haver `.ts` de tela. Pôr ou tirar uma língua (
 
 ### Tela de cadastro (página com `registers` no `frontend.json`)
 
-Sai por código (`helpers/registerPage.ts`, l2_d2_409 s6), a partir de `backend.json` e `frontend.json` do L4: o shared e
+Sai por código (`helpers/registerPage.ts`, l2_d2_409 s6), a partir dos `registers` do L4 (`registersFromL4`) e do `frontend.json`: o shared e
 as telas de computador e de celular, sem modelo, sem gate e sem review55; compilação no Studio, recibos, `l5`, ajuda,
 menu e línguas como nas outras. Um só trabalhador escreve as duas telas. Falha de compilação fecha a unidade, sem reparo.
 

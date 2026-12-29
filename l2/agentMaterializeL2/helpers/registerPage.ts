@@ -1,12 +1,11 @@
 /// <mls fileReference="_102020_/l2/agentMaterializeL2/helpers/registerPage.ts" enhancement="_blank"/>
 
 // A Settings page with registers, written by code (l2_d2_409 s6): the shared and the screens of the two devices come
-// from the L4 (`backend.json` and `frontend.json`), with no model. The only call is the translation of the catalogue,
+// from the L4 registers (`registersFromL4`) and the `frontend.json`, with no model. The only call is the translation of the catalogue,
 // for a language the module has besides the one of the L4. As any page, a file on disk is done: a whole run of
 // agentDefsL2 deletes the `.ts` of every page with registers that the plan has it write (`dropGeneratedTs`).
 
 import { displayPath, type Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
-import type { BackendPlanFile } from '/_102035_/l2/solution/plan/types.js';
 import { sha256Text, stableJson } from '/_102020_/l2/agentMaterializeL2/helpers/hash.js';
 import { blockHasUntranslatedMarker, navAddLanguageSystemPrompt, readPageMessageConsts } from '/_102020_/l2/agentMaterializeL2/helpers/addLanguageBlock.js';
 import { m4LocaleConst, m4LocaleKey } from '/_102020_/l2/agentMaterializeL2/helpers/locale.js';
@@ -22,6 +21,8 @@ import {
   M4_PAGE_VERSION, designTokenNames, m4MoleculeResolver, m4ProjectDependencies, pageReceiptInfo, pageSourceInfo, productLocales, studioPagePort, type M4PagePort, type M4PageReceipt,
 } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
 import { readRegisterPage, type RegisterDescription } from '/_102020_/l2/helpers/registers/describe.js';
+import { listed, registersFromL4, type RegistersFromL4Input } from '/_102020_/l2/helpers/registers/fromL4.js';
+import { parseL4Literal } from '/_102020_/l2/agentMaterializeL2/helpers/l4/context.js';
 import { registerSharedSource } from '/_102020_/l2/helpers/registers/sharedSource.js';
 import { registerPageCatalogue, registerPageSource } from '/_102020_/l2/helpers/registers/pageSource.js';
 import { registerTextsLanguage } from '/_102020_/l2/helpers/registers/texts.js';
@@ -37,14 +38,58 @@ export interface M4Register {
 }
 
 /** The register page of the plan, or null: every other page keeps the model. */
-export async function readM4Register(identity: M4RunIdentity, pageId: string, port: Pick<M4PagePort, 'exists' | 'readJson'> = studioPagePort): Promise<M4Register | null> {
+export async function readM4Register(identity: M4RunIdentity, pageId: string, port: Pick<M4PagePort, 'exists' | 'read' | 'readJson'> = studioPagePort): Promise<M4Register | null> {
   const plan = await readM4Plan(identity, port);
   if (!plan?.pages.find(page => page.pageId === pageId)?.registers?.length) return null;
-  const info: Ns5FileInfo = { project: identity.project, level: 4, folder: identity.module, shortName: 'backend', extension: '.json' };
-  const backend = port.exists(info) ? await port.readJson<BackendPlanFile>(info) : null;
-  const { registers, label } = readRegisterPage(backend, plan, pageId);
+  const readDef = <T>(folder: string, shortName: string) => readL4Def<T>(identity, folder, shortName, port);
+  const access = await readDef<RegistersFromL4Input['access']>(identity.module, 'access');
+  const journeyIndex = await readDef<RegistersFromL4Input['journeyIndex']>(`${identity.module}/journeys`, 'index');
+  const ontologyIndex = await readDef<RegistersFromL4Input['ontologyIndex']>(`${identity.module}/ontology`, 'index');
+  const journeys: Record<string, NonNullable<RegistersFromL4Input['journeys'][string]>> = {};
+  for (const id of listed(journeyIndex, 'journeys', 'journeyId', `l4/${identity.module}/journeys/index.defs.ts`)) {
+    journeys[id] = await readDef<NonNullable<RegistersFromL4Input['journeys'][string]>>(`${identity.module}/journeys`, id);
+  }
+  const entities: Record<string, NonNullable<RegistersFromL4Input['entities'][string]>> = {};
+  for (const id of listed(ontologyIndex, 'entities', 'entityId', `l4/${identity.module}/ontology/index.defs.ts`)) {
+    entities[id] = await readDef<NonNullable<RegistersFromL4Input['entities'][string]>>(`${identity.module}/ontology`, id);
+  }
+  const planned = registersFromL4({
+    moduleName: identity.module,
+    frontend: plan,
+    access,
+    journeyIndex,
+    journeys,
+    ontologyIndex,
+    entities,
+  });
+  const { registers, label } = readRegisterPage(planned, plan, pageId);
   const title = label ?? '';
   return { pageId, title, registers, stamp: await sha256Text(stableJson({ title, registers })) };
+}
+
+/** One L4 defs file through the port. Missing or unreadable: an error that names the path. */
+async function readL4Def<T>(
+  identity: M4RunIdentity,
+  folder: string,
+  shortName: string,
+  port: Pick<M4PagePort, 'exists' | 'read'>,
+): Promise<T> {
+  const info: Ns5FileInfo = { project: identity.project, level: 4, folder, shortName, extension: '.defs.ts' };
+  const path = displayPath(info);
+  let text = '';
+  try {
+    if (!port.exists(info)) {
+      throw new Error(`L4_REGISTER_UNREADABLE: ${path}`);
+    }
+    text = await port.read(info);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (message.startsWith('L4_REGISTER_UNREADABLE:')) throw error;
+    throw new Error(`L4_REGISTER_UNREADABLE: ${path}: ${message}`);
+  }
+  const parsed = parseL4Literal(text);
+  if (!parsed) throw new Error(`L4_REGISTER_UNREADABLE: ${path}`);
+  return parsed as unknown as T;
 }
 
 function fits(register: M4Register): void {

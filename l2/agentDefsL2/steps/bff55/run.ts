@@ -5,7 +5,7 @@ import { displayPath, readJson, readSourceText, writeJson, type Ns5FileInfo } fr
 import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
 import { IMPROVE_NOTES_SCHEMA_PROPERTY, originalRequestOf, withoutImproveNotes } from '/_102020_/l2/helpers/improveNotes.js';
-import type { D2CatalogGap, D2PlanAnswer, D2RunIdentity } from '/_102020_/l2/helpers/defsInput/contracts.js';
+import type { D2CatalogGap, D2RunIdentity } from '/_102020_/l2/helpers/defsInput/contracts.js';
 import { readD2Input, readD2InputBundle, assertD2InputSourcesStable } from '/_102020_/l2/helpers/defsInput/io.js';
 import { d2WriteByKey, d2WriteKey } from '/_102020_/l2/helpers/defsInput/writeKey.js';
 import { d2Page11Base, parseD2Page11Definition, type D2Page11Definition, type D2Page11Device } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
@@ -60,8 +60,6 @@ export interface D2BffContext {
   request?: string;
   /** d2_393: the page of `frontend.json`. Absent on a module planned in the pool. */
   plan?: PlanPage;
-  /** d2_398: what `backend.json` says of each act of this page. Absent on a module planned in the pool. */
-  answers?: D2PlanAnswer[];
   /** d2_398: the actors of the page who are a record of the module. Absent when none is. */
   actorPersons?: D2BffActorPerson[];
   /** d2_397: the contract on disk of a changed page that has no approved design. Outside `unitInput`. */
@@ -115,7 +113,7 @@ function pageWrites(need: D2NeedPage): Array<{ key: string; operation: string; t
   });
 }
 
-const BFF_PLAN_HOW = 'What was decided for this page. The query of a `see` takes every row the `see` `informs` as a filter or a search, even when the page does not mention it; `order` is the order it returns. A command takes what its act `informs`, plus what the write asks for. When one command serves two acts, it asks as required only what every one of them requires, so that each act can be done alone. A list that points to another record brings the field that names it. "answers" is what the plan already approved for the server side of each act: the endpoint of that act does and refuses that, and where a rule asks for more than the answer, follow the answer and leave a note. A field with "shape" keeps its parts: never a yes or no in its place, and never an invented value for a part. "actorPersons" says which record the signed-in person is; the session gives it. The act that registers a contact takes it as "contacts", in the parts of "contactChannel", never the summary that a read returns; the act that ends one takes its value as text. "platformRules" is what the platform does by itself: where it and the answer differ, follow the answer, with no note.';
+const BFF_PLAN_HOW = 'What was decided for this page. The query of a `see` takes every row the `see` `informs` as a filter or a search, even when the page does not mention it; `order` is the order it returns. A command takes what its act `informs`, plus what the write asks for. When one command serves two acts, it asks as required only what every one of them requires, so that each act can be done alone. A list that points to another record brings the field that names it. A field with "shape" keeps its parts: never a yes or no in its place, and never an invented value for a part. "actorPersons" says which record the signed-in person is; the session gives it. The act that registers a contact takes it as "contacts", in the parts of "contactChannel", never the summary that a read returns; the act that ends one takes its value as text. "platformRules" is what the platform does by itself.';
 
 const BFF_PREVIOUS_HOW = 'previousContract is the contract of this page before the change. Keep the route ids, the type names and the field names of everything the change does not reach.';
 
@@ -134,7 +132,7 @@ function unitInput(context: D2BffContext): Record<string, unknown> {
   return {
     pageId: context.pageId,
     // d2_393: only a page planned in `frontend.json` has the key.
-    ...(context.plan ? { plan: { explain: context.plan.explain, shows: context.plan.shows, does: context.plan.does, ...(context.answers?.length ? { answers: context.answers } : {}), how: BFF_PLAN_HOW } } : {}),
+    ...(context.plan ? { plan: { explain: context.plan.explain, shows: context.plan.shows, does: context.plan.does, how: BFF_PLAN_HOW } } : {}),
     userLanguage: context.userLanguage,
     actors: context.need.actors,
     page11: { desktop: pageOf('desktop'), mobile: pageOf('mobile') },
@@ -448,7 +446,7 @@ export async function loadD2BffContext(identity: D2RunIdentity, pageId: string):
       need, menu: artifacts.menu as D2Menu, module: artifacts.module, entities: artifacts.entities as Record<string, Ns5OntologyAnyEntity>,
       access: artifacts.access, rules: artifacts.rules, journeys: artifacts.journeys,
       integration: artifacts.integration, catalogs: artifacts.catalogs, catalogGaps: artifacts.catalogGaps,
-      plan: artifacts.plan?.[pageId], answers: artifacts.answers?.[pageId],
+      plan: artifacts.plan?.[pageId],
     }),
     identity, inputHash: snapshot.snapshotHash, prompt,
     approved,
@@ -494,7 +492,6 @@ export function d2BffContextFrom(input: {
   catalogs?: Record<string, string>;
   catalogGaps?: Record<string, D2CatalogGap>;
   plan?: PlanPage;
-  answers?: D2PlanAnswer[];
 }): Omit<D2BffContext, 'identity' | 'inputHash' | 'prompt' | 'approved'> {
   const linked = Object.entries(input.menu.meta?.journeys ?? {}).filter(([, pages]) => pages.includes(input.pageId)).map(([id]) => id).sort();
   const journeys = linked.flatMap(journeyId => {
@@ -504,7 +501,6 @@ export function d2BffContextFrom(input: {
   const request = originalRequestOf(input.module);
   const actorPersons = actorPersonsOf(input.need.actors, input.access, input.entities);
   return {
-    ...(input.answers?.length ? { answers: input.answers } : {}),
     ...(actorPersons.length ? { actorPersons } : {}),
     ...(request ? { request } : {}),
     pageId: input.pageId,
