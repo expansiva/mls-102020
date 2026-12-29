@@ -60,9 +60,15 @@ function answer(
   };
 }
 
+/** Id after `field:`. A leading `<entity>.` is the same field as the id without it. */
+function fieldIdOf(changeId: string, entity: string): string {
+  const rest = changeId.startsWith('field:') ? changeId.slice('field:'.length) : '';
+  const prefix = `${entity}.`;
+  return entity.length > 0 && rest.startsWith(prefix) ? rest.slice(prefix.length) : rest;
+}
+
 function fieldPath(input: EffortInput): string {
-  const fieldId = input.item.changeId.startsWith('field:') ? input.item.changeId.slice('field:'.length) : '';
-  return `${input.item.entity}.${fieldId}`;
+  return `${input.item.entity}.${fieldIdOf(input.item.changeId, input.item.entity)}`;
 }
 
 function quoted(source: string, name: string): string | undefined {
@@ -123,7 +129,7 @@ function moduleLanguages(moduleSource: string | undefined, configSource: string 
  * (and, for `a.b`, the parent in that same body), or any route `input` that cites the leaf.
  */
 function textPages(input: EffortInput, contracts: Record<string, string>): string[] {
-  const segments = fieldSegments(input.item.changeId);
+  const segments = fieldSegments(input.item.changeId, input.item.entity);
   const leaf = segments[segments.length - 1] ?? '';
   const parent = segments.length > 1 ? segments[0] : undefined;
   const entity = input.item.entity || (fieldPath(input).split('.')[0] ?? '');
@@ -251,9 +257,8 @@ function fieldClass(item: EffortInput['item']): FieldClass | undefined {
   return undefined;
 }
 
-function fieldSegments(changeId: string): string[] {
-  const rest = changeId.startsWith('field:') ? changeId.slice('field:'.length) : '';
-  return rest.split('.').filter(part => part.length > 0);
+function fieldSegments(changeId: string, entity: string): string[] {
+  return fieldIdOf(changeId, entity).split('.').filter(part => part.length > 0);
 }
 
 function citesSegment(text: string, segment: string): boolean {
@@ -279,7 +284,7 @@ function contractUnits(moduleName: string, pageIds: string[]): EffortUnitRef[] {
 
 /** Pages for a field change, read from each contract: a projection body or a route `input` (a write is a `cmd` input). */
 function fieldAnswer(input: EffortInput, contracts: Record<string, string>, kind: FieldClass): EffortAnswer {
-  const segments = fieldSegments(input.item.changeId);
+  const segments = fieldSegments(input.item.changeId, input.item.entity);
   const leaf = segments[segments.length - 1] ?? '';
   const parent = segments.length > 1 ? segments[0] : undefined;
   const pages: string[] = [];

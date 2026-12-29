@@ -807,6 +807,55 @@ void test('field classes on the tarefas contracts', () => {
   assert.deepEqual(none.regenerateDefs, []);
 });
 
+void test('a field change id may carry the entity and still names the same field', () => {
+  const pages = defsIn(TAREFAS_CONTRACTS);
+  const cases: Array<Pick<L4DiffItem, 'changeId' | 'kind' | 'op' | 'entity' | 'before' | 'after'>> = [
+    {
+      changeId: 'field:prioridade', kind: 'field', op: 'changed', entity: 'Tarefa',
+      before: { type: 'enum', required: true, values: ['baixa', 'media', 'alta'] },
+      after: { type: 'enum', required: false, values: ['baixa', 'media', 'alta'] },
+    },
+    {
+      changeId: 'field:prazo', kind: 'field', op: 'changed', entity: 'Tarefa',
+      before: { title: 'Prazo', type: 'string' }, after: { title: 'Data limite', type: 'string' },
+    },
+    {
+      changeId: 'field:details.etiquetas', kind: 'field', op: 'changed', entity: 'Tarefa',
+      before: { title: 'Etiquetas', type: 'string' }, after: { title: 'Marcas', type: 'string' },
+    },
+    {
+      changeId: 'field:details.estimativaHoras', kind: 'field', op: 'added', entity: 'Tarefa',
+      after: { type: 'number', required: false },
+    },
+    {
+      changeId: 'field:details.etiquetas', kind: 'field', op: 'removed', entity: 'Tarefa',
+      before: { type: 'string' },
+    },
+    {
+      changeId: 'field:titulo', kind: 'field', op: 'changed', entity: 'Tarefa',
+      before: { type: 'string', maxLength: 200 }, after: { type: 'string', maxLength: 100 },
+    },
+    {
+      changeId: 'field:naoExiste', kind: 'field', op: 'removed', entity: 'Tarefa',
+      before: { type: 'string' },
+    },
+  ];
+  const sources = textSources(undefined, MODULE_DEFS, CONFIG);
+  for (const item of cases) {
+    const rest = item.changeId.slice('field:'.length);
+    const named = tarefasField({ ...item, changeId: `field:${item.entity}.${rest}` });
+    const oldAnswer = JSON.stringify(describeEffortFrom(tarefasField(item), pages, sources));
+    const newAnswer = JSON.stringify(describeEffortFrom(named, pages, sources)).split(named.item.changeId).join(item.changeId);
+    assert.equal(newAnswer, oldAnswer, item.changeId);
+  }
+
+  const malformed = input({ changeId: 'field:Consulta.anotacao', kind: 'field', op: 'changed', entity: 'Consulta' });
+  const broken = describeEffortFrom(malformed, contracts());
+  assert.equal(broken.status, 'abend');
+  assert.equal(broken.abend?.reason, 'change id field:Consulta.anotacao is malformed');
+  assert.deepEqual(broken.materialize, []);
+});
+
 function journeyItem(
   changeId: string,
   kind: 'journey' | 'step',
