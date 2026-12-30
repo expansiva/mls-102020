@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { IMPROVE_NOTES_SCHEMA_PROPERTY } from '/_102020_/l2/helpers/improveNotes.js';
+import { withoutDefsCreatedAt } from '/_102035_/l2/solution/helpers/defsCreatedAt.js';
 import { afterPromptStep as afterPages, readPageSchema } from '/_102020_/l2/agentDefsL2/steps/pages50/agentD2PagesPage.js';
 import { buildD2PagesDecisionPrompt, pageUnitInputHash, type D2PagesContext } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
 import { afterPromptStep as afterBff } from '/_102020_/l2/agentDefsL2/steps/bff55/agentD2BffPage.js';
@@ -72,7 +73,8 @@ void test('d2_380: pages50 writes the same bytes with and without notes, and the
   const bare = await runPages(pagesAnswer());
   const noted = await runPages({ ...pagesAnswer(), notes: NOTES });
   assert.equal(JSON.parse(bare.written).length, 5);
-  assert.equal(noted.written, bare.written);
+  const undated = (packed: string) => JSON.stringify(JSON.parse(packed).map((item: unknown) => Array.isArray(item) && typeof item[1] === 'string' ? [item[0], withoutDefsCreatedAt(item[1])] : item));
+  assert.equal(undated(noted.written), undated(bare.written));
   assert.match(noted.recorded, /"subject":"item name"/u);
   assert.match(noted.recorded, /"verdict":"accepted"/u);
 });

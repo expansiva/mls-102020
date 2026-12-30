@@ -3,7 +3,7 @@
 import { fileExists, readJson, readSourceText, writeJson, writeSourceText, type Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
-import { withoutDefsCreatedAt } from '/_102035_/l2/solution/helpers/defsCreatedAt.js';
+import { stampDefsCreatedAt, withoutDefsCreatedAt } from '/_102035_/l2/solution/helpers/defsCreatedAt.js';
 import type { D2Scope } from '/_102020_/l2/agentDefsL2/helpers/d2Core.js';
 import type { D2RunIdentity } from '/_102020_/l2/helpers/defsInput/contracts.js';
 import { readD2Input, readD2InputBundle, assertD2InputSourcesStable } from '/_102020_/l2/helpers/defsInput/io.js';
@@ -108,7 +108,7 @@ export async function approveD2Contracts70(page: D2Contracts70Page, existing: D2
     && await sha256Text(seen) === receipt.sourceHash;
   if (same) return { receipt, wrote: false };
   if (seen !== bare) await writer.dropTs?.(page.identity, page.pageId, 'pageDefs');
-  await writer.writeSource(contractInfo(page.identity, page.pageId), source);
+  await writer.writeSource(contractInfo(page.identity, page.pageId), stampDefsCreatedAt(source, existing.source === null ? [] : [existing.source]));
   await writer.writeJson(contractReceiptInfo(page.identity, page.pageId), receipt);
   return { receipt, wrote: true };
 }

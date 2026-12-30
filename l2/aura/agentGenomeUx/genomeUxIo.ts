@@ -13,6 +13,7 @@ import { getConfigProject } from '/_102027_/l2/libProjectConfig.js';
 import { readStorText, storTextExists, writeStorText } from '/_102020_/l2/agentMaterializeL2/helpers/storText.js';
 import { L2_PRIMARY_GENOME, parseL2Page11, type L2Page11Definition } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
 import { defsWithoutHistory, splitDefsHistory, withDefsHistory, type DefsHistoryEntry } from '/_102020_/l2/helpers/defsHistory/defsHistory.js';
+import { stampDefsCreatedAt } from '/_102035_/l2/solution/helpers/defsCreatedAt.js';
 import { buildD2MoleculeInventory, type D2MoleculeInventory } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeContext.js';
 import { d2MoleculeCatalogPort } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeCatalog.js';
 import { UX_BESPOKE, getPageTemplate, uxPageKey, type IUxExperienceIndex, type IUxLayout } from '/_102020_/l2/aura/helpers/uxTemplates.js';
@@ -140,11 +141,16 @@ export async function readGenomeUxVariants(project: number, module: string, geno
 export async function writeGenomeUxPage(context: Pick<GenomeUxPageContext, 'project' | 'module' | 'genome' | 'pageId'>, variants: Record<GenomeUxDevice, string>, receipt: GenomeUxReceipt): Promise<void> {
   for (const device of GENOME_UX_DEVICES) {
     const info = genomeUxVariantInfo(context.project, context.module, context.pageId, device, context.genome);
-    // Base mode rewrites page11 itself: the Studio edit history it carries is kept (helpers/defsHistory).
-    const current = context.genome === L2_PRIMARY_GENOME ? await readGenomeUxText(info) : null;
-    let history: DefsHistoryEntry[] = [];
-    try { history = current === null ? [] : splitDefsHistory(current).history; } catch { history = []; }
-    await writeGenomeUxText(info, withDefsHistory(variants[device], history));
+    // The file on disk is the previous text for the creation line, in base mode and in a variant.
+    const current = await readGenomeUxText(info);
+    // Base mode rewrites page11 itself: the Studio edit history it carries is kept, then the date is stamped.
+    let text = variants[device];
+    if (context.genome === L2_PRIMARY_GENOME) {
+      let history: DefsHistoryEntry[] = [];
+      try { history = current === null ? [] : splitDefsHistory(current).history; } catch { history = []; }
+      text = withDefsHistory(text, history);
+    }
+    await writeGenomeUxText(info, stampDefsCreatedAt(text, current === null ? [] : [current]));
   }
   await writeGenomeUxText(genomeUxReceiptInfo(context.project, context.module, context.genome, context.pageId), `${JSON.stringify(receipt, null, 2)}\n`);
 }

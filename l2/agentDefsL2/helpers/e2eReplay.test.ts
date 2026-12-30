@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 
 import { parseNs4ClassicDefsSource } from '/_102035_/l2/solution/helpers/ns4ClassicDefs.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
+import { withoutDefsCreatedAt } from '/_102035_/l2/solution/helpers/defsCreatedAt.js';
 import { buildD2InputSnapshot } from '/_102020_/l2/helpers/defsInput/gate.js';
 import type { D2InputArtifacts, D2InputSnapshot } from '/_102020_/l2/helpers/defsInput/contracts.js';
 import { parseP2Grants, readP2Processes, parsePreviousMenuTree, type MenuV2 } from '/_102020_/l2/agentPlannerL2/steps/menu20/contracts.js';
@@ -718,7 +719,7 @@ void test('d2_75: shared60 runs without a prompt; a refused page does not stop t
   writes.clear();
   assert.deepEqual(await executeD2Shared(port), { wrote: [], reused: ['atendimento', 'inicio'], skipped: [], refused: [] });
   assert.equal(writes.size, 0);
-  assert.equal(d2SharedSourceFor(out.shared.atendimento), existing.get('atendimento')?.source);
+  assert.equal(d2SharedSourceFor(out.shared.atendimento), withoutDefsCreatedAt(existing.get('atendimento')?.source ?? ''));
 });
 
 /**
@@ -768,7 +769,7 @@ async function runDiningStage(answers: Record<string, unknown[]>): Promise<{
     }),
     readExisting: async () => ({ source: null, receipt: null }), writer,
   }, identity);
-  const pageReceipt = async (pageId: string) => ({ sourceHashes: { desktop: await sha256Text(contexts[pageId].page11Text.desktop), mobile: await sha256Text(contexts[pageId].page11Text.mobile) } }) as D2PagesReceipt;
+  const pageReceipt = async (pageId: string) => ({ sourceHashes: { desktop: await sha256Text(withoutDefsCreatedAt(contexts[pageId].page11Text.desktop)), mobile: await sha256Text(withoutDefsCreatedAt(contexts[pageId].page11Text.mobile)) } }) as D2PagesReceipt;
   const page11Source = new Map(ids.flatMap(pageId => (['desktop', 'mobile'] as const).map(device => [displayPath(pagesSourceInfo(identity, pageId, device)), contexts[pageId].page11Text[device]] as const)));
   const compiled: string[] = [];
   let blocked = '';

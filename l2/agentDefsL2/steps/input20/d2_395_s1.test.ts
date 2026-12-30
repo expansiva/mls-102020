@@ -9,6 +9,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { withoutDefsCreatedAt } from '/_102035_/l2/solution/helpers/defsCreatedAt.js';
 import { planFromAnswer, type FrontendAnswerPage } from '/_102020_/l2/agentPlannerL2/steps/frontend20/plan.js';
 import { createAgent as inputAgent } from '/_102020_/l2/agentDefsL2/steps/input20/agentD2Input.js';
 import { createAgent as entryAgent } from '/_102020_/l2/agentDefsL2/steps/entry10/agentD2Entry.js';
@@ -605,24 +606,24 @@ void test('d2_397 s4: a page redone alone has the same shared as from nothing, t
 void test('d2_397 s4: the param of an organism that left goes with it, and a filter of the disk is not copied', async () => {
   const whole = await fromNothing();
   const disk = withParam(withParam(whole, 'borrowerId', 'select:gone'), 'term', 'filter:body');
-  assert.equal(await alone(disk), whole);
+  assert.equal(withoutDefsCreatedAt(await alone(disk)), withoutDefsCreatedAt(whole));
 });
 
 void test('d2_397 s4: with no page that opens it, the page comes out as before', async () => {
   const whole = await fromNothing();
   const unopened = await fromNothing(false);
   assert.equal(paramsOf(unopened).implementId, undefined);
-  assert.equal(await alone(whole, false), unopened);
+  assert.equal(withoutDefsCreatedAt(await alone(whole, false)), withoutDefsCreatedAt(unopened));
 });
 
 void test('d2_397 s4: with the whole module in the round the shared on disk is not read', async () => {
   const whole = await fromNothing();
-  assert.equal(await fromNothing(true, withParam(whole, 'borrowerId', 'select:body')), whole);
-  assert.equal(await fromNothing(true, 'not a shared'), whole);
+  assert.equal(withoutDefsCreatedAt(await fromNothing(true, withParam(whole, 'borrowerId', 'select:body'))), withoutDefsCreatedAt(whole));
+  assert.equal(withoutDefsCreatedAt(await fromNothing(true, 'not a shared')), withoutDefsCreatedAt(whole));
 });
 
 void test('d2_397 s4: a shared touched by the Studio, with history and CRLF, is still read', async () => {
   const whole = await fromNothing();
   const touched = `${whole}\nexport const history = [] as const;\n`.replace(/\n/gu, '\r\n');
-  assert.equal(await alone(touched), whole);
+  assert.equal(withoutDefsCreatedAt(await alone(touched)), withoutDefsCreatedAt(whole));
 });

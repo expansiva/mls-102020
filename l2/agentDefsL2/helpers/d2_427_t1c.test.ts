@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { displayPath, type Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
-import { stampDefsCreatedAt } from '/_102035_/l2/solution/helpers/defsCreatedAt.js';
+import { stampDefsCreatedAt, withoutDefsCreatedAt } from '/_102035_/l2/solution/helpers/defsCreatedAt.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
 import type { D2InputSnapshot } from '/_102020_/l2/helpers/defsInput/contracts.js';
 import type { D2PipelineState } from '/_102020_/l2/agentDefsL2/helpers/d2Core.js';
@@ -62,8 +62,8 @@ void test('shared60: a creation line on the shared is the same def, so nothing i
   };
   const first = await approveD2SharedPage(page, { source: null, receipt: null }, writer);
   assert.equal(first.wrote, true);
-  assert.equal(written[0].includes('createdAt'), false);
-  assert.equal(first.receipt.sourceHash, await sha256Text(written[0]));
+  assert.equal((written[0].match(/\/\/ createdAt: /gu) ?? []).length, 1);
+  assert.equal(first.receipt.sourceHash, await sha256Text(withoutDefsCreatedAt(written[0])));
   dropped = 0;
   const dated = stampDefsCreatedAt(written[0], [], at);
   const again = await approveD2SharedPage(page, { source: dated, receipt: first.receipt }, writer);

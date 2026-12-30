@@ -45,7 +45,7 @@ atualiza este arquivo no mesmo commit.
 
 O contrato é o ponto de troca com o L1: muda só com decisão do Wagner.
 
-**Data de criação.** Depois do cabeçalho `/// <mls …>` o def pode trazer uma linha `// createdAt: <ISO>`. Quem lê a página, o shared e o contrato aceita o arquivo com ou sem ela e segue com o mesmo conteúdo. "Saiu igual" e a conferência com o recibo comparam os dois lados sem essa linha; o recibo guarda o hash do texto sem a data. Pedido ao modelo que leva o arquivo inteiro sai sem ela. Ninguém grava a linha ainda: o def de hoje fica sem data até ser reescrito.
+**Data de criação.** Depois do cabeçalho `/// <mls …>` o def pode trazer uma linha `// createdAt: <ISO>`. Quem lê a página, o shared e o contrato aceita o arquivo com ou sem ela e segue com o mesmo conteúdo. "Saiu igual" e a conferência com o recibo comparam os dois lados sem essa linha; o recibo guarda o hash do texto sem a data. Pedido ao modelo que leva o arquivo inteiro sai sem ela. Quem gera o def grava `// createdAt:`; a data só muda quando o conteúdo muda, e nada decide por ela.
 
 **Página de Configurações com cadastros** (`registers` na página do `frontend_web.json`): os quatro defs saem por código,
 sem modelo (`helpers/d2Register.ts` e `d2RegisterWrite.ts`), da descrição lida dos `registers` que `planRegisters` monta

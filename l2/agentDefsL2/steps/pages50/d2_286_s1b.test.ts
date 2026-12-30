@@ -6,6 +6,7 @@ import test from 'node:test';
 
 import { lintToolSchema } from '/_102025_/l2/toolSchemaLint.js';
 import { parseD2Page11Definition } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
+import { withoutDefsCreatedAt } from '/_102035_/l2/solution/helpers/defsCreatedAt.js';
 import { afterPromptStep, beforePromptStep, reusableD2Page, type D2PagesReusePort } from '/_102020_/l2/agentDefsL2/steps/pages50/agentD2PagesPage.js';
 import type { D2MoleculeGroup } from '/_102020_/l2/agentDefsL2/steps/pages50/moleculeContext.js';
 import { approveD2PagesUnit, type D2PagesContext, type D2PagesReceipt, type D2PagesResponse, type D2PagesWriter } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
@@ -167,7 +168,12 @@ void test('d2_286 s1b (ii): the answer session leaves the form as it is today an
   assert.match(status(finished), /Page11 orders approved/u);
   const before = new Map<string, unknown>();
   await approveD2PagesUnit(orderContext(), orderDecision(), receiptOf(h.writes).promptChars, 0, { writeSource: async (info, source) => { before.set(key(info), source); }, writeJson: async (info, value) => { before.set(key(info), value); } });
-  for (const name of [...before.keys()].filter(item => !item.includes('/pages50/'))) assert.deepEqual(h.writes.get(name), before.get(name), name);
+  for (const name of [...before.keys()].filter(item => !item.includes('/pages50/'))) {
+    const left = h.writes.get(name);
+    const right = before.get(name);
+    if (typeof left === 'string' && typeof right === 'string') assert.equal(withoutDefsCreatedAt(left), withoutDefsCreatedAt(right), name);
+    else assert.deepEqual(left, right, name);
+  }
   const receipt = receiptOf(h.writes);
   assert.deepEqual(receipt.fieldOrigins?.map(item => [item.pageField, item.origin]), [['Order.ownerId', 'session']]);
   assert.equal(Object.hasOwn(receipt.fieldOrigins![0], 'groupId'), false);
@@ -177,6 +183,9 @@ void test('d2_286 s1b (ii): the answer session leaves the form as it is today an
 });
 
 const baselineKey = 'controleEstoque/pipeline/agentDefsL2/pages50/produtos.json';
+function undatedWrites(writes: Map<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries([...writes].map(([name, value]) => [name, typeof value === 'string' ? withoutDefsCreatedAt(value) : value]));
+}
 function stockContext(): D2PagesContext {
   const fixture = <T>(name: string): T => JSON.parse(readFileSync(new URL(`../../helpers/fixtures/controleEstoque/${name}.json`, import.meta.url), 'utf8')) as T;
   const menu = fixture<{ tree: Array<{ id: string; organisms?: Array<{ kind: string; text: string }>; children?: Array<{ id: string; organisms?: Array<{ kind: string; text: string }> }> }> }>('menu');
@@ -213,12 +222,12 @@ void test('d2_286 s1b (iii): a page with no uncovered field is written byte for 
   assert.match(status(finished), /Page11 produtos approved/u);
   // The worker sizes the prompt it really sent (promptChars); the baseline holds the size its generator was given. Everything else is equal.
   const sized = { ...baseline, [baselineKey]: { ...(baseline[baselineKey] as object), promptChars: (h.writes.get(baselineKey) as D2PagesReceipt).promptChars } };
-  assert.deepEqual(Object.fromEntries(h.writes), sized);
+  assert.deepEqual(undatedWrites(h.writes), sized);
   assert.equal(JSON.stringify(h.writes.get(baselineKey)).includes('fieldOrigins'), false);
   // approveD2PagesUnit alone, without the stage, is the same too.
   const direct = new Map<string, unknown>();
   await approveD2PagesUnit(stockContext(), stockDecision(), 1400, 0, { writeSource: async (info, source) => { direct.set(key(info), source); }, writeJson: async (info, value) => { direct.set(key(info), value); } });
-  assert.deepEqual(Object.fromEntries(direct), baseline);
+  assert.deepEqual(undatedWrites(direct), baseline);
 });
 
 void test('d2_286 s1b (iv): an answer outside the closed lists is repaired once, then stops with D2_PAGES_REPAIR_LIMIT', async () => {
@@ -262,7 +271,7 @@ void test('d2_286 s1b (vi): a receipt that holds the answer for the same questio
   const finished = await again.after(decisionArgs, orderDecision());
   assert.equal(added(finished), undefined, 'not asked again');
   assert.match(status(finished), /Page11 orders approved/u);
-  assert.deepEqual(Object.fromEntries(again.writes), Object.fromEntries(first.writes));
+  assert.deepEqual(undatedWrites(again.writes), undatedWrites(first.writes));
 
   // Another description of the field is another question: asked again.
   const changed = harness({ receipt: () => receipt, build: args => orderContext(args as Parameters<typeof orderContext>[0], field({ description: 'Who owns the order, said another way.' })) });

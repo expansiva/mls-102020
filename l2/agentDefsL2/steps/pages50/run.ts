@@ -1,6 +1,7 @@
 /// <mls fileReference="_102020_/l2/agentDefsL2/steps/pages50/run.ts" enhancement="_blank"/>
 
 import { readJson, readSourceText, writeJson, writeSourceText, type Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
+import { stampDefsCreatedAt } from '/_102035_/l2/solution/helpers/defsCreatedAt.js';
 import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 import { grantShowsPath } from '/_102020_/l2/helpers/defsInput/grantDisclosure.js';
 import { formChoicesFor } from '/_102020_/l2/agentDefsL2/helpers/formChoices.js';
@@ -574,7 +575,8 @@ export async function approveD2PagesUnit(context: D2PagesContext, raw: D2PagesRe
     const info = sourceInfo(context.identity, context.page.pageId, device);
     const previous = writer.readSource ? await writer.readSource(info) : null;
     if (!previous || await d2Page11Hash(previous) !== receipt.sourceHashes[device]) await writer.dropTs?.(context.identity, context.page.pageId, device);
-    await writer.writeSource(info, d2Page11KeepingHistory(sourcesText[device], previous));
+    const kept = d2Page11KeepingHistory(sourcesText[device], previous);
+    await writer.writeSource(info, stampDefsCreatedAt(kept, previous ? [previous] : []));
     await writer.writeJson(needsInfo(context.identity, context.page.pageId, device), needs[device]);
   }
   await writer.writeJson(owned(context.identity, context.page.pageId), receipt);

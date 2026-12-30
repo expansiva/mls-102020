@@ -24,7 +24,7 @@ este agente usa de lá (`filledBy`) não mudou.
   cada tela saem das ações `see` do plano; sem plano, do `pool/l2/web/backend.json`;
 - as jornadas com passo `explain` (para a ajuda).
 
-O contrato e o shared podem trazer `// createdAt: <ISO>` depois do cabeçalho. O pedido ao modelo, inclusive o de reparo, manda os dois sem essa linha. O hash da entrada no input20 fica sobre o arquivo como está no disco. Ninguém grava a linha ainda.
+O contrato e o shared podem trazer `// createdAt: <ISO>` depois do cabeçalho. O pedido ao modelo, inclusive o de reparo, manda os dois sem essa linha. O hash da entrada no input20 fica sobre o arquivo como está no disco. Quem gera o def grava `// createdAt:`; a data só muda quando o conteúdo muda, e nada decide por ela.
 
 **Escreve:**
 

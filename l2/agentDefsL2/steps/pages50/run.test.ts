@@ -8,6 +8,8 @@ import { parseD2Page11Definition, renderD2Page11Definition } from '/_102020_/l2/
 import { buildD2Page11WithExperience, d2Page11TemplateOptions, d2Page11WriteDuplicates } from '/_102020_/l2/agentDefsL2/helpers/page11Gate.js';
 import { buildD2Page11Needs } from '/_102020_/l2/agentDefsL2/helpers/page11Needs.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
+import { stampDefsCreatedAt, withoutDefsCreatedAt } from '/_102035_/l2/solution/helpers/defsCreatedAt.js';
+import { withDefsHistory, type DefsHistoryEntry } from '/_102020_/l2/helpers/defsHistory/defsHistory.js';
 import { afterPromptStep as afterPagesPrompt, approvedPageSeed, beforePromptStep, fromDecisionLists, readApprovedPage11, readPageSchema, reusableD2Page, withPageEnums, withWriteEnum, type D2PagesReusePort } from '/_102020_/l2/agentDefsL2/steps/pages50/agentD2PagesPage.js';
 import { afterPromptStep as afterBffPrompt } from '/_102020_/l2/agentDefsL2/steps/bff55/agentD2BffPage.js';
 import { lintToolSchema } from '/_102025_/l2/toolSchemaLint.js';
@@ -109,8 +111,49 @@ void test('writer replaces the complete existing page11 source without merging o
   for (const device of ['desktop', 'mobile'] as const) {
     const source = writes.get(device);
     const expected = renderD2Page11Definition({ ...data.identity, pageId: 'produtos', device }, buildD2Page11WithExperience(product()[device].definition, categories));
-    assert.equal(source, expected);
+    assert.equal(withoutDefsCreatedAt(source!), expected);
+    assert.equal((source!.match(/\/\/ createdAt: /gu) ?? []).length, 1);
     assert.equal(source!.includes('forbiddenSentinel'), false);
+  }
+});
+
+const studioHistory: DefsHistoryEntry[] = [{ kind: 'class', organism: 'lista', target: 'div', from: 'a', to: 'b', at: '2026-12-01T00:00:00.000Z', attribute: 'class' }];
+
+void test('the same page11 is written back as the file on disk, date and Studio history included', async () => {
+  const data = context('controleEstoque', 'produtos');
+  const at = new Date('2026-12-30T11:12:19.000Z');
+  const previousOf = (device: 'desktop' | 'mobile') => withDefsHistory(stampDefsCreatedAt(
+    renderD2Page11Definition({ ...data.identity, pageId: 'produtos', device }, buildD2Page11WithExperience(product()[device].definition, categories)), [], at), studioHistory);
+  const writes = new Map<string, string>();
+  const writer: D2PagesWriter = {
+    readSource: async info => previousOf(info.folder.includes('/mobile/') ? 'mobile' : 'desktop'),
+    writeSource: async (info, source) => { writes.set(info.folder, source); },
+    writeJson: async () => undefined,
+  };
+  await approveD2PagesUnit(data, product(), 1400, 0, writer);
+  assert.equal(writes.get('controleEstoque/web/desktop/page11'), previousOf('desktop'));
+  assert.equal(writes.get('controleEstoque/web/mobile/page11'), previousOf('mobile'));
+});
+
+void test('a changed page11 gets one new creation line and keeps the Studio history', async () => {
+  const data = context('controleEstoque', 'produtos');
+  const expected = renderD2Page11Definition({ ...data.identity, pageId: 'produtos', device: 'desktop' }, buildD2Page11WithExperience(product().desktop.definition, categories));
+  const previous = withDefsHistory(stampDefsCreatedAt(expected, [], new Date('2026-12-30T11:12:19.000Z')), studioHistory);
+  const answer = product();
+  answer.desktop.definition.intent = 'Other stock intent.';
+  answer.mobile.definition.intent = 'Other stock intent.';
+  const writes: string[] = [];
+  const writer: D2PagesWriter = {
+    readSource: async () => previous,
+    writeSource: async (_info, source) => { writes.push(source); },
+    writeJson: async () => undefined,
+  };
+  await approveD2PagesUnit(data, answer, 1400, 0, writer);
+  for (const source of writes) {
+    assert.notEqual(source, previous);
+    assert.equal((source.match(/\/\/ createdAt: /gu) ?? []).length, 1);
+    assert.equal(source.includes('2026-12-30T11:12:19.000Z'), false);
+    assert.equal(source.includes('export const history'), true);
   }
 });
 

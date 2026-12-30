@@ -8,7 +8,7 @@ import type { FrontendPlanFile, PlanRegister } from '/_102035_/l2/solution/plan/
 import { FRONTEND_PLAN_FILE } from '/_102035_/l2/solution/plan/types.js';
 import type { Ns5JourneyArtifact } from '/_102035_/l2/solution/types.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
-import { withoutDefsCreatedAt } from '/_102035_/l2/solution/helpers/defsCreatedAt.js';
+import { stampDefsCreatedAt, withoutDefsCreatedAt } from '/_102035_/l2/solution/helpers/defsCreatedAt.js';
 import { readRegisterPage, type RegisterPageDescription, type RegisterScreenMisfit } from '/_102020_/l2/helpers/registers/describe.js';
 import { registersFromL4, type RegistersFromL4Input } from '/_102020_/l2/helpers/registers/fromL4.js';
 import { assertD2InputSourcesStable, readD2Input, readD2InputBundle } from '/_102020_/l2/helpers/defsInput/io.js';
@@ -153,7 +153,8 @@ export async function writeD2RegisterPage11(identity: D2RunIdentity & { scope: D
     const info = sourceInfo(identity, pageId, device);
     const previous = await sourceIfAny(info);
     if (!previous || await d2Page11Hash(previous) !== receipt.sourceHashes[device]) await dropGeneratedTs(identity, pageId, device);
-    await writeSourceText(info, d2Page11KeepingHistory(page11Text(identity, pageId, page.defs, device), previous));
+    const kept = d2Page11KeepingHistory(page11Text(identity, pageId, page.defs, device), previous);
+    await writeSourceText(info, stampDefsCreatedAt(kept, previous ? [previous] : []));
     await writeJson(needsInfo(identity, pageId, device), page.defs.needs);
   }
   await writeJson(pagesReceiptInfo(identity, pageId), receipt);
@@ -167,7 +168,7 @@ export async function writeDef<T>(identity: D2RunIdentity, pageId: string, info:
   const bare = withoutDefsCreatedAt(source);
   if (seen === bare && JSON.stringify(await readJson<T>(receiptFile)) === JSON.stringify(receipt)) return { wrote: false };
   if (seen !== bare) await dropGeneratedTs(identity, pageId, 'pageDefs');
-  await writeSourceText(info, source);
+  await writeSourceText(info, stampDefsCreatedAt(source, existing === null ? [] : [existing]));
   await writeJson(receiptFile, receipt);
   return { wrote: true };
 }

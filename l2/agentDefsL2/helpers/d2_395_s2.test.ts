@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
+import { withoutDefsCreatedAt } from '/_102035_/l2/solution/helpers/defsCreatedAt.js';
 import { withDefsHistory } from '/_102020_/l2/helpers/defsHistory/defsHistory.js';
 import { approveD2PagesUnit, type D2PagesContext, type D2PagesResponse } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
 import { approveD2SharedPage, d2SharedPageFrom, type D2SharedPage } from '/_102020_/l2/agentDefsL2/steps/shared60/run.js';
@@ -154,7 +155,7 @@ void test('d2_395 s2: a changed shared or contract deletes shared, Dts and every
   await approveD2Contracts70(contracts, { source: 'export {};\n', receipt: null });
   assert.deepEqual(stor.take(), PAGE_TS);
   const contract = stor.read('contracts/lend.defs.ts')!;
-  assert.equal(await sha256Text(contract), (await approveD2Contracts70(contracts, { source: contract, receipt: null })).receipt.sourceHash);
+  assert.equal(await sha256Text(withoutDefsCreatedAt(contract)), (await approveD2Contracts70(contracts, { source: contract, receipt: null })).receipt.sourceHash);
   assert.deepEqual(stor.take(), []);
   assert.equal(stor.read('shared/returns.ts'), 'export {};\n');
 });
