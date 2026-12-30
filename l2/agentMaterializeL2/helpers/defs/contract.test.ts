@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
+import { stampDefsCreatedAt } from '/_102035_/l2/solution/helpers/defsCreatedAt.js';
 import { contractsInterfaceName, parseL2Contract, typeMembers } from '/_102020_/l2/agentMaterializeL2/helpers/defs/contract.js';
 
 const real = (module: string, pageId: string) => readFileSync(new URL(`../../../../../mls-102047/l2/${module}/web/contracts/${pageId}.defs.ts`, import.meta.url), 'utf8');
@@ -60,6 +61,15 @@ test('the current contracts of comandaRestaurante: JSDoc per route, readonly lea
   for (const pageId of readdirSync(new URL('../../../../../mls-102047/l2/comandaRestaurante/web/contracts/', import.meta.url)).map(name => name.replace('.defs.ts', ''))) {
     assert.ok(parseL2Contract(real('comandaRestaurante', pageId)).definition.routes.length > 0, pageId);
   }
+});
+
+test('the materializer contract reader ignores the creation line, including an empty contract', () => {
+  const at = new Date('2026-12-30T11:12:19.000Z');
+  assert.deepEqual(parseL2Contract(stampDefsCreatedAt(snakeCase, [], at)), parseL2Contract(snakeCase));
+  const empty = '/// <mls fileReference="_102047_/l2/mod/web/contracts/inicio.defs.ts" enhancement="_blank"/>\n\nexport {};\n';
+  assert.deepEqual(parseL2Contract(stampDefsCreatedAt(empty, [], at)), parseL2Contract(empty));
+  const crlf = stampDefsCreatedAt(empty, [], at).replace(/\n/gu, '\r\n');
+  assert.deepEqual(parseL2Contract(crlf).definition.routes, []);
 });
 
 test('typeMembers splits only at the top level', () => {

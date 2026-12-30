@@ -14,6 +14,7 @@ import { parseL2Contract } from '/_102020_/l2/agentMaterializeL2/helpers/defs/co
 import { parseL2Shared } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
 import { parseL2Page11 } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
 import { defsWithoutHistory } from '/_102020_/l2/helpers/defsHistory/defsHistory.js';
+import { withoutDefsCreatedAt } from '/_102035_/l2/solution/helpers/defsCreatedAt.js';
 import { m4OwnedFile, type M4RunIdentity } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import type { M4InputSnapshot } from '/_102020_/l2/agentMaterializeL2/steps/input20/run.js';
 import { m4DefsInfo, templateInfo } from '/_102020_/l2/agentMaterializeL2/steps/input20/io.js';
@@ -190,10 +191,10 @@ export async function buildM4SharedPrompt(context: M4SharedContext, port: Pick<M
     `- contract import: ${m4ContractImport(target)}`,
     '',
     `# Contract — web/contracts/${target.pageId}.defs.ts`,
-    '```ts', sources.contract.trim(), '```',
+    '```ts', withoutDefsCreatedAt(sources.contract).trim(), '```',
     '',
     `# Shared definition — web/shared/${target.pageId}.defs.ts`,
-    '```ts', sources.shared.trim(), '```',
+    '```ts', withoutDefsCreatedAt(sources.shared).trim(), '```',
     '',
     '# Organisms',
     ...organisms,
@@ -247,10 +248,10 @@ export async function buildM4SharedRepairPrompt(context: M4SharedContext, repair
     '',
     ...declarationSections('# Import declarations', imports),
     `# Contract — web/contracts/${target.pageId}.defs.ts`,
-    '```ts', sources.contract.trim(), '```',
+    '```ts', withoutDefsCreatedAt(sources.contract).trim(), '```',
     '',
     `# Shared definition — web/shared/${target.pageId}.defs.ts`,
-    '```ts', sources.shared.trim(), '```',
+    '```ts', withoutDefsCreatedAt(sources.shared).trim(), '```',
     '',
     '# Methods the pages call',
     ...methodLines(target),

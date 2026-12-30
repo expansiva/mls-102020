@@ -3,6 +3,7 @@
 import { fileExists, readJson, readSourceText, writeJson, writeSourceText, type Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
+import { withoutDefsCreatedAt } from '/_102035_/l2/solution/helpers/defsCreatedAt.js';
 import type { D2RunIdentity } from '/_102020_/l2/helpers/defsInput/contracts.js';
 import { readD2Input, readD2InputBundle, assertD2InputSourcesStable } from '/_102020_/l2/helpers/defsInput/io.js';
 import { d2Page11Base, parseD2Page11Definition, type D2Page11Definition, type D2Page11Device } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
@@ -75,17 +76,19 @@ export function d2SharedSourceFor(page: D2SharedPage): string {
 /** Writes only when the derived bytes or their inputs changed; the same inputs reuse with no write. */
 export async function approveD2SharedPage(page: D2SharedPage, existing: D2SharedExisting, writer: D2SharedWriter = productionWriter): Promise<{ receipt: D2SharedReceipt; wrote: boolean }> {
   const source = d2SharedSourceFor(page);
+  const bare = withoutDefsCreatedAt(source);
   const receipt: D2SharedReceipt = {
     schemaVersion: D2_SHARED_VERSION, ...page.identity, pageId: page.derive.pageId, inputHash: page.inputHash,
     page11Hashes: { desktop: await sha256Text(page.page11Text.desktop), mobile: await sha256Text(page.page11Text.mobile) },
     draftHashes: { desktop: await sha256Text(page.draftText.desktop), mobile: await sha256Text(page.draftText.mobile) },
     designHash: await sha256Text(JSON.stringify(page.derive.design)),
     siblingsHash: await sha256Text(JSON.stringify(page.derive.siblings)),
-    sourceHash: await sha256Text(source),
+    sourceHash: await sha256Text(bare),
   };
-  const same = existing.receipt && existing.source !== null && JSON.stringify(existing.receipt) === JSON.stringify(receipt) && await sha256Text(existing.source) === receipt.sourceHash;
+  const seen = existing.source === null ? null : withoutDefsCreatedAt(existing.source);
+  const same = existing.receipt && seen !== null && JSON.stringify(existing.receipt) === JSON.stringify(receipt) && await sha256Text(seen) === receipt.sourceHash;
   if (same) return { receipt, wrote: false };
-  if (existing.source !== source) await writer.dropTs?.(page.identity, page.derive.pageId, 'pageDefs');
+  if (seen !== bare) await writer.dropTs?.(page.identity, page.derive.pageId, 'pageDefs');
   await writer.writeSource(sharedInfo(page.identity, page.derive.pageId), source);
   await writer.writeJson(receiptInfo(page.identity, page.derive.pageId), receipt);
   return { receipt, wrote: true };

@@ -2,6 +2,9 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { stampDefsCreatedAt } from '/_102035_/l2/solution/helpers/defsCreatedAt.js';
+import { parseD2Page11Definition, renderD2Page11Definition } from '/_102020_/l2/agentDefsL2/helpers/page11.js';
+import { parseL2Page11 } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
 import {
   defsHistoryKey, findDefsHistory, indexOfDefsHistory, recordDefsHistory, removeDefsHistory, restoreDefsHistory, splitDefsHistory, withDefsHistory,
   type DefsHistoryEntry,
@@ -148,4 +151,45 @@ test('a request on the same organism and aspect replaces the earlier one and mov
 test('removing a request takes only its target out', () => {
   const entries = [ask('layout.align', 'Center.'), ask('style.color', 'Accent.')];
   assert.deepEqual(removeDefsHistory(entries, defsHistoryKey(ask('layout.align', 'whatever'))), [ask('style.color', 'Accent.')]);
+});
+
+const PAGE = renderD2Page11Definition(
+  { project: 999999, module: 'sampleModule', pageId: 'pessoas', device: 'desktop' },
+  {
+    template: { category: 'templates/sample/page11.md', experience: 'sample' },
+    intent: 'Read the list.',
+    sections: [{ id: 'lista', priority: 'primary', purpose: 'List.', organisms: ['lista'] }],
+    organisms: { lista: { kind: 'list', text: 'Rows.', intents: [] } },
+    molecules: { lista: [{ role: 'lista', preferred: 'groupviewtable--ml-responsive-data-table', alternative: '' }] },
+  },
+);
+const AT = new Date('2026-12-30T11:12:19.000Z');
+
+test('the base drops the creation line, with and without a history block', () => {
+  const dated = stampDefsCreatedAt(PAGE, [], AT);
+  assert.notEqual(dated, PAGE);
+  assert.deepEqual(splitDefsHistory(dated), { base: PAGE, history: [] });
+  const written = withDefsHistory(dated, [cls('a', 'b')]);
+  assert.deepEqual(splitDefsHistory(written), { base: PAGE, history: [cls('a', 'b')] });
+});
+
+test('writing, replacing and removing history keeps the creation line of the text received', () => {
+  const dated = stampDefsCreatedAt(PAGE, [], AT);
+  const written = withDefsHistory(dated, [cls('a', 'b')]);
+  const replaced = withDefsHistory(written, [cls('a', 'c')]);
+  assert.equal(withDefsHistory(written, []), dated);
+  assert.equal(withDefsHistory(replaced, [cls('a', 'c')]), replaced);
+  assert.ok(written.startsWith(dated));
+  assert.ok(replaced.startsWith(dated));
+  assert.deepEqual(splitDefsHistory(replaced).history, [cls('a', 'c')]);
+});
+
+test('the page readers see the same page with and without the creation line', () => {
+  const dated = stampDefsCreatedAt(PAGE, [], AT);
+  assert.deepEqual(parseD2Page11Definition(dated), parseD2Page11Definition(PAGE));
+  assert.deepEqual(parseL2Page11(dated), parseL2Page11(PAGE));
+  const datedHistory = withDefsHistory(dated, [cls('a', 'b')]);
+  const plainHistory = withDefsHistory(PAGE, [cls('a', 'b')]);
+  assert.deepEqual(parseD2Page11Definition(datedHistory), parseD2Page11Definition(plainHistory));
+  assert.deepEqual(parseL2Page11(datedHistory), parseL2Page11(plainHistory));
 });

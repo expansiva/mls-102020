@@ -2,6 +2,7 @@
 
 import { displayPath, fileExists, indexedFile, readJson, readSourceText, writeJson, type Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
+import { withoutDefsCreatedAt } from '/_102035_/l2/solution/helpers/defsCreatedAt.js';
 import { readD2Input, readD2InputBundle, assertD2InputSourcesStable } from '/_102020_/l2/helpers/defsInput/io.js';
 import { markD2Complete, markD2FinalizeBlocked, readD2Pipeline, type D2RunIdentity, type D2Scope } from '/_102020_/l2/agentDefsL2/helpers/d2Core.js';
 import { reusableD2Page } from '/_102020_/l2/agentDefsL2/steps/pages50/agentD2PagesPage.js';
@@ -383,7 +384,7 @@ export async function finalizeD2Pages(identity: D2RunIdentity & { scope?: D2Scop
     if (sharedRead.missing) miss(pageId, `D2_FINALIZE_SHARED_MISSING: ${sharedPath}`);
     if (contractRead.missing) miss(pageId, `D2_FINALIZE_CONTRACT_MISSING: ${contractPath}`);
     if (sharedStale && !sharedRead.missing) miss(pageId, `D2_FINALIZE_SHARED_STALE: ${sharedPath}`);
-    const sharedNow = sharedRead.source === null ? '' : await sha256Text(sharedRead.source);
+    const sharedNow = sharedRead.source === null ? '' : await sha256Text(withoutDefsCreatedAt(sharedRead.source));
     if (!sharedRead.missing && !contractRead.missing && (!contractReceipt?.sharedHash || contractReceipt.sharedHash !== sharedNow)) miss(pageId, `D2_FINALIZE_CONTRACT_STALE: ${contractPath}`);
     const extras: Array<{ kind: 'shared' | 'contract'; info: Ns5FileInfo; source: string | null; missing: boolean; sourceHash?: string; skip: boolean }> = [
       { kind: 'shared', info: sharedInfo(identity, pageId), source: sharedRead.source, missing: sharedRead.missing, sourceHash: sharedReceipt?.sourceHash, skip: sharedStale || sharedRead.missing },
@@ -395,7 +396,7 @@ export async function finalizeD2Pages(identity: D2RunIdentity & { scope?: D2Scop
       if (!(port.indexed ? port.indexed(extra.info) : Boolean(indexedFile(extra.info)))) { miss(pageId, `D2_FINALIZE_INDEX_ENTRY_MISSING: ${path}`); continue; }
       const source = extra.source ?? '';
       const hash = await sha256Text(source);
-      if (!extra.sourceHash || hash !== extra.sourceHash) { miss(pageId, `D2_FINALIZE_DRIFT: ${path}`); continue; }
+      if (!extra.sourceHash || await sha256Text(withoutDefsCreatedAt(source)) !== extra.sourceHash) { miss(pageId, `D2_FINALIZE_DRIFT: ${path}`); continue; }
       sources.push({ pageId, kind: extra.kind, path, source });
       artifacts.push({ pageId, kind: extra.kind, path, sha256: hash });
     }

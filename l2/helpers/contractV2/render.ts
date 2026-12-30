@@ -7,6 +7,7 @@ import type {
   D2ContractV2Definition, D2ContractV2Jsdoc, D2ContractV2Location, D2ContractV2Meta, D2ContractV2MetaList, D2ContractV2MetaOutput,
   D2ContractV2MetaParam, D2ContractV2Projection, D2ContractV2Route,
 } from '/_102020_/l2/helpers/contractV2/types.js';
+import { withoutDefsCreatedAt } from '/_102035_/l2/solution/helpers/defsCreatedAt.js';
 
 /** Labels of the four JSDoc sections, by module language (d2_78). */
 const JSDOC_LABELS: Record<string, [string, string, string, string]> = {
@@ -44,6 +45,7 @@ export function renderD2ContractV2(location: D2ContractV2Location, definition: D
 }
 
 export function parseD2ContractV2(source: string): D2ContractV2Definition {
+  source = withoutDefsCreatedAt(source);
   const loc = /^\/\/\/ <mls fileReference="_(\d+)_\/l2\/([a-z][A-Za-z0-9]*)\/web\/contracts\/([a-z][A-Za-z0-9_]*)\.defs\.ts" enhancement="_blank"\/>\n\n/u.exec(source);
   if (!loc) throw new Error('D2_CONTRACT_V2_SOURCE_SHAPE');
   const moduleName = loc[2];

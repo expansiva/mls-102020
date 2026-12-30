@@ -11,6 +11,8 @@
 // - it also exposes what the materializer reads: `requestId`, the top-level input/output members, the
 //   route JSDoc (purpose, input, processing, output) and the leaves of each projection by dotted path.
 
+import { withoutDefsCreatedAt } from '/_102035_/l2/solution/helpers/defsCreatedAt.js';
+
 export interface L2PageLocation { project: number; module: string; pageId: string }
 /** A top-level member of an inline object type: `{ produtos: ProdutoLoad[]; page?: number }`. */
 export interface L2TypeMember { name: string; optional: boolean; type: string }
@@ -52,7 +54,7 @@ export function contractsInterfaceName(pageId: string): string {
 }
 
 export function parseL2Contract(rawSource: string): { location: L2PageLocation; definition: L2ContractDefinition } {
-  const source = `${rawSource.replace(/\r\n/gu, '\n').replace(/\n*$/u, '')}\n`;
+  const source = `${withoutDefsCreatedAt(rawSource).replace(/\r\n/gu, '\n').replace(/\n*$/u, '')}\n`;
   const loc = /^\/\/\/ <mls fileReference="_(\d+)_\/l2\/([a-z][A-Za-z0-9]*)\/web\/contracts\/([a-z][A-Za-z0-9_]*)\.defs\.ts" enhancement="_blank"\/>\n\n/u.exec(source);
   if (!loc) throw new Error('L2_CONTRACT_SOURCE_SHAPE');
   const location = { project: Number(loc[1]), module: loc[2], pageId: loc[3] };

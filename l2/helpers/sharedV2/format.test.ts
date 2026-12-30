@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { stampDefsCreatedAt } from '/_102035_/l2/solution/helpers/defsCreatedAt.js';
+import { parseL2Shared } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
 import { buildD2SharedV2, parseD2SharedV2, renderD2SharedV2, type D2SharedV2Definition } from './format.ts';
 
 const location = { project: 102020, module: 'modulo', pageId: 'pagina' };
@@ -76,6 +78,13 @@ test('ruleLabels round-trips and an empty map is refused', () => {
   assert.equal('ruleLabels' in parseD2SharedV2(renderD2SharedV2(location, shared)).definition, false);
   assert.throws(() => buildD2SharedV2({ ...shared, ruleLabels: {} }), /D2_SHARED_V2_RULE_LABELS/);
   assert.throws(() => buildD2SharedV2({ ...shared, ruleLabels: { es: {} } }), /D2_SHARED_V2_RULE_LABELS: es/);
+});
+
+test('both shared readers ignore the creation line', () => {
+  const plain = renderD2SharedV2(location, shared);
+  const stamped = stampDefsCreatedAt(plain, [], new Date('2026-12-30T11:12:19.000Z'));
+  assert.deepEqual(parseD2SharedV2(stamped), parseD2SharedV2(plain));
+  assert.deepEqual(parseL2Shared(stamped), parseL2Shared(plain));
 });
 
 test('param without required is refused', () => {

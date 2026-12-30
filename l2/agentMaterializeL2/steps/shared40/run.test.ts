@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
+import { stampDefsCreatedAt } from '/_102035_/l2/solution/helpers/defsCreatedAt.js';
 import { parseL2Contract } from '/_102020_/l2/agentMaterializeL2/helpers/defs/contract.js';
 import { parseL2Page11 } from '/_102020_/l2/agentMaterializeL2/helpers/defs/page11.js';
 import { parseL2Shared } from '/_102020_/l2/agentMaterializeL2/helpers/defs/shared.js';
@@ -89,6 +90,33 @@ test('an empty draft stays quiet and a reference list loads whole', () => {
     'A `prefill:` param fills a form.',
     'Carry only params the target lists, and only ones it reads from the url.',
   ]) assert.ok(promptText.includes(needle), needle);
+});
+
+test('the contract and the shared in the generation and repair prompts drop the creation line', async () => {
+  const port = await studio();
+  const context = await buildM4SharedContext(identity, 'produtos', port);
+  const at = new Date('2026-12-30T11:12:19.000Z');
+  const stamped = {
+    ...context,
+    sources: {
+      ...context.sources,
+      contract: stampDefsCreatedAt(context.sources.contract, [], at),
+      shared: stampDefsCreatedAt(context.sources.shared, [], at),
+    },
+  };
+  assert.match(stamped.sources.contract, /\/\/ createdAt: 2026-12-30T11:12:19\.000Z/u);
+  assert.match(stamped.sources.shared, /\/\/ createdAt: 2026-12-30T11:12:19\.000Z/u);
+  const repair = { diagnostic: 'none', previous: 'export class ControleEstoqueProdutosShared {}' };
+  const plainGen = await buildM4SharedPrompt(context, port);
+  const stampedGen = await buildM4SharedPrompt(stamped, port);
+  const plainRepair = await buildM4SharedRepairPrompt(context, repair, port);
+  const stampedRepair = await buildM4SharedRepairPrompt(stamped, repair, port);
+  assert.equal(stampedGen.humanPrompt, plainGen.humanPrompt);
+  assert.equal(stampedGen.systemPrompt, plainGen.systemPrompt);
+  assert.equal(stampedRepair.humanPrompt, plainRepair.humanPrompt);
+  assert.equal(stampedRepair.systemPrompt, plainRepair.systemPrompt);
+  assert.equal(plainGen.humanPrompt.includes('// createdAt:'), false);
+  assert.equal(plainRepair.humanPrompt.includes('// createdAt:'), false);
 });
 
 test('the prompt carries target, contract, shared, organisms, the methods the pages call and the notes', async () => {

@@ -3,6 +3,7 @@
 import { fileExists, readJson, readSourceText, writeJson, writeSourceText, type Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 import type { Ns5OntologyAnyEntity } from '/_102035_/l2/solution/types.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
+import { withoutDefsCreatedAt } from '/_102035_/l2/solution/helpers/defsCreatedAt.js';
 import type { D2Scope } from '/_102020_/l2/agentDefsL2/helpers/d2Core.js';
 import type { D2RunIdentity } from '/_102020_/l2/helpers/defsInput/contracts.js';
 import { readD2Input, readD2InputBundle, assertD2InputSourcesStable } from '/_102020_/l2/helpers/defsInput/io.js';
@@ -94,17 +95,19 @@ export async function contractSourceFor(page: D2Contracts70Page): Promise<string
 }
 
 export async function approveD2Contracts70(page: D2Contracts70Page, existing: D2Contracts70Existing, writer: D2Contracts70Writer = productionWriter): Promise<{ receipt: D2Contracts70Receipt; wrote: boolean }> {
-  const sharedHash = await sha256Text(page.sharedSource);
+  const sharedHash = await sha256Text(withoutDefsCreatedAt(page.sharedSource));
   if (page.sharedReceipt && page.sharedReceipt.sourceHash !== sharedHash) throw new Error('D2_CONTRACTS_SHARED_HASH');
   const source = await contractSourceFor(page);
+  const bare = withoutDefsCreatedAt(source);
   const receipt: D2Contracts70Receipt = {
     schemaVersion: D2_CONTRACTS70_VERSION, project: page.identity.project, module: page.identity.module, pageId: page.pageId,
-    sharedHash, designHash: await sha256Text(JSON.stringify(page.design)), sourceHash: await sha256Text(source),
+    sharedHash, designHash: await sha256Text(JSON.stringify(page.design)), sourceHash: await sha256Text(bare),
   };
-  const same = existing.receipt && existing.source !== null && JSON.stringify(existing.receipt) === JSON.stringify(receipt)
-    && await sha256Text(existing.source) === receipt.sourceHash;
+  const seen = existing.source === null ? null : withoutDefsCreatedAt(existing.source);
+  const same = existing.receipt && seen !== null && JSON.stringify(existing.receipt) === JSON.stringify(receipt)
+    && await sha256Text(seen) === receipt.sourceHash;
   if (same) return { receipt, wrote: false };
-  if (existing.source !== source) await writer.dropTs?.(page.identity, page.pageId, 'pageDefs');
+  if (seen !== bare) await writer.dropTs?.(page.identity, page.pageId, 'pageDefs');
   await writer.writeSource(contractInfo(page.identity, page.pageId), source);
   await writer.writeJson(contractReceiptInfo(page.identity, page.pageId), receipt);
   return { receipt, wrote: true };

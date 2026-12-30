@@ -13,12 +13,18 @@
 // The file minus that block is byte for byte what the defs producer rendered, so `splitDefsHistory(...).base` hashes
 // the same as a file that never had a history. Absent export = empty history.
 //
+// A `// createdAt: <ISO>` line may sit after the mls header. `splitDefsHistory(...).base` drops it, so a file with
+// the line hashes the same as one without it. `withDefsHistory` keeps the line that was already in the text it
+// received: cutting the history block does not remove the date. Nothing here writes the line.
+//
 // One entry per target, last one wins: `from` keeps the ORIGINAL value, so A→B then B→C is one entry A→C, and an
 // edit back to the original removes the entry. An append-only log is what sank `pageAdjustments` (23/07/2026).
 //
 // `request` (TASK-102020-agent-edit-page, 29/10/2026) is a change asked in natural language and applied by
 // agentEditPage: it has no element value, so it is keyed by organism + aspect (`target`) and removed explicitly
 // (`removeDefsHistory`), never by landing back on a `from`.
+
+import { withoutDefsCreatedAt } from '/_102035_/l2/solution/helpers/defsCreatedAt.js';
 
 export type DefsHistoryEntry = DefsHistoryMolecule | DefsHistoryClass | DefsHistoryText | DefsHistoryProp | DefsHistoryRequest;
 
@@ -82,19 +88,26 @@ export interface DefsHistoryRequest extends DefsHistoryPlace {
 const HISTORY_BLOCK = /\r?\nexport const history = ([\s\S]*) as const;\r?\n?$/u;
 const HISTORY_MARK = /^export const history = /mu;
 
+/** The text with the history export cut off, as it stood. Throws when that export is not the last block. */
+function cutHistoryBlock(source: string): { kept: string; json: string | null } {
+  const match = HISTORY_BLOCK.exec(source);
+  if (!match) {
+    if (HISTORY_MARK.test(source)) throw new Error('DEFS_HISTORY_FORMAT: the history export is not the last block');
+    return { kept: source, json: null };
+  }
+  return { kept: source.slice(0, match.index), json: match[1] };
+}
+
 /**
  * The defs text without its history block, and the entries. Throws `DEFS_HISTORY_FORMAT` when the file has a history
  * export that is not the last block or does not parse — never guesses.
  */
 export function splitDefsHistory(source: string): { base: string; history: DefsHistoryEntry[] } {
-  const match = HISTORY_BLOCK.exec(source);
-  if (!match) {
-    if (HISTORY_MARK.test(source)) throw new Error('DEFS_HISTORY_FORMAT: the history export is not the last block');
-    return { base: source, history: [] };
-  }
+  const { kept, json } = cutHistoryBlock(source);
+  if (json === null) return { base: withoutDefsCreatedAt(kept), history: [] };
   let parsed: unknown;
-  try { parsed = JSON.parse(match[1]); } catch { throw new Error('DEFS_HISTORY_FORMAT: history is not JSON'); }
-  return { base: source.slice(0, match.index), history: buildDefsHistory(parsed) };
+  try { parsed = JSON.parse(json); } catch { throw new Error('DEFS_HISTORY_FORMAT: history is not JSON'); }
+  return { base: withoutDefsCreatedAt(kept), history: buildDefsHistory(parsed) };
 }
 
 /**
@@ -107,11 +120,12 @@ export function defsWithoutHistory(source: string): string {
 
 /** The defs text with `entries` as its history; an empty list removes the block, restoring the producer's text. */
 export function withDefsHistory(source: string, entries: readonly DefsHistoryEntry[]): string {
-  const { base } = splitDefsHistory(source);
-  if (!entries.length) return base;
-  const eol = base.includes('\r\n') ? '\r\n' : '\n';
+  const { kept } = cutHistoryBlock(source);
+  splitDefsHistory(source); // reject a history block that does not parse
+  if (!entries.length) return kept;
+  const eol = kept.includes('\r\n') ? '\r\n' : '\n';
   const json = JSON.stringify(buildDefsHistory(entries), null, 2).replace(/\n/gu, eol);
-  return `${base}${eol}export const history = ${json} as const;${eol}`;
+  return `${kept}${eol}export const history = ${json} as const;${eol}`;
 }
 
 /** What makes two entries the same target: a later edit of it replaces the earlier one. */

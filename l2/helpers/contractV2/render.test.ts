@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { stampDefsCreatedAt } from '/_102035_/l2/solution/helpers/defsCreatedAt.js';
 import { parseD2ContractV2, renderD2ContractV2 } from '/_102020_/l2/helpers/contractV2/render.js';
 import type { D2ContractV2Definition } from '/_102020_/l2/helpers/contractV2/types.js';
 
@@ -132,4 +133,12 @@ void test('d2_142: a real minhas_tarefas route splits actors, grants and scope, 
   for (const token of [...route.access.actors, ...route.access.grants]) assert.equal(token.includes("'") || token.includes('['), false);
   const again = parseD2ContractV2(renderD2ContractV2({ project: 102047, module: parsed.module, pageId: parsed.pageId }, parsed));
   assert.deepEqual(again, parsed);
+});
+
+void test('the contract reader ignores the creation line, including an empty contract', () => {
+  const at = new Date('2026-12-30T11:12:19.000Z');
+  const source = readFileSync(new URL('../effort/fixtures/tarefas/contracts/minhas_tarefas.defs.txt', import.meta.url), 'utf8');
+  assert.deepEqual(parseD2ContractV2(stampDefsCreatedAt(source, [], at)), parseD2ContractV2(source));
+  const empty = '/// <mls fileReference="_1_/l2/alpha/web/contracts/hub.defs.ts" enhancement="_blank"/>\n\nexport {};\n';
+  assert.deepEqual(parseD2ContractV2(stampDefsCreatedAt(empty, [], at)), parseD2ContractV2(empty));
 });

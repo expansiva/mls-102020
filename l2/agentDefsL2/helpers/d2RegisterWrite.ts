@@ -8,6 +8,7 @@ import type { FrontendPlanFile, PlanRegister } from '/_102035_/l2/solution/plan/
 import { FRONTEND_PLAN_FILE } from '/_102035_/l2/solution/plan/types.js';
 import type { Ns5JourneyArtifact } from '/_102035_/l2/solution/types.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
+import { withoutDefsCreatedAt } from '/_102035_/l2/solution/helpers/defsCreatedAt.js';
 import { readRegisterPage, type RegisterPageDescription, type RegisterScreenMisfit } from '/_102020_/l2/helpers/registers/describe.js';
 import { registersFromL4, type RegistersFromL4Input } from '/_102020_/l2/helpers/registers/fromL4.js';
 import { assertD2InputSourcesStable, readD2Input, readD2InputBundle } from '/_102020_/l2/helpers/defsInput/io.js';
@@ -159,11 +160,13 @@ export async function writeD2RegisterPage11(identity: D2RunIdentity & { scope: D
   return { wrote: true, misfits: page.misfits };
 }
 
-/** Writes a def and its receipt only when one of the two changed. */
-async function writeDef<T>(identity: D2RunIdentity, pageId: string, info: Ns5FileInfo, source: string, receiptFile: Ns5FileInfo, receipt: T): Promise<{ wrote: boolean }> {
+/** Writes a def and its receipt only when one of the two changed. The creation line is not part of either. */
+export async function writeDef<T>(identity: D2RunIdentity, pageId: string, info: Ns5FileInfo, source: string, receiptFile: Ns5FileInfo, receipt: T): Promise<{ wrote: boolean }> {
   const existing = await sourceIfAny(info);
-  if (existing === source && JSON.stringify(await readJson<T>(receiptFile)) === JSON.stringify(receipt)) return { wrote: false };
-  if (existing !== source) await dropGeneratedTs(identity, pageId, 'pageDefs');
+  const seen = existing === null ? null : withoutDefsCreatedAt(existing);
+  const bare = withoutDefsCreatedAt(source);
+  if (seen === bare && JSON.stringify(await readJson<T>(receiptFile)) === JSON.stringify(receipt)) return { wrote: false };
+  if (seen !== bare) await dropGeneratedTs(identity, pageId, 'pageDefs');
   await writeSourceText(info, source);
   await writeJson(receiptFile, receipt);
   return { wrote: true };
@@ -183,7 +186,7 @@ export async function writeD2RegisterShared(identity: D2RunIdentity, pageId: str
   }
   const receipt: D2SharedReceipt = {
     schemaVersion: D2_SHARED_VERSION, ...identity, pageId, inputHash: page.inputHash, page11Hashes, draftHashes,
-    designHash: await sha256Text(JSON.stringify(page.defs.contract)), siblingsHash: await sha256Text('[]'), sourceHash: await sha256Text(source),
+    designHash: await sha256Text(JSON.stringify(page.defs.contract)), siblingsHash: await sha256Text('[]'), sourceHash: await sha256Text(withoutDefsCreatedAt(source)),
   };
   return writeDef(identity, pageId, sharedInfo(identity, pageId), source, receiptInfo(identity, pageId), receipt);
 }
@@ -195,7 +198,7 @@ export async function writeD2RegisterContract(identity: D2RunIdentity, pageId: s
   const source = renderD2RegisterContract({ ...identity, pageId }, page.defs.contract);
   const receipt: D2Contracts70Receipt = {
     schemaVersion: D2_CONTRACTS70_VERSION, ...identity, pageId,
-    sharedHash: await sha256Text(shared), designHash: await sha256Text(JSON.stringify(page.defs.contract)), sourceHash: await sha256Text(source),
+    sharedHash: await sha256Text(withoutDefsCreatedAt(shared)), designHash: await sha256Text(JSON.stringify(page.defs.contract)), sourceHash: await sha256Text(withoutDefsCreatedAt(source)),
   };
   return writeDef(identity, pageId, contractInfo(identity, pageId), source, contractReceiptInfo(identity, pageId), receipt);
 }

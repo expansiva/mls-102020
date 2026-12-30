@@ -3,6 +3,8 @@
 // Estrutura do shared congelada pelo Wagner em 13/10/2026 ("o defs deve ter a intenção, do que deve ser feito, sem amarrar a LLM materializador").
 // Nenhuma chave, campo ou forma entra ou sai sem autorização dele, datada e com a frase. Leitores: agentDefsL2 (gate e derivação), describeEffort, agentMaterializeL2 (equipe).
 
+import { withoutDefsCreatedAt } from '/_102035_/l2/solution/helpers/defsCreatedAt.js';
+
 /** Fields of a page location that the shared path, render and parse read. No device. */
 export interface D2SharedV2Location {
   project: number;
@@ -108,7 +110,8 @@ export function renderD2SharedV2(location: D2SharedV2Location, value: unknown): 
 }
 
 export function parseD2SharedV2(source: string): { location: D2SharedV2Location; definition: D2SharedV2Definition } {
-  const match = /^\/\/\/ <mls fileReference="_(\d+)_\/l2\/([a-z][A-Za-z0-9]*)\/web\/shared\/([a-z][A-Za-z0-9_]*)\.defs\.ts" enhancement="_blank"\/>\n\nexport const definition = ([\s\S]+) as const;\n$/u.exec(source);
+  const text = withoutDefsCreatedAt(source);
+  const match = /^\/\/\/ <mls fileReference="_(\d+)_\/l2\/([a-z][A-Za-z0-9]*)\/web\/shared\/([a-z][A-Za-z0-9_]*)\.defs\.ts" enhancement="_blank"\/>\n\nexport const definition = ([\s\S]+) as const;\n$/u.exec(text);
   if (!match) throw new Error('D2_SHARED_V2_SOURCE_SHAPE');
   let parsed: unknown;
   try { parsed = JSON.parse(match[4]); } catch { throw new Error('D2_SHARED_V2_SOURCE_JSON'); }
