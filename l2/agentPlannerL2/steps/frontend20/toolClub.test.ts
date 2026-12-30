@@ -1,4 +1,6 @@
 /// <mls fileReference="_102020_/l2/agentPlannerL2/steps/frontend20/toolClub.test.ts" enhancement="_blank"/>
+import { TOBE_FRONTEND_PLAN_FILE } from '/_102035_/l2/solution/plan/types.js';
+import { FRONTEND_PLAN_FILE } from '/_102035_/l2/solution/plan/types.js';
 
 /**
  * d2_392 s3: an invented tool lending club, with no model. `fixtures/toolClub/answerPerActor.json` is written by
@@ -288,12 +290,12 @@ function readyClub(changes: L4DiffItem[], root = ''): ReturnType<typeof installH
       ...info, content, status: 'changed', versionRef: '1', getValueInfo: async () => ({ content }), getContent: async () => content,
     };
   };
-  put('frontend.json', {
+  put(`${FRONTEND_PLAN_FILE}.json`, {
     schemaVersion: FRONTEND_PLAN_SCHEMA_VERSION, moduleName: 'toolClub', frontend: 'web',
     pages: READY.map(page => ({ ...page, contract: `l2/toolClub/web/contracts/${page.pageId}.defs.ts` })),
     withoutScreen: ANSWER.withoutScreen,
   });
-  put('tobe_frontend.json', {
+  put(`${TOBE_FRONTEND_PLAN_FILE}.json`, {
     schemaVersion: TOBE_PLAN_SCHEMA_VERSION, moduleName: 'toolClub', tasks: [],
     notes: [{ subject: 'noteFromBefore', item: 'page:lend' }],
   });
@@ -401,7 +403,7 @@ describe('tool club: the revision over ready screens', () => {
     const host = readyClub([ruleChange]);
     const keeper = { ...planFromAnswer([pageOf(ANSWER, 'settingsKeeper')]).pages[0], pageId: 'settings', label: 'Settings' };
     const readyPages = [...READY.filter(page => page.pageId === 'lend' || page.pageId === 'returns'), keeper];
-    const stored = host.files[`${PROJECT}_4_toolClub/frontend.json`];
+    const stored = host.files[`${PROJECT}_4_toolClub/${FRONTEND_PLAN_FILE}.json`];
     const definition = JSON.parse(stored.content) as { pages: object[] };
     definition.pages = readyPages.map(page => ({ ...page, contract: `l2/toolClub/web/contracts/${page.pageId}.defs.ts` }));
     stored.content = JSON.stringify(definition);

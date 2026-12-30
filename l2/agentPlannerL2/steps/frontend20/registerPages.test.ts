@@ -17,6 +17,7 @@ import { registerSide } from '/_102020_/l2/agentPlannerL2/steps/frontend20/regis
 import { loadWholeL4 } from '/_102020_/l2/agentPlannerL2/steps/frontend20/wholeL4.js';
 import { checkFrontendPlan } from '/_102035_/l2/solution/plan/check.js';
 import type { FrontendPlanDraft, PlanFrontendRound, PlanPageDraft } from '/_102035_/l2/solution/plan/types.js';
+import { FRONTEND_PLAN_FILE } from '/_102035_/l2/solution/plan/types.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MODULE = 'manutencaoFrota';
@@ -207,7 +208,7 @@ const pageOf = (host: Host, n: number, pageId: string): PlanPageDraft | undefine
 const changes = (host: Host, items: object[]): void => { seed(host, info(`${MODULE}/pool/l2/frontend20/changes-1.json`), JSON.stringify({ round: 1, items })); };
 
 function definition(host: Host, plan: FrontendPlanDraft): void {
-  seed(host, info(`${MODULE}/frontend.json`), JSON.stringify({
+  seed(host, info(`${MODULE}/${FRONTEND_PLAN_FILE}.json`), JSON.stringify({
     schemaVersion: '2026-12-23-frontend-v2', moduleName: MODULE, frontend: 'web',
     pages: plan.pages.map(p => ({ ...p, contract: 'c' })), withoutScreen: plan.withoutScreen,
   }));

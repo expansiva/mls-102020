@@ -14,6 +14,7 @@ import { addL2LogLines, closeL2Log, openL2Log } from '/_102020_/l2/helpers/modul
 import { logM4PageFailure } from '/_102020_/l2/agentMaterializeL2/helpers/m4Log.js';
 import { recordM4Failure } from '/_102020_/l2/agentMaterializeL2/steps/shared40/chain.js';
 import type { Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
+import { FRONTEND_PLAN_FILE } from '/_102035_/l2/solution/plan/types.js';
 import { buildM4PlannedSteps, type M4RunScope } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { sharedDeclarationInfo, sharedSourceInfo, studioSharedPort } from '/_102020_/l2/agentMaterializeL2/steps/shared40/run.js';
 import { pageSourceInfo, studioPagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
@@ -679,7 +680,7 @@ void test('d2_410: a step that fails after the log is open writes the module lin
 
 void test('a page of the plan with no def at all is not counted by the materializer (agentDefsL2 counts it)', () => withStudio(async stor => {
   const page = (pageId: string) => ({ pageId, label: pageId, icon: 'box', actors: ['operador'], does: [], sees: [], organisms: [] });
-  stor.add(at(4, identity.module, 'frontend', '.json'), JSON.stringify({ schemaVersion: '2026-12-23-frontend-v2', moduleName: identity.module, frontend: 'web', pages: [PAGE, OTHER, 'clientes'].map(page), withoutScreen: [] }));
+  stor.add(at(4, identity.module, FRONTEND_PLAN_FILE, '.json'), JSON.stringify({ schemaVersion: '2026-12-23-frontend-v2', moduleName: identity.module, frontend: 'web', pages: [PAGE, OTHER, 'clientes'].map(page), withoutScreen: [] }));
   const whole = await drive(good);
   assertDone(stor, whole);
   assert.doesNotMatch(whole.text, /clientes|pending/u);

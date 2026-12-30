@@ -14,7 +14,7 @@ import { m4OutsideSystemsSection, pageSourceInfo } from '/_102020_/l2/agentMater
 import { configInfo, loadM4Finalize, menuInfo, type M4FinalizePort } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
 import { help65Link, help65ModelInput } from '/_102020_/l2/agentMaterializeL2/steps/help65/input.js';
 import { help65HumanPrompt, help65NeedsModel, helpFileFromAnswer } from '/_102020_/l2/agentMaterializeL2/steps/help65/text.js';
-import type { FrontendPlanFile, PlanPage } from '/_102035_/l2/solution/plan/types.js';
+import { FRONTEND_PLAN_FILE, type FrontendPlanFile, type PlanPage } from '/_102035_/l2/solution/plan/types.js';
 
 const answer = JSON.parse(readFileSync(new URL('../../agentPlannerL2/steps/frontend20/fixtures/toolClub/answer.json', import.meta.url), 'utf8'));
 const defs = (folder: string) => readFileSync(new URL(`../steps/finalize70/fixtures/reembolsoDespesas/l2/reembolsoDespesas/web/${folder}/inicio.defs.ts`, import.meta.url), 'utf8');
@@ -69,11 +69,15 @@ test('the plan gives order, label, icon, actors and journeys in the shape of men
   for (const page of pages) for (const action of page.does) for (const ref of action.steps) assert.ok(menu.meta.journeys[ref.split('.')[0]].includes(page.pageId));
 });
 
-test('another schema version is an error with the file name; without plan the menu.json is read as it is', async () => {
-  await assert.rejects(readM4Plan(identity, studio([[frontendPlanInfo(identity), '{"schemaVersion":"x"}']])), /M4_PLAN_VERSION: .*frontend\.json/u);
+test('another schema version is an error with the file name; without the plan, menu.json is read as it is; without either, the missing plan is named', async () => {
+  await assert.rejects(readM4Plan(identity, studio([[frontendPlanInfo(identity), '{"schemaVersion":"x"}']])), new RegExp(`M4_PLAN_VERSION: .*${FRONTEND_PLAN_FILE}\\.json`, 'u'));
   const menu = { tree: [], authorities: {} };
-  assert.deepEqual(await readM4Menu(identity, studio([[menuInfo(identity), JSON.stringify(menu)]])), menu);
-  assert.equal(await readM4Menu(identity, studio([])), null);
+  const withMenu = studio([[menuInfo(identity), JSON.stringify(menu)]]);
+  assert.equal(await readM4Plan(identity, withMenu), null);
+  assert.deepEqual(await readM4Menu(identity, withMenu), menu);
+  const empty = studio([]);
+  await assert.rejects(readM4Plan(identity, empty), new RegExp(`M4_PLAN_MISSING: .*${FRONTEND_PLAN_FILE}\\.json`, 'u'));
+  await assert.rejects(readM4Menu(identity, empty), new RegExp(`M4_PLAN_MISSING: .*${FRONTEND_PLAN_FILE}\\.json`, 'u'));
 });
 
 test('finalize70: menu, landings and short description come from the plan', async () => {
@@ -87,9 +91,8 @@ test('finalize70: menu, landings and short description come from the plan', asyn
   assert.ok(!loaded.problems.includes('M4_MENU_MISSING'));
 });
 
-test('finalize70: without plan and without menu it warns', async () => {
-  const loaded = await loadM4Finalize(identity, studio(finalizeFiles([])));
-  assert.ok(loaded.problems.includes('M4_MENU_MISSING'));
+test('finalize70: without plan and without menu it names the missing plan', async () => {
+  await assert.rejects(loadM4Finalize(identity, studio(finalizeFiles([]))), new RegExp(`M4_PLAN_MISSING: .*${FRONTEND_PLAN_FILE}\\.json`, 'u'));
 });
 
 test('help65: with one language the explanation is copied and there is no call', async () => {

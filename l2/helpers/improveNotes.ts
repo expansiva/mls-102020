@@ -3,7 +3,7 @@
 /**
  * d2_380: the `notes` a deciding call answers for the Improve notebook, and the user's original request those
  * calls read. The notes stay in the recorded answer and in the pages50, bff55 and frontend20 repair questions. The one
- * artifact that carries them is the `tobe_frontend.json` of frontend20; no key sees them.
+ * artifact that carries them is the `tobe_frontend_web.json` of frontend20; no key sees them.
  */
 
 import type { ImproveNoteDraft, ImproveNoteImportance } from '/_102035_/l2/solution/improve/notes.js';

@@ -7,7 +7,7 @@ import { entryParamNeedsValueToEnter } from '/_102020_/l2/agentMaterializeL2/hel
 // persistence, headerLinks, unknown keys) is kept as it is, in its place (TASK-102020-materialize-l2-finalize70).
 //
 // Sources and rules:
-// - with `l4/<module>/frontend.json`, the "menu.json" below is built from it (helpers/planMenu.ts) and the description
+// - with `l4/<module>/frontend_web.json`, the "menu.json" below is built from it (helpers/planMenu.ts) and the description
 //   is the page's `explain.short`;
 // - pages: the pages approved by pages50 (page11 desktop), in the input20 order;
 // - first generation (no current module entry): order and label come from menu.json `tree`, depth first. A hub is not a
@@ -53,7 +53,7 @@ export interface M4FinalizePage {
   pageId: string;
   /** The page11 desktop intent: its first sentence is the menu description. */
   intent: string;
-  /** `explain.short` of the page in `frontend.json`: replaces the sentence of the intent. */
+  /** `explain.short` of the page in `frontend_web.json`: replaces the sentence of the intent. */
   description?: string;
   /** shared.access.actors: used when the menu gives the page no actor. */
   sharedActors: string[];

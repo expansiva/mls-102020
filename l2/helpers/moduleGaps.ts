@@ -1,13 +1,13 @@
 /// <mls fileReference="_102020_/l2/helpers/moduleGaps.ts" enhancement="_blank"/>
 
 // What the screens of a module still lack, read from the mls.stor index: no run folder and no write. The only contents
-// read are the plan (`frontend.json`, and `tobe_frontend.json` for the pages leaving) and, only when an "About" page is
+// read are the plan (`frontend_web.json`, and `tobe_frontend_web.json` for the pages leaving) and, only when an "About" page is
 // not there, the `aboutModule` journey. It is in l2/helpers because callers
 // outside the materializer use it (skills/agentCodeIsPrivate.md): it imports helpers only, never an agent.
 
 import { extractExportedObject } from '/_102020_/l2/helpers/assistantCatalog/asSource.js';
 import { onboardingKind } from '/_102020_/l2/helpers/onboardingJourneys.js';
-import { FRONTEND_PLAN_SCHEMA_VERSION, planPageItem, TOBE_PLAN_SCHEMA_VERSION, type FrontendPlanFile, type PlanTobeFile } from '/_102035_/l2/solution/plan/types.js';
+import { FRONTEND_PLAN_FILE, FRONTEND_PLAN_SCHEMA_VERSION, planPageItem, TOBE_FRONTEND_PLAN_FILE, TOBE_PLAN_SCHEMA_VERSION, type FrontendPlanFile, type PlanTobeFile } from '/_102035_/l2/solution/plan/types.js';
 
 /** One thing the module still lacks. `item` is the log's: the files of a page have the same one. */
 export interface ModuleGap { item: string; name: string; path: string; reason: string }
@@ -46,13 +46,13 @@ async function readPlanFile<T>(file: mls.stor.IFileInfo, path: string, version: 
   return plan as T;
 }
 
-/** The pages of the plan of the module, without the ones a pending task removes. No `frontend.json`: none. */
+/** The pages of the plan of the module, without the ones a pending task removes. No `frontend_web.json`: none. */
 async function planPageIds(index: ReadonlyMap<string, mls.stor.IFileInfo>, module: string): Promise<string[]> {
-  const path = `l4/${module}/frontend.json`;
+  const path = `l4/${module}/${FRONTEND_PLAN_FILE}.json`;
   const file = index.get(path);
   if (!file) return [];
   const plan = await readPlanFile<FrontendPlanFile>(file, path, FRONTEND_PLAN_SCHEMA_VERSION, 'pages');
-  const tobePath = `l4/${module}/tobe_frontend.json`;
+  const tobePath = `l4/${module}/${TOBE_FRONTEND_PLAN_FILE}.json`;
   const tobe = index.get(tobePath);
   const tasks = tobe ? (await readPlanFile<PlanTobeFile>(tobe, tobePath, TOBE_PLAN_SCHEMA_VERSION, 'tasks')).tasks : [];
   const removed = new Set(tasks.filter(task => task.do === 'remove').map(task => task.item));

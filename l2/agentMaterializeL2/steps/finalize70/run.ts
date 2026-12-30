@@ -1,7 +1,7 @@
 /// <mls fileReference="_102020_/l2/agentMaterializeL2/steps/finalize70/run.ts" enhancement="_blank"/>
 
 // finalize70: register the approved pages of the module in mls-<client>/l5/config.json (TASK-102020-materialize-l2-finalize70).
-// Reads the run (input.json + pages50 receipts), the planning (frontend.json or menu.json), the page defs and the L4 module, composes the
+// Reads the run (input.json + pages50 receipts), the planning (frontend_web.json or menu.json), the page defs and the L4 module, composes the
 // frontend part of the module entry (compose.ts) and writes the file only when something changed, keeping its line ends.
 // Runs in the Studio, like every step; the publish composer (nodejsSaveConfigJson.ts) leaves these modules alone.
 

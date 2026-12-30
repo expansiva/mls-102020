@@ -1,4 +1,6 @@
 /// <mls fileReference="_102020_/l2/helpers/moduleGaps.test.ts" enhancement="_blank"/>
+import { TOBE_FRONTEND_PLAN_FILE } from '/_102035_/l2/solution/plan/types.js';
+import { FRONTEND_PLAN_FILE } from '/_102035_/l2/solution/plan/types.js';
 
 /** d2_405 s3: what the screens of a module lack, from the mls.stor index. In-memory index, only the journey has content, invented module. */
 
@@ -122,8 +124,8 @@ test('a business journey called aboutModule owes no about.ts; the onboarding one
   assert.deepEqual((await moduleGaps(identity))!.map(gap => gap.name), ['about desktop', 'about mobile']);
 });
 
-const PLAN = 'l4/lojaInventada/frontend.json';
-const TOBE = 'l4/lojaInventada/tobe_frontend.json';
+const PLAN = `l4/lojaInventada/${FRONTEND_PLAN_FILE}.json`;
+const TOBE = `l4/lojaInventada/${TOBE_FRONTEND_PLAN_FILE}.json`;
 const plan = (...ids: string[]) => JSON.stringify({ schemaVersion: '2026-12-23-frontend-v2', pages: ids.map(pageId => ({ pageId })) });
 
 /** The index of `paths` plus the plan files, with their content. */
@@ -160,10 +162,10 @@ test('with a plan and no screen def it is still null, and an unreadable plan is 
 test('a plan that cannot be read fails naming the file', async () => {
   for (const content of ['{ broken', '', 'null', '{"schemaVersion":"old","pages":[]}']) {
     planned(WHOLE, content);
-    await assert.rejects(moduleGaps(identity), /MODULE_GAPS_PLAN_UNREADABLE: l4\/lojaInventada\/frontend\.json/u, content);
+    await assert.rejects(moduleGaps(identity), new RegExp(`MODULE_GAPS_PLAN_UNREADABLE: l4/lojaInventada/${FRONTEND_PLAN_FILE}\\.json`, 'u'), content);
   }
   planned(WHOLE, plan('vendas'), '{ broken');
-  await assert.rejects(moduleGaps(identity), /MODULE_GAPS_PLAN_UNREADABLE: l4\/lojaInventada\/tobe_frontend\.json/u);
+  await assert.rejects(moduleGaps(identity), new RegExp(`MODULE_GAPS_PLAN_UNREADABLE: l4/lojaInventada/${TOBE_FRONTEND_PLAN_FILE}\\.json`, 'u'));
 });
 
 test('a page that a pending task removes is not owed', async () => {

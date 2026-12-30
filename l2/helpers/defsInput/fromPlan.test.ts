@@ -1,6 +1,6 @@
 /// <mls fileReference="_102020_/l2/helpers/defsInput/fromPlan.test.ts" enhancement="_blank"/>
 
-/** d2_393: the invented tool club of frontend20, read from `frontend.json` as the L2 defs read it. No model. */
+/** d2_393: the invented tool club of frontend20, read from `frontend_web.json` as the L2 defs read it. No model. */
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -18,6 +18,8 @@ import { readD2InputBundle } from '/_102020_/l2/helpers/defsInput/io.js';
 import { d2PagesPromptPage, pageUnitInputHash, type D2PagesContext } from '/_102020_/l2/agentDefsL2/steps/pages50/run.js';
 import { bffUnitInputHash, buildD2BffPrompt, d2BffContextFrom, type D2BffContext } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
 import type { PlanPage, PlanTask } from '/_102035_/l2/solution/plan/types.js';
+import { TOBE_FRONTEND_PLAN_FILE } from '/_102035_/l2/solution/plan/types.js';
+import { FRONTEND_PLAN_FILE } from '/_102035_/l2/solution/plan/types.js';
 import type { PoolNeedsFile } from '/_102035_/l2/solution/poolPlan.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -64,8 +66,8 @@ function l4Files(l4: Record<string, unknown>): Record<string, string> {
 async function read(value: Club) {
   install({
     ...l4Files(value.l4),
-    'frontend.json': JSON.stringify({ schemaVersion: '2026-12-23-frontend-v2', moduleName: 'toolClub', frontend: 'web', pages: value.pages, withoutScreen: [] }),
-    'tobe_frontend.json': JSON.stringify({ schemaVersion: '2026-12-23-tobe-v1', moduleName: 'toolClub', tasks: value.tasks, notes: [] }),
+    [`${FRONTEND_PLAN_FILE}.json`]: JSON.stringify({ schemaVersion: '2026-12-23-frontend-v2', moduleName: 'toolClub', frontend: 'web', pages: value.pages, withoutScreen: [] }),
+    [`${TOBE_FRONTEND_PLAN_FILE}.json`]: JSON.stringify({ schemaVersion: '2026-12-23-tobe-v1', moduleName: 'toolClub', tasks: value.tasks, notes: [] }),
   });
   const bundle = await readD2InputBundle(identity);
   return { bundle, needs: (bundle.artifacts.needs as PoolNeedsFile).pages };
@@ -106,12 +108,12 @@ describe('d2_401: each menu block names the actions it came from', () => {
   });
 });
 
-describe('d2_393: the input read from frontend.json', () => {
+describe(`d2_393: the input read from ${FRONTEND_PLAN_FILE}.json`, () => {
   it('reads the two plan files and nothing of the pool, and the gate accepts it', async () => {
     const value = club();
     const { bundle } = await read(value);
     const paths = bundle.artifacts.sources.map(source => source.path);
-    assert.deepEqual(paths.filter(item => item.endsWith('.json')), ['l4/toolClub/frontend.json', 'l4/toolClub/tobe_frontend.json']);
+    assert.deepEqual(paths.filter(item => item.endsWith('.json')), [`l4/toolClub/${FRONTEND_PLAN_FILE}.json`, `l4/toolClub/${TOBE_FRONTEND_PLAN_FILE}.json`]);
     const snapshot = await buildD2InputSnapshot(identity, bundle.artifacts);
     assert.deepEqual(snapshot.selection.writePageIds, ['lend', 'returns', 'settings']);
     assert.deepEqual(snapshot.selection.pages[0].plan, value.pages[0]);
@@ -169,7 +171,7 @@ describe('d2_393: the input read from frontend.json', () => {
     assert.deepEqual(needs[0].reads.map(row => row.entity), ['Borrower', 'Borrowing', 'Implement']);
   });
 
-  it('takes the status of a page from tobe_frontend.json', async () => {
+  it(`takes the status of a page from ${TOBE_FRONTEND_PLAN_FILE}.json`, async () => {
     const value = club(item => {
       item.tasks = [{ item: 'page:lend', do: 'create', why: 'a' }, { item: 'page:returns', do: 'change', why: 'b' }, { item: 'page:gone', do: 'remove', why: 'c' }];
     });
@@ -350,8 +352,8 @@ describe('d2_398: the model reads the parts, the platform rules, the person of t
   ] });
   const planFiles = (value: Club): Record<string, string> => ({
     ...l4Files(value.l4),
-    'frontend.json': JSON.stringify({ schemaVersion: '2026-12-23-frontend-v2', moduleName: 'toolClub', frontend: 'web', pages: value.pages, withoutScreen: [] }),
-    'tobe_frontend.json': JSON.stringify({ schemaVersion: '2026-12-23-tobe-v1', moduleName: 'toolClub', tasks: value.tasks, notes: [] }),
+    [`${FRONTEND_PLAN_FILE}.json`]: JSON.stringify({ schemaVersion: '2026-12-23-frontend-v2', moduleName: 'toolClub', frontend: 'web', pages: value.pages, withoutScreen: [] }),
+    [`${TOBE_FRONTEND_PLAN_FILE}.json`]: JSON.stringify({ schemaVersion: '2026-12-23-tobe-v1', moduleName: 'toolClub', tasks: value.tasks, notes: [] }),
   });
   const contextsOf = async (files: Record<string, string>) => {
     install(files);
@@ -496,5 +498,14 @@ describe('l2_d2_409: the tasks of a page with registers, one case per line of th
 
   it('the task of the page wins: a new page is toCreate even with a register that changed', async () => {
     assert.equal(await page([task('page:settings', 'create'), task('register:Implement', 'change')]), 'toCreate');
+  });
+});
+
+describe('l2_d2_425: neither plan nor menu names the missing plan', () => {
+  it('names the plan, and a pool menu keeps the old read', async () => {
+    install({});
+    await assert.rejects(readD2InputBundle(identity), new RegExp(`D2_PLAN_MISSING: .*${FRONTEND_PLAN_FILE}\\.json`, 'u'));
+    install({ 'pool/l2/web/menu.json': '{"tree":[]}' });
+    await assert.rejects(readD2InputBundle(identity), (error: Error) => !error.message.includes('D2_PLAN_MISSING'));
   });
 });

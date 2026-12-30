@@ -5,7 +5,7 @@
  * `pool/l2/frontend20/round-<n>.json`, with the whole plan and the notes. It never writes one of the four plan
  * files of the module: that is for `mls-102035`, at the end of the conversation. Outside `flow.json`: no pool
  * message and no `pipeline.json` of the planner. A failure writes no round file.
- * The first round plans from scratch or, with `file`, revises `frontend.json`; a revision with nothing to ask
+ * The first round plans from scratch or, with `file`, revises `frontend_web.json`; a revision with nothing to ask
  * writes the round file with no call. The second and third start from the round before. `candidate` is the root
  * of a version: everything is read and written there.
  */
@@ -53,6 +53,7 @@ import type {
   PlanStepArgs,
   PlanWarning,
 } from '/_102035_/l2/solution/plan/types.js';
+import { FRONTEND_PLAN_FILE } from '/_102035_/l2/solution/plan/types.js';
 import type { L4DiffItem } from '/_102035_/l2/solution/poolPlan.js';
 import {
   P2_MENU_DEVICE,
@@ -330,7 +331,7 @@ interface PlanBefore {
 async function loadRevision(args: FrontendArgs): Promise<PlanBefore & { broken: L4PlanIssue[]; removed: PlanRemoved[] }> {
   const [full, ready] = await Promise.all([loadWholeL4(args.moduleName), readFrontendPlan(args.moduleName)]);
   if (!ready) {
-    throw new Error(`frontend20 round ${args.round} has no plan to change: ${moduleFolder(args.moduleName)} has no frontend.json.`);
+    throw new Error(`frontend20 round ${args.round} has no plan to change: ${moduleFolder(args.moduleName)} has no ${FRONTEND_PLAN_FILE}.json.`);
   }
   const before: FrontendPlanDraft = {
     pages: ready.pages.map(({ contract: _contract, ...page }): PlanPageDraft => page),

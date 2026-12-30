@@ -28,6 +28,8 @@ import type { D2PipelineState } from '/_102020_/l2/agentDefsL2/helpers/d2Core.js
 import type { D2InputSnapshot } from '/_102020_/l2/helpers/defsInput/contracts.js';
 import type { Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 import type { PlanTask } from '/_102035_/l2/solution/plan/types.js';
+import { TOBE_FRONTEND_PLAN_FILE } from '/_102035_/l2/solution/plan/types.js';
+import { FRONTEND_PLAN_FILE } from '/_102035_/l2/solution/plan/types.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const json = (name: string): any => JSON.parse(readFileSync(path.join(HERE, '../../../agentPlannerL2/steps/frontend20/fixtures/toolClub', name), 'utf8'));
@@ -91,8 +93,8 @@ function club(tasks?: (rows: PlanTask[]) => PlanTask[]) {
   };
   for (const [name, value] of Object.entries(l4)) put(name, `export const data = ${JSON.stringify(value)} as const;\n`);
   const rows = pages.map((page): PlanTask => ({ item: `page:${page.pageId}`, do: 'create', why: 'new' }));
-  put('frontend.json', JSON.stringify({ schemaVersion: '2026-12-23-frontend-v2', moduleName: 'toolClub', frontend: 'web', pages, withoutScreen: [] }));
-  put('tobe_frontend.json', JSON.stringify({ schemaVersion: '2026-12-23-tobe-v1', moduleName: 'toolClub', tasks: tasks ? tasks(rows) : rows, notes: [] }));
+  put(`${FRONTEND_PLAN_FILE}.json`, JSON.stringify({ schemaVersion: '2026-12-23-frontend-v2', moduleName: 'toolClub', frontend: 'web', pages, withoutScreen: [] }));
+  put(`${TOBE_FRONTEND_PLAN_FILE}.json`, JSON.stringify({ schemaVersion: '2026-12-23-tobe-v1', moduleName: 'toolClub', tasks: tasks ? tasks(rows) : rows, notes: [] }));
 
   const defsInfo = (file: string): Ns5FileInfo => {
     const slash = file.lastIndexOf('/');

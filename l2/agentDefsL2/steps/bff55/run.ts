@@ -59,7 +59,7 @@ export interface D2BffContext {
   registration?: D2BffNormalizeFacts['registration'];
   /** d2_380: the user's original request. Outside `unitInput`. Absent when the module has none. */
   request?: string;
-  /** d2_393: the page of `frontend.json`. Absent on a module planned in the pool. */
+  /** d2_393: the page of `frontend_web.json`. Absent on a module planned in the pool. */
   plan?: PlanPage;
   /** d2_398: the actors of the page who are a record of the module. Absent when none is. */
   actorPersons?: D2BffActorPerson[];
@@ -136,7 +136,7 @@ function unitInput(context: D2BffContext): Record<string, unknown> {
   });
   return {
     pageId: context.pageId,
-    // d2_393: only a page planned in `frontend.json` has the key.
+    // d2_393: only a page planned in `frontend_web.json` has the key.
     ...(context.plan ? { plan: { explain: context.plan.explain, shows: context.plan.shows, does: context.plan.does, how: BFF_PLAN_HOW } } : {}),
     userLanguage: context.userLanguage,
     actors: context.need.actors,

@@ -19,9 +19,9 @@ O L4 novo é comparado com o de antes por código, e o resultado é o `l4diff.js
 | `op` | `added`, `changed`, `removed` |
 | `before`, `after` | o item inteiro, antes e agora |
 
-As partes do L4 que uma alteração muda são seis: `ontology`, `rules`, `journeys`, `access`, `workflows` e `integration`. `frontend.json` e `backend.json` são resultado do plano, e não entrada da pessoa.
+As partes do L4 que uma alteração muda são seis: `ontology`, `rules`, `journeys`, `access`, `workflows` e `integration`. `frontend_web.json` e `backend.json` são resultado do plano, e não entrada da pessoa.
 
-**A outra entrada é o plano das telas,** `frontend.json`, já revisado para a versão. Tela que entrou ou saiu do plano já vem marcada no `tobe_frontend.json`.
+**A outra entrada é o plano das telas,** `frontend_web.json`, já revisado para a versão. Tela que entrou ou saiu do plano já vem marcada no `tobe_frontend_web.json`.
 
 ## Da mudança à tela: o que o código acha sozinho
 | Parte que mudou | Onde olhar | Medido |

@@ -5,7 +5,7 @@ prompt nem em chave. O que o modelo lê fica nos `prompt.md`/`promptRepair.md` d
 (`helpers/l4/context.ts`). Quem muda o agente, ou o código comum que ele usa (`l2/helpers/defsInput/`), atualiza
 este arquivo no mesmo commit.
 
-Desde a d2_393, `helpers/defsInput` lê `l4/<mod>/frontend.json` quando o módulo o tem, na entrada do agentDefsL2. O que
+Desde a d2_393, `helpers/defsInput` lê `l4/<mod>/frontend_web.json` quando o módulo o tem, na entrada do agentDefsL2. O que
 este agente usa de lá (`filledBy`) não mudou.
 
 ## 1. O que recebe e o que escreve
@@ -19,7 +19,7 @@ este agente usa de lá (`filledBy`) não mudou.
 - o módulo é aceito sem a pasta `l2/<mod>/pipeline/agentDefsL2/` (o agentDefsL2 a apaga quando termina); só um
   `pipeline.json` dele que não esteja `complete` barra a entrada;
 - o L4 do módulo como contexto, recortado por página (títulos, textos de regra, passos de jornada, atores);
-- menu, papéis e explicação das telas: do `l4/<mod>/frontend.json` quando o módulo o tem (ordem de `pages`, `label`,
+- menu, papéis e explicação das telas: do `l4/<mod>/frontend_web.json` quando o módulo o tem (ordem de `pages`, `label`,
   `icon`, `actors`, `explain`); sem ele, do `menu.json` do planner, sem explicação de tela. Os sistemas de fora de
   cada tela saem das ações `see` do plano; sem plano, do `pool/l2/web/backend.json`;
 - as jornadas com passo `explain` (para a ajuda).
@@ -46,7 +46,7 @@ arquivos. Reiniciar o passo que falhou depois do fim não grava nada: ele diz pa
 
 **Faltou algo do que foi pedido: o finalize70 termina `completed`, com pendências.** Conta: página ou variante
 recusada na entrada; shared, tela ou variante aceita que não saiu (`l2/helpers/moduleGaps.ts`; cada falta traz o `item`,
-`page:<pageId>` ou `page:about`). Página do `frontend.json` sem def nenhum está nas faltas do `moduleGaps`, mas **não**
+`page:<pageId>` ou `page:about`). Página do `frontend_web.json` sem def nenhum está nas faltas do `moduleGaps`, mas **não**
 conta aqui: quem a conta é o `agentDefsL2`. Contam também help65; nav67; a página
 "Sobre" (`M4_ABOUT_*`). A primeira linha, em até 100 caracteres, diz o que ficou pendente; depois vêm o que saiu, cada
 pendência com o motivo e o comando para repetir, sem `--force` (refaz só o que falta). Página recusada na entrada não se
@@ -120,7 +120,7 @@ Sem a pasta, "materializado" é haver `.ts` de tela. Pôr ou tirar uma língua (
   nem menos nem mais, em todas as línguas, e, nos passos copiados do L4 (apresentação e explicação de tela), o texto na `userLanguage` é o de hoje. Os passos de
   jornada de negócio não se comparam: mudar no L4 a intenção de um deles não refaz o texto; o remédio é apagar o
   `web/help.json`, como se apaga um `.ts`.
-- **Explicação da tela na ajuda** — só com `frontend.json`: cada página com `explain` ganha, no começo da lista do
+- **Explicação da tela na ajuda** — só com `frontend_web.json`: cada página com `explain` ganha, no começo da lista do
   `help.json`, o passo `page` (título `explain.short`, texto `explain.more`), texto final como o do onboarding:
   copiado por código na língua do módulo; o modelo só traduz.
 - **Página "Sobre"** — com `aboutModule` no L4, o finalize70 escreve `about.ts` (desktop e mobile) a partir da
@@ -152,9 +152,9 @@ Sem a pasta, "materializado" é haver `.ts` de tela. Pôr ou tirar uma língua (
 | tests60 | casos de teste das páginas (no `flow.json` como `planned`: ainda não existe) | — |
 | finalize70 | fecha a rodada: registra no `l5/config.json` o que saiu, tira o que ficou sem tela, apaga a pasta e falha dizendo o que faltou | código |
 
-### Tela de cadastro (página com `registers` no `frontend.json`)
+### Tela de cadastro (página com `registers` no `frontend_web.json`)
 
-Sai por código (`helpers/registerPage.ts`, l2_d2_409 s6), a partir dos `registers` do L4 (`registersFromL4`) e do `frontend.json`: o shared e
+Sai por código (`helpers/registerPage.ts`, l2_d2_409 s6), a partir dos `registers` do L4 (`registersFromL4`) e do `frontend_web.json`: o shared e
 as telas de computador e de celular, sem modelo, sem gate e sem review55; compilação no Studio, recibos, `l5`, ajuda,
 menu e línguas como nas outras. Um só trabalhador escreve as duas telas. Falha de compilação fecha a unidade, sem reparo.
 

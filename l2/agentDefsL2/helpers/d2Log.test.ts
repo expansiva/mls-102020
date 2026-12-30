@@ -16,7 +16,7 @@ import { createAgent as sharedAgent } from '/_102020_/l2/agentDefsL2/steps/share
 import { createAgent as contractsAgent } from '/_102020_/l2/agentDefsL2/steps/contracts70/agentD2Contracts70.js';
 import { createAgent as finalizeAgent } from '/_102020_/l2/agentDefsL2/steps/finalize80/agentD2Finalize.js';
 import { planFromAnswer, type FrontendAnswerPage } from '/_102020_/l2/agentPlannerL2/steps/frontend20/plan.js';
-import { BACKEND_PLAN_SCHEMA_VERSION, type PlanRegister, type PlanRegisterField, type PlanRegisterOperationName } from '/_102035_/l2/solution/plan/types.js';
+import { BACKEND_PLAN_SCHEMA_VERSION, FRONTEND_PLAN_FILE, TOBE_FRONTEND_PLAN_FILE, type PlanRegister, type PlanRegisterField, type PlanRegisterOperationName } from '/_102035_/l2/solution/plan/types.js';
 import type { Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 import { beforePromptStep as workerStep } from '/_102020_/l2/agentDefsL2/steps/pages50/agentD2PagesPage.js';
 import { d2LogTodo } from '/_102020_/l2/agentDefsL2/helpers/d2Log.js';
@@ -129,8 +129,8 @@ function moduleFiles(options: Options = {}): Record<string, string> {
   };
   const pages = [...(options.others ? planned.filter(page => page.pageId !== 'settings') : []), settings];
   const files: Record<string, string> = Object.fromEntries(Object.entries(l4).map(([name, value]) => [name, `export const data = ${JSON.stringify(value)} as const;\n`]));
-  files['frontend.json'] = JSON.stringify({ schemaVersion: '2026-12-23-frontend-v2', moduleName: 'toolClub', frontend: 'web', pages, withoutScreen: [] });
-  files['tobe_frontend.json'] = JSON.stringify({ schemaVersion: '2026-12-23-tobe-v1', moduleName: 'toolClub', tasks: options.tasks ?? pages.map(page => ({ item: `page:${page.pageId}`, do: 'create', why: 'new' })), notes: [] });
+  files[`${FRONTEND_PLAN_FILE}.json`] = JSON.stringify({ schemaVersion: '2026-12-23-frontend-v2', moduleName: 'toolClub', frontend: 'web', pages, withoutScreen: [] });
+  files[`${TOBE_FRONTEND_PLAN_FILE}.json`] = JSON.stringify({ schemaVersion: '2026-12-23-tobe-v1', moduleName: 'toolClub', tasks: options.tasks ?? pages.map(page => ({ item: `page:${page.pageId}`, do: 'create', why: 'new' })), notes: [] });
   if (rows.length) files['backend.json'] = JSON.stringify({ schemaVersion: BACKEND_PLAN_SCHEMA_VERSION, moduleName: 'toolClub', operations: [], tables: [], registers: rows });
   return files;
 }
@@ -229,7 +229,7 @@ test('a field with no place is one line of its register; the card counts the lin
   assert.ok(stor.content(SHARED));
 
   stor.put('ontology/Implement.defs.ts', moduleFiles()['ontology/Implement.defs.ts']);
-  stor.put('tobe_frontend.json', moduleFiles({ tasks: [] })['tobe_frontend.json']);
+  stor.put(`${TOBE_FRONTEND_PLAN_FILE}.json`, moduleFiles({ tasks: [] })[`${TOBE_FRONTEND_PLAN_FILE}.json`]);
   await full('passed');
   assert.deepEqual(logOf(stor).lines, []);
 });
@@ -295,7 +295,7 @@ test('the lines of what left the plan go; without an input the run stops with th
   await steps([entryAgent(), inputAgent()]);
   assert.deepEqual(logOf(stor).lines, []);
 
-  stor.put('frontend.json', '{}');
+  stor.put(`${FRONTEND_PLAN_FILE}.json`, '{}');
   await steps([entryAgent()]);
   const out = await run(inputAgent());
   assert.equal(out.status.status, 'failed');
@@ -395,7 +395,7 @@ async function workingScreen(): Promise<{ stor: Stor; was: Array<string | undefi
   rows[0].fields.push(field('colour', 'string'));
   rows[0].rules.push({ ruleId: 'colourAsked', on: ['create'], when: 'No colour', says: 'Say it.' });
   const next = moduleFiles({ registers: rows, tasks: [{ item: 'register:Implement', do: 'change', why: 'a new field' }] });
-  for (const name of ['ontology/Implement.defs.ts', 'tobe_frontend.json']) stor.put(name, next[name]);
+  for (const name of ['ontology/Implement.defs.ts', `${TOBE_FRONTEND_PLAN_FILE}.json`]) stor.put(name, next[name]);
   return { stor, was };
 }
 
@@ -424,7 +424,7 @@ test('a screen put back and asked again, out of the plan tasks, is byte for byte
   const { stor, was } = await workingScreen();
   await full('failed');
   assert.deepEqual(disk(stor, [...DEFS, ...GENERATED]), was);
-  stor.put('tobe_frontend.json', moduleFiles({ tasks: [] })['tobe_frontend.json']);
+  stor.put(`${TOBE_FRONTEND_PLAN_FILE}.json`, moduleFiles({ tasks: [] })[`${TOBE_FRONTEND_PLAN_FILE}.json`]);
   await full('failed');
   assert.deepEqual(disk(stor, [...DEFS, ...GENERATED]), was);
   assert.match(logOf(stor).lines[0].what, /did not change; it stays as it was/u);
@@ -555,7 +555,7 @@ test('s4: a fall after each step: the same agent only takes it out, the other sa
 });
 
 test('s4: without the L4 to read the run stops with the module line, and asking again takes it out', async () => {
-  for (const name of ['frontend.json', 'module.defs.ts', 'access.defs.ts']) {
+  for (const name of [`${FRONTEND_PLAN_FILE}.json`, 'module.defs.ts', 'access.defs.ts']) {
     const stor = store(moduleFiles());
     const files = (globalThis as any).mls.stor.files;
     const key = Object.keys(files).find(item => item.endsWith(`toolClub/${name}`))!;
@@ -688,12 +688,12 @@ export class ToolClubWelcomePage extends ToolClubWelcomeShared {
 /** `welcome` sees one thing and writes nothing; `settings` keeps the two registers. */
 function grantModule(): Record<string, string> {
   const files = moduleFiles();
-  const plan = JSON.parse(files['frontend.json']);
+  const plan = JSON.parse(files[`${FRONTEND_PLAN_FILE}.json`]);
   const [settings] = plan.pages;
   plan.pages = [{ ...settings, pageId: 'welcome', label: 'Welcome', registers: undefined, contract: 'l2/toolClub/web/contracts/welcome.defs.ts',
     shows: [{ entity: 'Implement', fields: ['Implement.nickname'] }], does: json('answer.json').pages[0].does.slice(0, 1) }, settings];
-  files['frontend.json'] = JSON.stringify(plan);
-  files['tobe_frontend.json'] = JSON.stringify({ schemaVersion: '2026-12-23-tobe-v1', moduleName: 'toolClub', tasks: plan.pages.map((page: any) => ({ item: `page:${page.pageId}`, do: 'create', why: 'new' })), notes: [] });
+  files[`${FRONTEND_PLAN_FILE}.json`] = JSON.stringify(plan);
+  files[`${TOBE_FRONTEND_PLAN_FILE}.json`] = JSON.stringify({ schemaVersion: '2026-12-23-tobe-v1', moduleName: 'toolClub', tasks: plan.pages.map((page: any) => ({ item: `page:${page.pageId}`, do: 'create', why: 'new' })), notes: [] });
   return files;
 }
 
@@ -815,7 +815,7 @@ test('a register page without a grant is one line, generator and register:Borrow
   assert.deepEqual([logOf(stor).running, lines()], [[], [...refused, help]]);
 
   stor.put('access.defs.ts', withGrant);
-  stor.put('tobe_frontend.json', JSON.stringify({ schemaVersion: '2026-12-23-tobe-v1', moduleName: 'toolClub', tasks: [], notes: [] }));
+  stor.put(`${TOBE_FRONTEND_PLAN_FILE}.json`, JSON.stringify({ schemaVersion: '2026-12-23-tobe-v1', moduleName: 'toolClub', tasks: [], notes: [] }));
   const again = await defsAnswered(stor);
   assert.deepEqual(defsOf('settings'), [true, true, true, true]);
   assert.deepEqual(lines(), [help]);

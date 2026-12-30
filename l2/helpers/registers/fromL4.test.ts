@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
-import { FRONTEND_PLAN_SCHEMA_VERSION } from '/_102035_/l2/solution/plan/types.js';
+import { FRONTEND_PLAN_FILE, FRONTEND_PLAN_SCHEMA_VERSION } from '/_102035_/l2/solution/plan/types.js';
 import { buildD2RegisterDefs, type D2RegisterInput } from '/_102020_/l2/agentDefsL2/helpers/d2Register.js';
 import { readM4Register } from '/_102020_/l2/agentMaterializeL2/helpers/registerPage.js';
 import { readRegisterPage } from '/_102020_/l2/helpers/registers/describe.js';
@@ -51,8 +51,8 @@ test('a missing file is an error that names the path, and a page without registe
   };
   let reads = 0;
   const port = {
-    exists: (info: Ns5FileInfo) => info.shortName === 'frontend',
-    readJson: async (info: Ns5FileInfo) => info.shortName === 'frontend' ? plan : null,
+    exists: (info: Ns5FileInfo) => info.shortName === FRONTEND_PLAN_FILE,
+    readJson: async (info: Ns5FileInfo) => info.shortName === FRONTEND_PLAN_FILE ? plan : null,
     read: async () => { reads += 1; return ''; },
   };
   assert.equal(await readM4Register({ project: 1, module: 'sample' }, 'home', port), null);

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createAgent } from '/_102020_/l2/agentEffortL2/agentEffortL2.js';
 import { moduleFolder, setModuleRoot, type Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
-import { BACKEND_PLAN_SCHEMA_VERSION, FRONTEND_PLAN_SCHEMA_VERSION, TOBE_PLAN_SCHEMA_VERSION } from '/_102035_/l2/solution/plan/types.js';
+import { BACKEND_PLAN_SCHEMA_VERSION, FRONTEND_PLAN_FILE, FRONTEND_PLAN_SCHEMA_VERSION, TOBE_FRONTEND_PLAN_FILE, TOBE_PLAN_SCHEMA_VERSION } from '/_102035_/l2/solution/plan/types.js';
 
 const PROJECT = 109999;
 const MODULE = 'sample';
@@ -76,12 +76,12 @@ function page(pageId: string): Record<string, unknown> {
 }
 
 function putVersion(root: string): void {
-  put(`${root}/frontend.json`, {
+  put(`${root}/${FRONTEND_PLAN_FILE}.json`, {
     schemaVersion: FRONTEND_PLAN_SCHEMA_VERSION, moduleName: MODULE, frontend: 'web',
     pages: [page('home'), page('added')], withoutScreen: [],
   });
   put(`${root}/backend.json`, { schemaVersion: BACKEND_PLAN_SCHEMA_VERSION, moduleName: MODULE, operations: [], tables: [] });
-  put(`${root}/tobe_frontend.json`, {
+  put(`${root}/${TOBE_FRONTEND_PLAN_FILE}.json`, {
     schemaVersion: TOBE_PLAN_SCHEMA_VERSION, moduleName: MODULE, notes: [],
     tasks: [{ item: 'page:added', do: 'create', why: 'close' }, { item: 'page:gone', do: 'remove', why: 'close' }],
   });
@@ -109,7 +109,7 @@ function listAt(root: string): { items: { item: string; do: string; why: string 
 void test('the list is written on the version, the previous root comes back, and nothing else is written', async () => {
   reset();
   putVersion(VERSION);
-  put(`${MODULE}/frontend.json`, { schemaVersion: FRONTEND_PLAN_SCHEMA_VERSION, moduleName: MODULE, frontend: 'web', pages: [], withoutScreen: [] });
+  put(`${MODULE}/${FRONTEND_PLAN_FILE}.json`, { schemaVersion: FRONTEND_PLAN_SCHEMA_VERSION, moduleName: MODULE, frontend: 'web', pages: [], withoutScreen: [] });
   setModuleRoot(MODULE, PRIOR);
   const before = new Map(Object.entries(files).map(([key, file]) => [key, file.content]));
   const done = await run({ moduleName: MODULE, effort: true, candidate: VERSION });
@@ -144,10 +144,10 @@ void test('a test file is named in the line and limits the list', async () => {
 void test('a missing plan, a wrong argument or a bad test file fails and writes nothing', async () => {
   reset();
   putVersion(VERSION);
-  delete files[keyOf({ project: PROJECT, level: 4, folder: VERSION, shortName: 'frontend', extension: '.json' })];
+  delete files[keyOf({ project: PROJECT, level: 4, folder: VERSION, shortName: FRONTEND_PLAN_FILE, extension: '.json' })];
   const missing = await run({ moduleName: MODULE, effort: true, candidate: VERSION });
   assert.equal(missing.status, 'failed');
-  assert.match(missing.traceMsg, /frontend\.json/);
+  assert.match(missing.traceMsg, new RegExp(`${FRONTEND_PLAN_FILE}\\.json`));
   assert.equal(listAt(VERSION), undefined);
 
   reset();

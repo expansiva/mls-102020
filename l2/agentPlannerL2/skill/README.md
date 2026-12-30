@@ -8,7 +8,7 @@ Quem muda o agente, ou o código comum que ele usa (`l2/helpers/needs/`, `l2/hel
 arquivo no mesmo commit.
 
 `helpers/needs` também exporta `pushRead`, `pushWrite` e `finishPage` para `helpers/defsInput/fromPlan.ts`, que monta
-a entrada dos defs a partir do `frontend.json` (d2_393). O que o planner faz não mudou.
+a entrada dos defs a partir do `frontend_web.json` (d2_393). O que o planner faz não mudou.
 Desde a d2_415 essa entrada não lê o `backend.json` do L4 (`l4/<mod>/backend.json`); o planner também não mudou. O
 `backend.json` citado abaixo é o do pool (`pool/l2/web/`), que o L1 manda.
 
@@ -164,9 +164,9 @@ recusada e pede para mantê-las, menos a que a correção resolver; o esquema di
 - **1ª volta com `file` (`l2/frontend20/changes-1.json`, o que mudou no L4):** revisão (`revision.ts`: `revise.md` +
   `rules.md`, `revision.schema.json`). Leva o L4 novo, o plano de antes, o que mudou e o que deixou de valer; volta só a
   tela que muda, página que não veio é a mesma, e ação só sai com motivo (`removeActs`). L4 sem mudança e plano sem erro:
-  grava o arquivo da volta sem chamar o modelo. O plano de antes é o `frontend.json`, **também com telas prontas**
+  grava o arquivo da volta sem chamar o modelo. O plano de antes é o `frontend_web.json`, **também com telas prontas**
   (d2_397: New Release num módulo que já existe): a recusa do plano do zero não vale aqui. As `notes` são só desta
-  conversa: as do `tobe_frontend.json` não vêm. Tela que sai vai em `removed` com o motivo.
+  conversa: as do `tobe_frontend_web.json` não vêm. Tela que sai vai em `removed` com o motivo.
 - **2ª e 3ª:** `pool/l2/frontend20/open-<n>.json` e o plano que já existe (`rounds.ts`: troca só as páginas devolvidas). A oferta
   de busca ou filtro aceita vira linha de `informs` da ação, não só texto em `detail`; a ordem vai em `order`. Problema só de `replies` volta ao modelo enquanto há correção; na última, a volta é gravada com o aviso, e a ação que saiu sem réplica vai em `removed` com o motivo escrito pelo código.
 

@@ -237,7 +237,7 @@ export function linkExplainSteps(journeys: readonly HelpJourney[], menu: unknown
   return { pages, findings };
 }
 
-/** The stepId of the step that carries a page's `explain` of `frontend.json`. */
+/** The stepId of the step that carries a page's `explain` of `frontend_web.json`. */
 export const HELP_PAGE_STEP_ID = 'page' as const;
 
 export interface HelpPlanPage { pageId: string; actors: readonly string[]; explain?: { short: string; more: string } }

@@ -11,7 +11,7 @@ atualiza este arquivo no mesmo commit.
 - o L4 do módulo: `module`, `access` (atores e grants), `ontology/*` (entidades, campos, relações,
   transições, capacidades), `journeys/*`, `rules`, `workflows`, `integration`;
 - o plano das telas, de um de dois lugares. O código decide pelo que existe no módulo:
-  - **com `l4/<mod>/frontend.json`**: ele e o `tobe_frontend.json`, e nada do `pool/`. O `helpers/defsInput/fromPlan.ts`
+  - **com `l4/<mod>/frontend_web.json`**: ele e o `tobe_frontend_web.json`, e nada do `pool/`. O `helpers/defsInput/fromPlan.ts`
     monta em memória o menu, as necessidades, o esforço e o backend (vazio) nas formas do pool. Organismos: um por ato
     `see`, um `form` por entidade que cria ou altera informando algo, um `actions` por entidade com os outros atos (na
     tabela `CRUD`, eles ficam na lista). Gravação: a que o `from` do ato cita, nunca o `effect` do passo;
@@ -22,7 +22,7 @@ atualiza este arquivo no mesmo commit.
     sozinho mantém a chave sem sufixo. `tobe_`:
     `create`, `change`, `remove`; sem tarefa, a página está pronta se os quatro defs dela existem. A página do plano vai no pedido do pages50 e do bff55
     (chave `plan`);
-  - com o `frontend.json`, o L2 não abre `l4/<mod>/backend.json`. A forma do cadastro sai do L4, por `planRegisters`
+  - com o `frontend_web.json`, o L2 não abre `l4/<mod>/backend.json`. A forma do cadastro sai do L4, por `planRegisters`
     (`registersFromL4`). `does` e `refuses` não entram no pedido do pages50 nem do bff55;
   - **sem ele**: `l4/<mod>/pool/l2/web/menu.json` (páginas, árvore do menu, `meta.journeys`, `meta.records`,
     `meta.processes`), `needs.json`, `backend.json` e `effort.json`;
@@ -45,9 +45,9 @@ atualiza este arquivo no mesmo commit.
 
 O contrato é o ponto de troca com o L1: muda só com decisão do Wagner.
 
-**Página de Configurações com cadastros** (`registers` na página do `frontend.json`): os quatro defs saem por código,
+**Página de Configurações com cadastros** (`registers` na página do `frontend_web.json`): os quatro defs saem por código,
 sem modelo (`helpers/d2Register.ts` e `d2RegisterWrite.ts`), da descrição lida dos `registers` que `planRegisters` monta
-(`registersFromL4`) e do `frontend.json`, por `l2/helpers/registers/`. Não há desenho de BFF nem pergunta.
+(`registersFromL4`) e do `frontend_web.json`, por `l2/helpers/registers/`. Não há desenho de BFF nem pergunta.
 
 - O page11 tem uma seção e um organismo `kind: "register"` por cadastro, na ordem da tela; a molécula diz onde se edita
   (`ml-inline-edit-table`, na linha; `ml-record-form-table`, ficha) pela primeira da lista, e `molecules` traz todas as
@@ -133,7 +133,7 @@ etapa fica "em andamento", sem número; log ilegível deixa a etapa como formato
   é jornada de negócio. **Quem lê:** código (`l2/helpers/onboardingJourneys.ts`).
 - **Necessidade (need)** — o que cada página lê e grava, com a origem (`journey:<id>/<passo>`,
   `organism:form`, `process:<id>`) e os atores.
-  - **Quem escreve:** código, no input20, recalculado a cada rodada a partir do L4 e do menu (ou do `frontend.json`, onde
+  - **Quem escreve:** código, no input20, recalculado a cada rodada a partir do L4 e do menu (ou do `frontend_web.json`, onde
     ele existe: aí as duas regras de formulário abaixo não se aplicam, só o `from` grava).
   - **Não é** desenho: o modelo não acrescenta nem tira necessidade. Toda gravação da necessidade tem de virar
     comando, e nenhum comando pode ficar fora dela (gates do page11 e do bff55).

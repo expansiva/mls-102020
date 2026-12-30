@@ -25,7 +25,13 @@ import type {
   PlanOpenFile,
   PlanPageDraft,
 } from '/_102035_/l2/solution/plan/types.js';
-import { BACKEND_PLAN_SCHEMA_VERSION, TOBE_PLAN_SCHEMA_VERSION, planTableItem } from '/_102035_/l2/solution/plan/types.js';
+import {
+  BACKEND_PLAN_SCHEMA_VERSION,
+  FRONTEND_PLAN_FILE,
+  TOBE_FRONTEND_PLAN_FILE,
+  TOBE_PLAN_SCHEMA_VERSION,
+  planTableItem,
+} from '/_102035_/l2/solution/plan/types.js';
 import type { L4DiffItem } from '/_102035_/l2/solution/poolPlan.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -33,7 +39,7 @@ const MODULE = 'manutencaoFrota';
 const FIXTURE = path.join(HERE, '../needs30/fixtures/d2_206/l4', MODULE);
 const PROJECT = 102047;
 /** The four plan files of the module: this step never writes one. */
-const PLAN_FILES = ['frontend.json', 'backend.json', 'tobe_frontend.json', 'tobe_backend.json'] as const;
+const PLAN_FILES = [`${FRONTEND_PLAN_FILE}.json`, 'backend.json', `${TOBE_FRONTEND_PLAN_FILE}.json`, 'tobe_backend.json'] as const;
 const ROUND = (n: number): string => `4:${MODULE}/pool/l2/frontend20/round-${n}.json`;
 const RESPONSE = (attempt: string): string => `4:${MODULE}/pool/l2/responses/frontend20/frontend-${attempt}.json`;
 /** The root of a version, as the L4 planner sends it in `candidate`. */
@@ -265,18 +271,18 @@ function changesFile(host: Host, items: L4DiffItem[]): void {
   seed(host, l4Info('pool/l2/frontend20/changes-1.json'), JSON.stringify({ round: 1, items }));
 }
 
-/** `frontend.json` with these screens. */
+/** `frontend_web.json` with these screens. */
 function seedDefinition(host: Host, pages: PlanPageDraft[], withoutScreen: FrontendPlanDraft['withoutScreen'], root = ''): void {
-  seed(host, l4Info(`${root}frontend.json`), JSON.stringify({
+  seed(host, l4Info(`${root}${FRONTEND_PLAN_FILE}.json`), JSON.stringify({
     schemaVersion: '2026-12-23-frontend-v2', moduleName: MODULE, frontend: 'web',
     pages: pages.map(page => ({ ...page, contract: `l2/${MODULE}/web/contracts/${page.pageId}.defs.ts` })),
     withoutScreen,
   }));
 }
 
-/** `tobe_frontend.json`: these tasks and notes. */
+/** `tobe_frontend_web.json`: these tasks and notes. */
 function seedTobe(host: Host, pageIds: string[], notes: object[] = [], root = ''): void {
-  seed(host, l4Info(`${root}tobe_frontend.json`), JSON.stringify({
+  seed(host, l4Info(`${root}${TOBE_FRONTEND_PLAN_FILE}.json`), JSON.stringify({
     schemaVersion: '2026-12-23-tobe-v1', moduleName: MODULE,
     tasks: pageIds.map(pageId => ({ item: `page:${pageId}`, do: 'create', why: 'new in the plan' })),
     notes,
@@ -594,7 +600,7 @@ test('a first round with no file over ready screens is refused, before the call 
   ]) {
     assert.equal(intents.length, 1);
     assert.equal(statusOf(intents).status, 'failed');
-    assert.match(statusOf(intents).trace, /does not plan manutencaoFrota from scratch: l4\/manutencaoFrota\/frontend\.json has ready screens/u);
+    assert.match(statusOf(intents).trace, new RegExp(`does not plan manutencaoFrota from scratch: l4/manutencaoFrota/${FRONTEND_PLAN_FILE}\\.json has ready screens`, 'u'));
   }
   assert.deepEqual(outputs(host), []);
 });
@@ -894,7 +900,7 @@ test('the refusals: a changes file that cannot be read, a file with no plan befo
   };
 
   changesFile(host, []);
-  await refused(revision, /frontend20 round 1 has no plan to change: manutencaoFrota has no frontend\.json\./u);
+  await refused(revision, new RegExp(`frontend20 round 1 has no plan to change: manutencaoFrota has no ${FRONTEND_PLAN_FILE}\\.json\\.`, 'u'));
   await afterFirstRound(host);
   seedPlanBefore(host, await complete([vehicles, fuelLogs]));
   const changes = l4Info('pool/l2/frontend20/changes-1.json');
@@ -997,7 +1003,7 @@ test('what the answer brings empty is not in the plan; a what beside a field is 
   assert.deepEqual(round.warnings.map(warning => warning.code), ['P2_FRONTEND_WHAT']);
 });
 
-test('a revision starts with no note: those of tobe_frontend.json stay out, with no call and with an answer', async () => {
+test(`a revision starts with no note: those of ${TOBE_FRONTEND_PLAN_FILE}.json stay out, with no call and with an answer`, async () => {
   const host = installHost();
   seedPlanBefore(host, await complete([vehicles, fuelLogs]), [noteOf('noteFromBefore')]);
   changesFile(host, []);

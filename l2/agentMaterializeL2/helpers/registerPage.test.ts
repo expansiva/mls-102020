@@ -11,6 +11,7 @@ import test from 'node:test';
 import { withDefsHistory } from '/_102020_/l2/helpers/defsHistory/defsHistory.js';
 import ts from 'typescript';
 import type { Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
+import { FRONTEND_PLAN_FILE } from '/_102035_/l2/solution/plan/types.js';
 import { buildM4PlannedSteps, type M4RunScope } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { sharedDeclarationInfo, sharedSourceInfo, studioSharedPort } from '/_102020_/l2/agentMaterializeL2/steps/shared40/run.js';
 import { pageSourceInfo, studioPagePort } from '/_102020_/l2/agentMaterializeL2/steps/pages50/run.js';
@@ -45,7 +46,7 @@ function addRegisterPage(add: (info: Ns5FileInfo, content: string) => unknown, o
   };
   const write = (name: string, value: unknown) => add(at(4, identity.module, name, '.json'), JSON.stringify(value));
   write('backend', backend);
-  write('frontend', frontend);
+  write(FRONTEND_PLAN_FILE, frontend);
   const access = {
     actors: [{ actorId: 'operador', title: 'Operador' }],
     grants: [{ grantId: 'operadorPipa', actorRef: 'operador', entityRefs: ['Pipa'], dataScope: { mode: 'organization' }, disclosure: { mode: 'fullRecord' } }],
@@ -339,7 +340,7 @@ void test('a screen on disk is done, whatever the L4 says: only the deletion by 
   assertDone(stor, await drive(good));
   stor.add(screen(KITES, 'desktop'), `${stor.read(screen(KITES, 'desktop'))}// edited\n`);
   stor.plan.frontend.pages[0]!.registers![0]!.confirm = 'Apagar esta pipa?';
-  stor.plan.write('frontend', stor.plan.frontend);
+  stor.plan.write(FRONTEND_PLAN_FILE, stor.plan.frontend);
   const before = read(stor, produced());
   const run = await drive(refuse);
   assert.deepEqual(run.calls, []);

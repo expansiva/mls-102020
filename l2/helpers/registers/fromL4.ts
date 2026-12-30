@@ -10,7 +10,7 @@ type Sources = PlanRegistersInput['sources'];
 
 export interface RegistersFromL4Input {
   moduleName: string;
-  /** `frontend` and `pages` of `frontend.json`. The pages keep the id of a Settings screen. */
+  /** `frontend` and `pages` of `frontend_web.json`. The pages keep the id of a Settings screen. */
   frontend: Pick<FrontendPlanFile, 'frontend' | 'pages'>;
   access: Sources['access'];
   journeyIndex: { journeys?: readonly { journeyId?: string }[] } | null | undefined;

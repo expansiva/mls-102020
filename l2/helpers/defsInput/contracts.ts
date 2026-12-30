@@ -59,7 +59,7 @@ export interface D2SelectedPage {
   usecases: Array<Record<string, unknown>>;
   operationBindings?: D2OperationBinding[];
   destinations: D2Destination[];
-  /** The page of `frontend.json`. Absent on a module planned in the pool. */
+  /** The page of `frontend_web.json`. Absent on a module planned in the pool. */
   plan?: PlanPage;
   /** Action ids of each menu block, same order as `organisms`. Present only with `plan`. */
   blockActions?: string[][];
@@ -151,7 +151,7 @@ export interface D2InputArtifacts {
   needs: unknown;
   backend: unknown;
   effort: unknown;
-  /** `frontend.json` pages by `pageId`. Absent on a module planned in the pool. */
+  /** `frontend_web.json` pages by `pageId`. Absent on a module planned in the pool. */
   plan?: Record<string, PlanPage>;
   /** Action ids of each menu block, by page. Absent on a module planned in the pool. */
   blockActions?: Record<string, string[][]>;

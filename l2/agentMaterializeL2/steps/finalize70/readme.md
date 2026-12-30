@@ -6,7 +6,7 @@ módulo em `mls-<cliente>/l5/config.json`, e só quando algo mudou.
 | Dado | Fonte |
 |---|---|
 | páginas | as aceitas no `input20` com page11 desktop aprovado no `pages50` (recibo + arquivo igual) |
-| ordem, rótulo e ícone | com `l4/<módulo>/frontend.json`: a ordem de `pages`, `label` e `icon`; sem ele, `l4/<módulo>/pool/l2/web/menu.json`, `tree` (hubs achatados). Página fora do menu vai no fim. Sem os dois: aviso `M4_MENU_MISSING` |
+| ordem, rótulo e ícone | com `l4/<módulo>/frontend_web.json`: a ordem de `pages`, `label` e `icon`; sem ele, `l4/<módulo>/pool/l2/web/menu.json`, `tree` (hubs achatados). Página fora do menu vai no fim. Sem os dois: erro `M4_PLAN_MISSING`, com o caminho do `frontend_web.json`. `menu.json` que não se lê: aviso `M4_MENU_MISSING` |
 | papéis | com o plano, `pages[].actors`; sem ele, `menu.json`, `authorities` (um hub dá os filhos); reserva `shared.access.actors` |
 | descrição | com o plano, `explain.short`; sem ele, a primeira frase do `intent` do page11 desktop. Item que já está no `l5` fica como está |
 | página inicial | a primeira página da lista do papel no `authorities`; reserva: a primeira do papel na ordem do menu |

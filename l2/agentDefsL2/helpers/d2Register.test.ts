@@ -29,7 +29,7 @@ import { d2PagesPromptPage, type D2PagesContext } from '/_102020_/l2/agentDefsL2
 import { buildD2BffPrompt, type D2BffContext } from '/_102020_/l2/agentDefsL2/steps/bff55/run.js';
 import { planFromAnswer, type FrontendAnswerPage } from '/_102020_/l2/agentPlannerL2/steps/frontend20/plan.js';
 import { registersFromL4, type RegistersFromL4Input } from '/_102020_/l2/helpers/registers/fromL4.js';
-import { BACKEND_PLAN_SCHEMA_VERSION, type PlanRegister, type PlanRegisterField, type PlanRegisterOperationName } from '/_102035_/l2/solution/plan/types.js';
+import { BACKEND_PLAN_SCHEMA_VERSION, FRONTEND_PLAN_FILE, TOBE_FRONTEND_PLAN_FILE, type PlanRegister, type PlanRegisterField, type PlanRegisterOperationName } from '/_102035_/l2/solution/plan/types.js';
 import type { Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -128,7 +128,7 @@ function registersOf(files: Record<string, string>): PlanRegister[] {
   for (const row of ontologyIndex.entities) entities[row.entityId] = data(`ontology/${row.entityId}.defs.ts`);
   return registersFromL4({
     moduleName: 'toolClub',
-    frontend: JSON.parse(files['frontend.json']),
+    frontend: JSON.parse(files[`${FRONTEND_PLAN_FILE}.json`]),
     access: data('access.defs.ts'),
     journeyIndex, journeys, ontologyIndex, entities,
   });
@@ -151,8 +151,8 @@ function moduleFiles(options: Options = {}): Record<string, string> {
   };
   const pages = [...(options.others ? planned.filter(page => page.pageId !== 'settings') : []), settings];
   const files: Record<string, string> = Object.fromEntries(Object.entries(l4).map(([name, value]) => [name, `export const data = ${JSON.stringify(value)} as const;\n`]));
-  files['frontend.json'] = JSON.stringify({ schemaVersion: '2026-12-23-frontend-v2', moduleName: 'toolClub', frontend: 'web', pages, withoutScreen: [] });
-  files['tobe_frontend.json'] = JSON.stringify({ schemaVersion: '2026-12-23-tobe-v1', moduleName: 'toolClub', tasks: options.tasks ?? pages.map(page => ({ item: `page:${page.pageId}`, do: 'create', why: 'new' })), notes: [] });
+  files[`${FRONTEND_PLAN_FILE}.json`] = JSON.stringify({ schemaVersion: '2026-12-23-frontend-v2', moduleName: 'toolClub', frontend: 'web', pages, withoutScreen: [] });
+  files[`${TOBE_FRONTEND_PLAN_FILE}.json`] = JSON.stringify({ schemaVersion: '2026-12-23-tobe-v1', moduleName: 'toolClub', tasks: options.tasks ?? pages.map(page => ({ item: `page:${page.pageId}`, do: 'create', why: 'new' })), notes: [] });
   if (rows.length) files['backend.json'] = JSON.stringify({ schemaVersion: BACKEND_PLAN_SCHEMA_VERSION, moduleName: 'toolClub', operations: [], tables: [], registers: rows });
   return files;
 }
@@ -325,7 +325,7 @@ test('a second run writes no def; a register that changes rewrites it, even with
   const changed = registers();
   changed[0].fields.push(field('colour', 'string'));
   const next = moduleFiles({ registers: changed, tasks: [{ item: 'register:Implement', do: 'change', why: 'a new field' }] });
-  for (const name of ['ontology/Implement.defs.ts', 'tobe_frontend.json']) stor.put(name, next[name]);
+  for (const name of ['ontology/Implement.defs.ts', `${TOBE_FRONTEND_PLAN_FILE}.json`]) stor.put(name, next[name]);
   await defs();
   assert.match(stor.content(CONTRACT)!, /colour: string \| null/u);
   assert.notEqual(stor.content(CONTRACT), before);
@@ -352,11 +352,11 @@ test('a whole run writes again the screens of every register page the plan write
     const before = stor.content(SHARED)!;
     assert.doesNotMatch(before, /register-source/u);
 
-    const packed = { frontend: JSON.parse(files['frontend.json']), implement: JSON.parse(/export const data = (.*) as const;\n/u.exec(files['ontology/Implement.defs.ts'])![1]) };
+    const packed = { frontend: JSON.parse(files[`${FRONTEND_PLAN_FILE}.json`]), implement: JSON.parse(/export const data = (.*) as const;\n/u.exec(files['ontology/Implement.defs.ts'])![1]) };
     change.apply(packed);
-    stor.put('frontend.json', JSON.stringify(packed.frontend));
+    stor.put(`${FRONTEND_PLAN_FILE}.json`, JSON.stringify(packed.frontend));
     stor.put('ontology/Implement.defs.ts', `export const data = ${JSON.stringify(packed.implement)} as const;\n`);
-    stor.put('tobe_frontend.json', moduleFiles({ tasks: [{ item: change.item, do: 'change', why: change.name }] })['tobe_frontend.json']);
+    stor.put(`${TOBE_FRONTEND_PLAN_FILE}.json`, moduleFiles({ tasks: [{ item: change.item, do: 'change', why: change.name }] })[`${TOBE_FRONTEND_PLAN_FILE}.json`]);
     await defs();
     assert.deepEqual(GENERATED.filter(([folder, shortName, extension]) => stor.stored[`${PROJECT}_2_toolClub/${folder}/${shortName}${extension}`]), [], change.name);
   }
@@ -368,7 +368,7 @@ test('a page the plan does not write keeps its screens, even edited by hand', as
   const { status } = await run(finalizeAgent(compiles as never));
   assert.equal(status.status, 'completed', status.traceMsg);
   for (const [folder, shortName, extension] of GENERATED) stor.add({ project: PROJECT, level: 2, folder: `toolClub/${folder}`, shortName, extension }, 'edited by hand');
-  stor.put('tobe_frontend.json', moduleFiles({ tasks: [] })['tobe_frontend.json']);
+  stor.put(`${TOBE_FRONTEND_PLAN_FILE}.json`, moduleFiles({ tasks: [] })[`${TOBE_FRONTEND_PLAN_FILE}.json`]);
   await run(entryAgent());
   await run(inputAgent());
   assert.deepEqual(JSON.parse(stor.content('pipeline/agentDefsL2/input.json')!).selection.writePageIds, []);
@@ -433,9 +433,9 @@ test('the other pages keep their workers and their requests byte for byte', asyn
   const withRegisters = moduleFiles({ others: true });
   // The same L4 and pages, with the settings page as it was before the registers.
   const plain = { ...withRegisters };
-  const frontend = JSON.parse(plain['frontend.json']);
+  const frontend = JSON.parse(plain[`${FRONTEND_PLAN_FILE}.json`]);
   delete frontend.pages.find((page: any) => page.pageId === 'settings').registers;
-  plain['frontend.json'] = JSON.stringify(frontend);
+  plain[`${FRONTEND_PLAN_FILE}.json`] = JSON.stringify(frontend);
   const keeper = json('l4.json')['journeys/settingsKeeper.defs.ts'];
   plain['journeys/settingsKeeper.defs.ts'] = `export const data = ${JSON.stringify(keeper)} as const;\n`;
   const [a, b] = [await contextOf(withRegisters), await contextOf(plain)];
@@ -457,7 +457,7 @@ test('the list loads on opening, and the states are the ones the screen program 
   const shared = parseD2SharedV2(stor.content(SHARED)!).definition;
   assert.equal(shared.requests.listImplement.trigger, 'onLoad');
   assert.equal(shared.requests.listBorrower.trigger, 'onLoad');
-  const description = readRegisterPage(registersOf(files), JSON.parse(files['frontend.json']), 'settings');
+  const description = readRegisterPage(registersOf(files), JSON.parse(files[`${FRONTEND_PLAN_FILE}.json`]), 'settings');
   const program = registerSharedSource({ projectId: PROJECT, moduleName: 'toolClub', pageId: 'settings', registers: description.registers });
   const names = JSON.parse(/const STATE_NAMES[^=]*= (\{.*\});/u.exec(program)![1]) as Record<string, string>;
   assert.deepEqual(Object.keys(shared.states), Object.values(names));
@@ -477,7 +477,7 @@ test('a reference inside an object goes by its dotted path, in labels and in opt
 
 test('a register is served only with grants of its actor that all reach the organization', () => {
   const files = moduleFiles();
-  const description = readRegisterPage(registersOf(files), JSON.parse(files['frontend.json']), 'settings');
+  const description = readRegisterPage(registersOf(files), JSON.parse(files[`${FRONTEND_PLAN_FILE}.json`]), 'settings');
   const grant = (grantId: string, mode?: string, extra: Partial<D2RegisterGrant> = {}): D2RegisterGrant =>
     ({ grantId, actorRef: 'keeper', entityRefs: ['Implement', 'Borrower'], dataScope: { mode }, disclosure: { mode: 'fullRecord' }, ...extra });
   const build = (grants: D2RegisterGrant[]) => buildD2RegisterDefs({

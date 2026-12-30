@@ -112,7 +112,7 @@ export async function help65ModelInput(identity: M4RunIdentity, plan: HelpPlan, 
   };
 }
 
-/** The explain steps bound to their pages, and, with `frontend.json`, the explanation of each screen. */
+/** The explain steps bound to their pages, and, with `frontend_web.json`, the explanation of each screen. */
 export async function help65Link(identity: M4RunIdentity, journeys: readonly HelpJourney[]): Promise<HelpPlan> {
   const linked = linkExplainSteps(journeys, await readM4Menu(identity, studioInputPort));
   const frontend = await readM4Plan(identity, studioInputPort);

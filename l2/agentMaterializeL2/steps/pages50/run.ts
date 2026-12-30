@@ -167,7 +167,7 @@ function asText(value: unknown): string {
 }
 
 /**
- * With `frontend.json` (`sees`: the `from` of every `see` of the page, not null), the pairs come from it: a
+ * With `frontend_web.json` (`sees`: the `from` of every `see` of the page, not null), the pairs come from it: a
  * `connection.operation` names the connection; an `Entity.capability` counts as a `list` and a `read` of the entity.
  *
  * Systems this page reads from outside the module, or [] when it reads none.

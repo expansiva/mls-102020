@@ -1,15 +1,16 @@
 /// <mls fileReference="_102020_/l2/helpers/registers/describe.ts" enhancement="_blank"/>
 
 // The description of a Settings page with registers, read straight from the L4 (l2_d2_409 s1): the registers
-// `planRegisters` built and their texts in `frontend.json`. Both L2 agents read it. Pure: the lists come in as objects.
+// `planRegisters` built and their texts in `frontend_web.json`. Both L2 agents read it. Pure: the lists come in as objects.
 
-import type {
-  FrontendPlanFile,
-  PlanPageRegister,
-  PlanRegister,
-  PlanRegisterField,
-  PlanRegisterKind,
-  PlanRegisterOperationName,
+import {
+  FRONTEND_PLAN_FILE,
+  type FrontendPlanFile,
+  type PlanPageRegister,
+  type PlanRegister,
+  type PlanRegisterField,
+  type PlanRegisterKind,
+  type PlanRegisterOperationName,
 } from '/_102035_/l2/solution/plan/types.js';
 import {
   REGISTER_DECIMALS,
@@ -67,7 +68,7 @@ export interface RegisterScreenMisfit {
 
 export interface RegisterPageDescription {
   pageId: string;
-  /** The name of the page in the menu (`label` of `frontend.json`): the title of a page with several registers. */
+  /** The name of the page in the menu (`label` of `frontend_web.json`): the title of a page with several registers. */
   label?: string;
   /**
    * In the order of the screen. A misfit takes only its field out (named in `misfits`, for the log); the register
@@ -124,9 +125,9 @@ export function readRegisterPage(
 function formProblem(register: PlanRegister, texts: PlanPageRegister): string | undefined {
   if (register.kind !== 'crud' && register.kind !== 'crudDeactivate') return `unknown kind '${String(register.kind)}'`;
   for (const name of ['title', 'singular', 'confirm'] as const) {
-    if (!filled(texts[name])) return `frontend.json: no '${name}'`;
+    if (!filled(texts[name])) return `${FRONTEND_PLAN_FILE}.json: no '${name}'`;
   }
-  if (typeof texts.explain !== 'string') return "frontend.json: no 'explain'";
+  if (typeof texts.explain !== 'string') return `${FRONTEND_PLAN_FILE}.json: no 'explain'`;
   for (const name of ['fields', 'readOnly', 'search', 'filters', 'operations'] as const) {
     if (!Array.isArray(register[name])) return `'${name}' is not a list`;
   }

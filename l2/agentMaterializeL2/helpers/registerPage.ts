@@ -1,7 +1,7 @@
 /// <mls fileReference="_102020_/l2/agentMaterializeL2/helpers/registerPage.ts" enhancement="_blank"/>
 
 // A Settings page with registers, written by code (l2_d2_409 s6): the shared and the screens of the two devices come
-// from the L4 registers (`registersFromL4`) and the `frontend.json`, with no model. The only call is the translation of the catalogue,
+// from the L4 registers (`registersFromL4`) and the `frontend_web.json`, with no model. The only call is the translation of the catalogue,
 // for a language the module has besides the one of the L4. As any page, a file on disk is done: a whole run of
 // agentDefsL2 deletes the `.ts` of every page with registers that the plan has it write (`dropGeneratedTs`).
 

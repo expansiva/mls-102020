@@ -4,6 +4,7 @@
 
 import type { ModuleLogEntry } from '/_102035_/l2/solution/log/store.js';
 import type { FrontendPlanFile } from '/_102035_/l2/solution/plan/types.js';
+import { FRONTEND_PLAN_FILE } from '/_102035_/l2/solution/plan/types.js';
 import { readJson } from '/_102035_/l2/solution/fs.js';
 import { readD2Before } from '/_102020_/l2/agentDefsL2/helpers/d2Before.js';
 import { readD2Input } from '/_102020_/l2/helpers/defsInput/io.js';
@@ -74,7 +75,7 @@ export async function d2LoggedPageIds(identity: Identity): Promise<{ failed: Set
   const registers = new Set(items.flatMap(item => item.startsWith('register:') ? [item.slice(9)] : []));
   const retaken = new Set(failed);
   if (registers.size) {
-    const frontend = await readJson<FrontendPlanFile>({ project: identity.project, level: 4, folder: identity.module, shortName: 'frontend', extension: '.json' });
+    const frontend = await readJson<FrontendPlanFile>({ project: identity.project, level: 4, folder: identity.module, shortName: FRONTEND_PLAN_FILE, extension: '.json' });
     for (const page of frontend?.pages ?? []) if (page.registers?.some(register => registers.has(register.entity))) retaken.add(page.pageId);
   }
   return { failed, retaken };
@@ -134,7 +135,7 @@ const ACTION_TEXTS: Record<L2LogLanguage, (title: string, actions: string) => st
 export async function logD2RegisterActions(identity: Identity, taskId: string, pageId: string, title: string, actionIds: readonly string[]): Promise<void> {
   if (!actionIds.length || !await l2LogRunOpen(identity, taskId)) return;
   const what = ACTION_TEXTS[await l2LogLanguage(identity)](title, actionIds.join(', '));
-  await addL2LogLines(identity, taskId, [entry(identity, `page:${pageId}`, what, `l4/${identity.module}/frontend.json (${pageId})`,
+  await addL2LogLines(identity, taskId, [entry(identity, `page:${pageId}`, what, `l4/${identity.module}/${FRONTEND_PLAN_FILE}.json (${pageId})`,
     'pages50: D2_REGISTER_PAGE_ACTIONS', 'generator')]);
 }
 
@@ -158,7 +159,7 @@ export async function logD2Registers(identity: Identity, taskId: string, pageId:
   entities: readonly string[], diagnostic = ''): Promise<void> {
   if (!await l2LogRunOpen(identity, taskId)) return;
   const texts = REGISTER_TEXTS[await l2LogLanguage(identity)];
-  const frontend = await readJson<FrontendPlanFile>({ project: identity.project, level: 4, folder: identity.module, shortName: 'frontend', extension: '.json' });
+  const frontend = await readJson<FrontendPlanFile>({ project: identity.project, level: 4, folder: identity.module, shortName: FRONTEND_PLAN_FILE, extension: '.json' });
   const shown = frontend?.pages.find(page => page.pageId === pageId)?.registers ?? [];
   const entries = entities.flatMap((entity): ModuleLogEntry[] => {
     const misfits = description?.misfits.filter(row => row.entity === entity) ?? [];
@@ -168,7 +169,7 @@ export async function logD2Registers(identity: Identity, taskId: string, pageId:
     const reasons = misfits.map(row => `${row.field ? `${row.field}: ` : ''}${row.reason}${row.detail ? ` (${row.detail})` : ''}`);
     const why = `pages50: ${reasons.join('; ') || l2LogCodes([diagnostic])}`;
     const what = out ? texts.out(title) : texts.fields(title, misfits.map(row => row.title || row.field || row.reason).join(', '));
-    return [entry(identity, `register:${entity}`, what, `l4/${identity.module}/frontend.json (${pageId})`, why,
+    return [entry(identity, `register:${entity}`, what, `l4/${identity.module}/${FRONTEND_PLAN_FILE}.json (${pageId})`, why,
       reasons.length || !diagnostic ? 'generator' : d2LogTodo([diagnostic]))];
   });
   await addL2LogLines(identity, taskId, entries);

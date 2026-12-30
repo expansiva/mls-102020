@@ -1,7 +1,7 @@
 /// <mls fileReference="_102020_/l2/helpers/defsInput/fromPlan.ts" enhancement="_blank"/>
 
 /**
- * d2_393: the input of a module planned as `l4/<module>/frontend.json` + `tobe_frontend.json`, in the shapes the
+ * d2_393: the input of a module planned as `l4/<module>/frontend_web.json` + `tobe_frontend_web.json`, in the shapes the
  * gate reads from the pool files of `poolPlan.ts`. PURE: everything comes in as objects and nothing is written.
  * No text is written here: what an organism says is the title and description of the cited steps and the `detail`.
  */
@@ -13,7 +13,9 @@ import { d2CallSetsByStep, d2CallsForFrom, type D2CallConnection } from '/_10202
 import { planActionActors } from '/_102035_/l2/solution/plan/actors.js';
 import { isReadOnlyCapability } from '/_102035_/l2/solution/plan/capabilities.js';
 import {
+  FRONTEND_PLAN_FILE,
   FRONTEND_PLAN_SCHEMA_VERSION,
+  TOBE_FRONTEND_PLAN_FILE,
   TOBE_PLAN_SCHEMA_VERSION,
   planPageItem,
   planRegisterItem,
@@ -76,11 +78,11 @@ const TASK_STATUS: Record<PlanTaskDo, PoolPlanStatus> = { create: 'toCreate', ch
 export function d2InputFromPlan(input: D2FromPlanInput): D2FromPlan {
   const frontend = input.frontend as FrontendPlanFile;
   const tobe = input.tobe as PlanTobeFile;
-  if (frontend?.schemaVersion !== FRONTEND_PLAN_SCHEMA_VERSION) throw new Error(`D2_PLAN_VERSION: frontend.json is '${text(frontend?.schemaVersion)}', expected ${FRONTEND_PLAN_SCHEMA_VERSION}`);
-  if (tobe?.schemaVersion !== TOBE_PLAN_SCHEMA_VERSION) throw new Error(`D2_PLAN_VERSION: tobe_frontend.json is '${text(tobe?.schemaVersion)}', expected ${TOBE_PLAN_SCHEMA_VERSION}`);
+  if (frontend?.schemaVersion !== FRONTEND_PLAN_SCHEMA_VERSION) throw new Error(`D2_PLAN_VERSION: ${FRONTEND_PLAN_FILE}.json is '${text(frontend?.schemaVersion)}', expected ${FRONTEND_PLAN_SCHEMA_VERSION}`);
+  if (tobe?.schemaVersion !== TOBE_PLAN_SCHEMA_VERSION) throw new Error(`D2_PLAN_VERSION: ${TOBE_FRONTEND_PLAN_FILE}.json is '${text(tobe?.schemaVersion)}', expected ${TOBE_PLAN_SCHEMA_VERSION}`);
   const module = record(input.module);
   const moduleName = text(module.moduleName);
-  if (tobe.moduleName !== moduleName) throw new Error(`D2_PLAN_MODULE: tobe_frontend.json is of '${text(tobe.moduleName)}', expected '${moduleName}'`);
+  if (tobe.moduleName !== moduleName) throw new Error(`D2_PLAN_MODULE: ${TOBE_FRONTEND_PLAN_FILE}.json is of '${text(tobe.moduleName)}', expected '${moduleName}'`);
   const journeys = input.journeys as unknown as Record<string, Ns5JourneyArtifact>;
   const journeyList = Object.values(journeys).filter(Boolean);
   const sources = parseP2L4Sources({
@@ -256,7 +258,7 @@ export function d2InputFromPlan(input: D2FromPlanInput): D2FromPlan {
     device: 'web',
     menuSchema: MENU_SCHEMA_VERSION,
     pages: live.map(needsOf),
-    meta: { sourceMenu: 'frontend.json', generatedAt: '' },
+    meta: { sourceMenu: `${FRONTEND_PLAN_FILE}.json`, generatedAt: '' },
   };
 
   const screens = [
@@ -274,13 +276,13 @@ export function d2InputFromPlan(input: D2FromPlanInput): D2FromPlan {
     totals: { screens: bucket(screens.map(screen => screen.status)), endpoints: bucket([]), usecases: bucket([]), tables: bucket([]) },
     screens,
     endpoints: [], usecases: [], tables: [], removed: [], testSupport: [], unattributed: [],
-    meta: { sourceMenu: 'frontend.json', sourceBackend: '', sourceVersion: frontend.schemaVersion, generatedAt: '' },
+    meta: { sourceMenu: `${FRONTEND_PLAN_FILE}.json`, sourceBackend: '', sourceVersion: frontend.schemaVersion, generatedAt: '' },
   };
   const backend: PoolBackendFile = {
     schemaVersion: POOL_BACKEND_SCHEMA_VERSION,
     moduleName: frontend.moduleName,
     device: 'web',
-    sourceNeeds: 'frontend.json',
+    sourceNeeds: `${FRONTEND_PLAN_FILE}.json`,
     inventoryPresent: false,
     endpoints: [], usecases: [], ports: [], tables: [], removed: [], changes: [], testSupport: [],
     meta: { pages: {}, generatedAt: '', llmCalled: false, unmappedChanges: [] },

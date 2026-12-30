@@ -111,7 +111,7 @@ function writesForPrompt(writes: unknown): unknown {
 
 const PAGES_PLAN_HOW = 'What was decided for this page. The organism that does an act edits what the act `informs`, no more and no less; a row of `informs` with no field is the text typed to search. The list of a `see` offers a search or a filter for every row the `see` `informs`, however short the list, and its text says so. `order` is how a list opens and `detail` is what the screen does beyond its step. The list and the form of an entity with maintenance CRUD are one grid. A record that another one points to is shown by the field that names it, never by its id. The intent of the page says what `explain` says. A field with "shape" is an object: the organism that edits it asks for each required part, and its text names them. A part that the person cannot know and nothing else gives goes in the notes; never invent its value. "contactChannel" is what is stored when an act registers a contact: when the act already names the kind, the screen does not ask it. "platformRules" is what the platform does by itself.';
 
-/** d2_393: the decision of `frontend.json`, with its instruction in the data (like `opensRecordPages`). */
+/** d2_393: the decision of `frontend_web.json`, with its instruction in the data (like `opensRecordPages`). */
 function d2PagesPlan(plan: NonNullable<D2SelectedPage['plan']>): Record<string, unknown> {
   return { explain: plan.explain, shows: plan.shows, does: plan.does, how: PAGES_PLAN_HOW };
 }

@@ -1,4 +1,5 @@
 /// <mls fileReference="_102020_/l2/helpers/defsInput/io.ts" enhancement="_blank"/>
+import { FRONTEND_PLAN_FILE, TOBE_FRONTEND_PLAN_FILE } from '/_102035_/l2/solution/plan/types.js';
 
 import { parseNs4ClassicDefsSource } from '/_102035_/l2/solution/helpers/ns4ClassicDefs.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
@@ -86,8 +87,9 @@ export async function writeRefusedD2Input(identity: D2RunIdentity, problems: D2I
 }
 
 export async function readD2InputBundle(identity: D2RunIdentity): Promise<D2ReadBundle> {
-  // d2_393: a module with `frontend.json` is read from it and `tobe_frontend.json`, never from the pool.
-  const planned = await fileExists(jsonInfo(identity, identity.module, 'frontend'));
+  // d2_393: a module with `frontend_web.json` is read from it and `tobe_frontend_web.json`, never from the pool.
+  const planned = await fileExists(jsonInfo(identity, identity.module, FRONTEND_PLAN_FILE));
+  if (!planned && !await fileExists(jsonInfo(identity, `${identity.module}/pool/l2/web`, 'menu'))) throw new Error(`D2_PLAN_MISSING: ${displayPath(jsonInfo(identity, identity.module, FRONTEND_PLAN_FILE))}`);
   const fixedInfos = sourceInfos(identity, planned);
   const fixed = await Promise.all(fixedInfos.map(readOne));
   const parsed = new Map(fixed.map(source => [displayPath(source.info), source.parsed]));
@@ -150,8 +152,8 @@ export async function readD2InputBundle(identity: D2RunIdentity): Promise<D2Read
       ...artifacts,
       ...d2InputFromPlan({
         ...artifacts,
-        frontend: get(`l4/${identity.module}/frontend.json`),
-        tobe: get(`l4/${identity.module}/tobe_frontend.json`),
+        frontend: get(`l4/${identity.module}/${FRONTEND_PLAN_FILE}.json`),
+        tobe: get(`l4/${identity.module}/${TOBE_FRONTEND_PLAN_FILE}.json`),
       }),
     },
     changedPageIds: [],
@@ -239,8 +241,8 @@ function sourceInfos(identity: D2RunIdentity, planned: boolean): Ns5FileInfo[] {
     defsInfo(identity, module, 'access'),
     defsInfo(identity, module, 'integration'),
     ...(planned ? [
-      jsonInfo(identity, module, 'frontend'),
-      jsonInfo(identity, module, 'tobe_frontend'),
+      jsonInfo(identity, module, FRONTEND_PLAN_FILE),
+      jsonInfo(identity, module, TOBE_FRONTEND_PLAN_FILE),
     ] : [
       jsonInfo(identity, `${module}/pool/l2/web`, 'menu'),
       jsonInfo(identity, `${module}/pool/l1/web`, 'needs'),

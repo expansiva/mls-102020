@@ -26,7 +26,7 @@ export interface RegisterPageInput {
   locales?: readonly string[];
   /** Sentences by locale that replace the ones written here (a translated language). */
   catalogues?: Readonly<Record<string, Readonly<Record<string, string>>>>;
-  /** The `label` of the page in `frontend.json`, over several registers. */
+  /** The `label` of the page in `frontend_web.json`, over several registers. */
   title?: string;
   /** The color tokens of the project's design system; absent = `border-default` is there. */
   tokens?: readonly string[];

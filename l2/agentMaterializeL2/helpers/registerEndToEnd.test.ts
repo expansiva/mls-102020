@@ -1,4 +1,6 @@
 /// <mls fileReference="_102020_/l2/agentMaterializeL2/helpers/registerEndToEnd.test.ts" enhancement="_blank"/>
+import { TOBE_FRONTEND_PLAN_FILE } from '/_102035_/l2/solution/plan/types.js';
+import { FRONTEND_PLAN_FILE } from '/_102035_/l2/solution/plan/types.js';
 
 /**
  * l2_d2_409 s7: register pages from the plan to the screens, by the real steps of agentDefsL2 and then of
@@ -171,7 +173,7 @@ function recordedCase(dir: string): Case {
   const index = 'journeys/index.defs.ts';
   const listed = JSON.parse(/= (\{[\s\S]*\}) as const/u.exec(l4[index]!)![1]!) as { journeys: Array<{ journeyId: string }> };
   l4[index] = defsText({ ...listed, journeys: listed.journeys.filter(row => l4[`journeys/${row.journeyId}.defs.ts`]) });
-  const frontend = json('frontend.json');
+  const frontend = json(`${FRONTEND_PLAN_FILE}.json`);
   frontend.pages = frontend.pages.filter((page: PlanPageFile) => page.registers?.length);
   const backend = json('backend.json');
   const actors = new Map<string, string>(frontend.pages.map((page: PlanPageFile) => [page.pageId, (page.actors as string[])[0]!]));
@@ -216,9 +218,9 @@ function studio(plan: Case) {
   };
   if (DESIGN_SYSTEM) add(at(2, '', 'designSystem', '.ts'), readFileSync(DESIGN_SYSTEM, 'utf8'));
   for (const [name, content] of Object.entries(plan.l4)) l4(name, content);
-  l4('frontend.json', JSON.stringify(plan.frontend));
+  l4(`${FRONTEND_PLAN_FILE}.json`, JSON.stringify(plan.frontend));
   l4('backend.json', JSON.stringify(plan.backend));
-  l4('tobe_frontend.json', JSON.stringify({ schemaVersion: '2026-12-23-tobe-v1', moduleName: plan.module, notes: [], tasks: plan.frontend.pages.map(page => ({ item: `page:${page.pageId}`, do: 'create', why: 'new' })) }));
+  l4(`${TOBE_FRONTEND_PLAN_FILE}.json`, JSON.stringify({ schemaVersion: '2026-12-23-tobe-v1', moduleName: plan.module, notes: [], tasks: plan.frontend.pages.map(page => ({ item: `page:${page.pageId}`, do: 'create', why: 'new' })) }));
   for (const step of ['shared40', 'pages50', 'help65']) for (const name of ['prompt', 'promptRepair']) add(at(2, `agentMaterializeL2/steps/${step}`, name, '.md', 102020), real(`mls-102020/l2/agentMaterializeL2/steps/${step}/${name}.md`));
   add(at(4, 'collabux', 'forms', '.md', 102020), '# form guide');
   add(at(1, 'mdm/defs', 'ontology', '.ts', 102034), real('mls-102034/l1/mdm/defs/ontology.ts'));

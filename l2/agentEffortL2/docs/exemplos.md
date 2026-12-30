@@ -14,7 +14,7 @@ O 1 é de uma alteração real; o 2 e o 3, de ensaios; o 4 é uma leitura, ainda
   "before": { "description": "O estoquista vê os produtos cujo saldo atual está estritamente abaixo do mínimo." },
   "after":  { "description": "O estoquista vê os produtos cujo saldo atual é menor ou igual ao saldo mínimo." } }
 ```
-**Entrada, o plano** (`frontend.json`, o que liga a tela à mudança):
+**Entrada, o plano** (`frontend_web.json`, o que liga a tela à mudança):
 ```json
 { "pageId": "lowStockAlerts",
   "shows": [{ "entity": "Product", "fields": ["…", "Product.details.controleEstoque.currentBalance", "Product.details.controleEstoque.minimumBalance"] }],

@@ -5,6 +5,7 @@
 
 import { fileExists, readJson, readSourceText, writeJson, writeSourceText, type Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 import type { FrontendPlanFile, PlanRegister } from '/_102035_/l2/solution/plan/types.js';
+import { FRONTEND_PLAN_FILE } from '/_102035_/l2/solution/plan/types.js';
 import type { Ns5JourneyArtifact } from '/_102035_/l2/solution/types.js';
 import { sha256Text } from '/_102020_/l2/helpers/hash.js';
 import { readRegisterPage, type RegisterPageDescription, type RegisterScreenMisfit } from '/_102020_/l2/helpers/registers/describe.js';
@@ -51,7 +52,7 @@ export interface D2RegisterPage {
   misfits: RegisterScreenMisfit[];
 }
 
-/** The registers `planRegisters` builds from the L4 the bundle already holds, in index order. Pages come from the whole `frontend.json`. */
+/** The registers `planRegisters` builds from the L4 the bundle already holds, in index order. Pages come from the whole `frontend_web.json`. */
 function registersOfBundle(
   moduleName: string,
   artifacts: Awaited<ReturnType<typeof readD2InputBundle>>['artifacts'],
@@ -69,8 +70,8 @@ function registersOfBundle(
 }
 
 async function readFrontendFile(identity: D2RunIdentity): Promise<FrontendPlanFile> {
-  const frontend = await readJson<FrontendPlanFile>({ project: identity.project, level: 4, folder: identity.module, shortName: 'frontend', extension: '.json' });
-  if (!frontend) throw new Error(`L4_REGISTER_UNREADABLE: l4/${identity.module}/frontend.json`);
+  const frontend = await readJson<FrontendPlanFile>({ project: identity.project, level: 4, folder: identity.module, shortName: FRONTEND_PLAN_FILE, extension: '.json' });
+  if (!frontend) throw new Error(`L4_REGISTER_UNREADABLE: l4/${identity.module}/${FRONTEND_PLAN_FILE}.json`);
   return frontend;
 }
 
