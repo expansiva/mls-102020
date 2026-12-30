@@ -18,7 +18,7 @@ O `why` é o mesmo em todos os itens: cada mudança do `l4diff.json`, `<op> <cha
 
 ## O que escreve e quem lê
 
-Só `pool/l2/effortList.json`, na raiz da versão, nunca no módulo. O `agentPlannerL4` cria este agente. Ele passa os itens às tarefas do `tobe_frontend_web.json`, que é o que os defs obedecem, e grava a lista no `changeEffort.json`, que o `/apply` e a tela leem; depois apaga o `effortList.json` e o arquivo de teste. No fim do passo, uma linha diz quantas telas alterar, criar e apagar, e se o arquivo de teste foi usado. Falha não grava.
+Só `pool/l2/effortList.json`, na raiz da versão, nunca no módulo. O `agentPlannerL4` cria este agente. Ele passa os itens às tarefas do `tobe_frontend_web.json`, que é o que os defs obedecem, e grava a lista no `changeEffort.json`, que o `/apply` e a tela leem; depois apaga o `effortList.json` e o arquivo de teste. Sem o `tobe_frontend_web.json`, o fecho não traz tarefa (nada a criar nem a apagar), e toda tela do plano entra como `change`. Arquivo que existe e não se lê é erro, com o caminho. No fim do passo, uma linha diz quantas telas alterar, criar e apagar, e se o arquivo de teste foi usado. Falha não grava.
 
 ## Estimativa
 

@@ -296,7 +296,7 @@ async function writeImproveNotebook(identity: D2RunIdentity, menu: D2Menu | null
   return warnings;
 }
 
-export async function finalizeD2Pages(identity: D2RunIdentity & { scope?: D2Scope }, port: D2PagesFinalizePort = {}): Promise<{ report: D2PagesFinalizeReport; writes: number; removed: string[]; failures: D2LogPageFailure[] }> {
+export async function finalizeD2Pages(identity: D2RunIdentity & { scope?: D2Scope }, port: D2PagesFinalizePort = {}): Promise<{ report: D2PagesFinalizeReport; writes: number; removed: string[]; failures: D2LogPageFailure[]; registerPages: D2FinalizeRegisterPage[]; opened: D2FinalizeOpenedPage[] }> {
   const snapshot = await (port.readInput || readD2Input)(identity);
   if (!snapshot) throw new Error('D2_FINALIZE_INPUT_MISSING');
   const bundle = await (port.readBundle || readD2InputBundle)(identity);
@@ -322,6 +322,8 @@ export async function finalizeD2Pages(identity: D2RunIdentity & { scope?: D2Scop
   const blocked = pending.length > 0;
   const pageIds = [...snapshot.selection.writePageIds].sort();
   const removed = (snapshot.selection.remove ?? []).map(page => page.pageId);
+  /** Pages given up for their registers: a line already exists per register, so they are not failures. */
+  const registerPages: D2FinalizeRegisterPage[] = [];
   const sources: D2FinalSource[] = [];
   const artifacts: D2PagesOwnership['artifacts'] = [];
   const approved = new Set<string>();
@@ -332,8 +334,9 @@ export async function finalizeD2Pages(identity: D2RunIdentity & { scope?: D2Scop
     const kept = await (port.readReceipt || readD2PagesReceipt)(identity, pageId) as unknown as D2PagesRefusal | null;
     if (kept?.schemaVersion === D2_PAGES_REFUSAL_VERSION) {
       refused.screen.add(pageId); refused.routes.add(pageId);
-      // A page given up for its registers already has a line per register.
+      // A page given up for its registers already has a line per register. It still counts as not done.
       if (!kept.registers) miss(pageId, `${pageId}: pages50: ${refusalCode(kept.diagnostic)}`, 'pages50', kept.diagnostic);
+      else registerPages.push({ pageId, diagnostic: kept.diagnostic });
       continue;
     }
     if (!await (port.reusable || reusableD2Page)(identity, pageId)) { refused.screen.add(pageId); refused.routes.add(pageId); miss(pageId, `D2_FINALIZE_PAGE_STALE: ${pageId}`); continue; }
@@ -423,15 +426,36 @@ export async function finalizeD2Pages(identity: D2RunIdentity & { scope?: D2Scop
     status: blocked ? 'blocked' : 'complete', pages: pageIds, artifactPaths: artifacts.map(item => item.path).sort(), compilation, pending,
     ...(warnings.length ? { warnings } : {}) };
   const failures = [...failed.values()];
+  const opened = openedPages(snapshot);
   if (blocked) {
     const writes = Number(await writeChanged(file(identity, 'report'), report, port));
     await (port.markBlocked || markD2FinalizeBlocked)(identity, pending.join('; '), snapshot.snapshotHash);
-    return { report, writes, removed, failures };
+    return { report, writes, removed, failures, registerPages, opened };
   }
   // What a failed page did pass is not recorded as owned.
   const ownership: D2PagesOwnership = { schemaVersion: D2_PAGES_FINALIZE_VERSION, ...identity, artifacts: artifacts.filter(item => !failed.has(item.pageId)).sort((a, b) => a.path.localeCompare(b.path)) };
   let writes = Number(await writeChanged(file(identity, 'ownership'), ownership, port));
   if (await writeChanged(file(identity, 'report'), report, port)) writes += 1;
   await (port.markComplete || markD2Complete)(identity, [...report.artifactPaths, displayPath(file(identity, 'report'))], snapshot.snapshotHash);
-  return { report, writes, removed, failures };
+  return { report, writes, removed, failures, registerPages, opened };
+}
+
+/** How the run took a page: `toCreate` is `create`, `toUpdate` is `change`. */
+export interface D2FinalizeOpenedPage {
+  pageId: string;
+  status: 'toCreate' | 'toUpdate';
+  why: string;
+}
+
+/** A page skipped at the registers refusal: not a failure, and not done. */
+export interface D2FinalizeRegisterPage {
+  pageId: string;
+  diagnostic: string;
+}
+
+function openedPages(snapshot: { selection: { pages?: ReadonlyArray<{ pageId: string; status: string; why?: string }> } }): D2FinalizeOpenedPage[] {
+  return (snapshot.selection.pages ?? []).flatMap((page): D2FinalizeOpenedPage[] =>
+    page.status === 'toCreate' || page.status === 'toUpdate'
+      ? [{ pageId: page.pageId, status: page.status, why: page.why?.trim() ?? '' }]
+      : []);
 }

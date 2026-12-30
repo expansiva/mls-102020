@@ -87,10 +87,13 @@ export async function writeRefusedD2Input(identity: D2RunIdentity, problems: D2I
 }
 
 export async function readD2InputBundle(identity: D2RunIdentity): Promise<D2ReadBundle> {
-  // d2_393: a module with `frontend_web.json` is read from it and `tobe_frontend_web.json`, never from the pool.
+  // d2_393: a module with `frontend_web.json` is read from it, never from the pool.
+  // d2_426: `tobe_frontend_web.json` is a source only when the file is there. Absent means no task.
   const planned = await fileExists(jsonInfo(identity, identity.module, FRONTEND_PLAN_FILE));
   if (!planned && !await fileExists(jsonInfo(identity, `${identity.module}/pool/l2/web`, 'menu'))) throw new Error(`D2_PLAN_MISSING: ${displayPath(jsonInfo(identity, identity.module, FRONTEND_PLAN_FILE))}`);
-  const fixedInfos = sourceInfos(identity, planned);
+  const tobeInfo = jsonInfo(identity, identity.module, TOBE_FRONTEND_PLAN_FILE);
+  const hasTobe = planned && await fileExists(tobeInfo);
+  const fixedInfos = sourceInfos(identity, planned, hasTobe);
   const fixed = await Promise.all(fixedInfos.map(readOne));
   const parsed = new Map(fixed.map(source => [displayPath(source.info), source.parsed]));
   const journeyIndexRaw = record(parsed.get(`l4/${identity.module}/journeys/index.defs.ts`));
@@ -230,7 +233,7 @@ async function fileExists(info: Ns5FileInfo): Promise<boolean> {
   }
 }
 
-function sourceInfos(identity: D2RunIdentity, planned: boolean): Ns5FileInfo[] {
+function sourceInfos(identity: D2RunIdentity, planned: boolean, hasTobe: boolean): Ns5FileInfo[] {
   const module = identity.module;
   return [
     defsInfo(identity, module, 'module'),
@@ -242,7 +245,7 @@ function sourceInfos(identity: D2RunIdentity, planned: boolean): Ns5FileInfo[] {
     defsInfo(identity, module, 'integration'),
     ...(planned ? [
       jsonInfo(identity, module, FRONTEND_PLAN_FILE),
-      jsonInfo(identity, module, TOBE_FRONTEND_PLAN_FILE),
+      ...(hasTobe ? [jsonInfo(identity, module, TOBE_FRONTEND_PLAN_FILE)] : []),
     ] : [
       jsonInfo(identity, `${module}/pool/l2/web`, 'menu'),
       jsonInfo(identity, `${module}/pool/l1/web`, 'needs'),

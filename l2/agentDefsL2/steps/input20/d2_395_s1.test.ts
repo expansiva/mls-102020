@@ -397,10 +397,12 @@ void test('d2_397 s2: a complete run deletes every file of the removed page and 
   const stor = readyWithGone();
   stor.l2('web/shared/goneByFar.ts');
   await input();
-  const others = Object.keys(stor.files).filter(key => !key.includes('/pipeline/') && !pageFiles('gone').map(at).includes(key));
+  const tobe = `${PROJECT}_4_toolClub/${TOBE_FRONTEND_PLAN_FILE}.json`;
+  const others = Object.keys(stor.files).filter(key => key !== tobe && !key.includes('/pipeline/') && !pageFiles('gone').map(at).includes(key));
   const status = await finalize();
   assert.equal(status.status, 'completed', status.traceMsg);
   assert.deepEqual(present(stor, 'gone'), []);
+  assert.equal(stor.files[tobe], undefined);
   assert.deepEqual(others.filter(key => !stor.files[key]), []);
   assert.deepEqual(agentFolder(stor), []);
 

@@ -4,7 +4,7 @@ import type { IAgentAsync, IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
 import { buildL2EffortList } from '/_102020_/l2/agentEffortL2/helpers/effortList.js';
 import { preserveModuleRoots, setModuleRoot } from '/_102035_/l2/solution/fs.js';
 import { effortWhy, readEffortTest, readEffortVersion, writeEffortList } from '/_102035_/l2/solution/plan/effortList.js';
-import { FRONTEND_PLAN_FILE, TOBE_FRONTEND_PLAN_FILE, type PlanEffortList, type PlanEffortStepArgs } from '/_102035_/l2/solution/plan/types.js';
+import { FRONTEND_PLAN_FILE, type PlanEffortList, type PlanEffortStepArgs } from '/_102035_/l2/solution/plan/types.js';
 
 export const EFFORT_L2_AGENT_NAME = 'agentEffortL2';
 
@@ -33,7 +33,7 @@ async function beforePromptStep(
       setModuleRoot(asked.moduleName, asked.candidate);
       const version = await readEffortVersion(asked.moduleName);
       if (!version.frontend || !version.tobeFrontend) {
-        throw new Error(`agentEffortL2 needs ${FRONTEND_PLAN_FILE}.json and ${TOBE_FRONTEND_PLAN_FILE}.json at the version root.`);
+        throw new Error(`agentEffortL2 needs ${FRONTEND_PLAN_FILE}.json at the version root.`);
       }
       const testFile = await readEffortTest(asked.moduleName);
       const list = buildL2EffortList({

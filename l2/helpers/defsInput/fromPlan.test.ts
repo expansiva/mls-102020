@@ -501,6 +501,46 @@ describe('l2_d2_409: the tasks of a page with registers, one case per line of th
   });
 });
 
+describe('l2_d2_426: a missing tobe file is no task', () => {
+  async function readWithoutTobe(): Promise<{ bundle: Awaited<ReturnType<typeof readD2InputBundle>>; pageIds: string[] }> {
+    const value = club();
+    install({
+      ...l4Files(value.l4),
+      [`${FRONTEND_PLAN_FILE}.json`]: JSON.stringify({ schemaVersion: '2026-12-23-frontend-v2', moduleName: 'toolClub', frontend: 'web', pages: value.pages, withoutScreen: [] }),
+    });
+    const bundle = await readD2InputBundle(identity);
+    return { bundle, pageIds: value.pages.map(page => page.pageId) };
+  }
+
+  it('leaves the file out of the sources and writes no page when every def is ready', async () => {
+    const { bundle, pageIds } = await readWithoutTobe();
+    const paths = bundle.artifacts.sources.map(source => source.path);
+    assert.deepEqual(paths.filter(item => item.endsWith('.json')), [`l4/toolClub/${FRONTEND_PLAN_FILE}.json`]);
+    const effort = bundle.artifacts.effort as { screens: Array<{ pageId: string; status: string }> };
+    assert.ok(effort.screens.every(screen => screen.status === 'done' || screen.status === 'toRemove'));
+    assert.deepEqual(effort.screens.filter(screen => screen.status === 'toCreate' || screen.status === 'toUpdate'), []);
+    const snapshot = await buildD2InputSnapshot(identity, bundle.artifacts, null, [], pageIds);
+    assert.deepEqual(snapshot.selection.writePageIds, []);
+  });
+
+  it('writes only the page whose def is not ready', async () => {
+    const { bundle, pageIds } = await readWithoutTobe();
+    const missing = pageIds[0];
+    const snapshot = await buildD2InputSnapshot(identity, bundle.artifacts, null, [], pageIds.filter(id => id !== missing));
+    assert.deepEqual(snapshot.selection.writePageIds, [missing]);
+  });
+
+  it('names an unreadable tobe file and does not treat it as no task', async () => {
+    const value = club();
+    install({
+      ...l4Files(value.l4),
+      [`${FRONTEND_PLAN_FILE}.json`]: JSON.stringify({ schemaVersion: '2026-12-23-frontend-v2', moduleName: 'toolClub', frontend: 'web', pages: value.pages, withoutScreen: [] }),
+      [`${TOBE_FRONTEND_PLAN_FILE}.json`]: '{',
+    });
+    await assert.rejects(readD2InputBundle(identity), new RegExp(`INVALID_JSON_SOURCE: .*${TOBE_FRONTEND_PLAN_FILE}\\.json`, 'u'));
+  });
+});
+
 describe('l2_d2_425: neither plan nor menu names the missing plan', () => {
   it('names the plan, and a pool menu keeps the old read', async () => {
     install({});

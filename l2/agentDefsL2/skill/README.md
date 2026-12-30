@@ -220,6 +220,16 @@ etapa fica "em andamento", sem número; log ilegível deixa a etapa como formato
   `pipeline/agentDefsL2/`, e `pipeline/` se ficar vazia. Pasta presente é rodada que não terminou, e a retomada usa
   os recibos. Pendência de página não segura a pasta. `/pages`, relatório `blocked` (faltam os passos da rodada) e caderno que falhou deixam a pasta. O que não der para apagar sai na
   mensagem do passo. `/rederive` sem pasta recusa.
+- **O `tobe_frontend_web.json` sai inteiro** no mesmo fecho, depois de registrar as falhas, repor as telas que
+  falharam e tirar as que saíram do plano, e antes de limpar a pasta. É a lista do que fazer: terminou, o arquivo
+  não fica vazio, some. As notas do plano vão ao caderno uma vez. `/pages` e `/rederive` não mexem nele.
+- **Tela que não saiu deixa a tarefa dela** nesse arquivo: a que a corrida já tinha, ou uma nova, com o mesmo `do`
+  e o mesmo `why` com que ela entrou (`create` ou `change`; sem `why`, o texto da falha). Entram a tela que falhou
+  e a que os cadastros largaram. Tela que saiu com um campo de cadastro que não coube, ou com uma ação de fora,
+  conta como feita: a tarefa sai e a linha do log fica. Falha sem tela (só do compilador) não vira tarefa; fica na
+  linha `module` do log. `register:` e `menu` não ficam: a tarefa da tela já refaz os cadastros dela.
+- **O arquivo fica** quando o caderno não gravou, ou quando apagar a lista falhou. A pasta da corrida fica junto, e
+  repetir continua dali.
   Os `warnings` do relatório vão no passo `result` final, depois da linha do resumo.
 
 ## 3. Passos

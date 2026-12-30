@@ -20,7 +20,7 @@ import { BACKEND_PLAN_SCHEMA_VERSION, FRONTEND_PLAN_FILE, TOBE_FRONTEND_PLAN_FIL
 import type { Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
 import { beforePromptStep as workerStep } from '/_102020_/l2/agentDefsL2/steps/pages50/agentD2PagesPage.js';
 import { d2LogTodo } from '/_102020_/l2/agentDefsL2/helpers/d2Log.js';
-import { writeSourceText } from '/_102035_/l2/solution/fs.js';
+import { fileExists, writeSourceText } from '/_102035_/l2/solution/fs.js';
 import { addLogLines, closeLog, logPendingCount, openLog } from '/_102035_/l2/solution/log/store.js';
 
 import { afterPromptStep as afterPages } from '/_102020_/l2/agentDefsL2/steps/pages50/agentD2PagesPage.js';
@@ -219,7 +219,10 @@ test('a field with no place is one line of its register; the card counts the lin
   const rows = registers();
   rows[0].fields.push(field('extra', 'json'), field('more', 'json'));
   const stor = store(moduleFiles({ registers: rows }));
+  const tobe = { project: PROJECT, level: 4, folder: 'toolClub', shortName: TOBE_FRONTEND_PLAN_FILE, extension: '.json' };
+  assert.equal(fileExists(tobe), true);
   const added = await full('passed');
+  assert.equal(fileExists(tobe), false);
   const log = logOf(stor);
   assert.deepEqual(log.lines.map(line => [line.id, line.type, line.todo]), [['agentDefsL2:register:Implement', 'error', 'generator']]);
   assert.match(log.lines[0].what, /«Implements».*extra, more/u);

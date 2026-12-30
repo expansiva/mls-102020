@@ -130,6 +130,18 @@ void test('the list is written on the version, the previous root comes back, and
   for (const [key, content] of before) assert.equal(files[key].content, content);
 });
 
+void test('a version without the tobe file still lists the plan pages as changes', async () => {
+  reset();
+  putVersion(VERSION);
+  delete files[keyOf({ project: PROJECT, level: 4, folder: VERSION, shortName: TOBE_FRONTEND_PLAN_FILE, extension: '.json' })];
+  const done = await run({ moduleName: MODULE, effort: true, candidate: VERSION });
+  assert.equal(done.status, 'completed', done.traceMsg);
+  assert.deepEqual(listAt(VERSION)?.items.map(row => [row.item, row.do]), [
+    ['page:home', 'change'],
+    ['page:added', 'change'],
+  ]);
+});
+
 void test('a test file is named in the line and limits the list', async () => {
   reset();
   putVersion(VERSION);
@@ -148,6 +160,7 @@ void test('a missing plan, a wrong argument or a bad test file fails and writes 
   const missing = await run({ moduleName: MODULE, effort: true, candidate: VERSION });
   assert.equal(missing.status, 'failed');
   assert.match(missing.traceMsg, new RegExp(`${FRONTEND_PLAN_FILE}\\.json`));
+  assert.doesNotMatch(missing.traceMsg, new RegExp(TOBE_FRONTEND_PLAN_FILE));
   assert.equal(listAt(VERSION), undefined);
 
   reset();

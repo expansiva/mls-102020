@@ -77,12 +77,15 @@ const TASK_STATUS: Record<PlanTaskDo, PoolPlanStatus> = { create: 'toCreate', ch
 
 export function d2InputFromPlan(input: D2FromPlanInput): D2FromPlan {
   const frontend = input.frontend as FrontendPlanFile;
-  const tobe = input.tobe as PlanTobeFile;
   if (frontend?.schemaVersion !== FRONTEND_PLAN_SCHEMA_VERSION) throw new Error(`D2_PLAN_VERSION: ${FRONTEND_PLAN_FILE}.json is '${text(frontend?.schemaVersion)}', expected ${FRONTEND_PLAN_SCHEMA_VERSION}`);
-  if (tobe?.schemaVersion !== TOBE_PLAN_SCHEMA_VERSION) throw new Error(`D2_PLAN_VERSION: ${TOBE_FRONTEND_PLAN_FILE}.json is '${text(tobe?.schemaVersion)}', expected ${TOBE_PLAN_SCHEMA_VERSION}`);
   const module = record(input.module);
   const moduleName = text(module.moduleName);
-  if (tobe.moduleName !== moduleName) throw new Error(`D2_PLAN_MODULE: ${TOBE_FRONTEND_PLAN_FILE}.json is of '${text(tobe.moduleName)}', expected '${moduleName}'`);
+  // Absent file: no task. A file that was read still has to name this module and the current version.
+  const tobe: PlanTobeFile = input.tobe == null
+    ? { schemaVersion: TOBE_PLAN_SCHEMA_VERSION, moduleName, tasks: [], notes: [] }
+    : input.tobe as PlanTobeFile;
+  if (input.tobe != null && tobe.schemaVersion !== TOBE_PLAN_SCHEMA_VERSION) throw new Error(`D2_PLAN_VERSION: ${TOBE_FRONTEND_PLAN_FILE}.json is '${text(tobe.schemaVersion)}', expected ${TOBE_PLAN_SCHEMA_VERSION}`);
+  if (input.tobe != null && tobe.moduleName !== moduleName) throw new Error(`D2_PLAN_MODULE: ${TOBE_FRONTEND_PLAN_FILE}.json is of '${text(tobe.moduleName)}', expected '${moduleName}'`);
   const journeys = input.journeys as unknown as Record<string, Ns5JourneyArtifact>;
   const journeyList = Object.values(journeys).filter(Boolean);
   const sources = parseP2L4Sources({
