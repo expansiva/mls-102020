@@ -438,7 +438,7 @@ test('a ready Settings screen that only has registers keeps its old id on a revi
   const old: PlanPageDraft = { ...codePage(), pageId: 'baseTables' };
   definition(host, { ...await complete([vehicles]), pages: [vehicles, old] });
   changes(host, [{ changeId: 'rule:x', kind: 'rule', op: 'changed', entity: '', source: 's' }]);
-  await accepted(REVISION, { pages: [], removePages: [], removeActs: [], withoutScreen: [], newRules: [], notes: [] });
+  await accepted(REVISION, { pages: [], removePages: [], removeActs: [], withoutScreen: [], notes: [] });
   assert.deepEqual(round(host, 1).plan.pages.map(p => p.pageId), ['vehicles', 'baseTables']);
   assert.deepEqual(round(host, 1).removed, []);
 });

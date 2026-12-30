@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parsePageL4Changes, readPageL4Changes } from '/_102020_/l2/agentDefsL2/helpers/l4Changes.js';
+import { effortWhy } from '/_102035_/l2/solution/plan/effortList.js';
+import type { L4DiffItem } from '/_102035_/l2/solution/poolPlan.js';
 
 const added = {
   changeId: 'field:note', kind: 'field', op: 'added', entity: 'Item',
@@ -43,6 +45,18 @@ void test('a changed item keeps before and after', () => {
 void test('a new page names nothing', () => {
   const raw = diff([added, removed, changed]);
   assert.deepEqual(parsePageL4Changes(raw, 'sample', { status: 'toCreate', why }), []);
+});
+
+void test('the why of a screen names every change of the diff', () => {
+  const items: L4DiffItem[] = [
+    { changeId: 'rule:limit', op: 'changed', kind: 'rule', entity: 'Item', source: 'rules', before: { text: 'ten' }, after: { text: 'twenty' } },
+    { changeId: 'field:note', op: 'added', kind: 'field', entity: 'Item', source: 'fields', after: { fieldId: 'note' } },
+  ];
+  const why = effortWhy(items);
+  assert.deepEqual(parsePageL4Changes(diff(items), 'sample', { status: 'toUpdate', why }), [
+    { change: 'rule:limit', before: { text: 'ten' }, after: { text: 'twenty' } },
+    { change: 'field:note', after: { fieldId: 'note' } },
+  ]);
 });
 
 void test('an unreadable diff names the file', () => {

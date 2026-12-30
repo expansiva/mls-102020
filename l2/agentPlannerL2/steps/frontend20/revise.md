@@ -9,7 +9,6 @@ Call the tool once.
 
 Follow each change to the screens it reaches:
 - a change in a rule, a field or an access changes only the acts and fields that depend on it;
-- a rule added to the L4: give it one row in `newRules`, with every act of your plan, changed or not, that must obey it, and why in one sentence. An act obeys a rule when it refuses, leaves out, calculates or saves something because of it; a search that must not bring some records obeys it too. When no act obeys it, `acts` is empty. Being in `newRules` does not make a screen change: return the screen only if its own content changes;
 - something new that a person does goes into the screen that already gathers that subject. Make a new screen only when none does;
 - something taken out of the L4 leaves the screens, with the reason;
 - a change that reaches no screen asks nothing from you.

@@ -274,7 +274,7 @@ const VERSION = 'pipeline/changes/c1/revisions/r1/l4';
 const REVISION = 'l2/frontend20/changes-1.json';
 const ruleChange: L4DiffItem = { changeId: 'c1', kind: 'rule', op: 'changed', entity: 'Borrowing', source: 'rules.defs.ts' };
 const READY = planFromAnswer(ANSWER.pages).pages;
-const NOTHING = { pages: [], removePages: [], removeActs: [], withoutScreen: [], newRules: [], notes: [] };
+const NOTHING = { pages: [], removePages: [], removeActs: [], withoutScreen: [], notes: [] };
 
 /** The club with its three screens ready (no open `create` task), an old note and what changed in the L4. */
 function readyClub(changes: L4DiffItem[], root = ''): ReturnType<typeof installHost> {

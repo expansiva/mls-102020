@@ -13,7 +13,7 @@ import ts from 'typescript';
 
 const PROJECT_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const MONOREPO_ROOT = dirname(PROJECT_ROOT);
-const AGENTS = ['agentPlannerL2', 'agentDefsL2', 'agentMaterializeL2', 'agentNewReleaseL2'] as const;
+const AGENTS = ['agentPlannerL2', 'agentDefsL2', 'agentMaterializeL2', 'agentNewReleaseL2', 'agentEffortL2'] as const;
 
 type Read = (file: string) => string;
 const readDisk: Read = file => readFileSync(file, 'utf8');

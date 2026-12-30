@@ -21,6 +21,7 @@ const AGENTS = [
   'agentMaterializeL2',
   'agentNewReleaseL2',
   'agentAssistant',
+  'agentEffortL2',
 ] as const;
 
 const SHARED_HELPERS: Record<(typeof AGENTS)[number], readonly string[]> = {
@@ -29,6 +30,7 @@ const SHARED_HELPERS: Record<(typeof AGENTS)[number], readonly string[]> = {
   agentMaterializeL2: ['defsInput', 'sharedV2'],
   agentNewReleaseL2: [],
   agentAssistant: ['assistantCatalog'],
+  agentEffortL2: [],
 };
 
 const EXCLUDE_GLOBS = [

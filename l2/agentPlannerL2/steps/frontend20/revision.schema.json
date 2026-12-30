@@ -3,13 +3,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "additionalProperties": false,
-  "required": ["pages", "removePages", "removeActs", "withoutScreen", "newRules"],
+  "required": ["pages", "removePages", "removeActs", "withoutScreen"],
   "properties": {
     "pages": { "type": "array", "description": "Only the screens that change, whole.", "items": { "$ref": "#/$defs/page" } },
     "removePages": { "type": "array", "items": { "$ref": "#/$defs/removePage" } },
     "removeActs": { "type": "array", "description": "Every act taken out of a screen that stays.", "items": { "$ref": "#/$defs/removeAct" } },
-    "withoutScreen": { "type": "array", "description": "Only the rows that are new or have a new reason.", "items": { "$ref": "#/$defs/withoutScreenRow" } },
-    "newRules": { "type": "array", "description": "One row for each rule added to the L4. Empty when none was added.", "items": { "$ref": "#/$defs/newRule" } }
+    "withoutScreen": { "type": "array", "description": "Only the rows that are new or have a new reason.", "items": { "$ref": "#/$defs/withoutScreenRow" } }
   },
   "$defs": {
     "removePage": {
@@ -18,25 +17,6 @@
       "required": ["pageId", "why"],
       "properties": {
         "pageId": { "type": "string" },
-        "why": { "type": "string" }
-      }
-    },
-    "newRule": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["ruleId", "acts"],
-      "properties": {
-        "ruleId": { "type": "string" },
-        "acts": { "type": "array", "items": { "$ref": "#/$defs/newRuleAct" } }
-      }
-    },
-    "newRuleAct": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["pageId", "actionId", "why"],
-      "properties": {
-        "pageId": { "type": "string" },
-        "actionId": { "type": "string" },
         "why": { "type": "string" }
       }
     },

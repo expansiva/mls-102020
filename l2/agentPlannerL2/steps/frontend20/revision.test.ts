@@ -15,7 +15,6 @@ import {
   applyRevision,
   buildRevisionRequest,
   FRONTEND_REVISION_TOOL_NAME,
-  revisionNewRules,
   type FrontendRevisionAnswer,
   type FrontendRevisionFiles,
   type FrontendRevisionResult,
@@ -23,13 +22,7 @@ import {
 import type { FrontendAnswerPage } from '/_102020_/l2/agentPlannerL2/steps/frontend20/plan.js';
 import { loadWholeL4, wholeL4Text, type WholeL4 } from '/_102020_/l2/agentPlannerL2/steps/frontend20/wholeL4.js';
 import { checkFrontendPlan, type L4PlanIssue } from '/_102035_/l2/solution/plan/check.js';
-import { markFrontend } from '/_102035_/l2/solution/plan/marks.js';
-import {
-  FRONTEND_PLAN_SCHEMA_VERSION,
-  type FrontendPlanDraft,
-  type PlanAction,
-  type PlanPageDraft,
-} from '/_102035_/l2/solution/plan/types.js';
+import type { FrontendPlanDraft, PlanAction, PlanPageDraft } from '/_102035_/l2/solution/plan/types.js';
 import type { L4DiffItem } from '/_102035_/l2/solution/poolPlan.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -126,7 +119,7 @@ const workshops = page('workshops', 'gestor', 'Oficina', 'Oficina.details.identi
 ]);
 
 const PAGES = [vehicles, fuelLogs, workshops];
-const nothing: FrontendRevisionAnswer = { pages: [], removePages: [], removeActs: [], withoutScreen: [], newRules: [] };
+const nothing: FrontendRevisionAnswer = { pages: [], removePages: [], removeActs: [], withoutScreen: [] };
 
 /** The three screens with a reason for everything else, so that the check of today's L4 finds nothing. */
 async function basePlan(): Promise<{ l4: WholeL4; plan: FrontendPlanDraft }> {
@@ -258,18 +251,6 @@ test('an entity taken out of the L4: the request says what no longer holds, the 
   assert.deepEqual(codes(applyRevision(plan, { ...nothing, removePages: [{ pageId: 'workshops', why: ' ' }] }, problems, 'web', ownEntity)), ['P2_ROUND_NO_WHY']);
 });
 
-test('over ready screens, one the revision takes out is marked remove with the reason of removePages', async () => {
-  const { plan } = await basePlan();
-  const why = 'A oficina saiu do L4.';
-  const result = applied(applyRevision(plan, { ...nothing, removePages: [{ pageId: 'workshops', why }] }, [], 'web', ownEntity));
-  const ready = {
-    schemaVersion: FRONTEND_PLAN_SCHEMA_VERSION, moduleName: MODULE, frontend: 'web',
-    pages: plan.pages.map(row => ({ ...row, contract: `l2/${MODULE}/web/contracts/${row.pageId}.defs.ts` })),
-    withoutScreen: plan.withoutScreen,
-  };
-  assert.deepEqual(markFrontend(MODULE, 'web', result.plan, ready, { workshops: why }).pages, [{ pageId: 'workshops', mark: 'remove', why }]);
-});
-
 test('an act that disappears with no removeActs row goes back to the model', async () => {
   const { plan } = await basePlan();
   const lost: PlanPageDraft = { ...fuelLogs, does: [listFuelLogs] };
@@ -320,69 +301,10 @@ test('the tool reuses the page of the first round, can be strict and judges an a
     [request.tool],
   );
   const row = { pageId: 'fuelLogs', actionId: 'registerFuelLog', why: 'x' };
-  const good = { pages: [answered(fuelLogs)], removePages: [{ pageId: 'workshops', why: 'x' }], removeActs: [row], withoutScreen: [], newRules: [], notes: [] };
+  const good = { pages: [answered(fuelLogs)], removePages: [{ pageId: 'workshops', why: 'x' }], removeActs: [row], withoutScreen: [], notes: [] };
   assert.deepEqual(check(good), { valid: true, errors: [] });
   assert.match(check({ ...good, pages: [{ ...answered(fuelLogs), actors: ['mecanico'] }] }).errors.join('\n'), /pages\/0\/actors\/0 must be equal to one of the allowed values/u);
   assert.match(check({ ...good, removeActs: [{ pageId: 'fuelLogs', actionId: 'x' }] }).errors.join('\n'), /required property 'why'/u);
   const { removeActs: _removeActs, ...noRemoveActs } = good;
   assert.match(check(noRemoveActs).errors.join('\n'), /required property 'removeActs'/u);
-  const { newRules: _newRules, ...noNewRules } = good;
-  assert.match(check(noNewRules).errors.join('\n'), /required property 'newRules'/u);
-});
-
-const addedRule = (ruleId: string): L4DiffItem => ({
-  changeId: `rule:${ruleId}`, kind: 'rule', op: 'added', entity: '', source: 'rules.defs.ts',
-});
-
-test('a new rule with two acts keeps the row and both answer ids', async () => {
-  const { plan } = await basePlan();
-  const whyList = 'A busca não traz o lançamento sem km.';
-  const whySave = 'O lançamento grava o km.';
-  const got = revisionNewRules([addedRule('km')], [{
-    ruleId: 'km',
-    acts: [
-      { pageId: 'fuelLogs', actionId: 'listFuelLogs', why: whyList },
-      { pageId: 'fuelLogs', actionId: 'registerFuelLog', why: whySave },
-    ],
-  }], plan, 'web');
-  assert.deepEqual(got.dropped, []);
-  assert.deepEqual(got.newRules, [{
-    ruleId: 'km',
-    reaches: [
-      { answerId: 'web.fuelLogs.listFuelLogs', why: whyList },
-      { answerId: 'web.fuelLogs.registerFuelLog', why: whySave },
-    ],
-  }]);
-  assert.deepEqual(got.reachIds, ['web.fuelLogs.listFuelLogs', 'web.fuelLogs.registerFuelLog']);
-});
-
-test('an unknown act, a rule that is not new and a forgotten new rule are warnings and add no row', async () => {
-  const { plan } = await basePlan();
-  const got = revisionNewRules(
-    [addedRule('km'), addedRule('toll'), ruleChange],
-    [
-      { ruleId: 'r', acts: [{ pageId: 'fuelLogs', actionId: 'registerFuelLog', why: 'já estava' }] },
-      { ruleId: 'km', acts: [{ pageId: 'fuelLogs', actionId: 'ghost', why: 'não há' }] },
-    ],
-    plan,
-    'web',
-  );
-  assert.deepEqual(got.newRules, []);
-  assert.deepEqual(got.reachIds, []);
-  assert.deepEqual(got.dropped.map(row => [row.code, row.where, row.message.includes('toll')]), [
-    ['P2_REVISION_NEW_RULE', 'newRules[0]', false],
-    ['P2_REVISION_NEW_RULE', 'newRules[1].acts[fuelLogs.ghost]', false],
-    ['P2_REVISION_NEW_RULE', 'newRules', true],
-  ]);
-});
-
-test('an empty acts list stays as reaches empty, and a version with no new rule omits the key', async () => {
-  const { plan } = await basePlan();
-  const empty = revisionNewRules([addedRule('km')], [{ ruleId: 'km', acts: [] }], plan, 'web');
-  assert.deepEqual(empty.newRules, [{ ruleId: 'km', reaches: [] }]);
-  assert.deepEqual(empty.dropped, []);
-
-  const none = revisionNewRules([ruleChange], [], plan, 'web');
-  assert.equal(none.newRules, undefined);
-  assert.deepEqual(none.dropped, []);
 });

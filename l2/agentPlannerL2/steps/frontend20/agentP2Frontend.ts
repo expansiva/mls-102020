@@ -42,16 +42,16 @@ import {
 import { changedPlanActions } from '/_102035_/l2/solution/plan/changed.js';
 import { planFromScratchRefusal, readFrontendPlan } from '/_102035_/l2/solution/plan/files.js';
 import { planSettingsPages } from '/_102035_/l2/solution/plan/actors.js';
-import {
-  planAnswerId,
-  type FrontendPlanDraft,
-  type PlanFrontendRound,
-  type PlanOpenFile,
-  type PlanPageDraft,
-  type PlanRemoved,
-  type PlanReply,
-  type PlanStepArgs,
-  type PlanWarning,
+import { planAnswerId } from '/_102035_/l2/solution/plan/types.js';
+import type {
+  FrontendPlanDraft,
+  PlanFrontendRound,
+  PlanOpenFile,
+  PlanPageDraft,
+  PlanRemoved,
+  PlanReply,
+  PlanStepArgs,
+  PlanWarning,
 } from '/_102035_/l2/solution/plan/types.js';
 import type { L4DiffItem } from '/_102035_/l2/solution/poolPlan.js';
 import {
@@ -77,9 +77,7 @@ import {
 import {
   applyRevision,
   buildRevisionRequest,
-  revisionNewRules,
   type FrontendRevisionAnswer,
-  type P2NewRule,
 } from '/_102020_/l2/agentPlannerL2/steps/frontend20/revision.js';
 import {
   applyRound,
@@ -125,8 +123,6 @@ interface Judged {
   removed: PlanRemoved[];
   /** The notes of the round file: the ones from before, then those of an accepted answer. */
   notes: ImproveNoteDraft[];
-  /** Present only when this version added a rule. Absent on every other round. */
-  newRules?: P2NewRule[];
 }
 
 /** The request of a round, or the plan that stays as it is, with no call. */
@@ -447,16 +443,13 @@ async function judge(args: FrontendArgs, answer: unknown): Promise<Judged> {
     const applied = applyRevision(plan, placeSettings(revision, full, plan.pages), broken, P2_MENU_DEVICE, planBroughtEntities(planSources(l4)));
     if (!applied.ok) return { ...nothing, problems: applied.issues };
     const next = menuOrder(applied.plan, settingsIds);
-    const changes = withoutRegisterChanges(await readChangesFile(args), side);
-    const ruled = revisionNewRules(changes, revision.newRules, next, P2_MENU_DEVICE);
     return {
       problems: [...registerPageIssues(next, side), ...registerPlanIssues(checkFrontendPlan(next, planSources(l4)), next, full, side)],
       replyIssues: [],
-      dropped: [...dropped, ...ruled.dropped],
+      dropped,
       said: broken,
       plan: addRegisterPages(next, side),
-      changed: [...new Set([...applied.changed, ...ruled.reachIds])],
-      newRules: ruled.newRules,
+      changed: applied.changed,
       replies: [],
       removed: [
         ...removed,
@@ -564,11 +557,7 @@ async function writeRound(args: FrontendArgs, judged: Judged): Promise<string> {
     plan: { frontend: P2_MENU_DEVICE, ...judged.plan },
     notes: judged.notes,
   };
-  // The key exists only when the version added a rule. `JSON.stringify` drops a missing field.
-  const file: PlanFrontendRound = judged.newRules === undefined
-    ? round
-    : { ...round, newRules: judged.newRules };
-  return writeJson(poolFile(args.moduleName, `round-${args.round}`), file);
+  return writeJson(poolFile(args.moduleName, `round-${args.round}`), round);
 }
 
 function planSources(l4: WholeL4): L4PlanSources {
