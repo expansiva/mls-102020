@@ -55,7 +55,17 @@ As partes do L4 que uma alteração muda são seis: `ontology`, `rules`, `journe
 ## O que já se tentou, e por que saiu
 - **Listas de alcance escritas à mão** ("mudou regra, marca quem cita; título não marca; permissão marca o ator"). Medido em quatro módulos, mudando um texto por vez: 520 de 1.202 não marcavam nada, nem tela nem servidor, e 160 deles estavam copiados em arquivo gerado (alguns podem coincidir por acaso). Cada esquecimento virava mais uma exceção.
 - **Só entidades e regras do pedido da tela:** deixa de fora 543 de 2.248 ligações, quase todas de jornada e de permissão.
-- **No git, para reaproveitar:** `1b49905b` (`helpers/contractRules.ts`: que regras cada tela cita) e `d73ac0fd` (`newRules`: a LLM diz em que ações uma regra nova vale).
+- **No git, para reaproveitar.** O código saiu, e se lê assim, no repositório de cada linha:
+
+| Repositório | O que fazia | Como ler |
+|---|---|---|
+| `mls-102020` | que regras o contrato de cada tela cita | `git show 1b49905b:l2/helpers/contractRules.ts` |
+| `mls-102020` | a LLM diz em que ações uma regra nova vale (`newRules`) | `git show d73ac0fd` |
+| `mls-102035` | da mudança do L4 às telas, ações e tabelas que ela alcança: `planPageCites` diz o que a tela cita, e `planTouchedBy`, que mudanças a tocam | `git show fd0c977b^:l2/solution/plan/touched.ts` |
+| `mls-102035` | quem chamava isso para cada tela (`reachedItems`) | `git show 44173883^:l2/agentPlannerL4/steps/l4files/finish.ts` |
+| `mls-102035` | compara dois planos item a item, telas e servidor (`markFrontend`, `markBackend`) | `git show fd30fecb^:l2/solution/plan/marks.ts` |
+
+  O `touched.ts` é a lista à mão da primeira linha desta seção: serve de ponto de partida, com os furos medidos ali.
 
 ## O caminho que parece melhor
 1. **Código:** montar o pedido de cada tela com o L4 de antes e com o de agora, e comparar. Igual, fora da lista. Sai do pedido, só para comparar: o menu das outras telas, os catálogos do gerador e o pedido original. Entra o obrigatório de um grupo de campos, que não vai no pedido e muda o contrato (11 casos). Uma mudança marca em média 33% das telas; 13 mudanças juntas, na locação, marcam a soma das 13 uma a uma, e aí entram as 3 telas da LLM.
