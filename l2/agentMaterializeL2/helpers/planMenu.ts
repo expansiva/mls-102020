@@ -4,7 +4,7 @@
 // the pool `menu.json` already know. A module without the plan keeps reading `menu.json`.
 
 import { displayPath, type Ns5FileInfo } from '/_102035_/l2/solution/fs.js';
-import { FRONTEND_PLAN_FILE, FRONTEND_PLAN_SCHEMA_VERSION, type FrontendPlanFile } from '/_102035_/l2/solution/plan/types.js';
+import { BACKEND_PLAN_FILE, FRONTEND_PLAN_FILE, FRONTEND_PLAN_SCHEMA_VERSION, type FrontendPlanFile } from '/_102035_/l2/solution/plan/types.js';
 import type { M4RunIdentity } from '/_102020_/l2/agentMaterializeL2/helpers/core.js';
 import { menuInfo } from '/_102020_/l2/agentMaterializeL2/steps/finalize70/run.js';
 
@@ -23,6 +23,11 @@ export interface M4PlanPort {
 
 export function frontendPlanInfo(identity: M4RunIdentity): Ns5FileInfo {
   return { project: identity.project, level: 4, folder: identity.module, shortName: FRONTEND_PLAN_FILE, extension: '.json' };
+}
+
+/** Presence only. L2 does not open `backend.json`; that file belongs to L1. */
+function backendPlanInfo(identity: M4RunIdentity): Ns5FileInfo {
+  return { project: identity.project, level: 4, folder: identity.module, shortName: BACKEND_PLAN_FILE, extension: '.json' };
 }
 
 export function m4MenuFromPlan(plan: FrontendPlanFile): M4PlanMenu {
@@ -45,10 +50,13 @@ export function m4MenuFromPlan(plan: FrontendPlanFile): M4PlanMenu {
   };
 }
 
-/** `frontend_web.json` of the module, or null when the pool menu exists. Missing both is `M4_PLAN_MISSING`. Another schema version is an error that names the file. */
+/** `frontend_web.json`, or null when it is absent. Missing it while `backend.json` exists is `M4_PLAN_MISSING`: the two are written together. L2 only asks whether that file is there. Another schema version is an error that names the file. */
 export async function readM4Plan(identity: M4RunIdentity, port: M4PlanPort): Promise<FrontendPlanFile | null> {
   const info = frontendPlanInfo(identity);
-  if (!port.exists(info)) { if (port.exists(menuInfo(identity))) return null; throw new Error(`M4_PLAN_MISSING: ${displayPath(info)}`); }
+  if (!port.exists(info)) {
+    if (port.exists(backendPlanInfo(identity))) throw new Error(`M4_PLAN_MISSING: ${displayPath(info)}`);
+    return null;
+  }
   const plan = await port.readJson<FrontendPlanFile>(info);
   if (plan?.schemaVersion !== FRONTEND_PLAN_SCHEMA_VERSION) {
     throw new Error(`M4_PLAN_VERSION: ${displayPath(info)} is '${plan?.schemaVersion ?? ''}', expected ${FRONTEND_PLAN_SCHEMA_VERSION}.`);
@@ -56,7 +64,7 @@ export async function readM4Plan(identity: M4RunIdentity, port: M4PlanPort): Pro
   return plan;
 }
 
-/** The menu of the module: from the plan; without it, the pool `menu.json`; without both, `M4_PLAN_MISSING`. */
+/** The menu of the module: from the plan; without it, the pool `menu.json`; without either, null. `M4_PLAN_MISSING` is only when `backend.json` exists and the plan does not. */
 export async function readM4Menu(identity: M4RunIdentity, port: M4PlanPort): Promise<unknown> {
   const plan = await readM4Plan(identity, port);
   if (plan) return m4MenuFromPlan(plan);
