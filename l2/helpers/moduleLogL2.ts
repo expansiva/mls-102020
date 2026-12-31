@@ -1,18 +1,20 @@
 /// <mls fileReference="_102020_/l2/helpers/moduleLogL2.ts" enhancement="_blank"/>
 
 /**
- * What the two L2 agents share to write `l4/<module>/log_l2.json` (l2_d2_410). The file and its lock belong to
+ * What the L2 agents share to write `l4/<module>/log_l2.json` (l2_d2_410). The file and its lock belong to
  * `_102035_/l2/solution/log/store`; nothing here builds its path.
  * A line, a clearing or a close only happens while the task has its run open, so a step of a run that already
- * ended neither opens nor closes anything. A write that fails throws: the agent stops.
+ * ended neither opens nor closes anything. The planner is the exception: it replaces its own line with no run
+ * open, because it runs inside the task of the layer above and must not leave a run for the next agent.
+ * A write that fails throws: the agent stops.
  */
 
 import { readDefsJson } from '/_102035_/l2/solution/fs.js';
-import { addLogLines, closeLog, openLog, readLog, type ModuleLogEntry } from '/_102035_/l2/solution/log/store.js';
+import { addLogLines, closeLog, openLog, readLog, replaceLogLines, type ModuleLogEntry } from '/_102035_/l2/solution/log/store.js';
 import type { ModuleLogLine, ModuleLogTodo } from '/_102035_/l2/solution/log/types.js';
 import type { Ns5ModuleArtifact } from '/_102035_/l2/solution/types.js';
 
-export type L2LogAgent = 'agentDefsL2' | 'agentMaterializeL2';
+export type L2LogAgent = 'agentDefsL2' | 'agentMaterializeL2' | 'agentPlannerL2';
 export type L2LogLanguage = 'en' | 'pt' | 'es';
 export interface L2LogRun { project: number; module: string; agent: L2LogAgent; command: string; taskId: string }
 type L2LogModule = { project: number; module: string };
@@ -31,6 +33,16 @@ export async function l2LogRunOpen(identity: L2LogModule, taskId: string): Promi
 export async function addL2LogLines(identity: L2LogModule, taskId: string, entries: ModuleLogEntry[]): Promise<void> {
   if (!entries.length || !await l2LogRunOpen(identity, taskId)) return;
   await addLogLines(identity.project, identity.module, 'l2', entries);
+}
+
+/**
+ * Replaces the lines of one agent whose item starts with `prefix`, with no run open. Nothing is written when
+ * there is no such line and none comes. Callers stay outside `withModuleWriter`: it does not accept a call from inside.
+ */
+export async function replaceL2LogLines(
+  identity: L2LogModule, agent: L2LogAgent, prefix: string, entries: ModuleLogEntry[],
+): Promise<void> {
+  await replaceLogLines(identity.project, identity.module, 'l2', agent, prefix, entries);
 }
 
 export async function closeL2Log(identity: L2LogModule, taskId: string): Promise<void> {

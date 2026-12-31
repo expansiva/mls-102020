@@ -1,5 +1,9 @@
 # agentPlannerL2
 
+## 2026-12-31
+
+- `frontend20`: a volta que termina `failed` grava uma linha `error` em `log_l2.json` (item `module`, sem `command`), na língua do módulo. A volta aceita tira essa linha. Sem falha antes, o arquivo não é criado. Tentativa nova e `candidate` não escrevem nele.
+
 ## 2026-09-21 (p2_24)
 
 - In `/candidate`, `menu20` receives the canonical menu as prompt data (ids,

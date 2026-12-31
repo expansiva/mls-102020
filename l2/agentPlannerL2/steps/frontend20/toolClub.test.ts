@@ -396,7 +396,7 @@ describe('tool club: the revision over ready screens', () => {
     const [status] = intents as mls.msg.AgentIntentUpdateStatus[];
     assert.equal(status.status, 'failed');
     assert.match(status.traceMsg || '', /does not plan toolClub from scratch: .*has ready screens/u);
-    assert.deepEqual(host.writes, []);
+    assert.ok(host.writes.every(file => file.endsWith('/log_l2.json')), host.writes.join(', '));
   });
 
   it('a new screen the model calls settings does not take the place of the ready one', async () => {

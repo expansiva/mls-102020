@@ -4,7 +4,9 @@
  * One round of the frontend side of `agentPlannerL4 /l4files`: ask the model, check the whole plan and write
  * `pool/l2/frontend20/round-<n>.json`, with the whole plan and the notes. It never writes one of the four plan
  * files of the module: that is for `mls-102035`, at the end of the conversation. Outside `flow.json`: no pool
- * message and no `pipeline.json` of the planner. A failure writes no round file.
+ * message and no `pipeline.json` of the planner. A failure writes no round file. It does write one `error`
+ * line in `log_l2.json`, and an accepted round removes that line. A round with no failure before does not
+ * create the log.
  * The first round plans from scratch or, with `file`, revises `frontend_web.json`; a revision with nothing to ask
  * writes the round file with no call. The second and third start from the round before. `candidate` is the root
  * of a version: everything is read and written there.
@@ -12,6 +14,7 @@
 
 import type { IAgentMeta } from '/_102027_/l2/aiAgentBase.js';
 import { keepingImproveNotes, withoutImproveNotes } from '/_102020_/l2/helpers/improveNotes.js';
+import { l2LogCodes, l2LogLanguage, replaceL2LogLines, type L2LogLanguage } from '/_102020_/l2/helpers/moduleLogL2.js';
 import {
   d2LlmModelOf,
   d2LlmResponseInfo,
@@ -164,13 +167,14 @@ async function runBefore(
     const asked = await askRound(parsed);
     if ('kept' in asked) {
       const roundPath = await writeRound(parsed, asked.kept);
+      await forgetPlanFailure(parsed);
       const mutationParent = findMutableParent(context, parentStep);
       return [updateStatus(context, mutationParent, step, hookSequential, 'completed', `frontend20 approved with no call, the L4 did not change and the plan holds: ${roundPath}${warningNote(asked.kept)}${notesNote(asked.kept.notes)}`)];
     }
     const humanPrompt = [asked.request.humanPrompt, await repairSection(parsed)].filter(Boolean).join('\n\n');
     return [promptReady(context, parentStep, hookSequential, args || String(step.prompt || ''), { ...asked.request, humanPrompt })];
   } catch (error) {
-    return [updateStatus(context, parentStep, step, hookSequential, 'failed', errorMessage(error))];
+    return failedFrontend(context, parentStep, step, hookSequential, args || step.prompt, error);
   }
 }
 
@@ -235,10 +239,88 @@ async function runAfter(
     const notes = [...judged.notes, ...answerNotes(payload)];
     const roundPath = await writeRound(args, { ...judged, notes });
     await verdict('accepted');
+    await forgetPlanFailure(args);
     return [updateStatus(context, mutationParent, step, hookSequential, 'completed', `frontend20 approved: ${roundPath}${warningNote(judged)}${notesNote(notes)}`)];
   } catch (error) {
     // No sibling is drained: the steps around this one belong to the L4 planner.
-    return [updateStatus(context, parentStep, step, hookSequential, 'failed', errorMessage(error))];
+    return failedFrontend(context, parentStep, step, hookSequential, step.prompt, error);
+  }
+}
+
+const PLAN_STOPPED: Record<L2LogLanguage, (round: number) => string> = {
+  en: round => `The screen plan stopped on round ${round}. Restart the step in the task, and do not repeat the command: it pays for the plan again.`,
+  pt: round => `O plano das telas parou na volta ${round}. Reinicie o passo na tarefa, e não repita o comando, que paga o plano de novo.`,
+  es: round => `El plan de las pantallas se detuvo en la vuelta ${round}. Reinicie el paso en la tarea, y no repita el comando, que paga el plan de nuevo.`,
+};
+
+const PLAN_WHY: Record<L2LogLanguage, (taskId: string, stepName: string, codes: string) => string> = {
+  en: (taskId, stepName, codes) => `Task ${taskId}, step ${stepName}: ${codes}.`,
+  pt: (taskId, stepName, codes) => `Tarefa ${taskId}, passo ${stepName}: ${codes}.`,
+  es: (taskId, stepName, codes) => `Tarea ${taskId}, paso ${stepName}: ${codes}.`,
+};
+
+/** Module and round from the step prompt. A version, or a prompt that is not of this step, writes nothing. */
+function planFailureTarget(value: unknown): { moduleName: string; round: number } | null {
+  const root = parseRecord(value);
+  if (root.l4Files !== true) return null;
+  const moduleName = text(root.moduleName);
+  if (!moduleTokenOk(moduleName) || text(root.candidate)) return null;
+  const round = integer(root.round);
+  if (round < 1 || round > MAX_ROUND) return null;
+  return { moduleName, round };
+}
+
+function planLogIdentity(moduleName: string): { project: number; module: string } {
+  return { project: moduleFile(moduleName).project, module: moduleName };
+}
+
+/** The two failures share this: the line is written, and the step still fails with the same message. */
+async function failedFrontend(
+  context: mls.msg.ExecutionContext,
+  parentStep: mls.msg.AIAgentStep,
+  step: mls.msg.AIAgentStep,
+  hookSequential: number,
+  prompt: unknown,
+  error: unknown,
+): Promise<mls.msg.AgentIntent[]> {
+  const message = errorMessage(error);
+  const noted = await notePlanFailure(context, step, prompt, message);
+  return [updateStatus(context, parentStep, step, hookSequential, 'failed', noted)];
+}
+
+async function notePlanFailure(
+  context: mls.msg.ExecutionContext,
+  step: mls.msg.AIAgentStep,
+  prompt: unknown,
+  message: string,
+): Promise<string> {
+  const target = planFailureTarget(prompt);
+  if (!target) return message;
+  try {
+    const identity = planLogIdentity(target.moduleName);
+    const language = await l2LogLanguage(identity);
+    await replaceL2LogLines(identity, 'agentPlannerL2', 'module', [{
+      type: 'error',
+      agent: 'agentPlannerL2',
+      item: 'module',
+      what: PLAN_STOPPED[language](target.round),
+      where: `l4/${target.moduleName}/${FRONTEND_PLAN_FILE}.json`,
+      why: PLAN_WHY[language](context.task?.PK || '', step.planning?.planId || String(step.stepId), l2LogCodes([message])),
+      todo: 'again',
+    }]);
+    return message;
+  } catch (error) {
+    return `${message} The log was not written: ${errorMessage(error)}`;
+  }
+}
+
+/** An accepted round drops the failure line. A log that cannot be written does not drop the round. */
+async function forgetPlanFailure(args: FrontendArgs): Promise<void> {
+  if (args.candidate) return;
+  try {
+    await replaceL2LogLines(planLogIdentity(args.moduleName), 'agentPlannerL2', 'module', []);
+  } catch (error) {
+    console.warn(`log_l2 could not be written: ${errorMessage(error)}`);
   }
 }
 

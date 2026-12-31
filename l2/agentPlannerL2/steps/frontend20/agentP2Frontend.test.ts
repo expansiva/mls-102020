@@ -125,7 +125,7 @@ function read<T>(host: Host, relative: string): T {
 
 /** Files a step wrote, in order, besides the raw answer and its verdict. Creating a file writes its content twice. */
 function outputs(host: Host): string[] {
-  return host.writes.filter((item, index) => !item.includes('/responses/') && item !== host.writes[index - 1]);
+  return host.writes.filter((item, index) => !item.includes('/responses/') && !item.endsWith('/log_l2.json') && item !== host.writes[index - 1]);
 }
 
 const act = (change: Partial<PlanAction> & Pick<PlanAction, 'actionId' | 'kind' | 'from'>): PlanAction => ({
@@ -649,7 +649,7 @@ test('without l4Files the step is refused; a round without its file or its open 
     assert.match(statusOf(refused).trace, message);
   }
   assert.equal(statusOf(await answerWith(frontendStep('frontend20', { moduleName: MODULE, round: 1 }), flexible({}))).status, 'failed');
-  assert.deepEqual(host.writes, []);
+  assert.ok(host.writes.every(item => item.endsWith('/log_l2.json')), host.writes.join(', '));
 });
 
 test('@@agentPlannerL2 <module> still builds the steps of the menu conversation and no frontend20', async () => {
@@ -1014,6 +1014,150 @@ test(`a revision starts with no note: those of ${TOBE_FRONTEND_PLAN_FILE}.json s
   const done = statusOf(await answerWith(frontendStep('frontend20', revision), flexible({ ...unchanged, notes: [noteOf('revised')] })));
   assert.equal(done.status, 'completed', done.trace);
   assert.deepEqual(roundOf(host, 1).notes, [noteOf('revised')]);
+});
+
+interface PlanLogLine {
+  type: string;
+  agent: string;
+  item: string;
+  what: string;
+  where: string;
+  why: string;
+  todo: string;
+  command?: string;
+}
+
+const LOG_INFO = { project: PROJECT, level: 4, folder: MODULE, shortName: 'log_l2', extension: '.json' };
+
+function planLog(host: Host): { lines: PlanLogLine[] } | undefined {
+  const file = host.files[keyOf(LOG_INFO)];
+  return file ? JSON.parse(file.content) as { lines: PlanLogLine[] } : undefined;
+}
+
+function setLanguage(host: Host, language: string): void {
+  const file = host.files[keyOf(l4Info('module.defs.ts'))];
+  file.content = file.content.replace(/"userLanguage": "[^"]*"/u, `"userLanguage": "${language}"`);
+}
+
+function assertPlanLine(line: PlanLogLine, round: number, stepName: string, codes: string): void {
+  assert.equal(line.type, 'error');
+  assert.equal(line.agent, 'agentPlannerL2');
+  assert.equal(line.item, 'module');
+  assert.equal(line.todo, 'again');
+  assert.equal(line.command, undefined);
+  assert.equal(line.where, `l4/${MODULE}/${FRONTEND_PLAN_FILE}.json`);
+  assert.match(line.what, new RegExp(`volta ${round}`, 'u'));
+  assert.equal(line.why, `Tarefa task-1, passo ${stepName}: ${codes}.`);
+}
+
+const refusedPlan = async (host: Host): Promise<PlanLogLine> => {
+  const plan = await complete([vehicles, fuelLogs]);
+  const wrong = { ...plan, pages: [{ ...vehicles, does: [vehicles.does[0], { ...vehicles.does[1], from: ['Veiculo.fly'] }] }, fuelLogs] };
+  const one = addedStep(await answerWith(frontendStep('frontend20', first), flexible(wrong)));
+  const two = addedStep(await answerWith(one, flexible(wrong)));
+  const stopped = statusOf(await answerWith(two, flexible(wrong)));
+  assert.equal(stopped.status, 'failed');
+  assert.match(stopped.trace, /^frontend20 round 1 refused:\n/u);
+  const lines = planLog(host)?.lines ?? [];
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0].command, undefined);
+  assert.doesNotMatch(`${lines[0].what}\n${lines[0].why}`, /Veiculo\.fly/u);
+  return lines[0];
+};
+
+test('a refused answer, a lost call and an error before the model each leave one line, without the error text', async () => {
+  const host = installHost();
+  assertPlanLine(await refusedPlan(host), 1, 'frontend20-repair-2', 'L4PLAN_UNKNOWN_FROM, L4PLAN_NO_PLACE');
+
+  const fresh = installHost();
+  const retry = addedStep(await answerWith(frontendStep('frontend20', first), flexible('the model timed out' as unknown as object)));
+  assert.equal(planLog(fresh), undefined, 'a scheduled retry has not failed');
+  const lost = statusOf(await answerWith(retry, null));
+  assert.match(lost.trace, /returned no usable plan/u);
+  const lostLine = planLog(fresh)?.lines ?? [];
+  assert.equal(lostLine.length, 1);
+  assertPlanLine(lostLine[0], 1, 'frontend20-transport-1', 'UNEXPECTED_ERROR');
+  assert.doesNotMatch(`${lostLine[0].what}\n${lostLine[0].why}`, /timed out|usable plan/u);
+
+  seedDefinition(fresh, [{ ...vehicles, pageId: 'fleet' }], []);
+  const before = statusOf(await ask(frontendStep('frontend20', first)));
+  assert.match(before.trace, /does not plan/u);
+  const beforeLine = planLog(fresh)?.lines ?? [];
+  assert.equal(beforeLine.length, 1);
+  assertPlanLine(beforeLine[0], 1, 'frontend20', 'UNEXPECTED_ERROR');
+  assert.doesNotMatch(`${beforeLine[0].what}\n${beforeLine[0].why}`, /ready screens/u);
+});
+
+test('the line is in the language of the module, and in English when that language is unknown', async () => {
+  const host = installHost();
+  assert.match((await refusedPlan(host)).what, /^O plano das telas parou na volta 1\./u);
+
+  const english = installHost();
+  setLanguage(english, 'fr');
+  const line = await refusedPlan(english);
+  assert.match(line.what, /^The screen plan stopped on round 1\./u);
+  assert.match(line.why, /^Task task-1, step /u);
+});
+
+test('an accepted round removes the failure line and keeps a line of another agent', async () => {
+  const host = installHost();
+  await refusedPlan(host);
+  const current = JSON.parse(host.files[keyOf(LOG_INFO)].content) as { lines: PlanLogLine[] };
+  current.lines.push({
+    type: 'error', agent: 'agentMaterializeL2', item: 'page:vehicles', what: 'kept', where: 'x', why: 'y', todo: 'generator',
+  });
+  host.files[keyOf(LOG_INFO)].content = JSON.stringify(current);
+  const plan = await complete([vehicles, fuelLogs]);
+  const done = statusOf(await answerWith(frontendStep('frontend20', first), flexible({ ...plan, notes: [] })));
+  assert.equal(done.status, 'completed', done.trace);
+  assert.deepEqual(planLog(host)?.lines.map(line => line.agent), ['agentMaterializeL2']);
+});
+
+test('an accepted round with no failure before does not create the log', async () => {
+  const host = installHost();
+  const plan = await complete([vehicles, fuelLogs]);
+  const done = statusOf(await answerWith(frontendStep('frontend20', first), flexible({ ...plan, notes: [] })));
+  assert.equal(done.status, 'completed', done.trace);
+  assert.equal(planLog(host), undefined);
+  assert.ok(!host.writes.some(item => item.endsWith('/log_l2.json')));
+});
+
+test('a scheduled retry and a version write nothing in the log', async () => {
+  const host = installHost();
+  const plan = await complete([vehicles, fuelLogs]);
+  const wrong = { ...plan, pages: [{ ...vehicles, does: [vehicles.does[0], { ...vehicles.does[1], from: ['Veiculo.fly'] }] }, fuelLogs] };
+  await answerWith(frontendStep('frontend20', first), flexible(wrong));
+  assert.equal(planLog(host), undefined);
+
+  const version = statusOf(await ask(frontendStep('frontend20-2', { ...later(2), candidate: CANDIDATE })));
+  assert.equal(version.status, 'failed');
+  assert.equal(planLog(host), undefined);
+  assert.ok(host.writes.every(item => !item.endsWith('/log_l2.json')));
+});
+
+test('an unreadable log is said on the failure and does not drop an accepted round', async () => {
+  const host = installHost();
+  seed(host, LOG_INFO, '{');
+  seedDefinition(host, [{ ...vehicles, pageId: 'fleet' }], []);
+  const failed = statusOf(await ask(frontendStep('frontend20', first)));
+  assert.match(failed.trace, /does not plan/u);
+  assert.match(failed.trace, / The log was not written: /u);
+
+  const ok = installHost();
+  seed(ok, LOG_INFO, '{');
+  const plan = await complete([vehicles, fuelLogs]);
+  const warnings: string[] = [];
+  const warn = console.warn;
+  console.warn = (...args: unknown[]) => { warnings.push(args.map(String).join(' ')); };
+  try {
+    const done = statusOf(await answerWith(frontendStep('frontend20', first), flexible({ ...plan, notes: [] })));
+    assert.equal(done.status, 'completed', done.trace);
+    assert.equal(done.trace.includes('The log was not written'), false);
+  } finally {
+    console.warn = warn;
+  }
+  assert.ok(warnings.some(text => text.startsWith('log_l2 could not be written:')));
+  assert.equal(roundOf(ok, 1).round, 1);
 });
 
 test('a refused answer leaves no note; only those of the accepted one are written', async () => {

@@ -124,7 +124,7 @@ só o que a resposta deixou sem lugar volta). Aceito, grava **só o arquivo da v
 (`frontend`, `pages`, `withoutScreen`), `notes`, `changed`, `replies`, `removed: [{ id, why }]` (tela: `pageId`; ação:
 `pageId.actionId`) e `warnings`. Nenhum dos quatro arquivos do plano é tocado: quem grava a definição e as tarefas é o
 `mls-102035`, no fim da conversa. A 2ª e a 3ª volta leem o plano do `round-<n-1>.json`; sem ele, param com o nome do arquivo.
-Falha não grava o arquivo da volta.
+Falha não grava o arquivo da volta. Anota uma linha `error` em `l4/<mod>/log_l2.json` (agente `agentPlannerL2`, item `module`, `todo: again`, sem `command`): o plano das telas parou naquela volta. A volta aceita tira a linha; se não havia linha, o log não é criado. Tentativa nova (`transport`, `repair`), volta com `candidate` e erro que só pausa a tarefa não anotam. Sem `l4Files: true` ou sem nome de módulo válido, também não. O texto sai na língua do módulo. Log que não se grava não muda o resultado: na falha o aviso vai no fim da mensagem; no sucesso a volta fica gravada.
 
 **Cadastros saem por código** (d2_409, `registerPages.ts`): vale quando uma jornada `settings` tem passo `crud` ou
 `crudDeactivate`; sem isso, os pedidos são os mesmos, byte a byte.
